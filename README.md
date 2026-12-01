@@ -63,7 +63,7 @@ The default MCP profile keeps tool selection compact by exposing batch create to
 
 ## Connect to ToolJet (profiles)
 
-Your ToolJet servers are saved in `~/.tooljet-mcp/profiles.json`, with each token in its own private file beside it; the server reads them itself. An agent's config then needs no token, so an agent is set up once.
+Your ToolJet servers are saved in `~/.tooljet-mcp/profiles.json`, with the tokens in a private file beside it (`tokens.json`); the server reads them itself. An agent's config then needs no token, so an agent is set up once.
 
 The first time any agent starts the server, it installs a short `tj` command for you (`~/.local/bin/tj`). Then:
 

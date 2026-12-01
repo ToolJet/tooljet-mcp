@@ -6,7 +6,7 @@ code disagree, trust the code — each rule below names its file.
 
 ```text
 tj (terminal), add_profile (chat) ──writes──▶ ~/.tooljet-mcp/profiles.json   names, addresses, token ids
-                                              ~/.tooljet-mcp/tokens/<id>     one token per file (0600)
+                                              ~/.tooljet-mcp/tokens.json     the tokens, by id (0600)
                                                       ▲ read at start, and on use_profile
 agent ──launches──▶ tooljet-mcp ──────────────────────┘   one process per chat
 ```
@@ -54,8 +54,8 @@ agent ──launches──▶ tooljet-mcp ────────────�
   | `url` | `TOOLJET_DEPLOYMENT_URL` | where you open ToolJet; also used for the API. None means ToolJet Cloud |
   | `token` | `TOOLJET_PAT` | always — the id of the file holding the token; the token decides the workspace |
   | `apiUrl` | `TOOLJET_URL` | only when the API is at a different address than `url` |
-- Each token is its own file, `~/.tooljet-mcp/tokens/<id>` (0600, in a 0700 folder), refused like `profiles.json` when other users could read it. The id is UUID-shaped and made from the token, so saving the same token twice writes one file.
-- Removing a profile, or replacing its token, deletes the token file once no profile names it.
+- The tokens live in one file, `~/.tooljet-mcp/tokens.json` (0600), refused like `profiles.json` when other users could read it. Each is stored under a UUID-shaped id made from the token, so the same token is stored once. Saves take a short lock (`profiles.json.lock`), so two agents saving at once never lose a token.
+- Removing a profile, or replacing its token, drops the token from `tokens.json` once no profile names it.
 - The Cloud address is one constant, `CLOUD_URL` in `src/profiles/store.ts`; a Cloud profile stores no `url`, so a new address needs no file changes.
 - Adding a server, in `tj auth add` or through `add_profile` in a chat: the name, then "ToolJet Cloud?" (yes needs no URL), then the person copies a token in ToolJet and presses Enter or Accept. The token is checked with ToolJet before it is saved.
 - `active` is what new chats start on. `agentDefaults` overrides it per agent, so Codex's default never moves Claude.
@@ -71,7 +71,7 @@ agent ──launches──▶ tooljet-mcp ────────────�
 | Server started with `TOOLJET_PAT` in its environment | Still wins. Start-up writes nothing; once that token has logged in, it is kept as a profile named after the server (`cloud`, `local`, `staging`…) — only if that server is not saved yet, so a renewed token never adds a copy. |
 | `tj agents connect` finds a token in an agent's config | Saved as a profile first, then the token is removed from that config. |
 | That profile is not the shared default | It becomes that agent's own default, so the agent starts where it always did and can still switch. |
-| `profiles.json` still holds tokens inline | They move into token files the first time this version reads it (unless `TOOLJET_MCP_NO_AUTO_SETUP=1`). |
+| `profiles.json` still holds tokens inline | They move into `tokens.json` the first time this version reads it (unless `TOOLJET_MCP_NO_AUTO_SETUP=1`). |
 | Signed in with `tooljet auth login` (the official ToolJet CLI) | Used when no default is saved, and never copied into profiles. |
 
 The first profile saved becomes the shared default; later ones never take it over.

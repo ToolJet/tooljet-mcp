@@ -26,7 +26,7 @@ export function resolveProfile(name: string): { config: Config; scope: ActiveSco
         : `No saved ToolJet profile named "${name}" — none are saved yet. Run: tj`
     );
   }
-  if (!profile.pat) throw new Error(`Profile "${name}" lost its token file. Remove it and add it again: tj auth remove ${name}, then tj auth add`);
+  if (!profile.pat) throw new Error(`Profile "${name}" lost its saved token. Remove it and add it again: tj auth remove ${name}, then tj auth add`);
   return { config: configFromProfile(profile), scope: { name, host: hostOf(profile) } };
 }
 

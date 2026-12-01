@@ -1,6 +1,6 @@
 import { createRequire } from "node:module";
-import { c as codeCliProblem } from "./chunk-BwikG4xn.js";
-import { b as branchIdFor, h as hasNonEmptyDefinition, a as bodyParentId, i as isFlexContainerType, c as batchChildOrders, d as childOrderProperty, e as appendedChildOrders, p as packDefaultDefinition, f as definition } from "./chunk-DCULM8Ju.js";
+import { c as codeCliProblem } from "./chunk-Dur5eJ8F.js";
+import { b as branchIdFor, h as hasNonEmptyDefinition, a as bodyParentId, i as isFlexContainerType, c as batchChildOrders, d as childOrderProperty, e as appendedChildOrders, p as packDefaultDefinition, f as definition } from "./chunk-CWyTgsoE.js";
 import { e5 as tableQuotaError, ea as TableQuotaError } from "./chunk-B8edtIPT.js";
 import { e as encodeComponentParent, d as decodeComponentParent, i as isPackContainerType, w as assertPageIcon, n as isMisplacedStyleKey } from "./chunk-ivyd174-.js";
 import { P as downgradeFlexForLibrary, m as resolvePackSlot, Q as resolveComponentLibrary, O as componentLibraryChoices, R as toLibraryComponent, S as missingLibraryPins, T as libraryTypeOf, U as savedComponentLibrary, V as checkedLibrarySelection, t as defaultPack, W as COMPONENT_PACK_DESCRIPTION } from "./chunk-CFLZ7To3.js";

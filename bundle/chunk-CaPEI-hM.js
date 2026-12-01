@@ -1,7 +1,7 @@
 import { createRequire } from "node:module";
 import { e7 as __toESM, e6 as __commonJS } from "./chunk-B8edtIPT.js";
 import { ed } from "./chunk-B8edtIPT.js";
-import { T as TOOLJET_MCP_VERSION, am as shimState, an as shimPath, w as installedBundlePath, ao as writeShim, ap as shimOnPath, y as loadStore, aq as profilesPath, ar as isInstalled, as as homeDir, at as removeShim, au as removeHome, av as removeInstalled, aw as selfCommand, a1 as assertProfileName, a6 as settleUrl, a8 as saveProfile, ax as checkLogin, ay as saveStore, a2 as normalizeUrl, az as runningBundle, aA as installBundle, a3 as CLOUD_URL, a4 as readClipboard, a7 as clearClipboard, A as hostOf, aB as AGENT_LABEL_VAR, aC as launch, aD as isPlaceholder, U as importCredential, a5 as tokenOnClipboard, aE as REPO_URL } from "./chunk-DCULM8Ju.js";
+import { T as TOOLJET_MCP_VERSION, al as shimState, am as shimPath, w as installedBundlePath, an as writeShim, ao as shimOnPath, y as loadStore, ap as profilesPath, aq as isInstalled, ar as homeDir, as as removeShim, at as removeHome, au as removeInstalled, av as selfCommand, a0 as assertProfileName, a5 as settleUrl, a7 as saveProfile, aw as checkLogin, ax as saveStore, a1 as normalizeUrl, ay as runningBundle, az as installBundle, a2 as CLOUD_URL, a3 as readClipboard, a6 as clearClipboard, A as hostOf, aA as AGENT_LABEL_VAR, aB as launch, aC as isPlaceholder, S as importCredential, a4 as tokenOnClipboard, aD as REPO_URL } from "./chunk-CWyTgsoE.js";
 import { existsSync, readFileSync, copyFileSync, statSync, mkdirSync, writeFileSync, renameSync } from "node:fs";
 import { parseArgs, styleText } from "node:util";
 import { execFile } from "node:child_process";

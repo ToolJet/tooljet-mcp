@@ -8,7 +8,7 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { ElicitRequestSchema, type ElicitResult } from '@modelcontextprotocol/sdk/types.js';
 import { execFileSync } from 'node:child_process';
 import { addProfileTool } from '../src/tools/addProfile.js';
-import { CLOUD_URL, loadStore, tokenPath } from '../src/profiles/store.js';
+import { CLOUD_URL, loadStore, tokensPath } from '../src/profiles/store.js';
 import { readClipboard } from '../src/profiles/clipboard.js';
 
 vi.mock('node:child_process', async (importOriginal) => ({ ...(await importOriginal<typeof import('node:child_process')>()), execFileSync: vi.fn() }));
@@ -90,7 +90,7 @@ describe('add_profile', () => {
     expect(logins[0]).toContain(CLOUD_URL);
     const saved = JSON.parse(readFileSync(join(dir, 'home', 'profiles.json'), 'utf8')).profiles.work;
     expect(saved).toEqual({ token: expect.any(String) });
-    expect(readFileSync(tokenPath(saved.token), 'utf8')).toBe('tj_pat_fresh');
+    expect(JSON.parse(readFileSync(tokensPath(), 'utf8'))[saved.token]).toBe('tj_pat_fresh');
     expect(clears).toBe(1);
   });
 

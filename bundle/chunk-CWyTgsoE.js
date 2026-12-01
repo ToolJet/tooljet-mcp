@@ -2,8 +2,8 @@ import { createRequire } from "node:module";
 import { e9 as resolveRef } from "./chunk-B8edtIPT.js";
 import { ax as external_exports, ay as fail, az as ok, aA as exposeActions } from "./chunk-dOSPcllf.js";
 import { d as decodeComponentParent, c as componentSlotSchema, r as resolveParentRef, a as applyResolvedParent, i as isPackContainerType, e as encodeComponentParent, b as introducedLintFindings, l as lintComponentSlots, f as lintComponentSpec, g as lintUnusableTextGeometry, h as lintNestedContainerWidths, j as lintStandardSingleLineInputHeight, k as lintTextGeometry, m as lintRenderedGeometry, n as isMisplacedStyleKey, P as PROPERTY_KEY_ALIASES, S as STYLE_KEYS_IN_PROPERTIES, o as nearestCatalogKey, p as componentNameSchema, q as componentNameError, s as slotFindingKey, t as lintKanbanInteractions, u as lintShadKanbanCards, v as lintShadScheduleScale } from "./chunk-ivyd174-.js";
-import { m as resolvePackSlot, I as activePackSet, J as registerComponentSchemas, K as registerLibraryPacks, L as packSlotsFromManifest, M as describePackSlots, o as getComponentSchema, w as retiredUi2Name, N as suggestedHtmlHeight, O as componentLibraryChoices, q as getCatalog, i as internalComponentTypeNote, v as getLegacyComponentReplacement } from "./chunk-CFLZ7To3.js";
-import { readFileSync, statSync, existsSync, mkdirSync, writeFileSync, chmodSync, rmSync, realpathSync, readdirSync, cpSync, lstatSync, renameSync } from "node:fs";
+import { m as resolvePackSlot, I as activePackSet, J as registerComponentSchemas, K as registerLibraryPacks, L as packSlotsFromManifest, M as describePackSlots, o as getComponentSchema, w as retiredUi2Name, N as suggestedHtmlHeight } from "./chunk-CFLZ7To3.js";
+import { readFileSync, statSync, existsSync, mkdirSync, writeFileSync, chmodSync, rmSync, realpathSync, readdirSync, cpSync, lstatSync, closeSync, openSync, renameSync } from "node:fs";
 import { resolve, dirname, join, basename, extname, delimiter } from "node:path";
 import { fileURLToPath } from "node:url";
 import { AsyncLocalStorage } from "node:async_hooks";
@@ -1391,7 +1391,7 @@ function assertPrivate(path) {
   }
 }
 var TOKEN_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-var tokenPath = (id) => join(homeDir(), "tokens", id);
+var tokensPath = () => join(homeDir(), "tokens.json");
 function tokenId(pat) {
   const hash = createHash("sha256").update(pat).digest("hex");
   return `${hash.slice(0, 8)}-${hash.slice(8, 12)}-${hash.slice(12, 16)}-${hash.slice(16, 20)}-${hash.slice(20, 32)}`;
@@ -1406,25 +1406,43 @@ function writePrivate(path, text) {
     chmodSync(tmp, 384);
   renameSync(tmp, path);
 }
-function readToken(id) {
-  assertPrivate(tokenPath(id));
-  return readFileSync(tokenPath(id), "utf8").trim();
-}
-function writeToken(raw) {
-  const pat = raw.trim();
-  const id = tokenId(pat);
-  if (existsSync(tokenPath(id)) && readToken(id) === pat)
-    return id;
-  writePrivate(tokenPath(id), pat);
-  if (readToken(id) !== pat)
-    throw new Error(`Could not save a token to ${tokenPath(id)}.`);
-  return id;
-}
-function tokenOrEmpty(id) {
+function readTokens() {
+  const path = tokensPath();
+  if (!existsSync(path))
+    return {};
+  assertPrivate(path);
+  let raw;
   try {
-    return readToken(id);
+    raw = JSON.parse(readFileSync(path, "utf8"));
   } catch {
-    return "";
+    throw new Error(`${path} is not valid JSON. Fix or delete it, then add the servers again with: tj auth add`);
+  }
+  const entries = raw && typeof raw === "object" ? Object.entries(raw) : [];
+  return Object.fromEntries(entries.filter(([id, pat]) => TOKEN_ID.test(id) && typeof pat === "string" && pat));
+}
+var pause = new Int32Array(new SharedArrayBuffer(4));
+function withStoreLock(work) {
+  const lock = `${profilesPath()}.lock`;
+  mkdirSync(dirname(lock), { recursive: true, mode: 448 });
+  for (; ; ) {
+    try {
+      closeSync(openSync(lock, "wx", 384));
+      break;
+    } catch (err) {
+      if (err.code !== "EEXIST")
+        throw err;
+      try {
+        if (Date.now() - statSync(lock).mtimeMs > 1e4)
+          rmSync(lock, { force: true });
+      } catch {
+      }
+      Atomics.wait(pause, 0, 0, 50);
+    }
+  }
+  try {
+    return work();
+  } finally {
+    rmSync(lock, { force: true });
   }
 }
 function savedTokenIds(path) {
@@ -1438,7 +1456,7 @@ function savedTokenIds(path) {
 function emptyStore() {
   return { version: TOOLJET_MCP_VERSION, active: "", agentDefaults: {}, profiles: {} };
 }
-function sanitize(input) {
+function sanitize(input, tokens) {
   if (!input || typeof input !== "object")
     return emptyStore();
   const raw = input;
@@ -1456,7 +1474,7 @@ function sanitize(input) {
         continue;
       try {
         const url = typeof p.url === "string" && p.url.trim() ? normalizeUrl(p.url) : CLOUD_URL;
-        const profile = { ...p, url, pat: inline ?? tokenOrEmpty(token) };
+        const profile = { ...p, url, pat: inline ?? tokens[token] ?? "" };
         if (!token)
           delete profile.token;
         if (typeof p.apiUrl === "string" && p.apiUrl.trim())
@@ -1495,7 +1513,7 @@ function loadStore() {
   } catch {
     throw new Error(`${path} is not valid JSON. Fix or delete it, then run: tj`);
   }
-  const store = sanitize(parsed);
+  const store = sanitize(parsed, readTokens());
   const profiles = parsed?.profiles;
   const inline = Boolean(profiles && typeof profiles === "object" && Object.values(profiles).some((p) => typeof p?.pat === "string"));
   if (inline && startupWritesAllowed()) {
@@ -1507,19 +1525,36 @@ function loadStore() {
   return store;
 }
 function saveStore(store) {
-  const path = profilesPath();
-  const before = savedTokenIds(path);
-  const { version, active, agentDefaults, profiles, ...extra } = store;
-  const saved = {};
-  for (const [name2, { url, pat, token, ...rest }] of Object.entries(profiles)) {
-    saved[name2] = { ...url === CLOUD_URL && !rest.apiUrl ? {} : { url }, ...rest, token: pat ? writeToken(pat) : token };
-  }
-  writePrivate(path, `${JSON.stringify({ version, active, agentDefaults, profiles: saved, ...extra }, null, 2)}
+  withStoreLock(() => {
+    const path = profilesPath();
+    const before = savedTokenIds(path);
+    const tokens = readTokens();
+    const { version, active, agentDefaults, profiles, ...extra } = store;
+    const saved = {};
+    let added = false;
+    for (const [name2, { url, pat, token, ...rest }] of Object.entries(profiles)) {
+      const value = pat.trim();
+      const id = value ? tokenId(value) : token;
+      if (value && tokens[id] !== value) {
+        tokens[id] = value;
+        added = true;
+      }
+      saved[name2] = { ...url === CLOUD_URL && !rest.apiUrl ? {} : { url }, ...rest, token: id };
+    }
+    if (added)
+      writePrivate(tokensPath(), `${JSON.stringify(tokens, null, 2)}
 `);
-  const kept = new Set(Object.values(saved).map((p) => p.token));
-  for (const id of before)
-    if (!kept.has(id))
-      rmSync(tokenPath(id), { force: true });
+    writePrivate(path, `${JSON.stringify({ version, active, agentDefaults, profiles: saved, ...extra }, null, 2)}
+`);
+    const kept = new Set(Object.values(saved).map((p) => p.token));
+    const gone = before.filter((id) => !kept.has(id) && id in tokens);
+    if (gone.length) {
+      for (const id of gone)
+        delete tokens[id];
+      writePrivate(tokensPath(), `${JSON.stringify(tokens, null, 2)}
+`);
+    }
+  });
 }
 var CLOUD_HOST = /^app\.tooljet\.(ai|com)$/;
 function suggestName(rawUrl, taken, workspaceSlug) {
@@ -1587,7 +1622,7 @@ function identifyAgent(clientName) {
 async function checkLogin(profile, fetchImpl = fetch) {
   const base2 = profile.apiUrl ?? profile.url;
   if (!profile.pat)
-    return { ok: false, message: "Its token file is missing or unreadable. Remove this server and add it again." };
+    return { ok: false, message: "Its saved token is missing. Remove this server and add it again." };
   const withTimeout = (input, init) => fetchImpl(input, { ...init, signal: AbortSignal.timeout(1e4) });
   let res;
   try {
@@ -4056,267 +4091,8 @@ async function mapKeyRefusal(client, componentTypes, library) {
     return `${noKey} ${ui2Map}`;
   return `${noKey} In a ToolJet UI 2.0 app: ${ui2Map} In a UI 1.0 app, show the locations in a Table (a link column to https://www.google.com/maps?q=<lat>,<lng> opens each one), and tell the user in your reply that an in-app map needs the Google Maps API key on the instance.`;
 }
-createRequire(import.meta.url);
-var CATALOG_SECTIONS = [
-  "overview",
-  "properties",
-  "styles",
-  "events",
-  "actions",
-  "exposedVariables",
-  "defaultChildren",
-  "renderingHints",
-  "authoringHints"
-];
-var DEFAULT_TYPED_SECTIONS = [
-  "overview",
-  "properties",
-  "events",
-  "actions"
-];
-var CATALOG_TYPE_ALIASES = /* @__PURE__ */ new Map([
-  ["gridview", {
-    type: "Listview",
-    note: 'ToolJet grid view is Listview with mode:"grid" (properties.mode.value); use type:"Listview" when creating it.'
-  }]
-]);
-function resolveCatalogType(requestedType) {
-  const alias = CATALOG_TYPE_ALIASES.get(requestedType.replace(/[\s_-]+/g, "").toLowerCase());
-  if (alias)
-    return { type: alias.type, alias: { requested_type: requestedType, note: alias.note } };
-  if (getComponentSchema(requestedType))
-    return { type: requestedType };
-  const wanted = requestedType.replace(/[\s_-]+/g, "").toLowerCase();
-  const types = getCatalog().map((entry) => entry.type);
-  const near = types.find((type) => type.toLowerCase() === wanted) ?? types.find((type) => type.toLowerCase().replace(/v\d+$/, "") === wanted);
-  return near ? { type: near, alias: { requested_type: requestedType, note: `There is no "${requestedType}"; this is ${near}. Use type "${near}".` } } : { type: requestedType };
-}
-var PACK_CONCEPTS = [
-  [/table|grid|datatable/i, ["ShadTable"]],
-  [/metric|stat|kpi/i, ["ShadStat", "ShadSparkline", "ShadSummaryStrip"]],
-  [/summary|figures|totals|strip|headline/i, ["ShadSummaryStrip"]],
-  [/recent|activity|feed|records?|orders|people|contacts|inbox/i, ["ShadRecordList"]],
-  [/card|panel|surface/i, ['FlexContainer (cardStyle "shadcnCard")', "ShadCardGrid"]],
-  [/gallery|tiles?|catalog|products?|cards|grid/i, ["ShadCardGrid"]],
-  [/hero|header|masthead|jumbotron|cover|welcome/i, ["ShadHero"]],
-  [/modal|dialog|sheet|drawer/i, ["ShadDialog"]],
-  [/dropdown|menu/i, ["ShadDropdownMenu", "ShadSelect", "ShadCombobox"]],
-  [/list/i, ["ShadListView", "ShadRecordList", "ShadKeyValue"]],
-  [/chat|message|assistant|conversation|copilot|bot|thread/i, ["ShadChat"]],
-  [/question|survey|quiz|onboarding|intake|wizard|poll|triage|form/i, ["ShadQuestionnaire"]],
-  [/chart|graph/i, ["ShadBarChart", "ShadLineChart", "ShadAreaChart", "ShadPieChart", "ShadComboChart", "ShadScatterChart", "ShadFunnelChart", "ShadHeatmapChart"]],
-  [/funnel|conversion/i, ["ShadFunnelChart"]],
-  [/scatter|bubble|correlation/i, ["ShadScatterChart"]],
-  [/heat|matrix|grid|calendar/i, ["ShadHeatmapChart"]],
-  [/board|kanban|pipeline|stage|trello|dispatch|grouped by/i, ["ShadKanban"]],
-  [/combo|composed|mixed|dual/i, ["ShadComboChart"]],
-  [/label|title|typography/i, ["ShadHeading", "ShadText"]],
-  [/date/i, ["ShadDatePicker", "ShadDateTimePicker", "ShadCalendar"]],
-  [/toast|notification|banner/i, ["ShadAlert"]],
-  [/divider/i, ["ShadSeparator"]],
-  [/schedule|scheduler|booking|reservation|roster|rota|shift|on.?call|resource|timeline.?view|gantt|availability|rooms?/i, ["ShadSchedule"]],
-  [/progress|goal|budget|quota|target|onboarding|checklist|capacity|completion/i, ["ShadProgressList", "ShadProgress"]],
-  [/map|geo|location|pins?$|markers?|route|locator|spatial|leaflet|places|zones?$|territor|geofence|dispatch|fleet/i, ["ShadMap"]]
-];
-function packSuggestions(requestedType) {
-  if (!/^Shad[A-Z]/.test(requestedType))
-    return [];
-  const rest = requestedType.slice(4);
-  return [...new Set(PACK_CONCEPTS.filter(([pattern]) => pattern.test(rest)).flatMap(([, types]) => types))];
-}
-function nearbyTypes(requestedType) {
-  const words2 = requestedType.split(/(?=[A-Z])|[\s_-]+/).map((word) => word.toLowerCase()).filter((word) => word.length >= 4);
-  return getCatalog().map((entry) => entry.type).filter((type) => words2.some((word) => type.toLowerCase().includes(word))).slice(0, 6);
-}
-function selectEntries(entries, keys, detail) {
-  const selected = keys?.length ? entries.filter((entry) => keys.includes(entry.key)) : entries;
-  if (detail === "full" || keys?.length)
-    return selected;
-  return selected.map(({ key, valueType, valueTypes, allowedValues, requires, mutuallyExclusiveWith }) => ({
-    key,
-    ...valueType !== void 0 ? { valueType } : {},
-    ...valueTypes !== void 0 ? { valueTypes } : {},
-    ...allowedValues !== void 0 ? { allowedValues } : {},
-    ...requires !== void 0 ? { requires } : {},
-    ...mutuallyExclusiveWith !== void 0 ? { mutuallyExclusiveWith } : {}
-  }));
-}
-function selectSchema(schema, args) {
-  const detail = args.detail ?? "compact";
-  const sections = new Set(args.sections ?? DEFAULT_TYPED_SECTIONS);
-  const result = { type: schema.type };
-  if (sections.has("overview")) {
-    if (schema.name !== void 0)
-      result.name = schema.name;
-    if (schema.description !== void 0)
-      result.description = schema.description;
-    if (schema.defaultSize !== void 0)
-      result.defaultSize = schema.defaultSize;
-  }
-  if (sections.has("properties")) {
-    result.properties = selectEntries(schema.properties, args.property_keys, detail);
-  }
-  if (sections.has("styles")) {
-    result.styles = selectEntries(schema.styles, args.style_keys, detail);
-  }
-  if (sections.has("events") && schema.events !== void 0)
-    result.events = schema.events;
-  if (sections.has("actions") && schema.actions !== void 0)
-    result.actions = schema.actions;
-  if (sections.has("exposedVariables") && schema.exposedVariables !== void 0) {
-    result.exposedVariables = schema.exposedVariables;
-  }
-  if (sections.has("defaultChildren") && schema.defaultChildren !== void 0) {
-    result.defaultChildren = schema.defaultChildren;
-  }
-  if (sections.has("renderingHints") && schema.renderingHints !== void 0) {
-    result.renderingHints = schema.renderingHints;
-  }
-  if (sections.has("authoringHints") && schema.authoringHints !== void 0) {
-    result.authoringHints = schema.authoringHints;
-  }
-  return result;
-}
-function legacyNotice(type) {
-  const replacement = getLegacyComponentReplacement(type);
-  return replacement ? {
-    deprecated: true,
-    replacement,
-    deprecation_note: `"${type}" remains available only for inspecting or repairing existing apps. Use "${replacement}" for new components.`
-  } : {};
-}
-async function instanceNote(client, type) {
-  const refusal = type === "Map" ? await mapKeyRefusal(client, ["Map"]) : void 0;
-  return refusal ? { instance_note: refusal } : {};
-}
-function getComponentCatalogTool(client) {
-  return {
-    name: "get_component_catalog",
-    title: "Get Component Catalog",
-    // Served from the bundled catalog in data/; never reaches the ToolJet instance.
-    annotations: {
-      readOnlyHint: true,
-      destructiveHint: false,
-      openWorldHint: false
-    },
-    description: 'Discover ToolJet components. With no type(s), returns the lightweight palette. Use type for one component or types for a batch needed in the current page/phase. Typed reads default to detail:"compact" and the overview/properties/events/actions sections; compact property/style lists omit labels and defaults. Use detail:"full" or exact property_keys/style_keys only when those values are needed. Request renderingHints/authoringHints for layout-sensitive or nested components. Use requests when different types need different sections/keys in one call; top-level detail/sections/keys apply as defaults to every requested type, and the type/types/requests selectors may be combined. sections selects only overview, properties, styles, events, actions, exposedVariables, defaultChildren, renderingHints, and/or authoringHints; property_keys/style_keys narrow those arrays further. A batch returns {components,unknown_types}. GridView is a lookup alias for Listview mode:"grid"; component writes must still use type:"Listview". authoringHints covers nested contracts such as ModalV2 native slots, Table row-action Button columns, and Form JSON-schema field types. Fetch complex/unfamiliar contracts once and reuse them; never guess property/event/action ids.',
-    inputSchema: {
-      list_libraries: external_exports.boolean().optional().describe("List available shipped packs and published workspace libraries with their exact picker values and catalog prefixes."),
-      type: external_exports.string().optional(),
-      types: external_exports.array(external_exports.string()).min(1).max(25).optional(),
-      requests: external_exports.array(external_exports.object({
-        type: external_exports.string(),
-        detail: external_exports.enum(["compact", "full"]).optional(),
-        sections: external_exports.array(external_exports.enum(CATALOG_SECTIONS)).min(1).optional(),
-        property_keys: external_exports.array(external_exports.string()).min(1).optional(),
-        style_keys: external_exports.array(external_exports.string()).min(1).optional()
-      })).min(1).max(25).optional(),
-      detail: external_exports.enum(["compact", "full"]).optional(),
-      sections: external_exports.array(external_exports.enum(CATALOG_SECTIONS)).min(1).optional(),
-      property_keys: external_exports.array(external_exports.string()).min(1).optional(),
-      style_keys: external_exports.array(external_exports.string()).min(1).optional()
-    },
-    async handler(args) {
-      try {
-        if (args?.list_libraries)
-          return ok({ component_libraries: componentLibraryChoices() });
-        const singleType = args?.type;
-        const typesList = args?.types ?? [];
-        const batch = args?.requests ?? [];
-        const hasSelector = !!singleType || typesList.length > 0 || batch.length > 0;
-        if (!hasSelector) {
-          if (args.detail || args.sections || args.property_keys || args.style_keys) {
-            return fail(new Error("Catalog detail/sections/key filters require `type`, `types`, or `requests`."));
-          }
-          return ok(getCatalog());
-        }
-        if (singleType && typesList.length === 0 && batch.length === 0) {
-          const internal = internalComponentTypeNote(singleType);
-          if (internal)
-            return fail(new Error(`"${singleType}" ${internal}`));
-          const resolved = resolveCatalogType(singleType);
-          const schema = getComponentSchema(resolved.type);
-          if (!schema) {
-            const near = nearbyTypes(singleType);
-            const suggested = [.../* @__PURE__ */ new Set([...packSuggestions(singleType), ...near])].slice(0, 6);
-            const packTypes = /^Shad[A-Z]/.test(singleType) ? getCatalog().map((entry) => entry.type).filter((type) => /^Shad[A-Z]/.test(type)) : [];
-            return ok({
-              error: `Unknown component type "${singleType}". Call with no argument to list valid types.`,
-              ...suggested.length ? { did_you_mean: suggested } : {},
-              ...packTypes.length ? { pack_types: packTypes } : {}
-            });
-          }
-          return ok({
-            ...selectSchema(schema, args),
-            ...legacyNotice(schema.type),
-            ...resolved.alias ? { alias: resolved.alias } : {},
-            ...await instanceNote(client, schema.type)
-          });
-        }
-        const withDefaults = (type, over) => ({
-          type,
-          detail: over?.detail ?? args.detail,
-          sections: over?.sections ?? args.sections,
-          property_keys: over?.property_keys ?? args.property_keys,
-          style_keys: over?.style_keys ?? args.style_keys
-        });
-        const ordered = [
-          ...batch.map((r) => withDefaults(r.type, r)),
-          ...typesList.map((t) => withDefaults(t)),
-          ...singleType ? [withDefaults(singleType)] : []
-        ];
-        const components = [];
-        const unknownTypes = [];
-        const componentByResolvedType = /* @__PURE__ */ new Map();
-        const seenUnknown = /* @__PURE__ */ new Set();
-        for (const request of ordered) {
-          if (!request.type)
-            continue;
-          const resolved = resolveCatalogType(request.type);
-          const schema = internalComponentTypeNote(request.type) ? null : getComponentSchema(resolved.type);
-          if (!schema) {
-            if (!seenUnknown.has(request.type)) {
-              seenUnknown.add(request.type);
-              unknownTypes.push(request.type);
-            }
-            continue;
-          }
-          const existing = componentByResolvedType.get(resolved.type);
-          if (existing) {
-            if (resolved.alias) {
-              const requestedAliases = Array.isArray(existing.requested_aliases) ? existing.requested_aliases : [];
-              if (!requestedAliases.includes(request.type)) {
-                existing.requested_aliases = [...requestedAliases, request.type];
-              }
-            }
-            continue;
-          }
-          const component = {
-            ...selectSchema(schema, request),
-            ...legacyNotice(schema.type),
-            ...resolved.alias ? { alias: resolved.alias } : {},
-            ...resolved.alias ? { requested_aliases: [request.type] } : {},
-            ...await instanceNote(client, schema.type)
-          };
-          components.push(component);
-          componentByResolvedType.set(resolved.type, component);
-        }
-        const suggestions = Object.fromEntries(unknownTypes.map((type) => [type, [.../* @__PURE__ */ new Set([...packSuggestions(type), ...nearbyTypes(type)])].slice(0, 6)]).filter(([, near]) => near.length));
-        const guessedPack = unknownTypes.some((type) => /^Shad[A-Z]/.test(type));
-        return ok({
-          components,
-          unknown_types: unknownTypes,
-          ...Object.keys(suggestions).length ? { suggestions } : {},
-          ...guessedPack ? { pack_types: getCatalog().map((entry) => entry.type).filter((type) => /^Shad[A-Z]/.test(type)) } : {}
-        });
-      } catch (err) {
-        return fail(err);
-      }
-    }
-  };
-}
 export {
-  deleteNode as $,
+  validateGraph as $,
   hostOf as A,
   listWorkspaceAppsTool as B,
   COMPONENT_FX_GUIDANCE as C,
@@ -4325,67 +4101,66 @@ export {
   FLEX_MIN_WIDTH_PX_DESCRIPTION as F,
   manageWorkspaceUsersTool as G,
   inspectDatasourceSchemaTool as H,
-  getComponentCatalogTool as I,
-  updateComponentsTool as J,
-  updateLayoutTool as K,
-  datasourceMetadataTools as L,
-  withToolTelemetry as M,
-  loadConfig as N,
-  hasEnvCredential as O,
-  hostOfUrl as P,
-  env as Q,
-  startupWritesAllowed as R,
-  hasServer as S,
+  updateComponentsTool as I,
+  updateLayoutTool as J,
+  datasourceMetadataTools as K,
+  withToolTelemetry as L,
+  loadConfig as M,
+  hasEnvCredential as N,
+  hostOfUrl as O,
+  env as P,
+  startupWritesAllowed as Q,
+  hasServer as R,
+  importCredential as S,
   TOOLJET_MCP_VERSION as T,
-  importCredential as U,
-  configFromProfile as V,
-  nodeCatalog as W,
-  capabilityRequestSchema as X,
-  getWorkflowCapabilities as Y,
-  lint as Z,
-  apply as _,
+  configFromProfile as U,
+  nodeCatalog as V,
+  capabilityRequestSchema as W,
+  getWorkflowCapabilities as X,
+  lint as Y,
+  apply as Z,
+  deleteNode as _,
   bodyParentId as a,
-  validateGraph as a0,
-  assertProfileName as a1,
-  normalizeUrl as a2,
-  CLOUD_URL as a3,
-  readClipboard as a4,
-  tokenOnClipboard as a5,
-  settleUrl as a6,
-  clearClipboard as a7,
-  saveProfile as a8,
-  editContractSchema as a9,
-  installBundle as aA,
-  AGENT_LABEL_VAR as aB,
-  launch as aC,
-  isPlaceholder as aD,
-  REPO_URL as aE,
-  generateEditContract as aa,
-  workspaceUserActionTools as ab,
-  loadInstalledPacks as ac,
-  staleRuntimeResult as ad,
-  withRuntimeStatus as ae,
-  withBranchContext as af,
-  allowedApiOrigins as ag,
-  ALLOWED_API_ORIGINS_VAR as ah,
-  identityFromHeaders as ai,
-  SESSION_TOKEN_HEADER as aj,
-  BASE_URL_HEADER as ak,
-  PAT_HEADER as al,
-  shimState as am,
-  shimPath as an,
-  writeShim as ao,
-  shimOnPath as ap,
-  profilesPath as aq,
-  isInstalled as ar,
-  homeDir as as,
-  removeShim as at,
-  removeHome as au,
-  removeInstalled as av,
-  selfCommand as aw,
-  checkLogin as ax,
-  saveStore as ay,
-  runningBundle as az,
+  assertProfileName as a0,
+  normalizeUrl as a1,
+  CLOUD_URL as a2,
+  readClipboard as a3,
+  tokenOnClipboard as a4,
+  settleUrl as a5,
+  clearClipboard as a6,
+  saveProfile as a7,
+  editContractSchema as a8,
+  generateEditContract as a9,
+  AGENT_LABEL_VAR as aA,
+  launch as aB,
+  isPlaceholder as aC,
+  REPO_URL as aD,
+  workspaceUserActionTools as aa,
+  loadInstalledPacks as ab,
+  staleRuntimeResult as ac,
+  withRuntimeStatus as ad,
+  withBranchContext as ae,
+  allowedApiOrigins as af,
+  ALLOWED_API_ORIGINS_VAR as ag,
+  identityFromHeaders as ah,
+  SESSION_TOKEN_HEADER as ai,
+  BASE_URL_HEADER as aj,
+  PAT_HEADER as ak,
+  shimState as al,
+  shimPath as am,
+  writeShim as an,
+  shimOnPath as ao,
+  profilesPath as ap,
+  isInstalled as aq,
+  homeDir as ar,
+  removeShim as as,
+  removeHome as at,
+  removeInstalled as au,
+  selfCommand as av,
+  checkLogin as aw,
+  saveStore as ax,
+  runningBundle as ay,
+  installBundle as az,
   branchIdFor as b,
   batchChildOrders as c,
   childOrderProperty as d,

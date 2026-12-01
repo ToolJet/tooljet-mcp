@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { chmodSync, existsSync, lstatSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { chmodSync, closeSync, existsSync, lstatSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { homeDir, profilesPath } from './paths.js';
 import { newerVersion } from './version.js';
@@ -15,9 +15,9 @@ export interface Profile {
   url: string;
   /** Only when the API is on a different origin. */
   apiUrl?: string;
-  /** Held in memory only: on disk it is its own file, tokens/<token>. Empty when that file cannot be read. */
+  /** Held in memory only: on disk it is in tokens.json, under `token`. Empty when it is missing there. */
   pat: string;
-  /** Name of the token file. */
+  /** This profile's id in tokens.json. */
   token?: string;
   /** Fields from a newer version are kept on save. */
   [extra: string]: unknown;
@@ -93,9 +93,10 @@ function assertPrivate(path: string): void {
 
 const TOKEN_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
-export const tokenPath = (id: string): string => join(homeDir(), 'tokens', id);
+/** Every saved token, keyed by the id profiles.json uses. */
+export const tokensPath = (): string => join(homeDir(), 'tokens.json');
 
-/** UUID-shaped and made from the token, so two processes saving the same token write the same file. */
+/** UUID-shaped and made from the token, so the same token is stored once. */
 function tokenId(pat: string): string {
   const hash = createHash('sha256').update(pat).digest('hex');
   return `${hash.slice(0, 8)}-${hash.slice(8, 12)}-${hash.slice(12, 16)}-${hash.slice(16, 20)}-${hash.slice(20, 32)}`;
@@ -111,32 +112,50 @@ function writePrivate(path: string, text: string): void {
   renameSync(tmp, path);
 }
 
-/** A token file, refused like profiles.json when another user could read it. */
-function readToken(id: string): string {
-  assertPrivate(tokenPath(id));
-  return readFileSync(tokenPath(id), 'utf8').trim();
-}
-
-/** Save a token in its own file and return the file's id, read back before profiles.json may point at it. */
-function writeToken(raw: string): string {
-  const pat = raw.trim();
-  const id = tokenId(pat);
-  if (existsSync(tokenPath(id)) && readToken(id) === pat) return id;
-  writePrivate(tokenPath(id), pat);
-  if (readToken(id) !== pat) throw new Error(`Could not save a token to ${tokenPath(id)}.`);
-  return id;
-}
-
-/** '' when the file is missing or unsafe, so the profile is kept and says how to fix it when used. */
-function tokenOrEmpty(id: string): string {
+/** The saved tokens, refused like profiles.json when another user could read them. */
+function readTokens(): Record<string, string> {
+  const path = tokensPath();
+  if (!existsSync(path)) return {};
+  assertPrivate(path);
+  let raw: unknown;
   try {
-    return readToken(id);
+    raw = JSON.parse(readFileSync(path, 'utf8'));
   } catch {
-    return '';
+    throw new Error(`${path} is not valid JSON. Fix or delete it, then add the servers again with: tj auth add`);
+  }
+  const entries = raw && typeof raw === 'object' ? Object.entries(raw) : [];
+  return Object.fromEntries(entries.filter(([id, pat]) => TOKEN_ID.test(id) && typeof pat === 'string' && pat));
+}
+
+const pause = new Int32Array(new SharedArrayBuffer(4));
+
+/** One save at a time across processes, so two agents saving at once never lose a token; a crashed save's lock is taken over after 10 s. */
+function withStoreLock<T>(work: () => T): T {
+  const lock = `${profilesPath()}.lock`;
+  mkdirSync(dirname(lock), { recursive: true, mode: 0o700 });
+  for (;;) {
+    try {
+      closeSync(openSync(lock, 'wx', 0o600));
+      break;
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code !== 'EEXIST') throw err;
+      try {
+        // shortcut: two processes taking over the same crashed lock in one instant can both go ahead; make it atomic if that shows up.
+        if (Date.now() - statSync(lock).mtimeMs > 10_000) rmSync(lock, { force: true });
+      } catch {
+        // Released in the meantime: try again.
+      }
+      Atomics.wait(pause, 0, 0, 50);
+    }
+  }
+  try {
+    return work();
+  } finally {
+    rmSync(lock, { force: true });
   }
 }
 
-/** Token files the profiles.json on disk points at right now. */
+/** Token ids the profiles.json on disk names right now. */
 function savedTokenIds(path: string): string[] {
   try {
     const raw = JSON.parse(readFileSync(path, 'utf8')) as { profiles?: Record<string, { token?: unknown } | null> };
@@ -151,7 +170,7 @@ function emptyStore(): ProfileStore {
 }
 
 /** Validate what we know; keep what we do not, so an older version never deletes a newer one's fields. */
-function sanitize(input: unknown): ProfileStore {
+function sanitize(input: unknown, tokens: Record<string, string>): ProfileStore {
   if (!input || typeof input !== 'object') return emptyStore();
   const raw = input as Record<string, unknown>;
   const store: ProfileStore = { ...raw, ...emptyStore() };
@@ -161,14 +180,14 @@ function sanitize(input: unknown): ProfileStore {
     for (const [name, value] of Object.entries(raw.profiles as Record<string, unknown>)) {
       if (!NAME_PATTERN.test(name) || !value || typeof value !== 'object') continue;
       const p = value as Record<string, unknown>;
-      // A token file is named by an id of our own shape only, never a path.
+      // A token reference is an id of our own shape, nothing else.
       const token = typeof p.token === 'string' && TOKEN_ID.test(p.token) ? p.token : undefined;
       const inline = typeof p.pat === 'string' && p.pat ? p.pat : undefined;
       if (!inline && !token) continue;
       try {
         // No url means ToolJet Cloud.
         const url = typeof p.url === 'string' && p.url.trim() ? normalizeUrl(p.url) : CLOUD_URL;
-        const profile: Profile = { ...p, url, pat: inline ?? tokenOrEmpty(token!) };
+        const profile: Profile = { ...p, url, pat: inline ?? tokens[token!] ?? '' };
         if (!token) delete profile.token;
         if (typeof p.apiUrl === 'string' && p.apiUrl.trim()) profile.apiUrl = normalizeUrl(p.apiUrl);
         else delete profile.apiUrl;
@@ -206,8 +225,8 @@ export function loadStore(): ProfileStore {
   } catch {
     throw new Error(`${path} is not valid JSON. Fix or delete it, then run: tj`);
   }
-  const store = sanitize(parsed);
-  // A file from before token files holds tokens inline: move them out once, where this process may write.
+  const store = sanitize(parsed, readTokens());
+  // A file from before the tokens file holds tokens inline: move them out once, where this process may write.
   const profiles = (parsed as { profiles?: unknown } | null)?.profiles;
   const inline = Boolean(profiles && typeof profiles === 'object' && Object.values(profiles).some((p) => typeof p?.pat === 'string'));
   if (inline && startupWritesAllowed()) {
@@ -220,21 +239,36 @@ export function loadStore(): ProfileStore {
   return store;
 }
 
-/** Token files first, then profiles.json, then the token files it no longer names, so every reference stays valid. */
-// shortcut: two writers in the same instant can lose one change; add a lock if that shows up.
+/** New tokens are written before profiles.json names them, and dropped only after it stops naming them. */
+// shortcut: a save writes the store as this process last read it, so two processes changing it at once can lose one change.
 export function saveStore(store: ProfileStore): void {
-  const path = profilesPath();
-  const before = savedTokenIds(path);
-  const { version, active, agentDefaults, profiles, ...extra } = store;
-  const saved: Record<string, Record<string, unknown>> = {};
-  for (const [name, { url, pat, token, ...rest }] of Object.entries(profiles)) {
-    saved[name] = { ...(url === CLOUD_URL && !rest.apiUrl ? {} : { url }), ...rest, token: pat ? writeToken(pat) : token };
-  }
-  // Known keys first, in a fixed order; anything from a newer version follows.
-  writePrivate(path, `${JSON.stringify({ version, active, agentDefaults, profiles: saved, ...extra }, null, 2)}\n`);
-  // Another profile may share a token file: delete only what nothing names any more.
-  const kept = new Set(Object.values(saved).map((p) => p.token));
-  for (const id of before) if (!kept.has(id)) rmSync(tokenPath(id), { force: true });
+  withStoreLock(() => {
+    const path = profilesPath();
+    const before = savedTokenIds(path);
+    const tokens = readTokens();
+    const { version, active, agentDefaults, profiles, ...extra } = store;
+    const saved: Record<string, Record<string, unknown>> = {};
+    let added = false;
+    for (const [name, { url, pat, token, ...rest }] of Object.entries(profiles)) {
+      const value = pat.trim();
+      const id = value ? tokenId(value) : token;
+      if (value && tokens[id!] !== value) {
+        tokens[id!] = value;
+        added = true;
+      }
+      saved[name] = { ...(url === CLOUD_URL && !rest.apiUrl ? {} : { url }), ...rest, token: id };
+    }
+    if (added) writePrivate(tokensPath(), `${JSON.stringify(tokens, null, 2)}\n`);
+    // Known keys first, in a fixed order; anything from a newer version follows.
+    writePrivate(path, `${JSON.stringify({ version, active, agentDefaults, profiles: saved, ...extra }, null, 2)}\n`);
+    // Another profile may share a token: drop only what nothing names any more.
+    const kept = new Set(Object.values(saved).map((p) => p.token));
+    const gone = before.filter((id) => !kept.has(id) && id in tokens);
+    if (gone.length) {
+      for (const id of gone) delete tokens[id];
+      writePrivate(tokensPath(), `${JSON.stringify(tokens, null, 2)}\n`);
+    }
+  });
 }
 
 const CLOUD_HOST = /^app\.tooljet\.(ai|com)$/;

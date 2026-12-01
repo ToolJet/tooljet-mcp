@@ -33,7 +33,7 @@ export function addProfileTool(server: McpServer): ToolDef {
       'Save a new ToolJet server on this machine, when the person asks to add one. The person answers in forms their ' +
       'app shows: a profile name, whether it is ToolJet Cloud, and the URL when it is self-hosted; then they copy a ' +
       'token in ToolJet and accept, and it is read from their clipboard. The token never passes through this ' +
-      'conversation: never ask for it, and never read the clipboard or token files yourself. This conversation stays ' +
+      'conversation: never ask for it, and never read the clipboard or the saved tokens yourself. This conversation stays ' +
       'on its current server; call use_profile afterwards if the person wants to work on the new one.',
     inputSchema: {
       name: z.string().optional().describe('A suggested profile name; the person can change it in the form.'),

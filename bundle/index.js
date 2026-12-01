@@ -1,17 +1,17 @@
 #!/usr/bin/env node
 import { createRequire } from "node:module";
 import { ed as CLI_WORDS, ee as CLI_MIN_NODE } from "./chunk-B8edtIPT.js";
-import { b as buildStdioServer, a as buildUnconfiguredServer, p as packsReady, o as oauthHttpOptionsFromEnv, c as createOAuthHttpServer, d as buildServer, S as StreamableHTTPServerTransport } from "./chunk-CsvTfcIs.js";
-import { ag as allowedApiOrigins, ah as ALLOWED_API_ORIGINS_VAR, ai as identityFromHeaders, aj as SESSION_TOKEN_HEADER, ak as BASE_URL_HEADER, al as PAT_HEADER } from "./chunk-DCULM8Ju.js";
-import "./chunk-Dj1uJHrk.js";
-import { Y as JSONRPCMessageSchema } from "./chunk-D1WiMvXA.js";
-import "./chunk-BwikG4xn.js";
-import "./chunk-DpHi8CrM.js";
-import "./chunk-Cq9dtvHr.js";
+import { b as buildStdioServer, a as buildUnconfiguredServer, p as packsReady, o as oauthHttpOptionsFromEnv, c as createOAuthHttpServer, d as buildServer, S as StreamableHTTPServerTransport } from "./chunk-8pXe1h3y.js";
+import { af as allowedApiOrigins, ag as ALLOWED_API_ORIGINS_VAR, ah as identityFromHeaders, ai as SESSION_TOKEN_HEADER, aj as BASE_URL_HEADER, ak as PAT_HEADER } from "./chunk-CWyTgsoE.js";
+import "./chunk-Dur5eJ8F.js";
+import "./chunk-BxrsjMjP.js";
+import { Y as JSONRPCMessageSchema } from "./chunk-DOSYxDuU.js";
+import "./chunk-BD7gLFXp.js";
+import "./chunk-CxEn2RNQ.js";
 import "./chunk-dOSPcllf.js";
-import "./chunk-C1N_OfyP.js";
+import "./chunk-CDJpXGk6.js";
 import "./chunk-Bd7Kpnt5.js";
-import "./chunk-BQElw1Ec.js";
+import "./chunk-B6Tg1nKW.js";
 import "./chunk-ivyd174-.js";
 import "./chunk-CFLZ7To3.js";
 import "./chunk-B_-m7Jug.js";
@@ -455,7 +455,7 @@ async function main() {
       console.error(`tj needs Node.js ${needMajor}.${needMinor} or newer; this is ${process.version}. The ToolJet MCP server itself still runs on it.`);
       process.exit(1);
     }
-    const { runCli } = await import("./chunk-BRIftn1g.js");
+    const { runCli } = await import("./chunk-CaPEI-hM.js");
     await runCli(process.argv.slice(2));
     return;
   }

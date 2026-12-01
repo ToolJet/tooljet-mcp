@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { chmodSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync, mkdirSync } from 'node:fs';
+import { chmodSync, mkdtempSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import { env, hasEnvCredential } from '../src/config.js';
-import { CLOUD_URL, loadStore, normalizeUrl, saveStore, tokenPath, urlCandidates, assertProfileName, importCredential, suggestName } from '../src/profiles/store.js';
+import { CLOUD_URL, loadStore, normalizeUrl, saveStore, tokensPath, urlCandidates, assertProfileName, importCredential, suggestName } from '../src/profiles/store.js';
 import { profilesPath } from '../src/profiles/paths.js';
 import { NoProfileError, resolveProfile, resolveStartup } from '../src/profiles/resolve.js';
 import { scopeKey, setActiveScope } from '../src/profiles/scope.js';
@@ -90,17 +90,26 @@ describe('profile store', () => {
 
   const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
   const onDisk = () => JSON.parse(readFileSync(profilesPath(), 'utf8'));
+  const tokens = () => JSON.parse(readFileSync(tokensPath(), 'utf8'));
 
-  it('keeps each token in its own private file, and only its id in profiles.json', () => {
+  it('keeps the tokens in one private file, and only their ids in profiles.json', () => {
     two();
     expect(JSON.stringify(onDisk())).not.toContain('tj_pat');
-    const id = onDisk().profiles.alpha.token;
-    expect(id).toMatch(UUID);
-    expect(readFileSync(tokenPath(id), 'utf8')).toBe('tj_pat_a');
-    if (process.platform !== 'win32') {
-      expect(statSync(tokenPath(id)).mode & 0o777).toBe(0o600);
-      expect(statSync(dirname(tokenPath(id))).mode & 0o777).toBe(0o700);
-    }
+    const { alpha, beta } = onDisk().profiles;
+    expect(alpha.token).toMatch(UUID);
+    expect(tokens()).toEqual({ [alpha.token]: 'tj_pat_a', [beta.token]: 'tj_pat_b' });
+    if (process.platform !== 'win32') expect(statSync(tokensPath()).mode & 0o777).toBe(0o600);
+  });
+
+  it('saves one at a time, and takes over a lock a crashed save left behind', () => {
+    two();
+    const lock = `${profilesPath()}.lock`;
+    expect(existsSync(lock)).toBe(false);
+    writeFileSync(lock, '');
+    utimesSync(lock, new Date(Date.now() - 60_000), new Date(Date.now() - 60_000));
+    saveStore({ ...loadStore(), active: 'beta' });
+    expect(onDisk().active).toBe('beta');
+    expect(existsSync(lock)).toBe(false);
   });
 
   it('saves ToolJet Cloud with no url, and reads it back as Cloud', () => {
@@ -111,35 +120,36 @@ describe('profile store', () => {
     expect(loadStore().profiles.c).toMatchObject({ url: CLOUD_URL, pat: 'tj_pat_c' });
   });
 
-  it('deletes a token file with the last profile that names it, and the old one when a token is replaced', () => {
+  it('drops a token with the last profile that names it, and the old one when a token is replaced', () => {
     saveStore({ version: V, active: 'a', agentDefaults: {}, profiles: {
       a: { url: 'https://a.example.com', pat: 'tj_pat_same' }, b: { url: 'https://b.example.com', pat: 'tj_pat_same' } } });
     const shared = onDisk().profiles.a.token;
     const store = loadStore();
     delete store.profiles.a;
     saveStore(store);
-    expect(existsSync(tokenPath(shared))).toBe(true);
+    expect(tokens()[shared]).toBe('tj_pat_same');
     store.profiles.b.pat = 'tj_pat_new';
     saveStore(store);
-    expect(existsSync(tokenPath(shared))).toBe(false);
-    expect(readFileSync(tokenPath(onDisk().profiles.b.token), 'utf8')).toBe('tj_pat_new');
+    expect(tokens()).toEqual({ [onDisk().profiles.b.token]: 'tj_pat_new' });
   });
 
-  it('keeps a profile whose token file is gone, says how to fix it, and keeps its reference', async () => {
+  it('keeps a profile whose token is gone, says how to fix it, and keeps its reference', async () => {
     two();
     const id = onDisk().profiles.alpha.token;
-    rmSync(tokenPath(id));
+    const left = tokens();
+    delete left[id];
+    writeFileSync(tokensPath(), JSON.stringify(left));
     expect(loadStore().profiles.alpha).toMatchObject({ url: 'https://alpha.example.com', pat: '' });
-    expect(() => resolveProfile('alpha')).toThrow(/lost its token file/);
-    expect(await checkLogin(loadStore().profiles.alpha)).toMatchObject({ ok: false, message: expect.stringMatching(/token file/) });
+    expect(() => resolveProfile('alpha')).toThrow(/lost its saved token/);
+    expect(await checkLogin(loadStore().profiles.alpha)).toMatchObject({ ok: false, message: expect.stringMatching(/saved token/) });
     saveStore(loadStore());
     expect(onDisk().profiles.alpha.token).toBe(id);
   });
 
-  it.skipIf(process.platform === 'win32')('refuses a token file other users can read', () => {
+  it.skipIf(process.platform === 'win32')('refuses a tokens file other users can read', () => {
     two();
-    chmodSync(tokenPath(onDisk().profiles.alpha.token), 0o644);
-    expect(loadStore().profiles.alpha.pat).toBe('');
+    chmodSync(tokensPath(), 0o644);
+    expect(() => loadStore()).toThrow(/readable by other users/);
   });
 
   it('never follows a token reference that is not an id', () => {
@@ -197,7 +207,7 @@ describe('forward compatibility', () => {
     expect(Object.keys(JSON.parse(readFileSync(profilesPath(), 'utf8')))).toEqual(['version', 'active', 'agentDefaults', 'profiles']);
     const saved = JSON.parse(readFileSync(profilesPath(), 'utf8'));
     expect(saved).toEqual({ version: V, active: 'a', agentDefaults: {}, profiles: { a: { url: 'https://a.example', token: expect.any(String) } } });
-    expect(readFileSync(tokenPath(saved.profiles.a.token), 'utf8')).toBe('t');
+    expect(JSON.parse(readFileSync(tokensPath(), 'utf8'))[saved.profiles.a.token]).toBe('t');
   });
 
   it('leaves an old file as it is when start-up writes are off, and still reads its tokens', () => {
