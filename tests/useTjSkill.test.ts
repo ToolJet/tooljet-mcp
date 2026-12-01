@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { CLI_WORDS } from '../src/cli/index.js';
+import { CLI_WORDS } from '../src/cli/words.js';
 
 const skill = readFileSync(resolve(__dirname, '../skills/use-tj/SKILL.md'), 'utf8');
 

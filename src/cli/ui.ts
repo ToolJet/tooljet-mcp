@@ -1,20 +1,16 @@
 import { ConfirmPrompt, Prompt, SelectPrompt, TextPrompt } from '@clack/core';
 import * as clack from '@clack/prompts';
 import { homedir } from 'node:os';
+import { sep } from 'node:path';
 import pc from 'picocolors';
 import { TOOLJET_MCP_VERSION } from '../runtimeFreshness.js';
 
-/** Pastel palette (user-picked accent #6286FF); conventional ANSI colours where truecolor is missing. */
 const BRAND_RGB = [98, 134, 255] as const;
-const GOOD_RGB = [134, 239, 172] as const; // mint
-const WARN_RGB = [253, 230, 138] as const; // soft amber
-const BAD_RGB = [252, 165, 165] as const; // soft coral
-/** The mark's own blue, from the logo SVG. The official light and dark logos both use it. */
+const GOOD_RGB = [134, 239, 172] as const;
+const WARN_RGB = [253, 230, 138] as const;
+const BAD_RGB = [252, 165, 165] as const;
+/** The logo SVG's blue, shared by the light and dark logos. */
 const LOGO_RGB = [67, 104, 227] as const;
-
-function colorEnabled(): boolean {
-  return pc.isColorSupported;
-}
 
 function trueColor(): boolean {
   const ct = (process.env.COLORTERM ?? '').toLowerCase();
@@ -23,7 +19,7 @@ function trueColor(): boolean {
 }
 
 function tint(rgb: readonly [number, number, number], text: string, fallback: (t: string) => string): string {
-  if (!colorEnabled()) return text;
+  if (!pc.isColorSupported) return text;
   if (!trueColor()) return fallback(text);
   return `\x1b[38;2;${rgb[0]};${rgb[1]};${rgb[2]}m${text}\x1b[39m`;
 }
@@ -48,8 +44,7 @@ export function intro(subtitle?: string): void {
   clack.intro(`${accent(bold('ToolJet MCP'))}${subtitle ? dim(`  ${subtitle}`) : ''}`);
 }
 
-/** The mark as a star mosaic, hand-tuned.
-    Plain ASCII on purpose — block characters missing from a font fall back double-width and mangle. */
+/** Plain ASCII on purpose: block characters missing from a font fall back double-width and mangle. */
 export const MARK = [
   '*****        ****',
   ' *****     ********',
@@ -60,7 +55,7 @@ export const MARK = [
   '*****   **********',
 ];
 
-/** Brand mark and info block. The text uses the terminal's own foreground, so it follows the theme. */
+/** Text keeps the terminal's own foreground, so it follows the theme. */
 export function logo(info: string[] = []): void {
   const width = Math.max(...MARK.map((r) => r.length));
   const fit = (line: string) => (line.length > 76 - width - 3 ? `${line.slice(0, 76 - width - 4)}…` : line);
@@ -97,7 +92,7 @@ function fieldFrame(state: string, message: string, body: string, error?: string
 /** A placeholder the way clack draws one: cursor on the first character, the rest faint. */
 function ghost(placeholder: string): string {
   if (!placeholder) return '';
-  return colorEnabled() ? `\x1b[7m${placeholder[0]}\x1b[27m${dim(placeholder.slice(1))}` : placeholder;
+  return pc.isColorSupported ? `\x1b[7m${placeholder[0]}\x1b[27m${dim(placeholder.slice(1))}` : placeholder;
 }
 
 export async function text(opts: {
@@ -133,7 +128,7 @@ export async function confirm(opts: { message: string; initialValue?: boolean })
   return (await prompt.prompt()) as boolean | symbol;
 }
 
-/** Waits for Enter (Esc cancels) after a step done elsewhere, like copying a token; `validate` keeps it open. */
+/** Waits for Enter after a step done elsewhere; a failing `validate` keeps it open. */
 export async function pressEnter(opts: { message: string; hint: string; validate: () => string | undefined }): Promise<unknown> {
   const prompt = new Prompt({
     validate: opts.validate,
@@ -151,17 +146,13 @@ export interface Choice<T> {
   hint?: string;
 }
 
-/**
- * Single choice: Enter acts on the highlighted row. The list erases itself afterwards,
- * so moving through menus leaves no trail — only results stay on screen.
- */
+/** Erases itself once answered, so moving through menus leaves no trail. */
 export async function select<T>(message: string, options: Choice<T>[], initialValue?: T, escape = 'back'): Promise<T | symbol> {
   const prompt = new SelectPrompt<Choice<T>>({
     options,
     initialValue,
     render() {
       if (this.state === 'submit' || this.state === 'cancel') return '';
-      // Pad labels so the hints line up as a column.
       const width = Math.max(...options.map((o) => (o.hint ? o.label.length : 0)));
       const rows = options.map((o, i) => {
         const hint = o.hint ? `${' '.repeat(width - o.label.length)}   ${dim(o.hint)}` : '';
@@ -179,8 +170,7 @@ export async function select<T>(message: string, options: Choice<T>[], initialVa
   return picked;
 }
 
-/** Text input styled like clack's own, plus a suggestion that Tab fills in — clack's text() has no tab-complete.
-    While empty it shows the suggestion as a placeholder with a dim `// …` comment beside it. */
+/** clack's text() has no Tab-complete, so this one fills the suggestion on Tab. */
 export async function textSuggest(opts: {
   message: string;
   suggestion: string;
@@ -198,7 +188,7 @@ export async function textSuggest(opts: {
   });
   prompt.on('key', (_char, key) => {
     if (key?.name !== 'tab') return;
-    // The base prompt has already typed the tab into the input; strip it, and fill the suggestion when empty.
+    // The base prompt has already typed the tab into the input, so strip it.
     // _setUserInput is private to @clack/core (verified against 1.5.1) — recheck Tab-fill on upgrades.
     const typed = prompt.userInput.replace(/\t/g, '');
     (prompt as unknown as { _setUserInput(value: string, updateCursor?: boolean): void })._setUserInput(typed === '' ? opts.suggestion : typed, true);
@@ -206,7 +196,6 @@ export async function textSuggest(opts: {
   return (await prompt.prompt()) as string | symbol;
 }
 
-/** A result that stays on screen: a title, then dim detail lines. */
 export function result(ok: boolean, title: string, details: string[] = []): void {
   const body = [title, ...details.map((d) => dim(d))].join('\n');
   if (ok) clack.log.success(body);
@@ -218,13 +207,11 @@ export function copyable(block: string): void {
   process.stdout.write(`\n${block}\n`);
 }
 
-/** Show a path the way people write it. */
 export function shortPath(path: string): string {
   const home = homedir();
-  return path.startsWith(home) ? `~${path.slice(home.length)}` : path;
+  return path === home || path.startsWith(home + sep) ? `~${path.slice(home.length)}` : path;
 }
 
-/** Aligned two-column rows for plain (non-interactive) output. */
 export function table(rows: string[][]): string {
   const strip = (s: string) => s.replace(/\x1b\[[0-9;]*m/g, '');
   const widths: number[] = [];

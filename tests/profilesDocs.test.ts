@@ -7,9 +7,7 @@ import { CLI_MIN_NODE } from '../src/cli/words.js';
 import { profilesPath } from '../src/profiles/paths.js';
 import { loadStore } from '../src/profiles/store.js';
 
-/* Docs are never run, so nothing notices when they stop being true. Like pluginManifest.test.ts,
-   this reads the committed files: the first draft showed a fixed release number and an example
-   that pointed an agent at a profile it never defined. */
+/* Docs never run, so these checks keep them true. */
 const root = resolve(__dirname, '..');
 const doc = readFileSync(join(root, 'docs/profiles.md'), 'utf8');
 const readme = readFileSync(join(root, 'README.md'), 'utf8');
@@ -33,11 +31,6 @@ describe('docs/profiles.md and the README stay true', () => {
     expect(store.active).toBe(example.active);
     expect(store.agentDefaults).toEqual(example.agentDefaults);
     expect(Object.keys(store.profiles)).toEqual(Object.keys(example.profiles));
-  });
-
-  it('uses a placeholder for the version, which changes with every release', () => {
-    expect(example.version).not.toMatch(/^\d+\.\d+\.\d+$/);
-    expect(doc).not.toMatch(/"version": "\d+\.\d+\.\d+"/);
   });
 
   it('only points at files that exist', () => {

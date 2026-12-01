@@ -16,6 +16,7 @@ import {
   allowedApiOrigins,
   ALLOWED_API_ORIGINS_VAR,
   BASE_URL_HEADER,
+  env,
   identityFromHeaders,
   PAT_HEADER,
   SESSION_TOKEN_HEADER,
@@ -309,7 +310,7 @@ async function serveHttp(): Promise<void> {
 }
 
 async function main(): Promise<void> {
-  /** `tj` enters here too. Branch before any transport exists: stdout belongs to JSON-RPC. */
+  // `tj` enters here too: branch before any transport claims stdout for JSON-RPC.
   if (CLI_WORDS.has(process.argv[2] ?? '')) {
     // The CLI ships as its own file, so the server never loads its prompt library, which needs a newer Node.
     const [major, minor] = process.versions.node.split('.').map(Number);
@@ -333,7 +334,8 @@ async function main(): Promise<void> {
      reaches only this stderr. Hand back a server that says why instead. */
   let server: McpServer;
   try {
-    server = buildStdioServer();
+    // ToolJet's in-product builder passes a session token and gets the plain server: no profiles, no installs.
+    server = env('TOOLJET_SESSION_TOKEN') ? buildServer() : buildStdioServer();
   } catch (err) {
     const reason = err instanceof Error ? err.message : String(err);
     console.error(`tooljet-mcp: ${reason}`);

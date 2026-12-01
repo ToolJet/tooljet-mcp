@@ -27,8 +27,7 @@ rmSync(resolve(root, 'bundle'), { recursive: true, force: true });
 mkdirSync(resolve(root, 'bundle'), { recursive: true });
 for (const file of modules) writeFileSync(resolve(root, 'bundle', file.name), file.code);
 
-// The tj CLI's prompt library imports styleText (Node 20.12+), and the server must still start on older Node 20.
-// So no file the entry loads at start-up may import it: follow static imports only, since the CLI is a lazy import().
+// styleText needs Node 20.12 but the server must start on any Node 20, so only the lazily imported CLI may use it.
 {
   const seen = new Set();
   const visit = (file) => {

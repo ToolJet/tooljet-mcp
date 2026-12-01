@@ -4,7 +4,6 @@ import { delimiter, dirname, join, resolve } from 'node:path';
 import { homeDir, installedBundlePath } from './profiles/paths.js';
 import type { Launch } from './cli/agents/shared.js';
 import { TOOLJET_MCP_VERSION } from './runtimeFreshness.js';
-import { newerVersion } from './profiles/version.js';
 
 const versionPath = (): string => join(homeDir(), 'bundle', 'version');
 
@@ -54,7 +53,7 @@ function copyFile(from: string, to: string): void {
   renameSync(`${to}.${process.pid}.tmp`, to);
 }
 
-/** Copy the server to a fixed path. Plugin paths carry a version, so configs pointing at them break on update. */
+/** Plugin paths carry a version, so agent configs point at this fixed copy instead. */
 export function installBundle(): { from: string; to: string } {
   const from = runningBundle();
   const to = installedBundlePath();
@@ -71,7 +70,7 @@ export function installBundle(): { from: string; to: string } {
   writeFileSync(join(homeDir(), 'package.json'), '{ "type": "module" }\n');
   copyFile(from, to);
   writeFileSync(versionPath(), TOOLJET_MCP_VERSION);
-  // shortcut: two different newer versions installing in the same instant can mix files; tj install --force repairs it.
+  // shortcut: two newer versions installing in the same instant can mix files; add a lock if that shows up.
   for (const name of readdirSync(target)) {
     if (name !== 'version' && !existsSync(join(source, name))) rmSync(join(target, name), { recursive: true, force: true });
   }
@@ -85,7 +84,8 @@ export function writeShim(): string {
   const bundle = installedBundlePath();
   // Prefer the terminal's own `node`; fall back to the one that wrote this file.
   if (process.platform === 'win32') {
-    writeFileSync(path, `@echo off\r\nrem ${SHIM_MARKER}\r\nwhere node >nul 2>nul && (node "${bundle}" cli %*) || ("${node}" "${bundle}" cli %*)\r\n`);
+    // `&& ... ||` would rerun the command with the fallback whenever it fails, so branch on errorlevel.
+    writeFileSync(path, `@echo off\r\nrem ${SHIM_MARKER}\r\nwhere node >nul 2>nul\r\nif errorlevel 1 ("${node}" "${bundle}" cli %*) else (node "${bundle}" cli %*)\r\n`);
   } else {
     writeFileSync(path, `#!/bin/sh\n# ${SHIM_MARKER}\nif command -v node >/dev/null 2>&1; then exec node "${bundle}" cli "$@"; fi\nexec "${node}" "${bundle}" cli "$@"\n`);
     chmodSync(path, 0o755);
@@ -93,14 +93,13 @@ export function writeShim(): string {
   return path;
 }
 
-/** Delete the `tj` command; never another program with the same name. */
 export function removeShim(): boolean {
   if (shimState() !== 'ours') return false;
   rmSync(shimPath(), { force: true });
   return true;
 }
 
-/** Remove the server copy but keep profiles.json and everything else in the home folder. */
+/** Leaves the saved servers in place. */
 export function removeInstalled(): void {
   rmSync(join(homeDir(), 'bundle'), { recursive: true, force: true });
   rmSync(join(homeDir(), 'data'), { recursive: true, force: true });
@@ -109,7 +108,6 @@ export function removeInstalled(): void {
 
 export const removeHome = (): void => rmSync(homeDir(), { recursive: true, force: true });
 
-/** How to invoke this tool right now: `tj` once our shim is on PATH, the full command until then. */
 export function selfCommand(): string {
   if (shimState() === 'ours' && shimOnPath()) return 'tj';
   return `"${process.execPath}" "${runningBundle() ?? installedBundlePath()}" cli`;
@@ -117,20 +115,16 @@ export function selfCommand(): string {
 
 export const isInstalled = (): boolean => existsSync(installedBundlePath());
 
-/** What every agent is told to run. */
 export function launch(): Launch {
   return { command: process.execPath, args: [installedBundlePath()] };
 }
 
-/** One switch for everything a server start may write: the fixed copy, the `tj` command, and keeping an env token as a profile. */
+/** TOOLJET_MCP_NO_AUTO_SETUP turns off every write a server start may make. */
 export function startupWritesAllowed(): boolean {
   return !/^(1|true|yes)$/i.test(process.env.TOOLJET_MCP_NO_AUTO_SETUP ?? '');
 }
 
-/**
- * First server start sets up the fixed copy and the `tj` command, so "add the MCP" is the whole install.
- * Best effort and silent: never throws, never prints, never replaces another program called tj.
- */
+/** Silent, best-effort first-start install of the fixed copy and `tj`, so adding the MCP is the whole install. */
 export function autoSetup(): void {
   try {
     if (!startupWritesAllowed()) return;
@@ -143,8 +137,7 @@ export function autoSetup(): void {
     } catch {
       // not installed yet
     }
-    const complete = existsSync(join(homeDir(), 'package.json'));
-    if (!isInstalled() || !complete || newerVersion(TOOLJET_MCP_VERSION, installed)) installBundle();
+    if (!isInstalled() || TOOLJET_MCP_VERSION.localeCompare(installed, undefined, { numeric: true }) > 0) installBundle();
     if (shimState() === 'absent') writeShim();
   } catch {
     // Setup is a convenience; the server must start regardless.

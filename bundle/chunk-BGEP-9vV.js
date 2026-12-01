@@ -1,33 +1,494 @@
 import { createRequire } from "node:module";
-import { e7 as __toESM, e6 as __commonJS } from "./chunk-B8edtIPT.js";
-import { ed } from "./chunk-B8edtIPT.js";
-import { T as TOOLJET_MCP_VERSION, al as shimState, am as shimPath, w as installedBundlePath, an as writeShim, ao as shimOnPath, y as loadStore, ap as profilesPath, aq as isInstalled, ar as homeDir, as as removeShim, at as removeHome, au as removeInstalled, av as selfCommand, a0 as assertProfileName, a5 as settleUrl, a7 as saveProfile, aw as checkLogin, ax as saveStore, a1 as normalizeUrl, ay as runningBundle, az as installBundle, a2 as CLOUD_URL, a3 as readClipboard, a6 as clearClipboard, A as hostOf, aA as AGENT_LABEL_VAR, aB as launch, aC as isPlaceholder, S as importCredential, a4 as tokenOnClipboard, aD as REPO_URL } from "./chunk-CWyTgsoE.js";
+import { T as TOOLJET_MCP_VERSION, an as shimState, ao as shimPath, ap as installedBundlePath, aq as writeShim, ar as shimOnPath, z as loadStore, as as profilesPath, at as isInstalled, au as homeDir, av as removeShim, aw as removeHome, ax as removeInstalled, ay as selfCommand, a2 as assertProfileName, a7 as settleUrl, a9 as saveProfile, az as checkLogin, aA as updateStore, aB as runningBundle, aC as installBundle, a4 as CLOUD_URL, a1 as nextName, a3 as normalizeUrl, a5 as readClipboard, a8 as clearClipboard, B as hostOf, aD as AGENT_LABEL_VAR, aE as launch, aF as isPlaceholder, U as importCredential, a6 as tokenOnClipboard, aG as REPO_URL } from "./chunk-BzWcTpL2.js";
+import { e7 as __toESM, e6 as __commonJS, e8 as __require } from "./chunk-BSIUjP8l.js";
 import { existsSync, readFileSync, copyFileSync, statSync, mkdirSync, writeFileSync, renameSync } from "node:fs";
 import { parseArgs, styleText } from "node:util";
-import { execFile } from "node:child_process";
 import { homedir } from "node:os";
-import { join, dirname, delimiter } from "node:path";
+import { sep, join, dirname, delimiter } from "node:path";
 import process$1, { stdin, stdout } from "node:process";
 import * as f$1 from "node:readline";
 import f$1__default from "node:readline";
 import { ReadStream } from "node:tty";
-import "./chunk-dOSPcllf.js";
-import "./chunk-DQT5hElm.js";
-import "./chunk-DLj4zJfk.js";
-import "./chunk-ivyd174-.js";
-import "./chunk-CFLZ7To3.js";
-import "./chunk-xmZfmK9g.js";
-import "./chunk-C6OKul1a.js";
+import "./chunk-BjPiAByC.js";
+import "./chunk-B11zJEPj.js";
+import "./chunk-wVI1jKuU.js";
+import "./chunk-COimrJ3V.js";
+import "./chunk-D3u5m83y.js";
+import "./chunk-tj2BrYhx.js";
+import "./chunk-C4jf7TGF.js";
 import "node:url";
 import "node:async_hooks";
-import "./chunk-B_-m7Jug.js";
-import "./chunk-Dgkx43rR.js";
-import "./chunk-BUVaWzNY.js";
-import "./chunk-DkAxlPC4.js";
+import "./chunk-BoOkYZC1.js";
+import "./chunk-CsK43dbw.js";
+import "./chunk-C26VelR8.js";
+import "./chunk-DPT0qN3i.js";
 import "node:crypto";
 import "node:fs/promises";
+import "node:child_process";
 import "node:vm";
 createRequire(import.meta.url);
+var require_windows = __commonJS({
+  "node_modules/isexe/windows.js"(exports, module) {
+    module.exports = isexe;
+    isexe.sync = sync;
+    var fs = __require("fs");
+    function checkPathExt(path, options) {
+      var pathext = options.pathExt !== void 0 ? options.pathExt : process.env.PATHEXT;
+      if (!pathext) {
+        return true;
+      }
+      pathext = pathext.split(";");
+      if (pathext.indexOf("") !== -1) {
+        return true;
+      }
+      for (var i2 = 0; i2 < pathext.length; i2++) {
+        var p = pathext[i2].toLowerCase();
+        if (p && path.substr(-p.length).toLowerCase() === p) {
+          return true;
+        }
+      }
+      return false;
+    }
+    function checkStat(stat, path, options) {
+      if (!stat.isSymbolicLink() && !stat.isFile()) {
+        return false;
+      }
+      return checkPathExt(path, options);
+    }
+    function isexe(path, options, cb) {
+      fs.stat(path, function(er, stat) {
+        cb(er, er ? false : checkStat(stat, path, options));
+      });
+    }
+    function sync(path, options) {
+      return checkStat(fs.statSync(path), path, options);
+    }
+  }
+});
+var require_mode = __commonJS({
+  "node_modules/isexe/mode.js"(exports, module) {
+    module.exports = isexe;
+    isexe.sync = sync;
+    var fs = __require("fs");
+    function isexe(path, options, cb) {
+      fs.stat(path, function(er, stat) {
+        cb(er, er ? false : checkStat(stat, options));
+      });
+    }
+    function sync(path, options) {
+      return checkStat(fs.statSync(path), options);
+    }
+    function checkStat(stat, options) {
+      return stat.isFile() && checkMode(stat, options);
+    }
+    function checkMode(stat, options) {
+      var mod = stat.mode;
+      var uid = stat.uid;
+      var gid = stat.gid;
+      var myUid = options.uid !== void 0 ? options.uid : process.getuid && process.getuid();
+      var myGid = options.gid !== void 0 ? options.gid : process.getgid && process.getgid();
+      var u3 = parseInt("100", 8);
+      var g = parseInt("010", 8);
+      var o = parseInt("001", 8);
+      var ug = u3 | g;
+      var ret = mod & o || mod & g && gid === myGid || mod & u3 && uid === myUid || mod & ug && myUid === 0;
+      return ret;
+    }
+  }
+});
+var require_isexe = __commonJS({
+  "node_modules/isexe/index.js"(exports, module) {
+    __require("fs");
+    var core;
+    if (process.platform === "win32" || global.TESTING_WINDOWS) {
+      core = require_windows();
+    } else {
+      core = require_mode();
+    }
+    module.exports = isexe;
+    isexe.sync = sync;
+    function isexe(path, options, cb) {
+      if (typeof options === "function") {
+        cb = options;
+        options = {};
+      }
+      if (!cb) {
+        if (typeof Promise !== "function") {
+          throw new TypeError("callback not provided");
+        }
+        return new Promise(function(resolve, reject) {
+          isexe(path, options || {}, function(er, is) {
+            if (er) {
+              reject(er);
+            } else {
+              resolve(is);
+            }
+          });
+        });
+      }
+      core(path, options || {}, function(er, is) {
+        if (er) {
+          if (er.code === "EACCES" || options && options.ignoreErrors) {
+            er = null;
+            is = false;
+          }
+        }
+        cb(er, is);
+      });
+    }
+    function sync(path, options) {
+      try {
+        return core.sync(path, options || {});
+      } catch (er) {
+        if (options && options.ignoreErrors || er.code === "EACCES") {
+          return false;
+        } else {
+          throw er;
+        }
+      }
+    }
+  }
+});
+var require_which = __commonJS({
+  "node_modules/which/which.js"(exports, module) {
+    var isWindows = process.platform === "win32" || process.env.OSTYPE === "cygwin" || process.env.OSTYPE === "msys";
+    var path = __require("path");
+    var COLON = isWindows ? ";" : ":";
+    var isexe = require_isexe();
+    var getNotFoundError = (cmd) => Object.assign(new Error(`not found: ${cmd}`), { code: "ENOENT" });
+    var getPathInfo = (cmd, opt) => {
+      const colon = opt.colon || COLON;
+      const pathEnv = cmd.match(/\//) || isWindows && cmd.match(/\\/) ? [""] : [
+        // windows always checks the cwd first
+        ...isWindows ? [process.cwd()] : [],
+        ...(opt.path || process.env.PATH || /* istanbul ignore next: very unusual */
+        "").split(colon)
+      ];
+      const pathExtExe = isWindows ? opt.pathExt || process.env.PATHEXT || ".EXE;.CMD;.BAT;.COM" : "";
+      const pathExt = isWindows ? pathExtExe.split(colon) : [""];
+      if (isWindows) {
+        if (cmd.indexOf(".") !== -1 && pathExt[0] !== "")
+          pathExt.unshift("");
+      }
+      return {
+        pathEnv,
+        pathExt,
+        pathExtExe
+      };
+    };
+    var which2 = (cmd, opt, cb) => {
+      if (typeof opt === "function") {
+        cb = opt;
+        opt = {};
+      }
+      if (!opt)
+        opt = {};
+      const { pathEnv, pathExt, pathExtExe } = getPathInfo(cmd, opt);
+      const found = [];
+      const step = (i2) => new Promise((resolve, reject) => {
+        if (i2 === pathEnv.length)
+          return opt.all && found.length ? resolve(found) : reject(getNotFoundError(cmd));
+        const ppRaw = pathEnv[i2];
+        const pathPart = /^".*"$/.test(ppRaw) ? ppRaw.slice(1, -1) : ppRaw;
+        const pCmd = path.join(pathPart, cmd);
+        const p = !pathPart && /^\.[\\\/]/.test(cmd) ? cmd.slice(0, 2) + pCmd : pCmd;
+        resolve(subStep(p, i2, 0));
+      });
+      const subStep = (p, i2, ii) => new Promise((resolve, reject) => {
+        if (ii === pathExt.length)
+          return resolve(step(i2 + 1));
+        const ext = pathExt[ii];
+        isexe(p + ext, { pathExt: pathExtExe }, (er, is) => {
+          if (!er && is) {
+            if (opt.all)
+              found.push(p + ext);
+            else
+              return resolve(p + ext);
+          }
+          return resolve(subStep(p, i2, ii + 1));
+        });
+      });
+      return cb ? step(0).then((res) => cb(null, res), cb) : step(0);
+    };
+    var whichSync = (cmd, opt) => {
+      opt = opt || {};
+      const { pathEnv, pathExt, pathExtExe } = getPathInfo(cmd, opt);
+      const found = [];
+      for (let i2 = 0; i2 < pathEnv.length; i2++) {
+        const ppRaw = pathEnv[i2];
+        const pathPart = /^".*"$/.test(ppRaw) ? ppRaw.slice(1, -1) : ppRaw;
+        const pCmd = path.join(pathPart, cmd);
+        const p = !pathPart && /^\.[\\\/]/.test(cmd) ? cmd.slice(0, 2) + pCmd : pCmd;
+        for (let j = 0; j < pathExt.length; j++) {
+          const cur = p + pathExt[j];
+          try {
+            const is = isexe.sync(cur, { pathExt: pathExtExe });
+            if (is) {
+              if (opt.all)
+                found.push(cur);
+              else
+                return cur;
+            }
+          } catch (ex) {
+          }
+        }
+      }
+      if (opt.all && found.length)
+        return found;
+      if (opt.nothrow)
+        return null;
+      throw getNotFoundError(cmd);
+    };
+    module.exports = which2;
+    which2.sync = whichSync;
+  }
+});
+var require_path_key = __commonJS({
+  "node_modules/path-key/index.js"(exports, module) {
+    var pathKey = (options = {}) => {
+      const environment = options.env || process.env;
+      const platform = options.platform || process.platform;
+      if (platform !== "win32") {
+        return "PATH";
+      }
+      return Object.keys(environment).reverse().find((key) => key.toUpperCase() === "PATH") || "Path";
+    };
+    module.exports = pathKey;
+    module.exports.default = pathKey;
+  }
+});
+var require_resolveCommand = __commonJS({
+  "node_modules/cross-spawn/lib/util/resolveCommand.js"(exports, module) {
+    var path = __require("path");
+    var which2 = require_which();
+    var getPathKey = require_path_key();
+    function resolveCommandAttempt(parsed, withoutPathExt) {
+      const env = parsed.options.env || process.env;
+      const cwd = process.cwd();
+      const hasCustomCwd = parsed.options.cwd != null;
+      const shouldSwitchCwd = hasCustomCwd && process.chdir !== void 0 && !process.chdir.disabled;
+      if (shouldSwitchCwd) {
+        try {
+          process.chdir(parsed.options.cwd);
+        } catch (err) {
+        }
+      }
+      let resolved;
+      try {
+        resolved = which2.sync(parsed.command, {
+          path: env[getPathKey({ env })],
+          pathExt: withoutPathExt ? path.delimiter : void 0
+        });
+      } catch (e) {
+      } finally {
+        if (shouldSwitchCwd) {
+          process.chdir(cwd);
+        }
+      }
+      if (resolved) {
+        resolved = path.resolve(hasCustomCwd ? parsed.options.cwd : "", resolved);
+      }
+      return resolved;
+    }
+    function resolveCommand(parsed) {
+      return resolveCommandAttempt(parsed) || resolveCommandAttempt(parsed, true);
+    }
+    module.exports = resolveCommand;
+  }
+});
+var require_escape = __commonJS({
+  "node_modules/cross-spawn/lib/util/escape.js"(exports, module) {
+    var metaCharsRegExp = /([()\][%!^"`<>&|;, *?])/g;
+    function escapeCommand(arg) {
+      arg = arg.replace(metaCharsRegExp, "^$1");
+      return arg;
+    }
+    function escapeArgument(arg, doubleEscapeMetaChars) {
+      arg = `${arg}`;
+      arg = arg.replace(/(?=(\\+?)?)\1"/g, '$1$1\\"');
+      arg = arg.replace(/(?=(\\+?)?)\1$/, "$1$1");
+      arg = `"${arg}"`;
+      arg = arg.replace(metaCharsRegExp, "^$1");
+      if (doubleEscapeMetaChars) {
+        arg = arg.replace(metaCharsRegExp, "^$1");
+      }
+      return arg;
+    }
+    module.exports.command = escapeCommand;
+    module.exports.argument = escapeArgument;
+  }
+});
+var require_shebang_regex = __commonJS({
+  "node_modules/shebang-regex/index.js"(exports, module) {
+    module.exports = /^#!(.*)/;
+  }
+});
+var require_shebang_command = __commonJS({
+  "node_modules/shebang-command/index.js"(exports, module) {
+    var shebangRegex = require_shebang_regex();
+    module.exports = (string = "") => {
+      const match = string.match(shebangRegex);
+      if (!match) {
+        return null;
+      }
+      const [path, argument] = match[0].replace(/#! ?/, "").split(" ");
+      const binary = path.split("/").pop();
+      if (binary === "env") {
+        return argument;
+      }
+      return argument ? `${binary} ${argument}` : binary;
+    };
+  }
+});
+var require_readShebang = __commonJS({
+  "node_modules/cross-spawn/lib/util/readShebang.js"(exports, module) {
+    var fs = __require("fs");
+    var shebangCommand = require_shebang_command();
+    function readShebang(command) {
+      const size = 150;
+      const buffer = Buffer.alloc(size);
+      let fd;
+      try {
+        fd = fs.openSync(command, "r");
+        fs.readSync(fd, buffer, 0, size, 0);
+        fs.closeSync(fd);
+      } catch (e) {
+      }
+      return shebangCommand(buffer.toString());
+    }
+    module.exports = readShebang;
+  }
+});
+var require_parse = __commonJS({
+  "node_modules/cross-spawn/lib/parse.js"(exports, module) {
+    var path = __require("path");
+    var resolveCommand = require_resolveCommand();
+    var escape = require_escape();
+    var readShebang = require_readShebang();
+    var isWin2 = process.platform === "win32";
+    var isExecutableRegExp = /\.(?:com|exe)$/i;
+    var isCmdShimRegExp = /node_modules[\\/].bin[\\/][^\\/]+\.cmd$/i;
+    function detectShebang(parsed) {
+      parsed.file = resolveCommand(parsed);
+      const shebang = parsed.file && readShebang(parsed.file);
+      if (shebang) {
+        parsed.args.unshift(parsed.file);
+        parsed.command = shebang;
+        return resolveCommand(parsed);
+      }
+      return parsed.file;
+    }
+    function parseNonShell(parsed) {
+      if (!isWin2) {
+        return parsed;
+      }
+      const commandFile = detectShebang(parsed);
+      const needsShell = !isExecutableRegExp.test(commandFile);
+      if (parsed.options.forceShell || needsShell) {
+        const needsDoubleEscapeMetaChars = isCmdShimRegExp.test(commandFile);
+        parsed.command = path.normalize(parsed.command);
+        parsed.command = escape.command(parsed.command);
+        parsed.args = parsed.args.map((arg) => escape.argument(arg, needsDoubleEscapeMetaChars));
+        const shellCommand = [parsed.command].concat(parsed.args).join(" ");
+        parsed.args = ["/d", "/s", "/c", `"${shellCommand}"`];
+        parsed.command = process.env.comspec || "cmd.exe";
+        parsed.options.windowsVerbatimArguments = true;
+      }
+      return parsed;
+    }
+    function parse(command, args, options) {
+      if (args && !Array.isArray(args)) {
+        options = args;
+        args = null;
+      }
+      args = args ? args.slice(0) : [];
+      options = Object.assign({}, options);
+      const parsed = {
+        command,
+        args,
+        options,
+        file: void 0,
+        original: {
+          command,
+          args
+        }
+      };
+      return options.shell ? parsed : parseNonShell(parsed);
+    }
+    module.exports = parse;
+  }
+});
+var require_enoent = __commonJS({
+  "node_modules/cross-spawn/lib/enoent.js"(exports, module) {
+    var isWin2 = process.platform === "win32";
+    function notFoundError(original, syscall) {
+      return Object.assign(new Error(`${syscall} ${original.command} ENOENT`), {
+        code: "ENOENT",
+        errno: "ENOENT",
+        syscall: `${syscall} ${original.command}`,
+        path: original.command,
+        spawnargs: original.args
+      });
+    }
+    function hookChildProcess(cp, parsed) {
+      if (!isWin2) {
+        return;
+      }
+      const originalEmit = cp.emit;
+      cp.emit = function(name, arg1) {
+        if (name === "exit") {
+          const err = verifyENOENT(arg1, parsed);
+          if (err) {
+            return originalEmit.call(cp, "error", err);
+          }
+        }
+        return originalEmit.apply(cp, arguments);
+      };
+    }
+    function verifyENOENT(status, parsed) {
+      if (isWin2 && status === 1 && !parsed.file) {
+        return notFoundError(parsed.original, "spawn");
+      }
+      return null;
+    }
+    function verifyENOENTSync(status, parsed) {
+      if (isWin2 && status === 1 && !parsed.file) {
+        return notFoundError(parsed.original, "spawnSync");
+      }
+      return null;
+    }
+    module.exports = {
+      hookChildProcess,
+      verifyENOENT,
+      verifyENOENTSync,
+      notFoundError
+    };
+  }
+});
+var require_cross_spawn = __commonJS({
+  "node_modules/cross-spawn/index.js"(exports, module) {
+    var cp = __require("child_process");
+    var parse = require_parse();
+    var enoent = require_enoent();
+    function spawn2(command, args, options) {
+      const parsed = parse(command, args, options);
+      const spawned = cp.spawn(parsed.command, parsed.args, parsed.options);
+      enoent.hookChildProcess(spawned, parsed);
+      return spawned;
+    }
+    function spawnSync(command, args, options) {
+      const parsed = parse(command, args, options);
+      const result2 = cp.spawnSync(parsed.command, parsed.args, parsed.options);
+      result2.error = result2.error || enoent.verifyENOENTSync(result2.status, parsed);
+      return result2;
+    }
+    module.exports = spawn2;
+    module.exports.spawn = spawn2;
+    module.exports.sync = spawnSync;
+    module.exports._parse = parse;
+    module.exports._enoent = enoent;
+  }
+});
 var require_picocolors = __commonJS({
   "node_modules/picocolors/picocolors.js"(exports, module) {
     var p = process || {};
@@ -98,6 +559,7 @@ var require_picocolors = __commonJS({
     module.exports.createColors = createColors;
   }
 });
+var import_cross_spawn = __toESM(require_cross_spawn(), 1);
 var SERVER_NAME = "tooljet";
 function credentialFromEnv(envMap) {
   if (!envMap || typeof envMap !== "object")
@@ -139,9 +601,12 @@ function which(bin) {
 }
 function run(file, args) {
   return new Promise((resolve) => {
-    execFile(file, args, { timeout: 3e4, shell: isWin, windowsHide: true }, (err, stdout2, stderr) => {
-      resolve({ ok: !err, out: `${stdout2}${stderr}`.trim() });
-    });
+    let out = "";
+    const child = (0, import_cross_spawn.default)(file, args, { timeout: 3e4, windowsHide: true });
+    child.stdout?.on("data", (chunk) => out += chunk);
+    child.stderr?.on("data", (chunk) => out += chunk);
+    child.on("error", (err) => resolve({ ok: false, out: err.message }));
+    child.on("close", (code) => resolve({ ok: code === 0, out: out.trim() }));
   });
 }
 function readJson(path) {
@@ -167,7 +632,7 @@ function editJson(path, mutate) {
       try {
         doc = JSON.parse(raw);
       } catch {
-        throw new Error(`${path} is not plain JSON (it may contain comments), so it was left untouched. Add the entry by hand \u2014 choose "Other agent" to see it.`);
+        throw new Error(`${path} is not plain JSON (it may contain comments), so it was left untouched. Add the entry by hand: tj agents snippet`);
       }
     }
     copyFileSync(path, `${path}.tj.bak`);
@@ -231,19 +696,18 @@ var claudeCode = {
   status() {
     const settings2 = readJson(home(".claude", "settings.json")) ?? {};
     const viaPlugin = Object.entries(settings2.enabledPlugins ?? {}).some(([k, on]) => k.startsWith(PLUGIN_KEY) && on === true);
-    const viaUser = Boolean(readJson(home(".claude.json"))?.mcpServers?.[SERVER_NAME]);
+    const entry = readJson(home(".claude.json"))?.mcpServers?.[SERVER_NAME];
     return {
-      connected: viaPlugin ? "plugin" : viaUser ? "yes" : "no",
-      storedToken: entryHoldsToken({ env: settings2.env ?? {} }),
-      detail: viaPlugin ? "through the ToolJet plugin" : void 0
+      connected: viaPlugin ? "plugin" : entry ? "yes" : "no",
+      storedToken: entryHoldsToken({ env: settings2.env }) || !viaPlugin && entryHoldsToken(entry)
     };
   },
   async connect(launch2) {
-    if (this.status().connected === "plugin")
-      return "already provided by the ToolJet plugin \u2014 nothing to add";
     const bin = which("claude");
     if (!bin)
-      throw new Error('The `claude` command is not on your PATH. Install Claude Code, or add the entry by hand ("Other agent").');
+      throw new Error("The `claude` command is not on your PATH. Install Claude Code, or add the entry by hand: tj agents snippet");
+    if (this.status().connected === "yes")
+      await run(bin, ["mcp", "remove", "--scope", "user", SERVER_NAME]);
     const json = JSON.stringify({ type: "stdio", command: launch2.command, args: launch2.args, ...launch2.env ? { env: launch2.env } : {} });
     const res = await run(bin, ["mcp", "add-json", "--scope", "user", SERVER_NAME, json]);
     if (!res.ok)
@@ -261,7 +725,11 @@ var claudeCode = {
       throw new Error(`claude mcp remove failed: ${res.out}`);
     return "~/.claude.json (user scope)";
   },
-  storedCredential: () => credentialFromEnv(readJson(home(".claude", "settings.json"))?.env),
+  // The server sees settings.json's env with its own entry's real values on top.
+  storedCredential() {
+    const entry = Object.entries(readJson(home(".claude.json"))?.mcpServers?.[SERVER_NAME]?.env ?? {}).filter(([, v]) => typeof v === "string" && !isPlaceholder(v));
+    return credentialFromEnv({ ...readJson(home(".claude", "settings.json"))?.env, ...Object.fromEntries(entry) });
+  },
   scrubToken() {
     const file = home(".claude", "settings.json");
     editJson(file, (doc) => {
@@ -272,6 +740,10 @@ var claudeCode = {
     return file;
   }
 };
+function codexEnv() {
+  const block2 = readText(home(".codex", "config.toml")).split(/^\[mcp_servers\.tooljet\.env\]/m)[1]?.split(/^\[/m)[0] ?? "";
+  return Object.fromEntries([...block2.matchAll(/^\s*(TOOLJET_[A-Z_]+)\s*=\s*"([^"]*)"/gm)].map((m) => [m[1], m[2]]));
+}
 function codexBinary() {
   return which("codex") ?? (isMac && existsSync("/Applications/ChatGPT.app/Contents/Resources/codex") ? "/Applications/ChatGPT.app/Contents/Resources/codex" : void 0);
 }
@@ -284,24 +756,16 @@ var codex = {
     const toml = readText(home(".codex", "config.toml"));
     const viaPlugin = /\[plugins\."tooljet-app-builder@[^"]*"\]\s*\r?\n\s*enabled\s*=\s*true/.test(toml);
     const viaUser = /^\[mcp_servers\.tooljet\]/m.test(toml);
-    const block2 = toml.split(/^\[mcp_servers\.tooljet\.env\]/m)[1]?.split(/^\[/m)[0] ?? "";
     return {
       connected: viaPlugin ? "plugin" : viaUser ? "yes" : "no",
-      storedToken: /^\s*TOOLJET_(PAT|PASSWORD)\s*=\s*"[^"$]/m.test(block2),
-      detail: viaPlugin ? "through the ToolJet plugin" : void 0
+      storedToken: entryHoldsToken({ env: codexEnv() })
     };
   },
-  storedCredential() {
-    const block2 = readText(home(".codex", "config.toml")).split(/^\[mcp_servers\.tooljet\.env\]/m)[1]?.split(/^\[/m)[0] ?? "";
-    const envMap = Object.fromEntries([...block2.matchAll(/^\s*(TOOLJET_[A-Z_]+)\s*=\s*"([^"]*)"/gm)].map((m) => [m[1], m[2]]));
-    return credentialFromEnv(envMap);
-  },
+  storedCredential: () => credentialFromEnv(codexEnv()),
   async connect(launch2) {
-    if (this.status().connected === "plugin")
-      return "already provided by the ToolJet plugin \u2014 nothing to add";
     const bin = codexBinary();
     if (!bin)
-      throw new Error('Could not find the `codex` command. Add the entry by hand ("Other agent").');
+      throw new Error("Could not find the `codex` command. Add the entry by hand: tj agents snippet");
     if (this.status().connected === "yes")
       await run(bin, ["mcp", "remove", SERVER_NAME]);
     const envArgs = Object.entries(launch2.env ?? {}).flatMap(([k, v]) => ["--env", `${k}=${v}`]);
@@ -322,29 +786,23 @@ var codex = {
     return "~/.codex/config.toml";
   }
 };
-var vscodeUserMcp = () => appConfig("Code", "User", "mcp.json");
+var vscodeFile = jsonFileAdapter({
+  id: "vscode",
+  name: "VS Code (Copilot)",
+  detect: () => Boolean(which("code")) || macApp("Visual Studio Code") || existsSync(appConfig("Code", "User")),
+  file: () => appConfig("Code", "User", "mcp.json"),
+  key: "servers",
+  entry: (l) => ({ type: "stdio", command: l.command, args: l.args }),
+  reload: "VS Code starts it on your next chat message and asks once whether you trust it."
+});
 var vscode = {
-  ...jsonFileAdapter({
-    id: "vscode",
-    name: "VS Code (Copilot)",
-    detect: () => Boolean(which("code")) || macApp("Visual Studio Code") || existsSync(appConfig("Code", "User")),
-    file: vscodeUserMcp,
-    key: "servers",
-    entry: (l) => ({ type: "stdio", command: l.command, args: l.args }),
-    reload: "VS Code starts it on your next chat message and asks once whether you trust it."
-  }),
+  ...vscodeFile,
   async connect(launch2) {
     const bin = which("code");
-    if (bin) {
-      const json = JSON.stringify({ name: SERVER_NAME, type: "stdio", command: launch2.command, args: launch2.args, ...launch2.env ? { env: launch2.env } : {} });
-      const res = await run(bin, ["--add-mcp", json]);
-      if (res.ok)
-        return "your VS Code user profile";
-    }
-    editJson(vscodeUserMcp(), (doc) => {
-      doc.servers = { ...doc.servers ?? {}, [SERVER_NAME]: { type: "stdio", command: launch2.command, args: launch2.args, ...launch2.env ? { env: launch2.env } : {} } };
-    });
-    return vscodeUserMcp();
+    const json = JSON.stringify({ name: SERVER_NAME, type: "stdio", command: launch2.command, args: launch2.args, ...launch2.env ? { env: launch2.env } : {} });
+    if (bin && (await run(bin, ["--add-mcp", json])).ok)
+      return "your VS Code user profile";
+    return vscodeFile.connect(launch2);
   }
 };
 var ADAPTERS = [
@@ -1353,15 +1811,12 @@ var GOOD_RGB = [134, 239, 172];
 var WARN_RGB = [253, 230, 138];
 var BAD_RGB = [252, 165, 165];
 var LOGO_RGB = [67, 104, 227];
-function colorEnabled() {
-  return import_picocolors.default.isColorSupported;
-}
 function trueColor() {
   const ct = (process.env.COLORTERM ?? "").toLowerCase();
   return ct.includes("truecolor") || ct.includes("24bit") || process.env.TERM_PROGRAM === "iTerm.app" || process.env.TERM_PROGRAM === "vscode" || Boolean(process.env.WT_SESSION);
 }
 function tint(rgb, text2, fallback) {
-  if (!colorEnabled())
+  if (!import_picocolors.default.isColorSupported)
     return text2;
   if (!trueColor())
     return fallback(text2);
@@ -1432,7 +1887,7 @@ ${foot}
 function ghost(placeholder) {
   if (!placeholder)
     return "";
-  return colorEnabled() ? `\x1B[7m${placeholder[0]}\x1B[27m${dim(placeholder.slice(1))}` : placeholder;
+  return import_picocolors.default.isColorSupported ? `\x1B[7m${placeholder[0]}\x1B[27m${dim(placeholder.slice(1))}` : placeholder;
 }
 async function text(opts) {
   const prompt = new n2({
@@ -1525,7 +1980,7 @@ ${block2}
 }
 function shortPath(path) {
   const home2 = homedir();
-  return path.startsWith(home2) ? `~${path.slice(home2.length)}` : path;
+  return path === home2 || path.startsWith(home2 + sep) ? `~${path.slice(home2.length)}` : path;
 }
 function table(rows) {
   const strip = (s) => s.replace(/\x1b\[[0-9;]*m/g, "");
@@ -1548,6 +2003,7 @@ async function onAltScreen(run2) {
 }
 var CliError = class extends Error {
 };
+var OPEN_CHATS = 'Open chats keep their server; to move one, ask it: "switch to <name>".';
 var tick = () => good("\u2713");
 var cross = () => bad("\u2717");
 async function readStdin() {
@@ -1561,7 +2017,6 @@ var FLAGS = {
   "pat-stdin": { type: "boolean" },
   pat: { type: "string" },
   token: { type: "string" },
-  offline: { type: "boolean" },
   agent: { type: "string" },
   reset: { type: "boolean" },
   all: { type: "boolean" },
@@ -1599,13 +2054,9 @@ async function authAdd(args, flags = {}) {
 }
 async function addWizard(presetName, presetUrl) {
   const store = loadStore();
-  const taken = Object.keys(store.profiles);
-  let suggested = "workspace-1";
-  for (let i2 = 2; taken.includes(suggested); i2++)
-    suggested = `workspace-${i2}`;
   const nameAnswer = presetName ?? await textSuggest({
     message: "Name for this server",
-    suggestion: suggested,
+    suggestion: nextName("workspace", Object.keys(store.profiles)),
     comment: "// press Tab to use this name",
     validate: (v) => {
       if (!v?.trim())
@@ -1719,8 +2170,7 @@ async function authList() {
   ])));
   console.log(dim("\n\u25CF = what new chats start on, unless that agent has its own default"));
 }
-async function authStatus(args, flags = {}) {
-  const offline = Boolean(flags.offline);
+async function authStatus(args) {
   const store = loadStore();
   const names = args[0] ? [args[0]] : Object.keys(store.profiles);
   if (!Object.keys(store.profiles).length)
@@ -1731,10 +2181,6 @@ async function authStatus(args, flags = {}) {
     if (!profile)
       throw new CliError(`No saved server named '${name}'. See: tj auth list`);
     const label = `${name === store.active ? bold(name) : name}${name === store.active ? dim(" (default)") : ""}`;
-    if (offline) {
-      console.log(`  ${dim("\xB7")} ${label}  ${dim(profile.url)}`);
-      continue;
-    }
     const check = await checkLogin(profile);
     failed ||= !check.ok;
     console.log(`  ${check.ok ? tick() : cross()} ${label}  ${dim(profile.url)}
@@ -1744,25 +2190,23 @@ async function authStatus(args, flags = {}) {
     process.exitCode = 1;
 }
 function setDefault(name, agentId) {
-  const store = loadStore();
-  if (agentId && !ADAPTERS.some((a2) => a2.id === agentId)) {
-    throw new CliError(`Unknown agent '${agentId}'. Known: ${ADAPTERS.map((a2) => a2.id).join(", ")}`);
-  }
-  if (!name) {
-    if (!agentId)
-      throw new CliError("Name a server.");
-    delete store.agentDefaults[agentId];
-    saveStore(store);
-    return `${agentId} now follows the shared default ('${store.active || "\u2014"}').`;
-  }
-  if (!store.profiles[name])
-    throw new CliError(`No saved server named '${name}'. See: tj auth list`);
   if (agentId)
-    store.agentDefaults[agentId] = name;
-  else
-    store.active = name;
-  saveStore(store);
-  return agentId ? `New ${agentId} chats now start on '${name}'.` : `New chats now start on '${name}'.`;
+    findAgent(agentId);
+  return updateStore((store) => {
+    if (!name) {
+      if (!agentId)
+        throw new CliError("Name a server.");
+      delete store.agentDefaults[agentId];
+      return `${agentId} now follows the shared default ('${store.active || "\u2014"}').`;
+    }
+    if (!store.profiles[name])
+      throw new CliError(`No saved server named '${name}'. See: tj auth list`);
+    if (agentId)
+      store.agentDefaults[agentId] = name;
+    else
+      store.active = name;
+    return agentId ? `New ${agentId} chats now start on '${name}'.` : `New chats now start on '${name}'.`;
+  });
 }
 async function pickDefault(agentId) {
   const store = loadStore();
@@ -1789,75 +2233,65 @@ async function pickDefault(agentId) {
 }
 async function authSwitch(args, flags = {}) {
   const agentId = flags.agent;
-  const reset = Boolean(flags.reset);
-  const store = loadStore();
-  const names = Object.keys(store.profiles);
-  if (!names.length)
-    return noProfiles();
-  if (reset && !agentId)
+  if (flags.reset && !agentId)
     throw new CliError("Usage: tj auth switch --agent <id> --reset");
+  if (!Object.keys(loadStore().profiles).length)
+    return noProfiles();
   let message;
-  if (reset)
+  if (flags.reset)
     message = setDefault(void 0, agentId);
   else if (args[0])
     message = setDefault(args[0], agentId);
   else if (interactive())
     message = await pickDefault(agentId);
-  else {
-    const current = agentId && store.agentDefaults[agentId] || store.active;
-    message = setDefault(names[(names.indexOf(current) + 1) % names.length], agentId);
-  }
+  else
+    throw new CliError("Usage: tj auth switch <name> [--agent <id>]");
   if (!message)
     return;
   console.log(`${tick()} ${message}`);
-  console.log(dim('  Chats that are already open keep their server. To move one, ask it: "switch to <name>".'));
+  console.log(dim(`  ${OPEN_CHATS}`));
 }
 async function authRemove(args) {
   const name = args[0];
   if (!name)
     throw new CliError("Usage: tj auth remove <name>");
-  const store = loadStore();
-  if (!store.profiles[name])
-    throw new CliError(`No saved server named '${name}'.`);
-  delete store.profiles[name];
-  for (const [agent, p] of Object.entries(store.agentDefaults))
-    if (p === name)
-      delete store.agentDefaults[agent];
-  if (store.active === name)
-    store.active = Object.keys(store.profiles)[0] ?? "";
-  saveStore(store);
-  console.log(`${tick()} Removed '${name}'.${store.active ? dim(`  New chats now start on '${store.active}'.`) : ""}`);
+  const active = updateStore((store) => {
+    if (!store.profiles[name])
+      throw new CliError(`No saved server named '${name}'. See: tj auth list`);
+    delete store.profiles[name];
+    for (const [agent, p] of Object.entries(store.agentDefaults))
+      if (p === name)
+        delete store.agentDefaults[agent];
+    if (store.active === name)
+      store.active = Object.keys(store.profiles)[0] ?? "";
+    return store.active;
+  });
+  console.log(`${tick()} Removed '${name}'.${active ? dim(`  New chats now start on '${active}'.`) : ""}`);
 }
 async function authSet(args) {
   const [name, field, value] = args;
   if (!name || !field || !value)
     throw new CliError("Usage: tj auth set <name> url|api-url <value>    (to change a token, run: tj auth add <name>)");
-  const store = loadStore();
-  const profile = store.profiles[name];
-  if (!profile)
-    throw new CliError(`No saved server named '${name}'.`);
-  if (field === "url")
-    profile.url = normalizeUrl(value);
-  else if (field === "api-url")
-    profile.apiUrl = normalizeUrl(value);
-  else
+  if (field !== "url" && field !== "api-url")
     throw new CliError(`'${field}' cannot be set. Fields: url, api-url. To change a token, run: tj auth add ${name}`);
-  saveStore(store);
+  updateStore((store) => {
+    const profile = store.profiles[name];
+    if (!profile)
+      throw new CliError(`No saved server named '${name}'. See: tj auth list`);
+    profile[field === "url" ? "url" : "apiUrl"] = normalizeUrl(value);
+  });
   console.log(`${tick()} Updated '${name}'.`);
 }
-async function ensureInstalled(quiet = false) {
-  const running = runningBundle();
-  if (!running && !isInstalled())
-    installBundle();
-  if (running) {
-    const { to } = installBundle();
-    if (!quiet)
-      console.log(`${tick()} Server installed at ${dim(to)}`);
-  }
+function ensureInstalled(quiet = false) {
+  if (!runningBundle() && isInstalled())
+    return;
+  const { from, to } = installBundle();
+  if (!quiet && from !== to)
+    console.log(`${tick()} Server installed at ${dim(to)}`);
 }
 async function install(flags = {}) {
   const force = Boolean(flags.force);
-  await ensureInstalled();
+  ensureInstalled();
   const state = shimState();
   if (state === "foreign" && !force) {
     let overwrite = false;
@@ -1937,8 +2371,8 @@ ${planned.map((l) => `  \xB7 ${l}`).join("\n")}`);
       removeInstalled();
       console.log(`${tick()} Server copy removed.`);
     }
-    console.log(dim(`  Saved servers kept: ${shortPath(profilesPath())} \u2014 a reinstall finds them again.
-  Delete that file to remove them for every coding agent.`));
+    console.log(dim(`  Saved servers kept in ${shortPath(homeDir())} \u2014 a reinstall finds them again.
+  Delete that folder to remove them for every coding agent.`));
   }
   if (viaPlugin.length) {
     console.log(`${warn("!")} The ToolJet plugin is still installed in ${viaPlugin.map((a2) => a2.name).join(", ")} \u2014 it reinstalls all this on its next chat. Remove the plugin there too.`);
@@ -1950,6 +2384,13 @@ function describe(agent) {
   const s = agent.status();
   const state = s.connected === "plugin" ? "connected through the plugin" : s.connected === "yes" ? "connected" : "not connected";
   return { connected: s.connected !== "no", hint: s.storedToken ? `${state} \xB7 ${warn("token still in its config")}` : state };
+}
+var knownAgents = () => ADAPTERS.map((a2) => a2.id).join(", ");
+function findAgent(id) {
+  const agent = ADAPTERS.find((a2) => a2.id === id);
+  if (!agent)
+    throw new CliError(`Unknown agent '${id}'. Known: ${knownAgents()}`);
+  return agent;
 }
 async function agentsList() {
   const found = detectedAgents();
@@ -1967,8 +2408,8 @@ async function keepExistingServer(agent) {
   if (!cred)
     return void 0;
   const { workspaceSlug } = await checkLogin(cred);
-  const imported = importCredential({ ...cred, workspaceSlug });
-  return { ...imported, isDefault: loadStore().active === imported.name };
+  const name = importCredential({ ...cred, workspaceSlug });
+  return { name, isDefault: loadStore().active === name };
 }
 function needsConnect(agent) {
   const s = agent.status();
@@ -1983,16 +2424,16 @@ async function connectOne(agent) {
     const details = [];
     let title = `${agent.name} gets ToolJet from the plugin`;
     if (before.connected !== "plugin") {
-      await ensureInstalled(true);
+      ensureInstalled(true);
       details.push(shortPath(await agent.connect({ ...launch(), env: { [AGENT_LABEL_VAR]: agent.id } })));
       title = `${agent.name} connected`;
     }
     if (kept)
       details.push(kept.isDefault ? `Its server is your default, '${kept.name}'.` : `Its server is kept as '${kept.name}', and ${agent.name} starts on it.`);
     if (agent.scrubToken && agent.status().storedToken)
-      details.push(`Token removed from ${shortPath(agent.scrubToken())} (backup beside it).`);
+      details.push(`Token removed from ${shortPath(agent.scrubToken())}; the .tj.bak backup beside it still holds it.`);
     else if (before.storedToken)
-      details.push("Token removed from its config (backup beside it).");
+      details.push("Token removed from its config; a .tj.bak backup beside it, if any, still holds it.");
     if (before.connected !== "plugin" || before.storedToken)
       details.push(agent.reload);
     return { ok: true, title, details };
@@ -2009,25 +2450,20 @@ function printResult(r2) {
 }
 async function agentsConnect(args, flags = {}) {
   const all = Boolean(flags.all);
-  const chosen = all ? detectedAgents().filter(needsConnect) : args.map((id) => {
-    const agent = ADAPTERS.find((a2) => a2.id === id);
-    if (!agent)
-      throw new CliError(`Unknown agent '${id}'. Known: ${ADAPTERS.map((a2) => a2.id).join(", ")}`);
-    return agent;
-  });
+  const chosen = all ? detectedAgents().filter(needsConnect) : args.map((id) => findAgent(id));
   if (all && !chosen.length)
     return void console.log("Every coding agent found on this machine is already connected.");
   if (!chosen.length)
     throw new CliError(`Usage: tj agents connect <id\u2026> | --all
-Known: ${ADAPTERS.map((a2) => a2.id).join(", ")}`);
+Known: ${knownAgents()}`);
   for (const agent of chosen)
     printResult(await connectOne(agent));
 }
 async function agentsDisconnect(args) {
-  const agent = ADAPTERS.find((a2) => a2.id === args[0]);
-  if (!agent)
+  if (!args[0])
     throw new CliError(`Usage: tj agents disconnect <id>
-Known: ${ADAPTERS.map((a2) => a2.id).join(", ")}`);
+Known: ${knownAgents()}`);
+  const agent = findAgent(args[0]);
   const where = await agent.disconnect();
   console.log(`${tick()} Disconnected ${agent.name} ${dim(`(${where})`)}`);
 }
@@ -2042,14 +2478,14 @@ ${manualInstructions()}`);
 async function doctor() {
   const line = (ok2, msg) => console.log(`  ${ok2 === "warn" ? warn("!") : ok2 ? tick() : cross()} ${msg}`);
   console.log(bold(`tooljet-mcp ${TOOLJET_MCP_VERSION}`) + dim(`  \xB7  node ${process.version}  \xB7  ${process.platform}`));
-  const major = Number(process.versions.node.split(".")[0]);
-  line(major >= 20, `Node ${process.version}${major >= 20 ? "" : " \u2014 version 20 or newer is required"}`);
   line(true, `Home: ${homeDir()}`);
   line(isInstalled() || "warn", isInstalled() ? `Server: ${installedBundlePath()}` : `Server not installed to the home folder yet \u2014 run: ${selfCommand()} install`);
   const shim = shimState();
   line(shim === "ours" ? shimOnPath() || "warn" : "warn", shim === "ours" ? `Command: ${shimPath()}${shimOnPath() ? "" : " (its folder is not on PATH)"}` : shim === "foreign" ? `${shimPath()} is a different program called tj \u2014 replace it with: ${selfCommand()} install --force` : `The \`tj\` command is not installed \u2014 run: ${selfCommand()} install`);
+  let own = {};
   try {
     const store = loadStore();
+    own = store.agentDefaults;
     const n3 = Object.keys(store.profiles).length;
     line(n3 > 0 || "warn", n3 ? `${n3} saved server${n3 === 1 ? "" : "s"}; new chats start on '${store.active || "\u2014"}'  ${dim(profilesPath())}` : `No saved servers \u2014 run: ${selfCommand()} auth add`);
   } catch (err) {
@@ -2057,11 +2493,6 @@ async function doctor() {
   }
   console.log(bold("\nCoding agents"));
   const found = detectedAgents();
-  let own = {};
-  try {
-    own = loadStore().agentDefaults;
-  } catch {
-  }
   if (!found.length)
     line("warn", "none detected");
   for (const a2 of found) {
@@ -2144,8 +2575,8 @@ async function switchFlow(done) {
   const changed = await pickDefault();
   if (!changed)
     return;
-  log2.success(`${changed} Open chats are not affected.`);
-  done.push(ok(`${changed} Open chats keep their server; to move one, ask it: "switch to <name>".`));
+  log2.success(`${changed} ${OPEN_CHATS}`);
+  done.push(ok(`${changed} ${OPEN_CHATS}`));
 }
 async function checkFlow(done) {
   const store = loadStore();
@@ -2254,12 +2685,12 @@ var HELP = `${bold("tj")} \u2014 manage the ToolJet servers your coding agents w
 
   tj                                   guided menu
 
-  tj auth add                          add a server: ToolJet Cloud or your URL; the token comes from your clipboard
-  tj auth add <name> [--url <URL>] --pat-stdin   same, for scripts: token on standard input, no --url for Cloud
+  tj auth add                          add a server; the token is read from your clipboard
+  tj auth add <name> [--url <URL>] --pat-stdin   same, for scripts: token on stdin; no --url means Cloud
   tj auth list                         saved servers
-  tj auth status [name] [--offline]    check that each token still works
+  tj auth status [name]                check that each token still works
   tj auth switch [name]                choose what NEW chats start on
-  tj auth switch [name] --agent <id>   \u2026for one agent only (--reset to follow the shared default again)
+  tj auth switch [name] --agent <id>   \u2026for one agent; --reset returns it to the shared default
   tj auth set <name> url|api-url <v>   change an address
   tj auth remove <name>
 
@@ -2268,7 +2699,7 @@ var HELP = `${bold("tj")} \u2014 manage the ToolJet servers your coding agents w
   tj agents disconnect <id>
   tj agents snippet                    setup for any other agent: clone the repo, add one entry
 
-  tj install [--force]                 put the server in its fixed home and install this command
+  tj install [--force]                 install this command (--force replaces another program named tj)
   tj uninstall [--profiles]            remove tj and the server copy (saved servers stay unless --profiles)
   tj doctor                            check the whole setup
 
@@ -2294,15 +2725,15 @@ async function runCli(argv) {
     if (group === "doctor")
       return await doctor();
     if (group === "auth") {
-      if (sub === "add" || sub === "login")
+      if (sub === "add")
         return await authAdd(rest, flags);
-      if (sub === "list" || sub === "ls")
+      if (sub === "list")
         return await authList();
       if (sub === "status" || !sub)
-        return await authStatus(rest, flags);
-      if (sub === "switch" || sub === "use")
+        return await authStatus(rest);
+      if (sub === "switch")
         return await authSwitch(rest, flags);
-      if (sub === "remove" || sub === "rm" || sub === "logout")
+      if (sub === "remove")
         return await authRemove(rest);
       if (sub === "set")
         return await authSet(rest);
@@ -2326,6 +2757,5 @@ async function runCli(argv) {
   }
 }
 export {
-  ed as CLI_WORDS,
   runCli
 };

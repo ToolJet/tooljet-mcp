@@ -9,7 +9,8 @@ import { inPackSet, newPackSet, type PackSet } from './packScope.js';
 import { SERVER_INFO } from './brand.js';
 import { createProfileSession } from './profiles/session.js';
 import { autoSetup } from './setup.js';
-import { resetCodeSession, type CodeContext } from './tools/codeApp.js';
+import { noCodeIdentity, resetCodeSession } from './tools/codeApp.js';
+import { clearAppPlans } from './appPlanStore.js';
 
 /**
  * One MCP server instance.
@@ -50,7 +51,7 @@ function scopeHandlers(server: McpServer, packs: PackSet, ready: () => Promise<u
   };
 }
 
-/** Reads the workspace's component packs into `packSet`; settles (never rejects) even when the read fails. */
+/** Never rejects; a failed read yields no packs. */
 function readPacks(packSet: PackSet, client: ToolJetClient): Promise<string[]> {
   return inPackSet(packSet, () =>
     loadInstalledPacks(() => client.listComponentLibraries(), () => client.listBuiltinPacks())
@@ -113,16 +114,17 @@ function createConfiguredServer(config: Config, credential: { sessionToken?: str
   return server;
 }
 
-/** Server for one chat. Never throws for a missing credential, so use_profile can start it without a restart. */
+/** Never throws for a missing credential, so use_profile can bring it up without a restart. */
 export function buildStdioServer(): McpServer {
   autoSetup();
   const packSet = newPackSet();
   let ready: Promise<string[]> = Promise.resolve([]);
   let logins = 0;
-  // The client is set below, once the session exists; every login refills the rest.
-  const code = { workspaceId: async () => '', apiUrl: '', appUrl: '' } as CodeContext;
-  // Runs for the start-up login, the agent's own default after the handshake, and use_profile.
-  const session = createProfileSession(({ config, auth, client }) => {
+  // Tools close over this one client; every login refills it in place (createClient returns a fixed shape).
+  const client = {} as ToolJetClient;
+  const code = noCodeIdentity(client);
+  const session = createProfileSession(({ config, auth, client: next }) => {
+    Object.assign(client, next);
     Object.assign(code, {
       credential: { sessionToken: config.sessionToken, pat: config.pat },
       apiUrl: config.apiUrl,
@@ -130,19 +132,19 @@ export function buildStdioServer(): McpServer {
       workspaceId: () => auth.getOrganizationId(),
     });
     resetCodeSession(code);
+    clearAppPlans();
     const login = ++logins;
     inPackSet(Object.assign(packSet, newPackSet()), refreshCatalogResources);
-    const next = newPackSet();
-    ready = packsReady = readPacks(next, client).then((packs) => {
+    const fresh = newPackSet();
+    ready = packsReady = readPacks(fresh, next).then((packs) => {
       // A slower read for an earlier login must not overwrite this one's packs.
-      if (login === logins) inPackSet(Object.assign(packSet, next), refreshCatalogResources);
+      if (login === logins) inPackSet(Object.assign(packSet, fresh), refreshCatalogResources);
       return packs;
     });
   });
-  code.client = session.client;
   const server = new McpServer(SERVER_INFO);
   scopeHandlers(server, packSet, () => ready);
-  registerTools(server, session.client, undefined, code, session);
+  registerTools(server, client, undefined, code, session);
   inPackSet(packSet, () => registerCatalogResources(server));
   // The client names itself in the handshake, before any tool call.
   server.server.oninitialized = () => session.onClient(server.server.getClientVersion()?.name);

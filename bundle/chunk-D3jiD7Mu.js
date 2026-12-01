@@ -1,15 +1,15 @@
 import { createRequire } from "node:module";
-import { p as pagesUsingQuery, l as lintPlannedApp, a as prepareQueryOptionsForWrite, m as matchPlannedPage, e as expandQueryLifecycles, v as validateEvents, n as navigationReorders, b as persistedEventSpecs, c as normalizePlannedLayouts, d as materializeRequiredDefaultChildren, f as polishFlexRows } from "./chunk-CxEn2RNQ.js";
-import { F as FLEX_MIN_WIDTH_PX_DESCRIPTION, j as FLEX_GROW_DESCRIPTION, k as FLEX_WIDTH_PX_DESCRIPTION, l as FLEX_FILL_WIDTH_DESCRIPTION, m as mapKeyRefusal, C as COMPONENT_FX_GUIDANCE, o as currentBranchId, g as plannedCurrency, n as normalizeComponentSpec, i as isFlexContainerType, c as batchChildOrders, d as childOrderProperty } from "./chunk-CWyTgsoE.js";
-import { e5 as tableQuotaError, e9 as resolveRef } from "./chunk-B8edtIPT.js";
-import { T as TOOLJET_DB_DATA_TYPES, n as normalizeType, b as invalidSeedTimestamps, l as literalCanvasColor, c as componentRef, d as completedPartialWrites, i as indexComponentReferences } from "./chunk-BxrsjMjP.js";
-import { a as autoReadPreflight, N as NOT_CHECKED_AUTOMATICALLY } from "./chunk-DOSYxDuU.js";
-import { ax as external_exports, ay as fail, az as ok } from "./chunk-dOSPcllf.js";
-import { p as componentNameSchema, c as componentSlotSchema, D as pageIconSchema, z as validateAppStructure, E as lintPackItemSlots, y as lintComponents, d as decodeComponentParent, e as encodeComponentParent, F as namespaceReads } from "./chunk-ivyd174-.js";
-import { Q as resolveComponentLibrary, X as componentLibraryWarnings, e as emptyLibraryHostError, Y as unpinnedLibraries, N as suggestedHtmlHeight } from "./chunk-CFLZ7To3.js";
-import { f as arithmeticWriteWarning, v as validateQueryOptions, i as issueMessages, b as bindingSpans } from "./chunk-B_-m7Jug.js";
-import { L as LARGE_READ_ROW_THRESHOLD, a as assessQueryRead, b as resolveStaticBindings, r as resolvedReadRefusal, e as sameReadSource, f as extractRowCount, g as emptyViewerOnlyParams, h as emptyParamsNote, u as unresolvedNote, i as declaredParameterDefaults } from "./chunk-BUVaWzNY.js";
-import { g as getDatasourceQuerySchema } from "./chunk-DkAxlPC4.js";
+import { p as pagesUsingQuery, l as lintPlannedApp, a as prepareQueryOptionsForWrite, m as matchPlannedPage, e as expandQueryLifecycles, v as validateEvents, n as navigationReorders, b as persistedEventSpecs, c as normalizePlannedLayouts, d as materializeRequiredDefaultChildren, f as polishFlexRows } from "./chunk-CYGIAGLH.js";
+import { F as FLEX_MIN_WIDTH_PX_DESCRIPTION, j as FLEX_GROW_DESCRIPTION, k as FLEX_WIDTH_PX_DESCRIPTION, l as FLEX_FILL_WIDTH_DESCRIPTION, m as mapKeyRefusal, C as COMPONENT_FX_GUIDANCE, o as currentBranchId, g as plannedCurrency, n as normalizeComponentSpec, i as isFlexContainerType, c as batchChildOrders, d as childOrderProperty } from "./chunk-BzWcTpL2.js";
+import { e5 as tableQuotaError, e9 as resolveRef } from "./chunk-BSIUjP8l.js";
+import { T as TOOLJET_DB_DATA_TYPES, n as normalizeType, b as invalidSeedTimestamps, l as literalCanvasColor, c as componentRef, d as completedPartialWrites, i as indexComponentReferences } from "./chunk-sIysEaoX.js";
+import { a as autoReadPreflight, N as NOT_CHECKED_AUTOMATICALLY } from "./chunk-B83nJSDd.js";
+import { ax as external_exports, ay as fail, az as ok } from "./chunk-BjPiAByC.js";
+import { p as componentNameSchema, c as componentSlotSchema, D as pageIconSchema, z as validateAppStructure, E as lintPackItemSlots, y as lintComponents, d as decodeComponentParent, e as encodeComponentParent, F as namespaceReads } from "./chunk-COimrJ3V.js";
+import { Q as resolveComponentLibrary, X as componentLibraryWarnings, e as emptyLibraryHostError, Y as unpinnedLibraries, N as suggestedHtmlHeight } from "./chunk-D3u5m83y.js";
+import { f as arithmeticWriteWarning, v as validateQueryOptions, i as issueMessages, b as bindingSpans } from "./chunk-BoOkYZC1.js";
+import { L as LARGE_READ_ROW_THRESHOLD, a as assessQueryRead, b as resolveStaticBindings, r as resolvedReadRefusal, e as sameReadSource, f as extractRowCount, g as emptyViewerOnlyParams, h as emptyParamsNote, u as unresolvedNote, i as declaredParameterDefaults } from "./chunk-C26VelR8.js";
+import { g as getDatasourceQuerySchema } from "./chunk-DPT0qN3i.js";
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { resolve, dirname } from "node:path";
@@ -20,16 +20,6 @@ function frozenAppRefusal(summary) {
     return void 0;
   const where = summary.environment ? ` is in the ${summary.environment} environment and` : "";
   return `Not executed: this app's version${where} is read-only in ToolJet (the editor is frozen, and ToolJet refuses changes to a promoted version). Nothing was changed. Tell the user to create a new version in development (version menu, Create version) and ask again; do not create tables or try other tools.`;
-}
-var current;
-function setActiveScope(scope) {
-  current = scope;
-}
-function getActiveScope() {
-  return current;
-}
-function scopeKey() {
-  return current ? `${current.name}@${current.host}` : "";
 }
 var PLAN_TTL_MS = 30 * 60 * 1e3;
 var MAX_PLANS = 20;
@@ -49,7 +39,6 @@ function storeAppPlan(spec, lint, replaceFingerprint2) {
     spec: structuredClone(spec),
     lint: structuredClone(lint),
     expiresAt: Date.now() + PLAN_TTL_MS,
-    scope: scopeKey(),
     ...replaceFingerprint2 ? { replaceFingerprint: replaceFingerprint2 } : {}
   });
   return { plan_token: planToken, expires_in_seconds: PLAN_TTL_MS / 1e3 };
@@ -63,13 +52,13 @@ function consumeAppPlan(planToken) {
   const plan = plans.get(planToken);
   if (!plan)
     throw new Error("Unknown or expired plan_token. Run lint_app_spec again.");
-  if (plan.scope !== scopeKey()) {
-    throw new Error(`This plan_token was linted for ${plan.scope || "another server"}, but this conversation now acts on ${scopeKey() || "a different server"}. Run lint_app_spec again here, or switch back with use_profile.`);
-  }
   if (plan.branchId !== currentBranchId())
     throw new Error("The plan belongs to a different branch. Use the branch_id supplied to lint_app_spec.");
   plans.delete(planToken);
   return plan;
+}
+function clearAppPlans() {
+  plans.clear();
 }
 var dbColumnTypeSchema = external_exports.string().describe("ToolJet DB types: string, integer, bigint, serial, number (double precision), boolean, timestamp, jsonb. Existing aliases text/varchar/int/float/decimal/double/bool/datetime/date/json and canonical API type names are accepted. numeric is unsupported; number/decimal are floating-point, not exact decimal. For money consider integer minor units.").refine((value) => TOOLJET_DB_DATA_TYPES.has(normalizeType(value)), {
   message: "Unsupported ToolJet DB type. Use string, integer, bigint, serial, number (double precision), boolean, timestamp or jsonb. numeric is not supported. For money choose on purpose: integer cents where sums must be exact, or number shown with a currency format for prices; never swap one in silently."
@@ -2384,8 +2373,8 @@ function applyAppPhaseTool(client) {
           throw new Error(dataFailures.join(" | "));
         for (const query of updateInputs) {
           const queryId = replacing.queriesToUpdate.get(query.name);
-          const current2 = initialSummary.queries.find((candidate) => candidate.id === queryId);
-          if (current2 && query.dataSourceId && current2.data_source_id !== query.dataSourceId) {
+          const current = initialSummary.queries.find((candidate) => candidate.id === queryId);
+          if (current && query.dataSourceId && current.data_source_id !== query.dataSourceId) {
             await client.updateQueryDatasource({ queryId, versionId: args.version_id, dataSourceId: query.dataSourceId });
           }
           try {
@@ -2590,14 +2579,14 @@ function applyAppPhaseTool(client) {
         }
         if (Object.values(applied).some((count) => count > 0)) {
           try {
-            const current2 = await client.getAppSummary(args.app_id);
+            const current = await client.getAppSummary(args.app_id);
             recovery = " Persisted resources for targeted repair (do not recreate): " + JSON.stringify({
-              pages: current2.pages.map((page) => ({
+              pages: current.pages.map((page) => ({
                 id: page.id,
                 name: page.name,
                 components: page.components.map((c) => ({ id: c.id, name: c.name }))
               })),
-              queries: current2.queries.map((q) => ({ id: q.id, name: q.name }))
+              queries: current.queries.map((q) => ({ id: q.id, name: q.name }))
             }).slice(0, 12e3);
           } catch {
           }
@@ -2644,23 +2633,22 @@ export {
   renameAppTool as b,
   componentInputSchema as c,
   dbColumnTypeSchema as d,
-  libraryPinErrors as e,
-  containsComponentBinding as f,
-  getActiveScope as g,
+  clearAppPlans as e,
+  libraryPinErrors as f,
+  containsComponentBinding as g,
   runUnattended as h,
   inspectUpdateCompatibility as i,
   failureRecovery as j,
   failureVerification as k,
   lintAppSpecTool as l,
-  schemaNameHint as m,
+  redactRunResult as m,
   normalizePlanBindingAliases as n,
-  redactRunResult as o,
+  capUnattendedOutput as o,
   plannedTableSchema as p,
   queryResultBindingHint as q,
   runQueryTool as r,
-  setActiveScope as s,
-  capUnattendedOutput as t,
-  redactQueryText as u,
-  validatePersistedAppSummary as v,
-  prepareComponentBatch as w
+  schemaNameHint as s,
+  redactQueryText as t,
+  prepareComponentBatch as u,
+  validatePersistedAppSummary as v
 };

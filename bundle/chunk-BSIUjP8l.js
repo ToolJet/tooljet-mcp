@@ -1,8 +1,5 @@
 import { createRequire } from "node:module";
 createRequire(import.meta.url);
-var CLI_WORDS = /* @__PURE__ */ new Set(["cli", "auth", "agents", "install", "uninstall", "doctor", "help", "--help", "-h", "version", "--version"]);
-var CLI_MIN_NODE = [20, 12];
-createRequire(import.meta.url);
 function resolveRef(candidates, ref, kind, scope, describe2 = (candidate) => `${candidate.name ?? "(unnamed)"}=${candidate.id}`) {
   const byId = candidates.find((candidate) => candidate.id === ref);
   if (byId)
@@ -6196,8 +6193,6 @@ export {
   TableQuotaError as ea,
   normalizeParams as eb,
   defineLazy as ec,
-  CLI_WORDS as ed,
-  CLI_MIN_NODE as ee,
   _startsWith as f,
   _slugify as g,
   _size as h,

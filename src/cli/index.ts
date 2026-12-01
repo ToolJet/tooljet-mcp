@@ -3,18 +3,16 @@ import { menu } from './menu.js';
 import * as ui from './ui.js';
 import { TOOLJET_MCP_VERSION } from '../runtimeFreshness.js';
 
-export { CLI_WORDS } from './words.js';
-
 const HELP = `${ui.bold('tj')} — manage the ToolJet servers your coding agents work with
 
   tj                                   guided menu
 
-  tj auth add                          add a server: ToolJet Cloud or your URL; the token comes from your clipboard
-  tj auth add <name> [--url <URL>] --pat-stdin   same, for scripts: token on standard input, no --url for Cloud
+  tj auth add                          add a server; the token is read from your clipboard
+  tj auth add <name> [--url <URL>] --pat-stdin   same, for scripts: token on stdin; no --url means Cloud
   tj auth list                         saved servers
-  tj auth status [name] [--offline]    check that each token still works
+  tj auth status [name]                check that each token still works
   tj auth switch [name]                choose what NEW chats start on
-  tj auth switch [name] --agent <id>   …for one agent only (--reset to follow the shared default again)
+  tj auth switch [name] --agent <id>   …for one agent; --reset returns it to the shared default
   tj auth set <name> url|api-url <v>   change an address
   tj auth remove <name>
 
@@ -23,7 +21,7 @@ const HELP = `${ui.bold('tj')} — manage the ToolJet servers your coding agents
   tj agents disconnect <id>
   tj agents snippet                    setup for any other agent: clone the repo, add one entry
 
-  tj install [--force]                 put the server in its fixed home and install this command
+  tj install [--force]                 install this command (--force replaces another program named tj)
   tj uninstall [--profiles]            remove tj and the server copy (saved servers stay unless --profiles)
   tj doctor                            check the whole setup
 
@@ -44,11 +42,11 @@ export async function runCli(argv: string[]): Promise<void> {
     if (group === 'uninstall') return await cmd.uninstall(flags);
     if (group === 'doctor') return await cmd.doctor();
     if (group === 'auth') {
-      if (sub === 'add' || sub === 'login') return await cmd.authAdd(rest, flags);
-      if (sub === 'list' || sub === 'ls') return await cmd.authList();
-      if (sub === 'status' || !sub) return await cmd.authStatus(rest, flags);
-      if (sub === 'switch' || sub === 'use') return await cmd.authSwitch(rest, flags);
-      if (sub === 'remove' || sub === 'rm' || sub === 'logout') return await cmd.authRemove(rest);
+      if (sub === 'add') return await cmd.authAdd(rest, flags);
+      if (sub === 'list') return await cmd.authList();
+      if (sub === 'status' || !sub) return await cmd.authStatus(rest);
+      if (sub === 'switch') return await cmd.authSwitch(rest, flags);
+      if (sub === 'remove') return await cmd.authRemove(rest);
       if (sub === 'set') return await cmd.authSet(rest);
       throw new cmd.CliError(`Unknown command 'tj auth ${sub}'. Try: tj help`);
     }

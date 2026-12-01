@@ -1,9 +1,9 @@
 import { createRequire } from "node:module";
-import { a as require_lib, s as surfaceAroundResolver, l as lintSelectedRowProjections, i as internalComponentTypeNote, e as emptyLibraryHostError, b as lintOversizedWidths, c as lintHtmlContentHeight, d as lintHtmlRootSurface, f as lintUnguardedComponentRefs, g as lintEmbeddedBindingSyntax, h as lintChartDataShape, j as lintUnguardedSelectionText, k as isLibraryPackType, p as packSlotsOfType, m as resolvePackSlot, n as packSlotOnOwnId, o as getComponentSchema, q as getCatalog, t as defaultPack, u as serverLibraryPacks, v as getLegacyComponentReplacement, w as retiredUi2Name, x as lintTextFormat, y as lintTableColumnsShape, B as BARE_QUERY_DATA_BINDING, z as lintComponentStateBindings, A as lintEmptyDateWrites, C as lintUntriggeredDataQueries, D as lintAutomaticWrites, E as packRowSlotNames, F as parseHtml, G as stripHtmlBindings, H as packSlotNames } from "./chunk-CFLZ7To3.js";
-import { l as lintBindingNames, b as bindingSpans } from "./chunk-B_-m7Jug.js";
-import { p as parseExpression, a as parse } from "./chunk-xmZfmK9g.js";
-import { ax as external_exports } from "./chunk-dOSPcllf.js";
-import { e7 as __toESM } from "./chunk-B8edtIPT.js";
+import { a as require_lib, s as surfaceAroundResolver, l as lintSelectedRowProjections, i as internalComponentTypeNote, e as emptyLibraryHostError, b as lintOversizedWidths, c as lintHtmlContentHeight, d as lintHtmlRootSurface, f as lintUnguardedComponentRefs, g as lintEmbeddedBindingSyntax, h as lintChartDataShape, j as lintUnguardedSelectionText, k as isLibraryPackType, p as packSlotsOfType, m as resolvePackSlot, n as packSlotOnOwnId, o as getComponentSchema, q as getCatalog, t as defaultPack, u as serverLibraryPacks, v as getLegacyComponentReplacement, w as retiredUi2Name, x as lintTextFormat, y as lintTableColumnsShape, B as BARE_QUERY_DATA_BINDING, z as lintComponentStateBindings, A as lintEmptyDateWrites, C as lintUntriggeredDataQueries, D as lintAutomaticWrites, E as packRowSlotNames, F as parseHtml, G as stripHtmlBindings, H as packSlotNames } from "./chunk-D3u5m83y.js";
+import { l as lintBindingNames, b as bindingSpans } from "./chunk-BoOkYZC1.js";
+import { p as parseExpression, a as parse } from "./chunk-tj2BrYhx.js";
+import { ax as external_exports } from "./chunk-BjPiAByC.js";
+import { e7 as __toESM } from "./chunk-BSIUjP8l.js";
 import { readFileSync } from "node:fs";
 createRequire(import.meta.url);
 var MAX_SLOT_ITEMS = 50;

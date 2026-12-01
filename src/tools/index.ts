@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { withBranchContext } from '../config.js';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { ToolJetClient } from '../tooljetClient.js';
-import type { ToolDef } from './types.js';
+import { fail, type ToolDef } from './types.js';
 import { listWorkspacesTool, listWorkspaceBranchesTool } from './listWorkspaces.js';
 import { useWorkspaceTool } from './useWorkspace.js';
 import { createAppTool } from './createApp.js';
@@ -75,7 +75,6 @@ import { listProfilesTool } from './listProfiles.js';
 import { useProfileTool } from './useProfile.js';
 import { addProfileTool } from './addProfile.js';
 import type { ProfileSession } from '../profiles/session.js';
-import { getActiveScope } from '../profiles/scope.js';
 import { manageThemeTool, themeActionTools } from './manageTheme.js';
 import { manageAppPermissionsTool, appPermissionActionTools } from './manageAppPermissions.js';
 import {
@@ -131,10 +130,10 @@ export function registerTools(
   client: ToolJetClient,
   runtime: RuntimeFreshnessMonitor = runtimeFreshness,
   code: CodeContext = noCodeIdentity(client),
-  /** stdio only: one chat may switch profiles. HTTP acts per request. */
+  /** stdio only; HTTP acts per request. */
   session?: ProfileSession
 ): void {
-  const viewerBase = () => process.env.TOOLJET_APP_URL || process.env.TOOLJET_DEPLOYMENT_URL || 'http://localhost:8082';
+  const viewerBase = () => (session && code.appUrl) || process.env.TOOLJET_APP_URL || process.env.TOOLJET_DEPLOYMENT_URL || 'http://localhost:8082';
   const verifyPageRender = verifyPageRenderTool(client, viewerBase);
   const canRender = renderAuditAvailable();
   const tools: ToolDef[] = [
@@ -251,11 +250,9 @@ export function registerTools(
         if (status.restart_required && name !== 'get_runtime_info') {
           return staleRuntimeResult(status);
         }
+        if (session && !session.current() && !name.endsWith('_profile') && name !== 'list_profiles' && name !== 'get_runtime_info') return fail(new Error(session.reason()));
         const { branch_id, ...input } = args;
-        const result = withRuntimeStatus(await withBranchContext(branch_id ?? client.branchId, () => handler(input)), status);
-        // Name the server each result came from.
-        const scope = session ? getActiveScope() : undefined;
-        return scope ? { ...result, _meta: { ...(result._meta ?? {}), tooljet_profile: scope } } : result;
+        return withRuntimeStatus(await withBranchContext(branch_id ?? client.branchId, () => handler(input)), status);
       }) as any
     );
   }

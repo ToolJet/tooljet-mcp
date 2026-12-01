@@ -1,8 +1,8 @@
 import { createRequire } from "node:module";
-import { e9 as resolveRef } from "./chunk-B8edtIPT.js";
-import { ax as external_exports, ay as fail, az as ok, aA as exposeActions } from "./chunk-dOSPcllf.js";
-import { d as decodeComponentParent, c as componentSlotSchema, r as resolveParentRef, a as applyResolvedParent, i as isPackContainerType, e as encodeComponentParent, b as introducedLintFindings, l as lintComponentSlots, f as lintComponentSpec, g as lintUnusableTextGeometry, h as lintNestedContainerWidths, j as lintStandardSingleLineInputHeight, k as lintTextGeometry, m as lintRenderedGeometry, n as isMisplacedStyleKey, P as PROPERTY_KEY_ALIASES, S as STYLE_KEYS_IN_PROPERTIES, o as nearestCatalogKey, p as componentNameSchema, q as componentNameError, s as slotFindingKey, t as lintKanbanInteractions, u as lintShadKanbanCards, v as lintShadScheduleScale } from "./chunk-ivyd174-.js";
-import { m as resolvePackSlot, I as activePackSet, J as registerComponentSchemas, K as registerLibraryPacks, L as packSlotsFromManifest, M as describePackSlots, o as getComponentSchema, w as retiredUi2Name, N as suggestedHtmlHeight } from "./chunk-CFLZ7To3.js";
+import { e9 as resolveRef } from "./chunk-BSIUjP8l.js";
+import { ax as external_exports, ay as fail, az as ok, aA as exposeActions } from "./chunk-BjPiAByC.js";
+import { d as decodeComponentParent, c as componentSlotSchema, r as resolveParentRef, a as applyResolvedParent, i as isPackContainerType, e as encodeComponentParent, b as introducedLintFindings, l as lintComponentSlots, f as lintComponentSpec, g as lintUnusableTextGeometry, h as lintNestedContainerWidths, j as lintStandardSingleLineInputHeight, k as lintTextGeometry, m as lintRenderedGeometry, n as isMisplacedStyleKey, P as PROPERTY_KEY_ALIASES, S as STYLE_KEYS_IN_PROPERTIES, o as nearestCatalogKey, p as componentNameSchema, q as componentNameError, s as slotFindingKey, t as lintKanbanInteractions, u as lintShadKanbanCards, v as lintShadScheduleScale } from "./chunk-COimrJ3V.js";
+import { m as resolvePackSlot, I as activePackSet, J as registerComponentSchemas, K as registerLibraryPacks, L as packSlotsFromManifest, M as describePackSlots, o as getComponentSchema, w as retiredUi2Name, N as suggestedHtmlHeight, O as componentLibraryChoices, q as getCatalog, i as internalComponentTypeNote, v as getLegacyComponentReplacement } from "./chunk-D3u5m83y.js";
 import { readFileSync, statSync, existsSync, mkdirSync, writeFileSync, chmodSync, rmSync, realpathSync, readdirSync, cpSync, lstatSync, closeSync, openSync, renameSync } from "node:fs";
 import { resolve, dirname, join, basename, extname, delimiter } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -12,9 +12,9 @@ import { createHash, randomUUID } from "node:crypto";
 import { mkdir, appendFile } from "node:fs/promises";
 import { execFileSync } from "node:child_process";
 import { Script } from "node:vm";
-import { n as normalizeQueryOptions, v as validateQueryOptions, i as issueMessages } from "./chunk-B_-m7Jug.js";
+import { n as normalizeQueryOptions, v as validateQueryOptions, i as issueMessages } from "./chunk-BoOkYZC1.js";
 import { isDeepStrictEqual } from "node:util";
-import { g as getDatasourceQuerySchema, s as singleSpecRef, b as SPEC_DISCOVERY_METHODS, c as hubspotSpecs, e as extractSpec, l as loadKindSpec, d as listEndpoints, f as specHost, r as rankEndpoints, i as endpointTagCounts, j as endpointParameters } from "./chunk-DkAxlPC4.js";
+import { g as getDatasourceQuerySchema, s as singleSpecRef, b as SPEC_DISCOVERY_METHODS, c as hubspotSpecs, e as extractSpec, l as loadKindSpec, d as listEndpoints, f as specHost, r as rankEndpoints, i as endpointTagCounts, j as endpointParameters } from "./chunk-DPT0qN3i.js";
 createRequire(import.meta.url);
 function strictEntry(shape, describeUnknown) {
   return external_exports.strictObject(shape, {
@@ -1211,13 +1211,330 @@ function homeDir() {
 }
 var profilesPath = () => join(homeDir(), "profiles.json");
 var installedBundlePath = () => join(homeDir(), "bundle", "index.js");
-function newerVersion(a, b) {
-  const parts = (v) => typeof v === "string" ? v.split(".").map((n) => Number.parseInt(n, 10) || 0) : [0, 0, 0];
-  const pa = parts(a), pb = parts(b);
-  for (let i = 0; i < 3; i++)
-    if ((pa[i] ?? 0) !== (pb[i] ?? 0))
-      return (pa[i] ?? 0) > (pb[i] ?? 0);
-  return false;
+var cliHint = () => `tj   (if your terminal cannot find it: node "${installedBundlePath()}" cli)`;
+async function checkLogin(profile, fetchImpl = fetch) {
+  const base2 = profile.apiUrl ?? profile.url;
+  if (!profile.pat)
+    return { ok: false, message: "Its saved token is missing. Remove this server and add it again." };
+  const withTimeout = (input, init) => fetchImpl(input, { ...init, signal: AbortSignal.timeout(1e4) });
+  let res;
+  try {
+    res = await requestPatSession(base2, profile.pat, withTimeout);
+  } catch (err) {
+    const timedOut = err instanceof Error && err.name === "TimeoutError";
+    return { ok: false, message: timedOut ? `No answer from ${base2} within 10 seconds.` : `Cannot reach ${base2}.` };
+  }
+  if (res.ok) {
+    const body = await res.json().catch(() => ({}));
+    const workspaceSlug = body.organizationSlug ?? body.organizationName ?? void 0;
+    return { ok: true, workspaceSlug, message: workspaceSlug ? `Token accepted \u2014 workspace ${workspaceSlug}.` : "Token accepted." };
+  }
+  if (res.status === 401 || res.status === 403)
+    return { ok: false, message: "Token rejected. It may be expired, revoked, or copied incompletely." };
+  if (res.status === 404)
+    return { ok: false, message: `${base2} has no access-token login. It may be an older ToolJet, or not the API address.` };
+  return { ok: false, message: `${base2} answered HTTP ${res.status}.` };
+}
+var CLOUD_URL = "https://app.tooljet.ai";
+var NAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
+function assertProfileName(name2) {
+  if (!NAME_PATTERN.test(name2)) {
+    throw new Error(`"${name2}" is not a usable profile name. Use letters, digits, dot, dash or underscore, starting with a letter or digit.`);
+  }
+}
+function normalizeUrl(raw) {
+  const trimmed = raw.trim();
+  if (!trimmed)
+    throw new Error("A ToolJet URL is required.");
+  const withScheme = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+  let parsed;
+  try {
+    parsed = new URL(withScheme);
+  } catch {
+    throw new Error(`"${raw}" is not a valid URL.`);
+  }
+  if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
+    throw new Error("A ToolJet URL must start with https:// or http://.");
+  }
+  if (parsed.username || parsed.password || parsed.search || parsed.hash) {
+    throw new Error("A ToolJet URL must not carry credentials, a query, or a fragment.");
+  }
+  const path = parsed.pathname === "/" ? "" : parsed.pathname.replace(/\/+$/, "");
+  return parsed.origin + path;
+}
+function urlCandidates(raw) {
+  const url = normalizeUrl(raw);
+  const origin = new URL(url).origin;
+  return url === origin ? [url] : [url, origin];
+}
+var isPosix = process.platform !== "win32";
+function assertPrivate(path) {
+  if (!isPosix)
+    return;
+  if (lstatSync(path).isSymbolicLink()) {
+    throw new Error(`${path} is a symbolic link. Refusing to read tokens through it \u2014 replace it with a real file.`);
+  }
+  const mode = statSync(path).mode & 511;
+  if (mode & 63) {
+    throw new Error(`${path} is readable by other users (mode ${mode.toString(8)}). Run: chmod 600 "${path}" \u2014 then try again.`);
+  }
+}
+var TOKEN_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+var tokensPath = () => join(homeDir(), "tokens.json");
+function tokenId(pat) {
+  const hash = createHash("sha256").update(pat).digest("hex");
+  return `${hash.slice(0, 8)}-${hash.slice(8, 12)}-${hash.slice(12, 16)}-${hash.slice(16, 20)}-${hash.slice(20, 32)}`;
+}
+function writePrivate(path, value) {
+  mkdirSync(dirname(path), { recursive: true, mode: 448 });
+  if (isPosix)
+    chmodSync(dirname(path), 448);
+  const tmp = `${path}.${process.pid}.tmp`;
+  writeFileSync(tmp, `${JSON.stringify(value, null, 2)}
+`, { mode: 384 });
+  if (isPosix)
+    chmodSync(tmp, 384);
+  renameSync(tmp, path);
+}
+function readTokens() {
+  const path = tokensPath();
+  if (!existsSync(path))
+    return {};
+  assertPrivate(path);
+  let raw;
+  try {
+    raw = JSON.parse(readFileSync(path, "utf8"));
+  } catch {
+    throw new Error(`${path} is not valid JSON. Fix or delete it, then add the servers again with: tj auth add`);
+  }
+  const entries = raw && typeof raw === "object" ? Object.entries(raw) : [];
+  return Object.fromEntries(entries.filter(([id, pat]) => TOKEN_ID.test(id) && typeof pat === "string" && pat));
+}
+var pause = new Int32Array(new SharedArrayBuffer(4));
+function withStoreLock(work) {
+  const lock = `${profilesPath()}.lock`;
+  mkdirSync(dirname(lock), { recursive: true, mode: 448 });
+  for (; ; ) {
+    try {
+      closeSync(openSync(lock, "wx", 384));
+      break;
+    } catch (err) {
+      if (err.code !== "EEXIST")
+        throw err;
+      try {
+        if (Date.now() - statSync(lock).mtimeMs > 1e4)
+          rmSync(lock, { force: true });
+      } catch {
+      }
+      Atomics.wait(pause, 0, 0, 50);
+    }
+  }
+  try {
+    return work();
+  } finally {
+    rmSync(lock, { force: true });
+  }
+}
+function emptyStore() {
+  return { active: "", agentDefaults: {}, profiles: {} };
+}
+function sanitize(input, tokens) {
+  if (!input || typeof input !== "object")
+    return emptyStore();
+  const raw = input;
+  const store = { ...raw, ...emptyStore() };
+  if (raw.profiles && typeof raw.profiles === "object") {
+    for (const [name2, value] of Object.entries(raw.profiles)) {
+      if (!NAME_PATTERN.test(name2) || !value || typeof value !== "object")
+        continue;
+      const p = value;
+      if (typeof p.token !== "string" || !TOKEN_ID.test(p.token))
+        continue;
+      try {
+        const url = typeof p.url === "string" && p.url.trim() ? normalizeUrl(p.url) : CLOUD_URL;
+        const profile = { ...p, url, pat: tokens[p.token] ?? "" };
+        if (typeof p.apiUrl === "string" && p.apiUrl.trim())
+          profile.apiUrl = normalizeUrl(p.apiUrl);
+        else
+          delete profile.apiUrl;
+        store.profiles[name2] = profile;
+      } catch {
+      }
+    }
+  }
+  if (typeof raw.active === "string" && store.profiles[raw.active])
+    store.active = raw.active;
+  if (raw.agentDefaults && typeof raw.agentDefaults === "object") {
+    for (const [agent, name2] of Object.entries(raw.agentDefaults)) {
+      if (typeof name2 === "string" && store.profiles[name2])
+        store.agentDefaults[agent] = name2;
+    }
+  }
+  return store;
+}
+function defaultFor(store, agent) {
+  return agent && store.agentDefaults[agent] || store.active;
+}
+function loadStore() {
+  const path = profilesPath();
+  if (!existsSync(path))
+    return emptyStore();
+  assertPrivate(path);
+  const text = readFileSync(path, "utf8");
+  if (!text.trim())
+    return emptyStore();
+  let parsed;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    throw new Error(`${path} is not valid JSON. Fix or delete it, then run: tj`);
+  }
+  return sanitize(parsed, readTokens());
+}
+function updateStore(change) {
+  return withStoreLock(() => {
+    const store = loadStore();
+    const result = change(store);
+    writeStore(store);
+    return result;
+  });
+}
+function writeStore(store) {
+  const tokens = readTokens();
+  const { active, agentDefaults, profiles, ...extra } = store;
+  const saved = {};
+  let added = false;
+  for (const [name2, { url, pat, token, ...rest }] of Object.entries(profiles)) {
+    const value = pat.trim();
+    const id = value ? tokenId(value) : token;
+    if (value && tokens[id] !== value) {
+      tokens[id] = value;
+      added = true;
+    }
+    saved[name2] = { ...url === CLOUD_URL && !rest.apiUrl ? {} : { url }, ...rest, token: id };
+  }
+  if (added)
+    writePrivate(tokensPath(), tokens);
+  writePrivate(profilesPath(), { active, agentDefaults, profiles: saved, ...extra });
+  const named = new Set(Object.values(saved).map((p) => p.token));
+  const unused = Object.keys(tokens).filter((id) => !named.has(id));
+  if (unused.length) {
+    for (const id of unused)
+      delete tokens[id];
+    writePrivate(tokensPath(), tokens);
+  }
+}
+function nextName(base2, taken, first = 1) {
+  for (let i = first; ; i++)
+    if (!taken.includes(`${base2}-${i}`))
+      return `${base2}-${i}`;
+}
+var CLOUD_HOST = /^app\.tooljet\.(ai|com)$/;
+function suggestName(rawUrl, taken, workspaceSlug) {
+  const clean = (text) => text.replace(/[^A-Za-z0-9._-]/g, "-").slice(0, 40);
+  let base2 = "tooljet";
+  try {
+    const host = new URL(normalizeUrl(rawUrl)).hostname;
+    base2 = CLOUD_HOST.test(host) ? "cloud" : host === "localhost" || /^[\d.]+$/.test(host) ? "local" : clean(host.split(".")[0]);
+  } catch {
+  }
+  if (!NAME_PATTERN.test(base2))
+    base2 = "tooljet";
+  if (!taken.includes(base2))
+    return base2;
+  const named = workspaceSlug ? `${base2}-${clean(workspaceSlug)}` : "";
+  if (NAME_PATTERN.test(named) && !taken.includes(named))
+    return named;
+  return nextName(base2, taken, 2);
+}
+function importCredential(cred) {
+  return updateStore((store) => {
+    const url = normalizeUrl(cred.url);
+    const apiUrl = cred.apiUrl && normalizeUrl(cred.apiUrl) !== url ? normalizeUrl(cred.apiUrl) : void 0;
+    const same = Object.entries(store.profiles).find(([, p]) => p.url === url && p.pat === cred.pat);
+    if (same)
+      return same[0];
+    const name2 = suggestName(url, Object.keys(store.profiles), cred.workspaceSlug);
+    store.profiles[name2] = { url, ...apiUrl ? { apiUrl } : {}, pat: cred.pat };
+    if (!store.active)
+      store.active = name2;
+    return name2;
+  });
+}
+function hasServer(rawUrl) {
+  const url = normalizeUrl(rawUrl);
+  return Object.values(loadStore().profiles).some((p) => p.url === url);
+}
+function hostOfUrl(url) {
+  try {
+    return new URL(url).host;
+  } catch {
+    return url;
+  }
+}
+var hostOf = (profile) => hostOfUrl(profile.url);
+async function settleUrl(raw, pat) {
+  let last;
+  for (const url of urlCandidates(raw)) {
+    const profile = { url, pat };
+    last = { profile, ...await checkLogin(profile) };
+    if (last.ok)
+      break;
+  }
+  return last;
+}
+function saveProfile(name2, profile) {
+  assertProfileName(name2);
+  return updateStore((store) => {
+    store.profiles[name2] = profile;
+    if (store.active)
+      return false;
+    store.active = name2;
+    return true;
+  });
+}
+var TOKEN_SHAPE = /^tj_pat_\S+$/;
+function tools() {
+  if (process.env.SSH_CONNECTION || process.env.SSH_TTY)
+    return [];
+  if (process.platform === "darwin")
+    return [{ read: ["pbpaste", []], clear: ["pbcopy", []] }];
+  if (process.platform === "win32") {
+    const ps = (script) => ["powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script]];
+    return [{ read: ps("Get-Clipboard -Raw"), clear: ps("Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.Clipboard]::Clear()") }];
+  }
+  const found = [];
+  if (process.env.WAYLAND_DISPLAY)
+    found.push({ read: ["wl-paste", ["--no-newline"]], clear: ["wl-copy", ["--clear"]] });
+  if (process.env.DISPLAY) {
+    found.push({ read: ["xclip", ["-selection", "clipboard", "-o"]], clear: ["xclip", ["-selection", "clipboard", "-i", "/dev/null"]] });
+    found.push({ read: ["xsel", ["--clipboard", "--output"]], clear: ["xsel", ["--clipboard", "--clear"]] });
+  }
+  return found;
+}
+function readClipboard() {
+  for (const { read: [file, args] } of tools()) {
+    try {
+      return execFileSync(file, args, { encoding: "utf8", timeout: 3e3, stdio: ["ignore", "pipe", "ignore"] });
+    } catch {
+    }
+  }
+  return void 0;
+}
+function tokenOnClipboard() {
+  const text = readClipboard()?.trim();
+  return text && TOKEN_SHAPE.test(text) ? text : void 0;
+}
+function clearClipboard(token) {
+  if (readClipboard()?.trim() !== token)
+    return;
+  for (const { clear: [file, args] } of tools()) {
+    try {
+      execFileSync(file, args, { timeout: 3e3, input: "", stdio: ["pipe", "ignore", "ignore"] });
+      return;
+    } catch {
+    }
+  }
 }
 var versionPath = () => join(homeDir(), "bundle", "version");
 var REPO_URL = "https://github.com/ToolJet/tooljet-mcp.git";
@@ -1286,7 +1603,8 @@ function writeShim() {
   if (process.platform === "win32") {
     writeFileSync(path, `@echo off\r
 rem ${SHIM_MARKER}\r
-where node >nul 2>nul && (node "${bundle}" cli %*) || ("${node}" "${bundle}" cli %*)\r
+where node >nul 2>nul\r
+if errorlevel 1 ("${node}" "${bundle}" cli %*) else (node "${bundle}" cli %*)\r
 `);
   } else {
     writeFileSync(path, `#!/bin/sh
@@ -1335,272 +1653,13 @@ function autoSetup() {
       installed = readFileSync(versionPath(), "utf8").trim();
     } catch {
     }
-    const complete = existsSync(join(homeDir(), "package.json"));
-    if (!isInstalled() || !complete || newerVersion(TOOLJET_MCP_VERSION, installed))
+    if (!isInstalled() || TOOLJET_MCP_VERSION.localeCompare(installed, void 0, { numeric: true }) > 0)
       installBundle();
     if (shimState() === "absent")
       writeShim();
   } catch {
   }
 }
-var CLOUD_URL = "https://app.tooljet.ai";
-var NAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
-function assertProfileName(name2) {
-  if (!NAME_PATTERN.test(name2)) {
-    throw new Error(`"${name2}" is not a usable profile name. Use letters, digits, dot, dash or underscore, starting with a letter or digit.`);
-  }
-}
-function normalizeUrl(raw) {
-  const trimmed = raw.trim();
-  if (!trimmed)
-    throw new Error("A ToolJet URL is required.");
-  const withScheme = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
-  let parsed;
-  try {
-    parsed = new URL(withScheme);
-  } catch {
-    throw new Error(`"${raw}" is not a valid URL.`);
-  }
-  if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
-    throw new Error("A ToolJet URL must start with https:// or http://.");
-  }
-  if (parsed.username || parsed.password || parsed.search || parsed.hash) {
-    throw new Error("A ToolJet URL must not carry credentials, a query, or a fragment.");
-  }
-  const path = parsed.pathname === "/" ? "" : parsed.pathname.replace(/\/+$/, "");
-  return parsed.origin + path;
-}
-function urlCandidates(raw) {
-  const url = normalizeUrl(raw);
-  const origin = new URL(url).origin;
-  return url === origin ? [url] : [url, origin];
-}
-function isPosix() {
-  return process.platform !== "win32";
-}
-function assertPrivate(path) {
-  if (!isPosix())
-    return;
-  const link = lstatSync(path);
-  if (link.isSymbolicLink()) {
-    throw new Error(`${path} is a symbolic link. Refusing to read tokens through it \u2014 replace it with a real file.`);
-  }
-  const mode = statSync(path).mode & 511;
-  if (mode & 63) {
-    throw new Error(`${path} is readable by other users (mode ${mode.toString(8)}). Run: chmod 600 "${path}" \u2014 then try again.`);
-  }
-}
-var TOKEN_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-var tokensPath = () => join(homeDir(), "tokens.json");
-function tokenId(pat) {
-  const hash = createHash("sha256").update(pat).digest("hex");
-  return `${hash.slice(0, 8)}-${hash.slice(8, 12)}-${hash.slice(12, 16)}-${hash.slice(16, 20)}-${hash.slice(20, 32)}`;
-}
-function writePrivate(path, text) {
-  mkdirSync(dirname(path), { recursive: true, mode: 448 });
-  if (isPosix())
-    chmodSync(dirname(path), 448);
-  const tmp = `${path}.${process.pid}.tmp`;
-  writeFileSync(tmp, text, { mode: 384 });
-  if (isPosix())
-    chmodSync(tmp, 384);
-  renameSync(tmp, path);
-}
-function readTokens() {
-  const path = tokensPath();
-  if (!existsSync(path))
-    return {};
-  assertPrivate(path);
-  let raw;
-  try {
-    raw = JSON.parse(readFileSync(path, "utf8"));
-  } catch {
-    throw new Error(`${path} is not valid JSON. Fix or delete it, then add the servers again with: tj auth add`);
-  }
-  const entries = raw && typeof raw === "object" ? Object.entries(raw) : [];
-  return Object.fromEntries(entries.filter(([id, pat]) => TOKEN_ID.test(id) && typeof pat === "string" && pat));
-}
-var pause = new Int32Array(new SharedArrayBuffer(4));
-function withStoreLock(work) {
-  const lock = `${profilesPath()}.lock`;
-  mkdirSync(dirname(lock), { recursive: true, mode: 448 });
-  for (; ; ) {
-    try {
-      closeSync(openSync(lock, "wx", 384));
-      break;
-    } catch (err) {
-      if (err.code !== "EEXIST")
-        throw err;
-      try {
-        if (Date.now() - statSync(lock).mtimeMs > 1e4)
-          rmSync(lock, { force: true });
-      } catch {
-      }
-      Atomics.wait(pause, 0, 0, 50);
-    }
-  }
-  try {
-    return work();
-  } finally {
-    rmSync(lock, { force: true });
-  }
-}
-function savedTokenIds(path) {
-  try {
-    const raw = JSON.parse(readFileSync(path, "utf8"));
-    return Object.values(raw.profiles ?? {}).map((p) => p?.token).filter((t) => typeof t === "string" && TOKEN_ID.test(t));
-  } catch {
-    return [];
-  }
-}
-function emptyStore() {
-  return { version: TOOLJET_MCP_VERSION, active: "", agentDefaults: {}, profiles: {} };
-}
-function sanitize(input, tokens) {
-  if (!input || typeof input !== "object")
-    return emptyStore();
-  const raw = input;
-  const store = { ...raw, ...emptyStore() };
-  if (typeof raw.version === "string" && newerVersion(raw.version, TOOLJET_MCP_VERSION))
-    store.version = raw.version;
-  if (raw.profiles && typeof raw.profiles === "object") {
-    for (const [name2, value] of Object.entries(raw.profiles)) {
-      if (!NAME_PATTERN.test(name2) || !value || typeof value !== "object")
-        continue;
-      const p = value;
-      const token = typeof p.token === "string" && TOKEN_ID.test(p.token) ? p.token : void 0;
-      const inline = typeof p.pat === "string" && p.pat ? p.pat : void 0;
-      if (!inline && !token)
-        continue;
-      try {
-        const url = typeof p.url === "string" && p.url.trim() ? normalizeUrl(p.url) : CLOUD_URL;
-        const profile = { ...p, url, pat: inline ?? tokens[token] ?? "" };
-        if (!token)
-          delete profile.token;
-        if (typeof p.apiUrl === "string" && p.apiUrl.trim())
-          profile.apiUrl = normalizeUrl(p.apiUrl);
-        else
-          delete profile.apiUrl;
-        store.profiles[name2] = profile;
-      } catch {
-      }
-    }
-  }
-  if (typeof raw.active === "string" && store.profiles[raw.active])
-    store.active = raw.active;
-  if (raw.agentDefaults && typeof raw.agentDefaults === "object") {
-    for (const [agent, name2] of Object.entries(raw.agentDefaults)) {
-      if (typeof name2 === "string" && store.profiles[name2])
-        store.agentDefaults[agent] = name2;
-    }
-  }
-  return store;
-}
-function defaultFor(store, agent) {
-  return agent && store.agentDefaults[agent] || store.active;
-}
-function loadStore() {
-  const path = profilesPath();
-  if (!existsSync(path))
-    return emptyStore();
-  assertPrivate(path);
-  let parsed;
-  const text = readFileSync(path, "utf8");
-  if (!text.trim())
-    return emptyStore();
-  try {
-    parsed = JSON.parse(text);
-  } catch {
-    throw new Error(`${path} is not valid JSON. Fix or delete it, then run: tj`);
-  }
-  const store = sanitize(parsed, readTokens());
-  const profiles = parsed?.profiles;
-  const inline = Boolean(profiles && typeof profiles === "object" && Object.values(profiles).some((p) => typeof p?.pat === "string"));
-  if (inline && startupWritesAllowed()) {
-    try {
-      saveStore(store);
-    } catch {
-    }
-  }
-  return store;
-}
-function saveStore(store) {
-  withStoreLock(() => {
-    const path = profilesPath();
-    const before = savedTokenIds(path);
-    const tokens = readTokens();
-    const { version, active, agentDefaults, profiles, ...extra } = store;
-    const saved = {};
-    let added = false;
-    for (const [name2, { url, pat, token, ...rest }] of Object.entries(profiles)) {
-      const value = pat.trim();
-      const id = value ? tokenId(value) : token;
-      if (value && tokens[id] !== value) {
-        tokens[id] = value;
-        added = true;
-      }
-      saved[name2] = { ...url === CLOUD_URL && !rest.apiUrl ? {} : { url }, ...rest, token: id };
-    }
-    if (added)
-      writePrivate(tokensPath(), `${JSON.stringify(tokens, null, 2)}
-`);
-    writePrivate(path, `${JSON.stringify({ version, active, agentDefaults, profiles: saved, ...extra }, null, 2)}
-`);
-    const kept = new Set(Object.values(saved).map((p) => p.token));
-    const gone = before.filter((id) => !kept.has(id) && id in tokens);
-    if (gone.length) {
-      for (const id of gone)
-        delete tokens[id];
-      writePrivate(tokensPath(), `${JSON.stringify(tokens, null, 2)}
-`);
-    }
-  });
-}
-var CLOUD_HOST = /^app\.tooljet\.(ai|com)$/;
-function suggestName(rawUrl, taken, workspaceSlug) {
-  let base2 = "tooljet";
-  try {
-    const host = new URL(normalizeUrl(rawUrl)).hostname;
-    base2 = CLOUD_HOST.test(host) ? "cloud" : host === "localhost" || /^[\d.]+$/.test(host) ? "local" : host.split(".")[0];
-  } catch {
-  }
-  const clean = (text) => text.replace(/[^A-Za-z0-9._-]/g, "-");
-  base2 = clean(base2) || "tooljet";
-  if (!taken.includes(base2))
-    return base2;
-  const named = workspaceSlug ? `${base2}-${clean(workspaceSlug)}` : "";
-  if (named && !taken.includes(named))
-    return named;
-  for (let i = 2; ; i++)
-    if (!taken.includes(`${base2}-${i}`))
-      return `${base2}-${i}`;
-}
-function importCredential(cred) {
-  const store = loadStore();
-  const url = normalizeUrl(cred.url);
-  const apiUrl = cred.apiUrl && normalizeUrl(cred.apiUrl) !== url ? normalizeUrl(cred.apiUrl) : void 0;
-  const same = Object.entries(store.profiles).find(([, p]) => p.url === url && p.pat === cred.pat);
-  if (same)
-    return { name: same[0], created: false };
-  const name2 = suggestName(url, Object.keys(store.profiles), cred.workspaceSlug);
-  store.profiles[name2] = { url, ...apiUrl ? { apiUrl } : {}, pat: cred.pat };
-  if (!store.active)
-    store.active = name2;
-  saveStore(store);
-  return { name: name2, created: true };
-}
-function hasServer(rawUrl) {
-  const url = normalizeUrl(rawUrl);
-  return Object.values(loadStore().profiles).some((p) => p.url === url);
-}
-function hostOfUrl(url) {
-  try {
-    return new URL(url).host;
-  } catch {
-    return url;
-  }
-}
-var hostOf = (profile) => hostOfUrl(profile.url);
 var CLIENT_PATTERNS = [
   ["claude-desktop", /claude[-_ ]?(ai|desktop)/i],
   ["claude-code", /claude/i],
@@ -1618,91 +1677,6 @@ function identifyAgent(clientName) {
   if (label)
     return label;
   return clientName ? CLIENT_PATTERNS.find(([, pattern]) => pattern.test(clientName))?.[0] : void 0;
-}
-async function checkLogin(profile, fetchImpl = fetch) {
-  const base2 = profile.apiUrl ?? profile.url;
-  if (!profile.pat)
-    return { ok: false, message: "Its saved token is missing. Remove this server and add it again." };
-  const withTimeout = (input, init) => fetchImpl(input, { ...init, signal: AbortSignal.timeout(1e4) });
-  let res;
-  try {
-    res = await requestPatSession(base2, profile.pat, withTimeout);
-  } catch (err) {
-    const timedOut = err instanceof Error && err.name === "TimeoutError";
-    return { ok: false, message: timedOut ? `No answer from ${base2} within 10 seconds.` : `Cannot reach ${base2}.` };
-  }
-  if (res.ok) {
-    const body = await res.json().catch(() => ({}));
-    const workspaceSlug = body.organizationSlug ?? body.organizationName ?? void 0;
-    return { ok: true, workspaceSlug, message: workspaceSlug ? `Token accepted \u2014 workspace ${workspaceSlug}.` : "Token accepted." };
-  }
-  if (res.status === 401 || res.status === 403)
-    return { ok: false, message: "Token rejected. It may be expired, revoked, or copied incompletely." };
-  if (res.status === 404)
-    return { ok: false, message: `${base2} has no access-token login. It may be an older ToolJet, or not the API address.` };
-  return { ok: false, message: `${base2} answered HTTP ${res.status}.` };
-}
-async function settleUrl(raw, pat) {
-  let last = { profile: { url: normalizeUrl(raw), pat }, message: "", ok: false };
-  for (const url of urlCandidates(raw)) {
-    const profile = { url, pat };
-    last = { profile, ...await checkLogin(profile) };
-    if (last.ok)
-      return last;
-  }
-  return last;
-}
-function saveProfile(name2, profile) {
-  const store = loadStore();
-  store.profiles[name2] = profile;
-  const becameActive = !store.active;
-  if (becameActive)
-    store.active = name2;
-  saveStore(store);
-  return becameActive;
-}
-var TOKEN_SHAPE = /^tj_pat_\S+$/;
-function tools() {
-  if (process.env.SSH_CONNECTION || process.env.SSH_TTY)
-    return [];
-  if (process.platform === "darwin")
-    return [{ read: ["pbpaste", []], clear: ["pbcopy", []] }];
-  if (process.platform === "win32") {
-    const ps = (script) => ["powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script]];
-    return [{ read: ps("Get-Clipboard -Raw"), clear: ps("Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.Clipboard]::Clear()") }];
-  }
-  const found = [];
-  if (process.env.WAYLAND_DISPLAY)
-    found.push({ read: ["wl-paste", ["--no-newline"]], clear: ["wl-copy", ["--clear"]] });
-  if (process.env.DISPLAY) {
-    found.push({ read: ["xclip", ["-selection", "clipboard", "-o"]], clear: ["xclip", ["-selection", "clipboard", "-i", "/dev/null"]] });
-    found.push({ read: ["xsel", ["--clipboard", "--output"]], clear: ["xsel", ["--clipboard", "--clear"]] });
-  }
-  return found;
-}
-function readClipboard() {
-  for (const { read: [file, args] } of tools()) {
-    try {
-      return execFileSync(file, args, { encoding: "utf8", timeout: 3e3, stdio: ["ignore", "pipe", "ignore"] });
-    } catch {
-    }
-  }
-  return void 0;
-}
-function tokenOnClipboard() {
-  const text = readClipboard()?.trim();
-  return text && TOKEN_SHAPE.test(text) ? text : void 0;
-}
-function clearClipboard(token) {
-  if (readClipboard()?.trim() !== token)
-    return;
-  for (const { clear: [file, args] } of tools()) {
-    try {
-      execFileSync(file, args, { timeout: 3e3, input: "", stdio: ["pipe", "ignore", "ignore"] });
-      return;
-    } catch {
-    }
-  }
 }
 createRequire(import.meta.url);
 var workflowName = external_exports.string().min(1).refine((value) => value.trim().length > 0, "Name must not be blank.");
@@ -4091,76 +4065,338 @@ async function mapKeyRefusal(client, componentTypes, library) {
     return `${noKey} ${ui2Map}`;
   return `${noKey} In a ToolJet UI 2.0 app: ${ui2Map} In a UI 1.0 app, show the locations in a Table (a link column to https://www.google.com/maps?q=<lat>,<lng> opens each one), and tell the user in your reply that an in-app map needs the Google Maps API key on the instance.`;
 }
+createRequire(import.meta.url);
+var CATALOG_SECTIONS = [
+  "overview",
+  "properties",
+  "styles",
+  "events",
+  "actions",
+  "exposedVariables",
+  "defaultChildren",
+  "renderingHints",
+  "authoringHints"
+];
+var DEFAULT_TYPED_SECTIONS = [
+  "overview",
+  "properties",
+  "events",
+  "actions"
+];
+var CATALOG_TYPE_ALIASES = /* @__PURE__ */ new Map([
+  ["gridview", {
+    type: "Listview",
+    note: 'ToolJet grid view is Listview with mode:"grid" (properties.mode.value); use type:"Listview" when creating it.'
+  }]
+]);
+function resolveCatalogType(requestedType) {
+  const alias = CATALOG_TYPE_ALIASES.get(requestedType.replace(/[\s_-]+/g, "").toLowerCase());
+  if (alias)
+    return { type: alias.type, alias: { requested_type: requestedType, note: alias.note } };
+  if (getComponentSchema(requestedType))
+    return { type: requestedType };
+  const wanted = requestedType.replace(/[\s_-]+/g, "").toLowerCase();
+  const types = getCatalog().map((entry) => entry.type);
+  const near = types.find((type) => type.toLowerCase() === wanted) ?? types.find((type) => type.toLowerCase().replace(/v\d+$/, "") === wanted);
+  return near ? { type: near, alias: { requested_type: requestedType, note: `There is no "${requestedType}"; this is ${near}. Use type "${near}".` } } : { type: requestedType };
+}
+var PACK_CONCEPTS = [
+  [/table|grid|datatable/i, ["ShadTable"]],
+  [/metric|stat|kpi/i, ["ShadStat", "ShadSparkline", "ShadSummaryStrip"]],
+  [/summary|figures|totals|strip|headline/i, ["ShadSummaryStrip"]],
+  [/recent|activity|feed|records?|orders|people|contacts|inbox/i, ["ShadRecordList"]],
+  [/card|panel|surface/i, ['FlexContainer (cardStyle "shadcnCard")', "ShadCardGrid"]],
+  [/gallery|tiles?|catalog|products?|cards|grid/i, ["ShadCardGrid"]],
+  [/hero|header|masthead|jumbotron|cover|welcome/i, ["ShadHero"]],
+  [/modal|dialog|sheet|drawer/i, ["ShadDialog"]],
+  [/dropdown|menu/i, ["ShadDropdownMenu", "ShadSelect", "ShadCombobox"]],
+  [/list/i, ["ShadListView", "ShadRecordList", "ShadKeyValue"]],
+  [/chat|message|assistant|conversation|copilot|bot|thread/i, ["ShadChat"]],
+  [/question|survey|quiz|onboarding|intake|wizard|poll|triage|form/i, ["ShadQuestionnaire"]],
+  [/chart|graph/i, ["ShadBarChart", "ShadLineChart", "ShadAreaChart", "ShadPieChart", "ShadComboChart", "ShadScatterChart", "ShadFunnelChart", "ShadHeatmapChart"]],
+  [/funnel|conversion/i, ["ShadFunnelChart"]],
+  [/scatter|bubble|correlation/i, ["ShadScatterChart"]],
+  [/heat|matrix|grid|calendar/i, ["ShadHeatmapChart"]],
+  [/board|kanban|pipeline|stage|trello|dispatch|grouped by/i, ["ShadKanban"]],
+  [/combo|composed|mixed|dual/i, ["ShadComboChart"]],
+  [/label|title|typography/i, ["ShadHeading", "ShadText"]],
+  [/date/i, ["ShadDatePicker", "ShadDateTimePicker", "ShadCalendar"]],
+  [/toast|notification|banner/i, ["ShadAlert"]],
+  [/divider/i, ["ShadSeparator"]],
+  [/schedule|scheduler|booking|reservation|roster|rota|shift|on.?call|resource|timeline.?view|gantt|availability|rooms?/i, ["ShadSchedule"]],
+  [/progress|goal|budget|quota|target|onboarding|checklist|capacity|completion/i, ["ShadProgressList", "ShadProgress"]],
+  [/map|geo|location|pins?$|markers?|route|locator|spatial|leaflet|places|zones?$|territor|geofence|dispatch|fleet/i, ["ShadMap"]]
+];
+function packSuggestions(requestedType) {
+  if (!/^Shad[A-Z]/.test(requestedType))
+    return [];
+  const rest = requestedType.slice(4);
+  return [...new Set(PACK_CONCEPTS.filter(([pattern]) => pattern.test(rest)).flatMap(([, types]) => types))];
+}
+function nearbyTypes(requestedType) {
+  const words2 = requestedType.split(/(?=[A-Z])|[\s_-]+/).map((word) => word.toLowerCase()).filter((word) => word.length >= 4);
+  return getCatalog().map((entry) => entry.type).filter((type) => words2.some((word) => type.toLowerCase().includes(word))).slice(0, 6);
+}
+function selectEntries(entries, keys, detail) {
+  const selected = keys?.length ? entries.filter((entry) => keys.includes(entry.key)) : entries;
+  if (detail === "full" || keys?.length)
+    return selected;
+  return selected.map(({ key, valueType, valueTypes, allowedValues, requires, mutuallyExclusiveWith }) => ({
+    key,
+    ...valueType !== void 0 ? { valueType } : {},
+    ...valueTypes !== void 0 ? { valueTypes } : {},
+    ...allowedValues !== void 0 ? { allowedValues } : {},
+    ...requires !== void 0 ? { requires } : {},
+    ...mutuallyExclusiveWith !== void 0 ? { mutuallyExclusiveWith } : {}
+  }));
+}
+function selectSchema(schema, args) {
+  const detail = args.detail ?? "compact";
+  const sections = new Set(args.sections ?? DEFAULT_TYPED_SECTIONS);
+  const result = { type: schema.type };
+  if (sections.has("overview")) {
+    if (schema.name !== void 0)
+      result.name = schema.name;
+    if (schema.description !== void 0)
+      result.description = schema.description;
+    if (schema.defaultSize !== void 0)
+      result.defaultSize = schema.defaultSize;
+  }
+  if (sections.has("properties")) {
+    result.properties = selectEntries(schema.properties, args.property_keys, detail);
+  }
+  if (sections.has("styles")) {
+    result.styles = selectEntries(schema.styles, args.style_keys, detail);
+  }
+  if (sections.has("events") && schema.events !== void 0)
+    result.events = schema.events;
+  if (sections.has("actions") && schema.actions !== void 0)
+    result.actions = schema.actions;
+  if (sections.has("exposedVariables") && schema.exposedVariables !== void 0) {
+    result.exposedVariables = schema.exposedVariables;
+  }
+  if (sections.has("defaultChildren") && schema.defaultChildren !== void 0) {
+    result.defaultChildren = schema.defaultChildren;
+  }
+  if (sections.has("renderingHints") && schema.renderingHints !== void 0) {
+    result.renderingHints = schema.renderingHints;
+  }
+  if (sections.has("authoringHints") && schema.authoringHints !== void 0) {
+    result.authoringHints = schema.authoringHints;
+  }
+  return result;
+}
+function legacyNotice(type) {
+  const replacement = getLegacyComponentReplacement(type);
+  return replacement ? {
+    deprecated: true,
+    replacement,
+    deprecation_note: `"${type}" remains available only for inspecting or repairing existing apps. Use "${replacement}" for new components.`
+  } : {};
+}
+async function instanceNote(client, type) {
+  const refusal = type === "Map" ? await mapKeyRefusal(client, ["Map"]) : void 0;
+  return refusal ? { instance_note: refusal } : {};
+}
+function getComponentCatalogTool(client) {
+  return {
+    name: "get_component_catalog",
+    title: "Get Component Catalog",
+    // Served from the bundled catalog in data/; never reaches the ToolJet instance.
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      openWorldHint: false
+    },
+    description: 'Discover ToolJet components. With no type(s), returns the lightweight palette. Use type for one component or types for a batch needed in the current page/phase. Typed reads default to detail:"compact" and the overview/properties/events/actions sections; compact property/style lists omit labels and defaults. Use detail:"full" or exact property_keys/style_keys only when those values are needed. Request renderingHints/authoringHints for layout-sensitive or nested components. Use requests when different types need different sections/keys in one call; top-level detail/sections/keys apply as defaults to every requested type, and the type/types/requests selectors may be combined. sections selects only overview, properties, styles, events, actions, exposedVariables, defaultChildren, renderingHints, and/or authoringHints; property_keys/style_keys narrow those arrays further. A batch returns {components,unknown_types}. GridView is a lookup alias for Listview mode:"grid"; component writes must still use type:"Listview". authoringHints covers nested contracts such as ModalV2 native slots, Table row-action Button columns, and Form JSON-schema field types. Fetch complex/unfamiliar contracts once and reuse them; never guess property/event/action ids.',
+    inputSchema: {
+      list_libraries: external_exports.boolean().optional().describe("List available shipped packs and published workspace libraries with their exact picker values and catalog prefixes."),
+      type: external_exports.string().optional(),
+      types: external_exports.array(external_exports.string()).min(1).max(25).optional(),
+      requests: external_exports.array(external_exports.object({
+        type: external_exports.string(),
+        detail: external_exports.enum(["compact", "full"]).optional(),
+        sections: external_exports.array(external_exports.enum(CATALOG_SECTIONS)).min(1).optional(),
+        property_keys: external_exports.array(external_exports.string()).min(1).optional(),
+        style_keys: external_exports.array(external_exports.string()).min(1).optional()
+      })).min(1).max(25).optional(),
+      detail: external_exports.enum(["compact", "full"]).optional(),
+      sections: external_exports.array(external_exports.enum(CATALOG_SECTIONS)).min(1).optional(),
+      property_keys: external_exports.array(external_exports.string()).min(1).optional(),
+      style_keys: external_exports.array(external_exports.string()).min(1).optional()
+    },
+    async handler(args) {
+      try {
+        if (args?.list_libraries)
+          return ok({ component_libraries: componentLibraryChoices() });
+        const singleType = args?.type;
+        const typesList = args?.types ?? [];
+        const batch = args?.requests ?? [];
+        const hasSelector = !!singleType || typesList.length > 0 || batch.length > 0;
+        if (!hasSelector) {
+          if (args.detail || args.sections || args.property_keys || args.style_keys) {
+            return fail(new Error("Catalog detail/sections/key filters require `type`, `types`, or `requests`."));
+          }
+          return ok(getCatalog());
+        }
+        if (singleType && typesList.length === 0 && batch.length === 0) {
+          const internal = internalComponentTypeNote(singleType);
+          if (internal)
+            return fail(new Error(`"${singleType}" ${internal}`));
+          const resolved = resolveCatalogType(singleType);
+          const schema = getComponentSchema(resolved.type);
+          if (!schema) {
+            const near = nearbyTypes(singleType);
+            const suggested = [.../* @__PURE__ */ new Set([...packSuggestions(singleType), ...near])].slice(0, 6);
+            const packTypes = /^Shad[A-Z]/.test(singleType) ? getCatalog().map((entry) => entry.type).filter((type) => /^Shad[A-Z]/.test(type)) : [];
+            return ok({
+              error: `Unknown component type "${singleType}". Call with no argument to list valid types.`,
+              ...suggested.length ? { did_you_mean: suggested } : {},
+              ...packTypes.length ? { pack_types: packTypes } : {}
+            });
+          }
+          return ok({
+            ...selectSchema(schema, args),
+            ...legacyNotice(schema.type),
+            ...resolved.alias ? { alias: resolved.alias } : {},
+            ...await instanceNote(client, schema.type)
+          });
+        }
+        const withDefaults = (type, over) => ({
+          type,
+          detail: over?.detail ?? args.detail,
+          sections: over?.sections ?? args.sections,
+          property_keys: over?.property_keys ?? args.property_keys,
+          style_keys: over?.style_keys ?? args.style_keys
+        });
+        const ordered = [
+          ...batch.map((r) => withDefaults(r.type, r)),
+          ...typesList.map((t) => withDefaults(t)),
+          ...singleType ? [withDefaults(singleType)] : []
+        ];
+        const components = [];
+        const unknownTypes = [];
+        const componentByResolvedType = /* @__PURE__ */ new Map();
+        const seenUnknown = /* @__PURE__ */ new Set();
+        for (const request of ordered) {
+          if (!request.type)
+            continue;
+          const resolved = resolveCatalogType(request.type);
+          const schema = internalComponentTypeNote(request.type) ? null : getComponentSchema(resolved.type);
+          if (!schema) {
+            if (!seenUnknown.has(request.type)) {
+              seenUnknown.add(request.type);
+              unknownTypes.push(request.type);
+            }
+            continue;
+          }
+          const existing = componentByResolvedType.get(resolved.type);
+          if (existing) {
+            if (resolved.alias) {
+              const requestedAliases = Array.isArray(existing.requested_aliases) ? existing.requested_aliases : [];
+              if (!requestedAliases.includes(request.type)) {
+                existing.requested_aliases = [...requestedAliases, request.type];
+              }
+            }
+            continue;
+          }
+          const component = {
+            ...selectSchema(schema, request),
+            ...legacyNotice(schema.type),
+            ...resolved.alias ? { alias: resolved.alias } : {},
+            ...resolved.alias ? { requested_aliases: [request.type] } : {},
+            ...await instanceNote(client, schema.type)
+          };
+          components.push(component);
+          componentByResolvedType.set(resolved.type, component);
+        }
+        const suggestions = Object.fromEntries(unknownTypes.map((type) => [type, [.../* @__PURE__ */ new Set([...packSuggestions(type), ...nearbyTypes(type)])].slice(0, 6)]).filter(([, near]) => near.length));
+        const guessedPack = unknownTypes.some((type) => /^Shad[A-Z]/.test(type));
+        return ok({
+          components,
+          unknown_types: unknownTypes,
+          ...Object.keys(suggestions).length ? { suggestions } : {},
+          ...guessedPack ? { pack_types: getCatalog().map((entry) => entry.type).filter((type) => /^Shad[A-Z]/.test(type)) } : {}
+        });
+      } catch (err) {
+        return fail(err);
+      }
+    }
+  };
+}
 export {
-  validateGraph as $,
-  hostOf as A,
-  listWorkspaceAppsTool as B,
+  deleteNode as $,
+  defaultFor as A,
+  hostOf as B,
   COMPONENT_FX_GUIDANCE as C,
-  listWorkspaceFoldersTool as D,
-  listWorkspaceUsersTool as E,
+  listWorkspaceAppsTool as D,
+  listWorkspaceFoldersTool as E,
   FLEX_MIN_WIDTH_PX_DESCRIPTION as F,
-  manageWorkspaceUsersTool as G,
-  inspectDatasourceSchemaTool as H,
-  updateComponentsTool as I,
-  updateLayoutTool as J,
-  datasourceMetadataTools as K,
-  withToolTelemetry as L,
-  loadConfig as M,
-  hasEnvCredential as N,
-  hostOfUrl as O,
-  env as P,
-  startupWritesAllowed as Q,
-  hasServer as R,
-  importCredential as S,
+  listWorkspaceUsersTool as G,
+  manageWorkspaceUsersTool as H,
+  inspectDatasourceSchemaTool as I,
+  getComponentCatalogTool as J,
+  updateComponentsTool as K,
+  updateLayoutTool as L,
+  datasourceMetadataTools as M,
+  withToolTelemetry as N,
+  loadInstalledPacks as O,
+  hostOfUrl as P,
+  cliHint as Q,
+  startupWritesAllowed as R,
+  hasServer as S,
   TOOLJET_MCP_VERSION as T,
-  configFromProfile as U,
-  nodeCatalog as V,
-  capabilityRequestSchema as W,
-  getWorkflowCapabilities as X,
-  lint as Y,
-  apply as Z,
-  deleteNode as _,
+  importCredential as U,
+  configFromProfile as V,
+  nodeCatalog as W,
+  capabilityRequestSchema as X,
+  getWorkflowCapabilities as Y,
+  lint as Z,
+  apply as _,
   bodyParentId as a,
-  assertProfileName as a0,
-  normalizeUrl as a1,
-  CLOUD_URL as a2,
-  readClipboard as a3,
-  tokenOnClipboard as a4,
-  settleUrl as a5,
-  clearClipboard as a6,
-  saveProfile as a7,
-  editContractSchema as a8,
-  generateEditContract as a9,
-  AGENT_LABEL_VAR as aA,
-  launch as aB,
-  isPlaceholder as aC,
-  REPO_URL as aD,
-  workspaceUserActionTools as aa,
-  loadInstalledPacks as ab,
-  staleRuntimeResult as ac,
-  withRuntimeStatus as ad,
-  withBranchContext as ae,
-  allowedApiOrigins as af,
-  ALLOWED_API_ORIGINS_VAR as ag,
-  identityFromHeaders as ah,
-  SESSION_TOKEN_HEADER as ai,
-  BASE_URL_HEADER as aj,
-  PAT_HEADER as ak,
-  shimState as al,
-  shimPath as am,
-  writeShim as an,
-  shimOnPath as ao,
-  profilesPath as ap,
-  isInstalled as aq,
-  homeDir as ar,
-  removeShim as as,
-  removeHome as at,
-  removeInstalled as au,
-  selfCommand as av,
-  checkLogin as aw,
-  saveStore as ax,
-  runningBundle as ay,
-  installBundle as az,
+  validateGraph as a0,
+  nextName as a1,
+  assertProfileName as a2,
+  normalizeUrl as a3,
+  CLOUD_URL as a4,
+  readClipboard as a5,
+  tokenOnClipboard as a6,
+  settleUrl as a7,
+  clearClipboard as a8,
+  saveProfile as a9,
+  updateStore as aA,
+  runningBundle as aB,
+  installBundle as aC,
+  AGENT_LABEL_VAR as aD,
+  launch as aE,
+  isPlaceholder as aF,
+  REPO_URL as aG,
+  editContractSchema as aa,
+  generateEditContract as ab,
+  workspaceUserActionTools as ac,
+  createAuth as ad,
+  staleRuntimeResult as ae,
+  withRuntimeStatus as af,
+  withBranchContext as ag,
+  allowedApiOrigins as ah,
+  ALLOWED_API_ORIGINS_VAR as ai,
+  identityFromHeaders as aj,
+  SESSION_TOKEN_HEADER as ak,
+  BASE_URL_HEADER as al,
+  PAT_HEADER as am,
+  shimState as an,
+  shimPath as ao,
+  installedBundlePath as ap,
+  writeShim as aq,
+  shimOnPath as ar,
+  profilesPath as as,
+  isInstalled as at,
+  homeDir as au,
+  removeShim as av,
+  removeHome as aw,
+  removeInstalled as ax,
+  selfCommand as ay,
+  checkLogin as az,
   branchIdFor as b,
   batchChildOrders as c,
   childOrderProperty as d,
@@ -4179,11 +4415,11 @@ export {
   specSchema as q,
   nodeSchema as r,
   strictEntry as s,
-  autoSetup as t,
-  runtimeFreshness as u,
-  createAuth as v,
-  installedBundlePath as w,
-  identifyAgent as x,
-  loadStore as y,
-  defaultFor as z
+  loadConfig as t,
+  autoSetup as u,
+  runtimeFreshness as v,
+  hasEnvCredential as w,
+  env as x,
+  identifyAgent as y,
+  loadStore as z
 };

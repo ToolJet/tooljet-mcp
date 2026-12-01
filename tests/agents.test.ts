@@ -103,7 +103,7 @@ describe('manual setup for an agent that is not listed', () => {
     expect(linux).toMatchObject({ placeholder: '/path/to', argument: '/path/to/tooljet-mcp/bundle/index.js' });
     expect(windows).toMatchObject({ placeholder: 'C:/path/to', argument: 'C:/path/to/tooljet-mcp/bundle/index.js' });
     expect(manualText(windows)).toContain('Replace C:/path/to with the folder you cloned into.');
-    // A path like /Users/<name>/ would trip the build's machine-path check, so there is none.
+    // The build rejects machine paths like /Users/<name>/, so the text has none.
     for (const setup of all) expect(manualText(setup)).not.toMatch(/\/(Users|home)\//);
   });
 
@@ -112,7 +112,6 @@ describe('manual setup for an agent that is not listed', () => {
     expect(manualText(mac)).toContain('Run pwd inside the tooljet-mcp folder');
     expect(manualText(windows)).toContain('run: where node');
     expect(manualText(windows)).toContain("File Explorer's address bar");
-    // A backslash in JSON has to be doubled, which people get wrong — so Windows paths use forward slashes.
     expect(windows.json).not.toContain('\\');
     expect(manualText(windows)).toContain('keep the forward slashes, or double every backslash');
     expect(manualText(mac)).not.toContain('backslash');

@@ -1,6 +1,6 @@
 import { env } from '../config.js';
 
-/** Agent ids match the `tj agents` adapters. Patterns are tried against the MCP client's announced name. */
+/** Ids match the `tj agents` adapters; first match wins, so claude-desktop precedes claude-code. */
 const CLIENT_PATTERNS: [string, RegExp][] = [
   ['claude-desktop', /claude[-_ ]?(ai|desktop)/i],
   ['claude-code', /claude/i],
@@ -15,7 +15,6 @@ const CLIENT_PATTERNS: [string, RegExp][] = [
 
 export const AGENT_LABEL_VAR = 'TOOLJET_AGENT';
 
-/** Which agent launched this server: the label `tj` wrote into its entry, else the MCP client name. */
 export function identifyAgent(clientName?: string): string | undefined {
   const label = env(AGENT_LABEL_VAR);
   if (label) return label;

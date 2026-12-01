@@ -3,14 +3,14 @@ import {
   appConfig, credentialFromEnv, editJson, entryHoldsToken, home, isMac, jsonFileAdapter, readJson, readText, run, which,
   SERVER_NAME, type AgentAdapter, type Launch,
 } from './shared.js';
+import { isPlaceholder } from '../../config.js';
 
-export type { AgentAdapter, AgentStatus, Launch, StoredCredential } from './shared.js';
+export type { AgentAdapter } from './shared.js';
 
 const macApp = (name: string): boolean => isMac && existsSync(`/Applications/${name}.app`);
 const PLUGIN_KEY = 'tooljet-app-builder@';
 
-
-// Claude Code and Codex rewrite their config while running: register through their own CLI, only read their files.
+// Claude Code and Codex rewrite their MCP config while running, so register through their own CLI.
 const claudeCode: AgentAdapter = {
   id: 'claude-code',
   name: 'Claude Code',
@@ -20,17 +20,17 @@ const claudeCode: AgentAdapter = {
     const settings = readJson(home('.claude', 'settings.json')) ?? {};
     // enabledPlugins is what Claude Code acts on: a plugin that is installed but switched off provides nothing.
     const viaPlugin = Object.entries(settings.enabledPlugins ?? {}).some(([k, on]) => k.startsWith(PLUGIN_KEY) && on === true);
-    const viaUser = Boolean(readJson(home('.claude.json'))?.mcpServers?.[SERVER_NAME]);
+    const entry = readJson(home('.claude.json'))?.mcpServers?.[SERVER_NAME];
     return {
-      connected: viaPlugin ? 'plugin' : viaUser ? 'yes' : 'no',
-      storedToken: entryHoldsToken({ env: settings.env ?? {} }),
-      detail: viaPlugin ? 'through the ToolJet plugin' : undefined,
+      connected: viaPlugin ? 'plugin' : entry ? 'yes' : 'no',
+      storedToken: entryHoldsToken({ env: settings.env }) || (!viaPlugin && entryHoldsToken(entry)),
     };
   },
   async connect(launch) {
-    if (this.status().connected === 'plugin') return 'already provided by the ToolJet plugin — nothing to add';
     const bin = which('claude');
-    if (!bin) throw new Error('The `claude` command is not on your PATH. Install Claude Code, or add the entry by hand ("Other agent").');
+    if (!bin) throw new Error('The `claude` command is not on your PATH. Install Claude Code, or add the entry by hand: tj agents snippet');
+    // add-json refuses a name that is taken, so a reconnect replaces the entry.
+    if (this.status().connected === 'yes') await run(bin, ['mcp', 'remove', '--scope', 'user', SERVER_NAME]);
     const json = JSON.stringify({ type: 'stdio', command: launch.command, args: launch.args, ...(launch.env ? { env: launch.env } : {}) });
     const res = await run(bin, ['mcp', 'add-json', '--scope', 'user', SERVER_NAME, json]);
     if (!res.ok) throw new Error(`claude mcp add-json failed: ${res.out}`);
@@ -44,7 +44,11 @@ const claudeCode: AgentAdapter = {
     if (!res.ok) throw new Error(`claude mcp remove failed: ${res.out}`);
     return '~/.claude.json (user scope)';
   },
-  storedCredential: () => credentialFromEnv(readJson(home('.claude', 'settings.json'))?.env),
+  // The server sees settings.json's env with its own entry's real values on top.
+  storedCredential() {
+    const entry = Object.entries(readJson(home('.claude.json'))?.mcpServers?.[SERVER_NAME]?.env ?? {}).filter(([, v]) => typeof v === 'string' && !isPlaceholder(v));
+    return credentialFromEnv({ ...readJson(home('.claude', 'settings.json'))?.env, ...Object.fromEntries(entry) });
+  },
   scrubToken() {
     const file = home('.claude', 'settings.json');
     editJson(file, (doc) => {
@@ -53,6 +57,12 @@ const claudeCode: AgentAdapter = {
     return file;
   },
 };
+
+/** Codex's `[mcp_servers.tooljet.env]` table. */
+function codexEnv(): Record<string, string> {
+  const block = readText(home('.codex', 'config.toml')).split(/^\[mcp_servers\.tooljet\.env\]/m)[1]?.split(/^\[/m)[0] ?? '';
+  return Object.fromEntries([...block.matchAll(/^\s*(TOOLJET_[A-Z_]+)\s*=\s*"([^"]*)"/gm)].map((m) => [m[1], m[2]]));
+}
 
 function codexBinary(): string | undefined {
   return which('codex') ?? (isMac && existsSync('/Applications/ChatGPT.app/Contents/Resources/codex')
@@ -69,22 +79,15 @@ const codex: AgentAdapter = {
     const toml = readText(home('.codex', 'config.toml'));
     const viaPlugin = /\[plugins\."tooljet-app-builder@[^"]*"\]\s*\r?\n\s*enabled\s*=\s*true/.test(toml);
     const viaUser = /^\[mcp_servers\.tooljet\]/m.test(toml);
-    const block = toml.split(/^\[mcp_servers\.tooljet\.env\]/m)[1]?.split(/^\[/m)[0] ?? '';
     return {
       connected: viaPlugin ? 'plugin' : viaUser ? 'yes' : 'no',
-      storedToken: /^\s*TOOLJET_(PAT|PASSWORD)\s*=\s*"[^"$]/m.test(block),
-      detail: viaPlugin ? 'through the ToolJet plugin' : undefined,
+      storedToken: entryHoldsToken({ env: codexEnv() }),
     };
   },
-  storedCredential() {
-    const block = readText(home('.codex', 'config.toml')).split(/^\[mcp_servers\.tooljet\.env\]/m)[1]?.split(/^\[/m)[0] ?? '';
-    const envMap = Object.fromEntries([...block.matchAll(/^\s*(TOOLJET_[A-Z_]+)\s*=\s*"([^"]*)"/gm)].map((m) => [m[1], m[2]]));
-    return credentialFromEnv(envMap);
-  },
+  storedCredential: () => credentialFromEnv(codexEnv()),
   async connect(launch) {
-    if (this.status().connected === 'plugin') return 'already provided by the ToolJet plugin — nothing to add';
     const bin = codexBinary();
-    if (!bin) throw new Error('Could not find the `codex` command. Add the entry by hand ("Other agent").');
+    if (!bin) throw new Error('Could not find the `codex` command. Add the entry by hand: tj agents snippet');
     if (this.status().connected === 'yes') await run(bin, ['mcp', 'remove', SERVER_NAME]);
     const envArgs = Object.entries(launch.env ?? {}).flatMap(([k, v]) => ['--env', `${k}=${v}`]);
     const res = await run(bin, ['mcp', 'add', SERVER_NAME, ...envArgs, '--', launch.command, ...launch.args]);
@@ -101,33 +104,26 @@ const codex: AgentAdapter = {
   },
 };
 
-const vscodeUserMcp = (): string => appConfig('Code', 'User', 'mcp.json');
+const vscodeFile = jsonFileAdapter({
+  id: 'vscode',
+  name: 'VS Code (Copilot)',
+  detect: () => Boolean(which('code')) || macApp('Visual Studio Code') || existsSync(appConfig('Code', 'User')),
+  file: () => appConfig('Code', 'User', 'mcp.json'),
+  key: 'servers',
+  entry: (l: Launch) => ({ type: 'stdio', command: l.command, args: l.args }),
+  reload: 'VS Code starts it on your next chat message and asks once whether you trust it.',
+});
 
 const vscode: AgentAdapter = {
-  ...jsonFileAdapter({
-    id: 'vscode',
-    name: 'VS Code (Copilot)',
-    detect: () => Boolean(which('code')) || macApp('Visual Studio Code') || existsSync(appConfig('Code', 'User')),
-    file: vscodeUserMcp,
-    key: 'servers',
-    entry: (l: Launch) => ({ type: 'stdio', command: l.command, args: l.args }),
-    reload: 'VS Code starts it on your next chat message and asks once whether you trust it.',
-  }),
+  ...vscodeFile,
   async connect(launch) {
-    // Prefer VS Code's own flag; edit the file only when `code` is missing.
+    // Prefer VS Code's own flag, which writes to the active profile; edit the file only when that fails.
     const bin = which('code');
-    if (bin) {
-      const json = JSON.stringify({ name: SERVER_NAME, type: 'stdio', command: launch.command, args: launch.args, ...(launch.env ? { env: launch.env } : {}) });
-      const res = await run(bin, ['--add-mcp', json]);
-      if (res.ok) return 'your VS Code user profile';
-    }
-    editJson(vscodeUserMcp(), (doc) => {
-      doc.servers = { ...(doc.servers ?? {}), [SERVER_NAME]: { type: 'stdio', command: launch.command, args: launch.args, ...(launch.env ? { env: launch.env } : {}) } };
-    });
-    return vscodeUserMcp();
+    const json = JSON.stringify({ name: SERVER_NAME, type: 'stdio', command: launch.command, args: launch.args, ...(launch.env ? { env: launch.env } : {}) });
+    if (bin && (await run(bin, ['--add-mcp', json])).ok) return 'your VS Code user profile';
+    return vscodeFile.connect(launch);
   },
 };
-
 
 export const ADAPTERS: AgentAdapter[] = [
   claudeCode,
@@ -184,19 +180,13 @@ export interface ManualSetup {
   cloneCommand: string;
   name: string;
   command: string;
-  /** A placeholder path, never a real one: the same screen for every user. */
   argument: string;
-  /** The part of `argument` the person replaces. */
   placeholder: string;
   json: string;
-  /** How to find the real path, how to find node, and any OS-specific catch. */
   notes: string[];
 }
 
-/**
- * Setup for an agent `tj` cannot connect itself: clone the repo, then add one entry.
- * Only the OS changes the text — it never uses this machine's paths or user name.
- */
+/** Only the OS changes this text; it never shows this machine's paths or user name. */
 export function manualSetup(repoUrl: string, platform: NodeJS.Platform = process.platform): ManualSetup {
   const windows = platform === 'win32';
   // Forward slashes on Windows too: Node accepts them, and in JSON a backslash must be doubled.
@@ -223,7 +213,7 @@ export function manualSetup(repoUrl: string, platform: NodeJS.Platform = process
   };
 }
 
-/** The same setup as plain text. No colour, border or gutter: every line must survive a copy and paste. */
+/** No colour, border or gutter, so every line survives copy and paste. */
 export function manualText(setup: ManualSetup): string {
   const indent = (block: string, by: string) => block.split('\n').map((line) => (line ? by + line : '')).join('\n');
   return indent([

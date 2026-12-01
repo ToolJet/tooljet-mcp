@@ -1,28 +1,28 @@
 #!/usr/bin/env node
 import { createRequire } from "node:module";
-import { ed as CLI_WORDS, ee as CLI_MIN_NODE } from "./chunk-B8edtIPT.js";
-import { b as buildStdioServer, a as buildUnconfiguredServer, p as packsReady, o as oauthHttpOptionsFromEnv, c as createOAuthHttpServer, d as buildServer, S as StreamableHTTPServerTransport } from "./chunk-8pXe1h3y.js";
-import { af as allowedApiOrigins, ag as ALLOWED_API_ORIGINS_VAR, ah as identityFromHeaders, ai as SESSION_TOKEN_HEADER, aj as BASE_URL_HEADER, ak as PAT_HEADER } from "./chunk-CWyTgsoE.js";
-import "./chunk-Dur5eJ8F.js";
-import "./chunk-BxrsjMjP.js";
-import { Y as JSONRPCMessageSchema } from "./chunk-DOSYxDuU.js";
-import "./chunk-BD7gLFXp.js";
-import "./chunk-CxEn2RNQ.js";
-import "./chunk-dOSPcllf.js";
-import "./chunk-CDJpXGk6.js";
-import "./chunk-Bd7Kpnt5.js";
-import "./chunk-B6Tg1nKW.js";
-import "./chunk-ivyd174-.js";
-import "./chunk-CFLZ7To3.js";
-import "./chunk-B_-m7Jug.js";
-import "./chunk-Dgkx43rR.js";
-import "./chunk-BUVaWzNY.js";
-import "./chunk-xmZfmK9g.js";
-import "./chunk-DkAxlPC4.js";
+import { b as buildServer, a as buildStdioServer, c as buildUnconfiguredServer, p as packsReady, o as oauthHttpOptionsFromEnv, d as createOAuthHttpServer, S as StreamableHTTPServerTransport } from "./chunk-DPSIAEI8.js";
+import { x as env, ah as allowedApiOrigins, ai as ALLOWED_API_ORIGINS_VAR, aj as identityFromHeaders, ak as SESSION_TOKEN_HEADER, al as BASE_URL_HEADER, am as PAT_HEADER } from "./chunk-BzWcTpL2.js";
+import "./chunk-sIysEaoX.js";
+import { Y as JSONRPCMessageSchema } from "./chunk-B83nJSDd.js";
+import "./chunk-DIvJFHL6.js";
+import "./chunk-D3jiD7Mu.js";
+import "./chunk-CYGIAGLH.js";
+import "./chunk-BSIUjP8l.js";
+import "./chunk-BjPiAByC.js";
+import "./chunk-zBWESBh5.js";
+import "./chunk-BZ8y4gyV.js";
+import "./chunk-O4fwOaQ9.js";
+import "./chunk-COimrJ3V.js";
+import "./chunk-D3u5m83y.js";
+import "./chunk-BoOkYZC1.js";
+import "./chunk-CsK43dbw.js";
+import "./chunk-C26VelR8.js";
+import "./chunk-tj2BrYhx.js";
+import "./chunk-DPT0qN3i.js";
 import "./chunk-Biq-LW6M.js";
-import "./chunk-DQT5hElm.js";
-import "./chunk-DLj4zJfk.js";
-import "./chunk-C6OKul1a.js";
+import "./chunk-B11zJEPj.js";
+import "./chunk-wVI1jKuU.js";
+import "./chunk-C4jf7TGF.js";
 import { createServer } from "node:http";
 import { realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -140,6 +140,8 @@ var StdioServerTransport = class {
     });
   }
 };
+var CLI_WORDS = /* @__PURE__ */ new Set(["cli", "auth", "agents", "install", "uninstall", "doctor", "help", "--help", "-h", "version", "--version"]);
+var CLI_MIN_NODE = [20, 12];
 function checkBearerToken(authHeader, expectedToken) {
   if (!authHeader)
     return false;
@@ -200,8 +202,8 @@ function revokeBuildToken(token) {
     return false;
   return store.delete(token);
 }
-function mintSecret(env = process.env) {
-  const secret = env.MCP_BUILD_TOKEN_SECRET?.trim() || env.TOOLJET_MCP_TOKEN?.trim();
+function mintSecret(env2 = process.env) {
+  const secret = env2.MCP_BUILD_TOKEN_SECRET?.trim() || env2.TOOLJET_MCP_TOKEN?.trim();
   return secret || void 0;
 }
 function mintAuthorized(authHeader, secret) {
@@ -228,8 +230,8 @@ function isLoopbackName(name) {
   return host === "localhost" || host.endsWith(".localhost") || host === "::1" || /^127(\.\d{1,3}){3}$/.test(host) || /^::ffff:127(\.\d{1,3}){3}$/.test(host);
 }
 var isWildcard = (bind) => ["0.0.0.0", "::", "[::]", ""].includes(bare(bind));
-function foreignRequest(req, { bindHost, env = process.env }) {
-  const allowedHosts = list(env.MCP_ALLOWED_HOSTS).map((entry) => hostName(entry));
+function foreignRequest(req, { bindHost, env: env2 = process.env }) {
+  const allowedHosts = list(env2.MCP_ALLOWED_HOSTS).map((entry) => hostName(entry));
   const ownHost = isWildcard(bindHost) ? void 0 : bare(bindHost);
   const known = (name) => isLoopbackName(name) || name === ownHost || allowedHosts.includes(name);
   const hostHeader = req.headers.host;
@@ -240,7 +242,7 @@ function foreignRequest(req, { bindHost, env = process.env }) {
   }
   const origin = req.headers.origin;
   if (origin !== void 0) {
-    if (list(env.MCP_ALLOWED_ORIGINS).includes(origin.trim().toLowerCase()))
+    if (list(env2.MCP_ALLOWED_ORIGINS).includes(origin.trim().toLowerCase()))
       return void 0;
     let parsed;
     try {
@@ -455,7 +457,7 @@ async function main() {
       console.error(`tj needs Node.js ${needMajor}.${needMinor} or newer; this is ${process.version}. The ToolJet MCP server itself still runs on it.`);
       process.exit(1);
     }
-    const { runCli } = await import("./chunk-CaPEI-hM.js");
+    const { runCli } = await import("./chunk-BGEP-9vV.js");
     await runCli(process.argv.slice(2));
     return;
   }
@@ -465,7 +467,7 @@ async function main() {
   }
   let server;
   try {
-    server = buildStdioServer();
+    server = env("TOOLJET_SESSION_TOKEN") ? buildServer() : buildStdioServer();
   } catch (err) {
     const reason = err instanceof Error ? err.message : String(err);
     console.error(`tooljet-mcp: ${reason}`);

@@ -10,8 +10,6 @@ type Action = 'add' | 'switch' | 'check' | 'agents' | 'remove' | 'command' | 'qu
 
 const ok = (text: string) => `${ui.good('✓')} ${text}`;
 
-/** Guided menu for `tj`. Runs on the alternate screen, so closing it leaves the terminal as it was —
-    plus a one-line-per-change summary, and nothing at all when nothing changed. */
 export async function menu(): Promise<void> {
   const done: string[] = [];
   await ui.onAltScreen(() => loop(done));
@@ -29,7 +27,6 @@ async function loop(done: string[]): Promise<void> {
   }
   ui.logo([startsOn, ui.shortPath(homeDir())]);
 
-  // First run: go straight to adding a server.
   if (!Object.keys(loadStore().profiles).length) {
     ui.log.message('No ToolJet server saved yet — let\'s add one.');
     const added = await addFlow(done);
@@ -78,8 +75,8 @@ async function addFlow(done: string[]): Promise<string | undefined> {
 async function switchFlow(done: string[]): Promise<void> {
   const changed = await cmd.pickDefault();
   if (!changed) return;
-  ui.log.success(`${changed} Open chats are not affected.`);
-  done.push(ok(`${changed} Open chats keep their server; to move one, ask it: "switch to <name>".`));
+  ui.log.success(`${changed} ${cmd.OPEN_CHATS}`);
+  done.push(ok(`${changed} ${cmd.OPEN_CHATS}`));
 }
 
 async function checkFlow(done: string[]): Promise<void> {
@@ -121,7 +118,6 @@ const ALL = '__all__';
 const OTHER = '__other__';
 const BACK = '__back__';
 
-/** One list, one action per Enter. Nothing is pre-selected, so nothing changes unless it is picked. */
 async function agentsFlow(done: string[]): Promise<void> {
   const show = (r: cmd.ConnectResult): void => {
     ui.result(r.ok, r.title, r.details);
@@ -155,7 +151,6 @@ async function agentsFlow(done: string[]): Promise<void> {
   }
 }
 
-/** An agent that is already connected: tidy a leftover token, or reconnect / disconnect. */
 async function connectedFlow(agent: AgentAdapter, show: (r: cmd.ConnectResult) => void, done: string[]): Promise<void> {
   const status = agent.status();
   if (status.storedToken) {

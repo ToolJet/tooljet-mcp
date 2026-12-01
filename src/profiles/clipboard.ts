@@ -5,7 +5,7 @@ export const TOKEN_SHAPE = /^tj_pat_\S+$/;
 
 type Command = [file: string, args: string[]];
 
-/** Commands that read and empty this machine's clipboard, in the order to try. None over SSH: that clipboard is the remote one. */
+/** None over SSH: this machine's clipboard is not the person's. */
 function tools(): Array<{ read: Command; clear: Command }> {
   if (process.env.SSH_CONNECTION || process.env.SSH_TTY) return [];
   if (process.platform === 'darwin') return [{ read: ['pbpaste', []], clear: ['pbcopy', []] }];
@@ -27,14 +27,11 @@ export function readClipboard(): string | undefined {
   for (const { read: [file, args] } of tools()) {
     try {
       return execFileSync(file, args, { encoding: 'utf8', timeout: 3000, stdio: ['ignore', 'pipe', 'ignore'] });
-    } catch {
-      // Not installed or no display: try the next one.
-    }
+    } catch {}
   }
   return undefined;
 }
 
-/** The ToolJet token on the clipboard, if that is what it holds. */
 export function tokenOnClipboard(): string | undefined {
   const text = readClipboard()?.trim();
   return text && TOKEN_SHAPE.test(text) ? text : undefined;
@@ -48,8 +45,6 @@ export function clearClipboard(token: string): void {
       // Output ignored: xclip leaves a process serving the selection, which would hold a pipe open.
       execFileSync(file, args, { timeout: 3000, input: '', stdio: ['pipe', 'ignore', 'ignore'] });
       return;
-    } catch {
-      // Try the next one.
-    }
+    } catch {}
   }
 }

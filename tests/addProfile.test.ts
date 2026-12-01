@@ -55,7 +55,6 @@ function login(status: number) {
   }));
 }
 
-/** A chat whose app answers each form from `answers` in turn. */
 async function chat(forms: boolean, answers: ElicitResult[] = []) {
   const server = new McpServer({ name: 'test', version: '1' });
   const tool = addProfileTool(server);

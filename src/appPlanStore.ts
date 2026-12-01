@@ -2,7 +2,6 @@ import { randomUUID } from 'node:crypto';
 import { currentBranchId } from './config.js';
 import type { AppSpecLintResult } from './appSpecLint.js';
 import type { AppPlanInput } from './appPlanSchema.js';
-import { scopeKey } from './profiles/scope.js';
 
 const PLAN_TTL_MS = 30 * 60 * 1000;
 const MAX_PLANS = 20;
@@ -12,8 +11,6 @@ interface StoredPlan {
   spec: AppPlanInput;
   lint: AppSpecLintResult;
   expiresAt: number;
-  /** Server the plan was linted for. */
-  scope: string;
   /** For a replace: the replaced pages' state at lint (pageReplace.replaceFingerprint), checked again at apply. */
   replaceFingerprint?: string;
 }
@@ -36,7 +33,6 @@ export function storeAppPlan(spec: AppPlanInput, lint: AppSpecLintResult, replac
     spec: structuredClone(spec),
     lint: structuredClone(lint),
     expiresAt: Date.now() + PLAN_TTL_MS,
-    scope: scopeKey(),
     ...(replaceFingerprint ? { replaceFingerprint } : {}),
   });
   return { plan_token: planToken, expires_in_seconds: PLAN_TTL_MS / 1000 };
@@ -53,16 +49,14 @@ export function consumeAppPlan(planToken: string): StoredPlan {
   prune();
   const plan = plans.get(planToken);
   if (!plan) throw new Error('Unknown or expired plan_token. Run lint_app_spec again.');
-  /** A plan belongs to one server. Refuse it after a switch, without consuming it, so switching back still works. */
-  if (plan.scope !== scopeKey()) {
-    throw new Error(
-      `This plan_token was linted for ${plan.scope || 'another server'}, but this conversation now acts on ` +
-        `${scopeKey() || 'a different server'}. Run lint_app_spec again here, or switch back with use_profile.`
-    );
-  }
   if (plan.branchId !== currentBranchId()) throw new Error('The plan belongs to a different branch. Use the branch_id supplied to lint_app_spec.');
   plans.delete(planToken);
   return plan;
+}
+
+/** A new login starts without the previous server's plans. */
+export function clearAppPlans(): void {
+  plans.clear();
 }
 
 export function clearAppPlansForTests(): void {

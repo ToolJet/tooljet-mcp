@@ -1,4 +1,4 @@
-import { execFile } from 'node:child_process';
+import spawn from 'cross-spawn';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { delimiter, dirname, join } from 'node:path';
@@ -6,7 +6,6 @@ import { isPlaceholder } from '../../config.js';
 
 export const SERVER_NAME = 'tooljet';
 
-/** How an agent starts the server. No env: the server finds its own credentials. */
 export interface Launch {
   /** Absolute Node path: desktop apps launch servers with a bare PATH. */
   command: string;
@@ -19,9 +18,7 @@ export type Connection = 'no' | 'yes' | 'plugin';
 
 export interface AgentStatus {
   connected: Connection;
-  /** A ToolJet token is still stored in this agent's config. */
   storedToken: boolean;
-  detail?: string;
 }
 
 export interface AgentAdapter {
@@ -31,11 +28,9 @@ export interface AgentAdapter {
   status(): AgentStatus;
   connect(launch: Launch): Promise<string>;
   disconnect(): Promise<string>;
-  /** The ToolJet URL and token this agent was set up with, if it still holds them. */
   storedCredential?(): StoredCredential | undefined;
-  /** Remove stored tokens; only where the file is safe to edit. */
+  /** Only where the agent's file is safe to edit. */
   scrubToken?(): string;
-  /** How the agent picks up the change. */
   reload: string;
 }
 
@@ -45,7 +40,6 @@ export interface StoredCredential {
   pat: string;
 }
 
-/** Read a credential from a TOOLJET_* env map, ignoring blanks and `${VAR}` placeholders. */
 export function credentialFromEnv(envMap: unknown): StoredCredential | undefined {
   if (!envMap || typeof envMap !== 'object') return undefined;
   const get = (k: string) => {
@@ -62,7 +56,6 @@ export const home = (...parts: string[]): string => join(homedir(), ...parts);
 export const isWin = process.platform === 'win32';
 export const isMac = process.platform === 'darwin';
 
-/** Per-user application-config directory, per OS. */
 export function appConfig(...parts: string[]): string {
   if (isWin) return join(process.env.APPDATA ?? home('AppData', 'Roaming'), ...parts);
   if (isMac) return home('Library', 'Application Support', ...parts);
@@ -83,12 +76,15 @@ export function which(bin: string): string | undefined {
   return undefined;
 }
 
-/** Run an agent's CLI. Shell on Windows only: their launchers are .cmd files. */
+/** cross-spawn quotes the arguments right for Windows .cmd launchers. */
 export function run(file: string, args: string[]): Promise<{ ok: boolean; out: string }> {
   return new Promise((resolve) => {
-    execFile(file, args, { timeout: 30_000, shell: isWin, windowsHide: true }, (err, stdout, stderr) => {
-      resolve({ ok: !err, out: `${stdout}${stderr}`.trim() });
-    });
+    let out = '';
+    const child = spawn(file, args, { timeout: 30_000, windowsHide: true });
+    child.stdout?.on('data', (chunk) => (out += chunk));
+    child.stderr?.on('data', (chunk) => (out += chunk));
+    child.on('error', (err) => resolve({ ok: false, out: err.message }));
+    child.on('close', (code) => resolve({ ok: code === 0, out: out.trim() }));
   });
 }
 
@@ -108,7 +104,6 @@ export function readText(path: string): string {
   }
 }
 
-/** Edit another program's JSON config: keep a backup, write atomically, and refuse files with comments. */
 export function editJson(path: string, mutate: (doc: Record<string, any>) => void): void {
   let doc: Record<string, any> = {};
   let mode: number | undefined;
@@ -118,7 +113,7 @@ export function editJson(path: string, mutate: (doc: Record<string, any>) => voi
       try {
         doc = JSON.parse(raw) as Record<string, any>;
       } catch {
-        throw new Error(`${path} is not plain JSON (it may contain comments), so it was left untouched. Add the entry by hand — choose "Other agent" to see it.`);
+        throw new Error(`${path} is not plain JSON (it may contain comments), so it was left untouched. Add the entry by hand: tj agents snippet`);
       }
     }
     copyFileSync(path, `${path}.tj.bak`);
@@ -146,7 +141,6 @@ export function entryHoldsToken(entry: any): boolean {
   );
 }
 
-/** An adapter for agents whose whole MCP config is one plain JSON file. */
 export function jsonFileAdapter(opts: {
   id: string;
   name: string;

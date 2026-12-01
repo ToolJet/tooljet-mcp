@@ -7,11 +7,13 @@ import { checkLogin } from '../profiles/checkLogin.js';
 import { saveProfile, settleUrl } from '../profiles/add.js';
 import { clearClipboard, readClipboard, tokenOnClipboard } from '../profiles/clipboard.js';
 import { homeDir, installedBundlePath, profilesPath } from '../profiles/paths.js';
-import { CLOUD_URL, assertProfileName, hostOf, importCredential, loadStore, normalizeUrl, saveStore, type Profile } from '../profiles/store.js';
+import { CLOUD_URL, assertProfileName, hostOf, importCredential, loadStore, nextName, normalizeUrl, updateStore, type Profile } from '../profiles/store.js';
 import { AGENT_LABEL_VAR } from '../profiles/agentId.js';
 import { TOOLJET_MCP_VERSION } from '../runtimeFreshness.js';
 
 export class CliError extends Error {}
+
+export const OPEN_CHATS = 'Open chats keep their server; to move one, ask it: "switch to <name>".';
 
 const tick = () => ui.good('✓');
 const cross = () => ui.bad('✗');
@@ -22,13 +24,11 @@ async function readStdin(): Promise<string> {
   return Buffer.concat(chunks).toString('utf8').trim();
 }
 
-/** Every flag `tj` accepts, for Node's own parser. Unknown flags are rejected, so a typo never becomes a server name. */
 export const FLAGS = {
   url: { type: 'string' },
   'pat-stdin': { type: 'boolean' },
   pat: { type: 'string' },
   token: { type: 'string' },
-  offline: { type: 'boolean' },
   agent: { type: 'string' },
   reset: { type: 'boolean' },
   all: { type: 'boolean' },
@@ -39,11 +39,9 @@ export const FLAGS = {
   version: { type: 'boolean' },
 } as const;
 
-/** Parse once, with Node's own parser; the flag types come from the table above. */
+/** strict: an unknown flag is an error, so a typo never becomes a server name. */
 export const parseFlags = (args: string[]) => parseArgs({ args, options: FLAGS, allowPositionals: true, strict: true });
 export type Flags = ReturnType<typeof parseFlags>['values'];
-
-// auth
 
 export async function authAdd(args: string[], flags: Flags = {}): Promise<void> {
   const url = flags.url;
@@ -56,7 +54,7 @@ export async function authAdd(args: string[], flags: Flags = {}): Promise<void> 
 
   if (fromStdin) {
     if (!name) throw new CliError('Usage: tj auth add <name> [--url <URL>] --pat-stdin   (token on standard input; no --url means ToolJet Cloud)');
-    assertProfileName(name);
+    assertProfileName(name); // before the token is read and sent anywhere
     const pat = await readStdin();
     if (!pat) throw new CliError('No token arrived on standard input.');
     const settled = await settleUrl(url ?? CLOUD_URL, pat);
@@ -72,12 +70,9 @@ export async function authAdd(args: string[], flags: Flags = {}): Promise<void> 
 
 export async function addWizard(presetName?: string, presetUrl?: string): Promise<string | undefined> {
   const store = loadStore();
-  const taken = Object.keys(store.profiles);
-  let suggested = 'workspace-1';
-  for (let i = 2; taken.includes(suggested); i++) suggested = `workspace-${i}`;
   const nameAnswer = presetName ?? (await ui.textSuggest({
     message: 'Name for this server',
-    suggestion: suggested,
+    suggestion: nextName('workspace', Object.keys(store.profiles)),
     comment: '// press Tab to use this name',
     validate: (v) => {
       if (!v?.trim()) return 'Type a name, or press Tab to use the suggestion.';
@@ -92,7 +87,6 @@ export async function addWizard(presetName?: string, presetUrl?: string): Promis
     if (ui.isCancel(replace) || !replace) return undefined;
   }
 
-  // y or Enter: ToolJet Cloud, whose address lives in the code. n: a self-hosted URL.
   const cloud = presetUrl ? normalizeUrl(presetUrl) === CLOUD_URL : await ui.confirm({ message: 'Is this ToolJet Cloud (app.tooljet.ai)?', initialValue: true });
   if (ui.isCancel(cloud)) return undefined;
   const urlAnswer = presetUrl ?? (cloud ? CLOUD_URL : await ui.text({
@@ -105,7 +99,7 @@ export async function addWizard(presetName?: string, presetUrl?: string): Promis
   }));
   if (ui.isCancel(urlAnswer)) return undefined;
 
-  // Self-hosted only: the browser can live on another origin. Blank keeps one address for both.
+  // Self-hosted only: the browser address can differ from the API's.
   let uiUrl = '';
   if (!cloud) {
     const answer = await ui.text({
@@ -178,8 +172,7 @@ export async function authList(): Promise<void> {
   console.log(ui.dim('\n● = what new chats start on, unless that agent has its own default'));
 }
 
-export async function authStatus(args: string[], flags: Flags = {}): Promise<void> {
-  const offline = Boolean(flags.offline);
+export async function authStatus(args: string[]): Promise<void> {
   const store = loadStore();
   const names = args[0] ? [args[0]] : Object.keys(store.profiles);
   if (!Object.keys(store.profiles).length) return noProfiles();
@@ -188,10 +181,6 @@ export async function authStatus(args: string[], flags: Flags = {}): Promise<voi
     const profile = store.profiles[name];
     if (!profile) throw new CliError(`No saved server named '${name}'. See: tj auth list`);
     const label = `${name === store.active ? ui.bold(name) : name}${name === store.active ? ui.dim(' (default)') : ''}`;
-    if (offline) {
-      console.log(`  ${ui.dim('·')} ${label}  ${ui.dim(profile.url)}`);
-      continue;
-    }
     const check = await checkLogin(profile);
     failed ||= !check.ok;
     console.log(`  ${check.ok ? tick() : cross()} ${label}  ${ui.dim(profile.url)}\n      ${check.ok ? ui.dim(check.message) : check.message}`);
@@ -199,26 +188,21 @@ export async function authStatus(args: string[], flags: Flags = {}): Promise<voi
   if (failed) process.exitCode = 1;
 }
 
-/** Set what new chats start on: for every agent, or (--agent) for one. */
 function setDefault(name: string | undefined, agentId?: string): string {
-  const store = loadStore();
-  if (agentId && !ADAPTERS.some((a) => a.id === agentId)) {
-    throw new CliError(`Unknown agent '${agentId}'. Known: ${ADAPTERS.map((a) => a.id).join(', ')}`);
-  }
-  if (!name) {
-    if (!agentId) throw new CliError('Name a server.');
-    delete store.agentDefaults[agentId];
-    saveStore(store);
-    return `${agentId} now follows the shared default ('${store.active || '—'}').`;
-  }
-  if (!store.profiles[name]) throw new CliError(`No saved server named '${name}'. See: tj auth list`);
-  if (agentId) store.agentDefaults[agentId] = name;
-  else store.active = name;
-  saveStore(store);
-  return agentId ? `New ${agentId} chats now start on '${name}'.` : `New chats now start on '${name}'.`;
+  if (agentId) findAgent(agentId);
+  return updateStore((store) => {
+    if (!name) {
+      if (!agentId) throw new CliError('Name a server.');
+      delete store.agentDefaults[agentId];
+      return `${agentId} now follows the shared default ('${store.active || '—'}').`;
+    }
+    if (!store.profiles[name]) throw new CliError(`No saved server named '${name}'. See: tj auth list`);
+    if (agentId) store.agentDefaults[agentId] = name;
+    else store.active = name;
+    return agentId ? `New ${agentId} chats now start on '${name}'.` : `New chats now start on '${name}'.`;
+  });
 }
 
-/** Ask what new chats start on: for every agent or one, then which server. Returns what changed, or nothing if cancelled. */
 export async function pickDefault(agentId?: string): Promise<string | undefined> {
   const store = loadStore();
   const EVERY = '__every__';
@@ -243,64 +227,53 @@ export async function pickDefault(agentId?: string): Promise<string | undefined>
 
 export async function authSwitch(args: string[], flags: Flags = {}): Promise<void> {
   const agentId = flags.agent;
-  const reset = Boolean(flags.reset);
-  const store = loadStore();
-  const names = Object.keys(store.profiles);
-  if (!names.length) return noProfiles();
-  if (reset && !agentId) throw new CliError('Usage: tj auth switch --agent <id> --reset');
+  if (flags.reset && !agentId) throw new CliError('Usage: tj auth switch --agent <id> --reset');
+  if (!Object.keys(loadStore().profiles).length) return noProfiles();
   let message: string | undefined;
-  if (reset) message = setDefault(undefined, agentId);
+  if (flags.reset) message = setDefault(undefined, agentId);
   else if (args[0]) message = setDefault(args[0], agentId);
   else if (ui.interactive()) message = await pickDefault(agentId);
-  else {
-    // Scripts: no name means "the next one".
-    const current = (agentId && store.agentDefaults[agentId]) || store.active;
-    message = setDefault(names[(names.indexOf(current) + 1) % names.length], agentId);
-  }
+  else throw new CliError('Usage: tj auth switch <name> [--agent <id>]');
   if (!message) return;
   console.log(`${tick()} ${message}`);
-  console.log(ui.dim('  Chats that are already open keep their server. To move one, ask it: "switch to <name>".'));
+  console.log(ui.dim(`  ${OPEN_CHATS}`));
 }
 
 export async function authRemove(args: string[]): Promise<void> {
   const name = args[0];
   if (!name) throw new CliError('Usage: tj auth remove <name>');
-  const store = loadStore();
-  if (!store.profiles[name]) throw new CliError(`No saved server named '${name}'.`);
-  delete store.profiles[name];
-  for (const [agent, p] of Object.entries(store.agentDefaults)) if (p === name) delete store.agentDefaults[agent];
-  if (store.active === name) store.active = Object.keys(store.profiles)[0] ?? '';
-  saveStore(store);
-  console.log(`${tick()} Removed '${name}'.${store.active ? ui.dim(`  New chats now start on '${store.active}'.`) : ''}`);
+  const active = updateStore((store) => {
+    if (!store.profiles[name]) throw new CliError(`No saved server named '${name}'. See: tj auth list`);
+    delete store.profiles[name];
+    for (const [agent, p] of Object.entries(store.agentDefaults)) if (p === name) delete store.agentDefaults[agent];
+    if (store.active === name) store.active = Object.keys(store.profiles)[0] ?? '';
+    return store.active;
+  });
+  console.log(`${tick()} Removed '${name}'.${active ? ui.dim(`  New chats now start on '${active}'.`) : ''}`);
 }
 
 export async function authSet(args: string[]): Promise<void> {
   const [name, field, value] = args;
   if (!name || !field || !value) throw new CliError('Usage: tj auth set <name> url|api-url <value>    (to change a token, run: tj auth add <name>)');
-  const store = loadStore();
-  const profile = store.profiles[name];
-  if (!profile) throw new CliError(`No saved server named '${name}'.`);
-  if (field === 'url') profile.url = normalizeUrl(value);
-  else if (field === 'api-url') profile.apiUrl = normalizeUrl(value);
-  else throw new CliError(`'${field}' cannot be set. Fields: url, api-url. To change a token, run: tj auth add ${name}`);
-  saveStore(store);
+  if (field !== 'url' && field !== 'api-url') throw new CliError(`'${field}' cannot be set. Fields: url, api-url. To change a token, run: tj auth add ${name}`);
+  updateStore((store) => {
+    const profile = store.profiles[name];
+    if (!profile) throw new CliError(`No saved server named '${name}'. See: tj auth list`);
+    profile[field === 'url' ? 'url' : 'apiUrl'] = normalizeUrl(value);
+  });
   console.log(`${tick()} Updated '${name}'.`);
 }
 
-// install / agents
-
-async function ensureInstalled(quiet = false): Promise<void> {
-  const running = runningBundle();
-  if (!running && !isInstalled()) installBundle(); // throws the actionable "build first" message
-  if (running) {
-    const { to } = installBundle();
-    if (!quiet) console.log(`${tick()} Server installed at ${ui.dim(to)}`);
-  }
+/** Throws the actionable "build first" message when there is nothing to install from. */
+function ensureInstalled(quiet = false): void {
+  if (!runningBundle() && isInstalled()) return;
+  const { from, to } = installBundle();
+  if (!quiet && from !== to) console.log(`${tick()} Server installed at ${ui.dim(to)}`);
 }
 
 export async function install(flags: Flags = {}): Promise<void> {
   const force = Boolean(flags.force);
-  await ensureInstalled();
+  ensureInstalled();
   const state = shimState();
   if (state === 'foreign' && !force) {
     let overwrite = false;
@@ -320,7 +293,6 @@ export async function install(flags: Flags = {}): Promise<void> {
   }
 }
 
-/** Undo install: the tj command, the server copy, agent entries — and the saved servers only if asked. */
 export async function uninstall(flags: Flags = {}, agents = detectedAgents()): Promise<void> {
   if (!ui.interactive() && !flags.yes) throw new CliError('Not a terminal. Use: tj uninstall --yes [--profiles]');
   const connected = agents.filter((a) => a.status().connected === 'yes');
@@ -328,7 +300,6 @@ export async function uninstall(flags: Flags = {}, agents = detectedAgents()): P
   let saved = -1; // unreadable file: treat it as holding something
   try { saved = Object.keys(loadStore().profiles).length; } catch { /* removed below like any other file */ }
   const hasProfiles = saved !== 0 && existsSync(profilesPath());
-  // Nothing saved → the whole folder can go. Otherwise the saved servers go only when asked.
   let wipe = !hasProfiles || Boolean(flags.profiles);
 
   const planned = [
@@ -375,7 +346,7 @@ export async function uninstall(flags: Flags = {}, agents = detectedAgents()): P
       removeInstalled();
       console.log(`${tick()} Server copy removed.`);
     }
-    console.log(ui.dim(`  Saved servers kept: ${ui.shortPath(profilesPath())} — a reinstall finds them again.\n  Delete that file to remove them for every coding agent.`));
+    console.log(ui.dim(`  Saved servers kept in ${ui.shortPath(homeDir())} — a reinstall finds them again.\n  Delete that folder to remove them for every coding agent.`));
   }
   if (viaPlugin.length) {
     console.log(`${ui.warn('!')} The ToolJet plugin is still installed in ${viaPlugin.map((a) => a.name).join(', ')} — it reinstalls all this on its next chat. Remove the plugin there too.`);
@@ -387,6 +358,14 @@ export function describe(agent: AgentAdapter): { connected: boolean; hint: strin
   const s = agent.status();
   const state = s.connected === 'plugin' ? 'connected through the plugin' : s.connected === 'yes' ? 'connected' : 'not connected';
   return { connected: s.connected !== 'no', hint: s.storedToken ? `${state} · ${ui.warn('token still in its config')}` : state };
+}
+
+const knownAgents = (): string => ADAPTERS.map((a) => a.id).join(', ');
+
+function findAgent(id: string): AgentAdapter {
+  const agent = ADAPTERS.find((a) => a.id === id);
+  if (!agent) throw new CliError(`Unknown agent '${id}'. Known: ${knownAgents()}`);
+  return agent;
 }
 
 export async function agentsList(): Promise<void> {
@@ -401,14 +380,13 @@ export async function agentsList(): Promise<void> {
   })));
 }
 
-/** Save the credential an agent already holds as a profile, so connecting never moves it to another server. */
-async function keepExistingServer(agent: AgentAdapter): Promise<{ name: string; created: boolean; isDefault: boolean } | undefined> {
+async function keepExistingServer(agent: AgentAdapter): Promise<{ name: string; isDefault: boolean } | undefined> {
   const cred = agent.storedCredential?.();
   if (!cred) return undefined;
   // The login tells us the workspace, which names the profile if the server's own name is taken.
   const { workspaceSlug } = await checkLogin(cred);
-  const imported = importCredential({ ...cred, workspaceSlug });
-  return { ...imported, isDefault: loadStore().active === imported.name };
+  const name = importCredential({ ...cred, workspaceSlug });
+  return { name, isDefault: loadStore().active === name };
 }
 
 export interface ConnectResult {
@@ -417,7 +395,6 @@ export interface ConnectResult {
   details: string[];
 }
 
-/** True when connecting would change something: not connected yet, or a token still sits in its config. */
 function needsConnect(agent: AgentAdapter): boolean {
   const s = agent.status();
   return s.connected === 'no' || s.storedToken;
@@ -432,13 +409,13 @@ export async function connectOne(agent: AgentAdapter): Promise<ConnectResult> {
     const details: string[] = [];
     let title = `${agent.name} gets ToolJet from the plugin`;
     if (before.connected !== 'plugin') {
-      await ensureInstalled(true);
+      ensureInstalled(true);
       details.push(ui.shortPath(await agent.connect({ ...launch(), env: { [AGENT_LABEL_VAR]: agent.id } })));
       title = `${agent.name} connected`;
     }
     if (kept) details.push(kept.isDefault ? `Its server is your default, '${kept.name}'.` : `Its server is kept as '${kept.name}', and ${agent.name} starts on it.`);
-    if (agent.scrubToken && agent.status().storedToken) details.push(`Token removed from ${ui.shortPath(agent.scrubToken())} (backup beside it).`);
-    else if (before.storedToken) details.push('Token removed from its config (backup beside it).');
+    if (agent.scrubToken && agent.status().storedToken) details.push(`Token removed from ${ui.shortPath(agent.scrubToken())}; the .tj.bak backup beside it still holds it.`);
+    else if (before.storedToken) details.push('Token removed from its config; a .tj.bak backup beside it, if any, still holds it.');
     if (before.connected !== 'plugin' || before.storedToken) details.push(agent.reload);
     return { ok: true, title, details };
   } catch (err) {
@@ -454,24 +431,19 @@ function printResult(r: ConnectResult): void {
 
 export async function agentsConnect(args: string[], flags: Flags = {}): Promise<void> {
   const all = Boolean(flags.all);
-  const chosen = all ? detectedAgents().filter(needsConnect) : args.map((id) => {
-    const agent = ADAPTERS.find((a) => a.id === id);
-    if (!agent) throw new CliError(`Unknown agent '${id}'. Known: ${ADAPTERS.map((a) => a.id).join(', ')}`);
-    return agent;
-  });
+  const chosen = all ? detectedAgents().filter(needsConnect) : args.map((id) => findAgent(id));
   if (all && !chosen.length) return void console.log('Every coding agent found on this machine is already connected.');
-  if (!chosen.length) throw new CliError(`Usage: tj agents connect <id…> | --all\nKnown: ${ADAPTERS.map((a) => a.id).join(', ')}`);
+  if (!chosen.length) throw new CliError(`Usage: tj agents connect <id…> | --all\nKnown: ${knownAgents()}`);
   for (const agent of chosen) printResult(await connectOne(agent));
 }
 
 export async function agentsDisconnect(args: string[]): Promise<void> {
-  const agent = ADAPTERS.find((a) => a.id === args[0]);
-  if (!agent) throw new CliError(`Usage: tj agents disconnect <id>\nKnown: ${ADAPTERS.map((a) => a.id).join(', ')}`);
+  if (!args[0]) throw new CliError(`Usage: tj agents disconnect <id>\nKnown: ${knownAgents()}`);
+  const agent = findAgent(args[0]);
   const where = await agent.disconnect();
   console.log(`${tick()} Disconnected ${agent.name} ${ui.dim(`(${where})`)}`);
 }
 
-/** Setup steps for an agent that is not in the list. The same for everyone, and it changes nothing. */
 export function manualInstructions(): string {
   return manualText(manualSetup(REPO_URL));
 }
@@ -480,20 +452,18 @@ export async function agentsSnippet(): Promise<void> {
   console.log(`${ui.bold('Set up any other agent by hand')}\n\n${manualInstructions()}`);
 }
 
-// doctor
-
 export async function doctor(): Promise<void> {
   const line = (ok: boolean | 'warn', msg: string) => console.log(`  ${ok === 'warn' ? ui.warn('!') : ok ? tick() : cross()} ${msg}`);
   console.log(ui.bold(`tooljet-mcp ${TOOLJET_MCP_VERSION}`) + ui.dim(`  ·  node ${process.version}  ·  ${process.platform}`));
-  const major = Number(process.versions.node.split('.')[0]);
-  line(major >= 20, `Node ${process.version}${major >= 20 ? '' : ' — version 20 or newer is required'}`);
   line(true, `Home: ${homeDir()}`);
   line(isInstalled() || 'warn', isInstalled() ? `Server: ${installedBundlePath()}` : `Server not installed to the home folder yet — run: ${selfCommand()} install`);
   const shim = shimState();
   line(shim === 'ours' ? (shimOnPath() || 'warn') : 'warn',
     shim === 'ours' ? `Command: ${shimPath()}${shimOnPath() ? '' : ' (its folder is not on PATH)'}` : shim === 'foreign' ? `${shimPath()} is a different program called tj — replace it with: ${selfCommand()} install --force` : `The \`tj\` command is not installed — run: ${selfCommand()} install`);
+  let own: Record<string, string> = {};
   try {
     const store = loadStore();
+    own = store.agentDefaults;
     const n = Object.keys(store.profiles).length;
     line(n > 0 || 'warn', n ? `${n} saved server${n === 1 ? '' : 's'}; new chats start on '${store.active || '—'}'  ${ui.dim(profilesPath())}` : `No saved servers — run: ${selfCommand()} auth add`);
   } catch (err) {
@@ -501,8 +471,6 @@ export async function doctor(): Promise<void> {
   }
   console.log(ui.bold('\nCoding agents'));
   const found = detectedAgents();
-  let own: Record<string, string> = {};
-  try { own = loadStore().agentDefaults; } catch { /* reported above */ }
   if (!found.length) line('warn', 'none detected');
   for (const a of found) {
     const s = a.status();

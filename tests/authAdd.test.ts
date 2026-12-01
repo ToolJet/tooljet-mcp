@@ -6,7 +6,6 @@ import { execFileSync } from 'node:child_process';
 import { addWizard } from '../src/cli/commands.js';
 import { CLOUD_URL, loadStore } from '../src/profiles/store.js';
 
-/* `tj auth add` walked with scripted answers: the prompts and the clipboard commands are fakes. */
 const s = vi.hoisted(() => ({
   replies: [] as unknown[], asked: [] as string[], copies: [] as string[], problems: [] as string[], results: [] as string[][],
   clip: '' as string | undefined, clears: 0,

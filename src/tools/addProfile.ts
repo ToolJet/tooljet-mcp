@@ -3,8 +3,8 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { ElicitRequestFormParams } from '@modelcontextprotocol/sdk/types.js';
 import { saveProfile, settleUrl } from '../profiles/add.js';
 import { clearClipboard, readClipboard, tokenOnClipboard } from '../profiles/clipboard.js';
-import { cliHint } from '../profiles/session.js';
-import { CLOUD_URL, assertProfileName, hostOfUrl, loadStore, normalizeUrl } from '../profiles/store.js';
+import { cliHint } from '../profiles/paths.js';
+import { CLOUD_URL, assertProfileName, hostOfUrl, loadStore, nextName, normalizeUrl } from '../profiles/store.js';
 import { ok, fail, type ToolDef } from './types.js';
 
 /** Creating and copying a token takes a person longer than a request's default 60 seconds. */
@@ -12,7 +12,6 @@ const FORM_TIMEOUT_MS = 600_000;
 
 const NOTHING_SAVED = { saved: false, message: 'Nothing saved.' };
 
-/** One form the person answers in their app; undefined when they decline or cancel it. */
 async function ask(server: McpServer, params: ElicitRequestFormParams): Promise<Record<string, unknown> | undefined> {
   let answer;
   try {
@@ -30,11 +29,9 @@ export function addProfileTool(server: McpServer): ToolDef {
     /** Destructive so clients ask first: it saves a token on this machine. */
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
     description:
-      'Save a new ToolJet server on this machine, when the person asks to add one. The person answers in forms their ' +
-      'app shows: a profile name, whether it is ToolJet Cloud, and the URL when it is self-hosted; then they copy a ' +
-      'token in ToolJet and accept, and it is read from their clipboard. The token never passes through this ' +
-      'conversation: never ask for it, and never read the clipboard or the saved tokens yourself. This conversation stays ' +
-      'on its current server; call use_profile afterwards if the person wants to work on the new one.',
+      'Save a new ToolJet server on this machine when the person asks to add one. They fill in forms in their app (a ' +
+      'name, Cloud or a self-hosted URL), then copy a token in ToolJet, which is read from their clipboard. Never ask for ' +
+      'the token, and never read the clipboard or the saved tokens yourself.',
     inputSchema: {
       name: z.string().optional().describe('A suggested profile name; the person can change it in the form.'),
     },
@@ -43,9 +40,9 @@ export function addProfileTool(server: McpServer): ToolDef {
         if (!server.server.getClientCapabilities()?.elicitation) {
           return fail(new Error(`This app cannot show forms, so add the server in a terminal: ${cliHint()}`));
         }
-        const taken = loadStore().profiles;
-        let suggested = args.name?.trim() && !taken[args.name.trim()] ? args.name.trim() : 'workspace-1';
-        for (let i = 2; taken[suggested]; i++) suggested = `workspace-${i}`;
+        const taken = Object.keys(loadStore().profiles);
+        const wanted = args.name?.trim();
+        const suggested = wanted && !taken.includes(wanted) ? wanted : nextName('workspace', taken);
 
         // The URL comes from the person, never the agent: checking the token sends it there.
         const answers = await ask(server, {
@@ -66,7 +63,11 @@ export function addProfileTool(server: McpServer): ToolDef {
         if (loadStore().profiles[name]) {
           throw new Error(`"${name}" already exists. Pick another name, or replace it in a terminal: tj auth add ${name}`);
         }
-        const url = answers.cloud === false ? normalizeUrl(String(answers.url ?? '')) : CLOUD_URL;
+        const typed = String(answers.url ?? '').trim();
+        const url = answers.cloud === false ? normalizeUrl(typed) : CLOUD_URL;
+        // The Cloud box starts ticked, so a typed self-hosted URL beside it is refused rather than guessed.
+        const isCloud = () => { try { return normalizeUrl(typed) === CLOUD_URL; } catch { return false; } };
+        if (answers.cloud !== false && typed && !isCloud()) throw new Error('Cloud was ticked and a self-hosted URL was typed. Ask again and untick Cloud, or leave the URL empty.');
 
         if (readClipboard() === undefined) {
           throw new Error(`The machine running this server has no clipboard it can read. Add the server in a terminal: ${cliHint()}`);

@@ -1,49 +1,30 @@
 import { createAuth, type Auth, type PatLogin } from '../auth.js';
-import type { Config } from '../config.js';
+import { env, hasEnvCredential, type Config } from '../config.js';
 import { startupWritesAllowed } from '../setup.js';
 import { createClient, type ToolJetClient } from '../tooljetClient.js';
-import { createSwitchableClient } from '../switchableClient.js';
 import { defaultFor, hasServer, hostOf, importCredential, loadStore } from './store.js';
 import { identifyAgent } from './agentId.js';
-import { installedBundlePath } from './paths.js';
-import { NoProfileError, PROFILE_PIN_VAR, resolveProfile, resolveStartup } from './resolve.js';
-import { getActiveScope, setActiveScope, type ActiveScope } from './scope.js';
+import { resolveProfile, resolveStartup, type Scope } from './resolve.js';
 
-export interface ProfileSummary {
-  name: string;
-  host: string;
-  /** What a NEW chat in this agent would start on. */
-  active_on_disk: boolean;
-  /** What THIS chat is acting on right now. */
-  used_by_this_chat: boolean;
-}
+export const PROFILE_PIN_VAR = 'TOOLJET_PROFILE';
 
 export interface ProfileSession {
-  client: ToolJetClient;
-  list(): ProfileSummary[];
-  use(name: string): ActiveScope;
+  list(): { name: string; host: string; active_on_disk: boolean; used_by_this_chat: boolean }[];
+  use(name: string): Scope;
   /** Called once the client has introduced itself: move to that agent's own default, if it has one. */
   onClient(clientName?: string): void;
-  current(): ActiveScope | undefined;
+  current(): Scope | undefined;
+  /** Why this chat has no server yet. */
+  reason(): string;
 }
 
-/** One login a chat acts with. */
 export interface Login {
   config: Config;
   auth: Auth;
   client: ToolJetClient;
 }
 
-/** How to reach the CLI; a plugin install has no `tj` on PATH. */
-export function cliHint(): string {
-  return `tj   (if your terminal cannot find it: node "${installedBundlePath()}" cli)`;
-}
-
-/**
- * Backward compatibility: keep an old env-var token as a profile, once it has actually logged in
- * (no extra request, and a dead token is never saved). Only for a server that is not saved yet,
- * so a renewed token never piles up as cloud-2.
- */
+/** Saves an env token as a profile after its first successful login, and only for an unsaved server, so a renewed token never adds cloud-2. */
 function keepAsProfile(config: Config): (login: PatLogin) => void {
   let done = false;
   return (login) => {
@@ -52,47 +33,41 @@ function keepAsProfile(config: Config): (login: PatLogin) => void {
     try {
       if (!hasServer(config.appUrl)) importCredential({ url: config.appUrl, apiUrl: config.apiUrl, pat: config.pat, ...login });
     } catch {
-      // Keeping the profile is a convenience; the chat works without it.
+      // A convenience only; the chat works without it.
     }
   };
 }
 
-/**
- * Credential state of one chat. With no profile it still serves; tools fail with the setup step until use() succeeds.
- * `onLogin` runs for every login the chat acts with, so per-login server state follows it.
- */
+/** One chat's server; `onLogin` runs for every login, so per-login state follows it. */
 export function createProfileSession(onLogin: (login: Login) => void = () => {}): ProfileSession {
-  let pinned = false;
-  let overridable = true;
+  // An env token or a pin decides the server, even when it fails to resolve; an agent's own default overrides neither.
+  const fromEnv = hasEnvCredential();
+  const pin = fromEnv ? undefined : env(PROFILE_PIN_VAR);
+  let overridable = !fromEnv && !pin;
   let agent: string | undefined;
-  let startup: Login | undefined;
+  let scope: Scope | undefined;
   let inUse: Config | undefined;
-  let emptyReason = '';
+  let reason = '';
+
+  const enter = (config: Config, next: Scope, keep?: (login: PatLogin) => void): Scope => {
+    const auth = createAuth(config, fetch, keep);
+    onLogin({ config, auth, client: createClient(auth, config) });
+    inUse = config;
+    scope = next;
+    return next;
+  };
 
   try {
-    const resolved = resolveStartup();
-    pinned = resolved.pinned;
-    overridable = resolved.source === 'default';
-    inUse = resolved.config;
-    const keep = resolved.source === 'environment' ? keepAsProfile(resolved.config) : undefined;
-    const auth = createAuth(resolved.config, fetch, keep);
-    startup = { config: resolved.config, auth, client: createClient(auth, resolved.config) };
-    setActiveScope(resolved.scope);
+    const start = resolveStartup(pin);
+    enter(start.config, start.scope, fromEnv ? keepAsProfile(start.config) : undefined);
   } catch (err) {
-    setActiveScope(undefined);
-    const message = err instanceof Error ? err.message : String(err);
-    emptyReason = err instanceof NoProfileError
-      ? `${message} If the terminal cannot find tj, use: node "${installedBundlePath()}" cli`
-      : message;
-    console.error(`tooljet-mcp: ${emptyReason}`);
+    reason = err instanceof Error ? err.message : String(err);
+    console.error(`tooljet-mcp: ${reason}`);
   }
 
-  const switchable = createSwitchableClient(startup?.client, emptyReason);
-  if (startup) onLogin(startup);
-
   return {
-    client: switchable.client,
-    current: getActiveScope,
+    current: () => scope,
+    reason: () => reason,
     list() {
       const store = loadStore();
       const startsOn = defaultFor(store, agent);
@@ -110,28 +85,19 @@ export function createProfileSession(onLogin: (login: Login) => void = () => {})
       overridable = false;
       try {
         const own = loadStore().agentDefaults[agent];
-        if (own && own !== getActiveScope()?.name) this.use(own);
+        if (own && own !== scope?.name) this.use(own);
       } catch {
-        // Stay on the shared default.
+        // Stay where it started.
       }
     },
     use(name) {
-      const now = getActiveScope();
-      if (pinned && now && name !== now.name) {
+      if (pin && name !== pin) {
         throw new Error(
-          `This session is pinned to the "${now.name}" profile by ${PROFILE_PIN_VAR} and cannot switch. ` +
-            'Remove that variable from this project\'s MCP config to allow switching.'
+          `This chat is pinned to "${pin}" by ${PROFILE_PIN_VAR} and cannot switch. Remove that variable from this project's MCP config to allow switching.`
         );
       }
-      const { config, scope } = resolveProfile(name);
-      // Build first, so a failure leaves the chat where it was.
-      const auth = createAuth(config);
-      const next = createClient(auth, config);
-      switchable.set(next);
-      inUse = config;
-      setActiveScope(scope);
-      onLogin({ config, auth, client: next });
-      return scope;
+      const { config, scope: next } = resolveProfile(name);
+      return enter(config, next);
     },
   };
 }

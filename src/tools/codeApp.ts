@@ -883,7 +883,7 @@ export async function prefetchedScanForTests(dir: string): Promise<unknown> {
   return prefetchedScans.get(dir)?.result;
 }
 
-/** A stdio chat switched login: start over as a new process would, keeping no grant or CLI home from the last one. */
+/** After a login switch, start over as a new process would. */
 export function resetCodeSession(context: CodeContext): void {
   resetCodeSessionForTests();
   authorizations.delete(context);

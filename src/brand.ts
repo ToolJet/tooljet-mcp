@@ -10,13 +10,12 @@ function loadIcons() {
   try {
     return [{ src: `data:image/png;base64,${readFileSync(iconPath).toString('base64')}`, mimeType: 'image/png', sizes: ['512x512'] }];
   } catch {
-    return undefined; // no icon file: introduce ourselves without one
+    return undefined;
   }
 }
 
 const icons = loadIcons();
 
-/** serverInfo for every server this package starts: name, brand icon, and website. */
 export const SERVER_INFO = {
   name: 'tooljet-mcp',
   title: 'ToolJet',

@@ -36,7 +36,7 @@ export interface Auth {
   viewerSession?(appId?: string): Promise<ViewerSession | undefined>;
 }
 
-/** The one place that knows how a PAT is exchanged for a session. `tj` uses it to check a token exactly as the server logs in. */
+/** Shared with `tj`, so its token check matches the server's login exactly. */
 export function requestPatSession(apiUrl: string, pat: string, fetchImpl: typeof fetch = fetch): Promise<Response> {
   return fetchImpl(`${apiUrl}/api/personal-access-tokens/session`, {
     method: 'POST',

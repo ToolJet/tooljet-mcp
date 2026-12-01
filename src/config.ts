@@ -127,7 +127,7 @@ export function storedCliLogin(explicitApiUrl?: string): { apiUrl: string; pat: 
   return { apiUrl: origin, pat: entry.apiToken };
 }
 
-/** An environment variable, or undefined when unset, blank, or a literal `${VAR}` — plugin hosts can pass an unset placeholder through as text. */
+/** An environment variable, or undefined when unset, blank or an unexpanded `${VAR}`. */
 export function env(name: string): string | undefined {
   const value = process.env[name]?.trim();
   return value && !isPlaceholder(value) ? value : undefined;
@@ -138,12 +138,10 @@ export function isPlaceholder(value: string): boolean {
   return /^\$\{[^}]*\}$/.test(value.trim());
 }
 
-/** True when this process was handed a credential through its environment. */
 export function hasEnvCredential(): boolean {
   return Boolean(env('TOOLJET_PAT') || env('TOOLJET_SESSION_TOKEN'));
 }
 
-/** Config for a saved profile. */
 export function configFromProfile(profile: { url: string; apiUrl?: string; pat: string }): Config {
   return { apiUrl: profile.apiUrl ?? profile.url, appUrl: profile.url, pat: profile.pat,
     ...(env('TOOLJET_BRANCH_ID') ? { branchId: env('TOOLJET_BRANCH_ID') } : {}) };
