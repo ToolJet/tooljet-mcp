@@ -36,8 +36,8 @@ agent ──launches──▶ tooljet-mcp ────────────�
   "active": "cloud",
   "agentDefaults": { "codex": "staging" },
   "profiles": {
-    "cloud": { "token": "3f2c9a1e-5b7d-4c21-9e0a-6d8f1b2c3a4e" },
-    "staging": { "url": "https://tooljet.your-company.com", "token": "9a1d77b0-2e4f-4b8c-a1d3-5c6e7f809a1b" }
+    "cloud": { "token": "11111111-1111-4111-8111-111111111111" },
+    "staging": { "url": "https://tooljet.your-company.com", "token": "22222222-2222-4222-8222-222222222222" }
   }
 }
 ```
