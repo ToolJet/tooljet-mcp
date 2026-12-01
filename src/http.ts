@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { createHttpMcpServer } from './httpServer.js';
+import { createHttpMcpServer, standaloneHttpPolicy } from './httpServer.js';
 
 function readPort(): number {
   const rawPort = process.env.TOOLJET_MCP_HTTP_PORT ?? process.env.PORT ?? '3001';
@@ -15,7 +15,7 @@ function readPort(): number {
 async function main(): Promise<void> {
   const host = process.env.TOOLJET_MCP_HTTP_HOST ?? '127.0.0.1';
   const port = readPort();
-  const httpMcp = createHttpMcpServer();
+  const httpMcp = createHttpMcpServer({ ...standaloneHttpPolicy(host), bindHost: host });
 
   await new Promise<void>((resolve, reject) => {
     httpMcp.server.once('error', reject);
@@ -27,7 +27,8 @@ async function main(): Promise<void> {
 
   const address = httpMcp.server.address();
   const boundPort = typeof address === 'object' && address ? address.port : port;
-  console.error(`ToolJet MCP Streamable HTTP server listening at http://${host}:${boundPort}/mcp`);
+  const endpoint = process.env.MCP_OAUTH_ENABLED === 'true' ? '/mcp/<workspace-id>' : '/mcp';
+  console.error(`ToolJet MCP Streamable HTTP server listening at http://${host}:${boundPort}${endpoint}`);
 
   let shuttingDown = false;
   const shutdown = async (): Promise<void> => {

@@ -1,3 +1,4 @@
+import { runpyReturnError } from './runpyReturn.js';
 import { normalizeQueryToggles, queryToggleIssues, staticToggle } from './queryToggles.js';
 import { parse as babelParse } from '@babel/parser';
 import { hubspotQueryIssues } from './hubspotQuery.js';
@@ -13,6 +14,8 @@ import {
 import { LARGE_READ_ROW_THRESHOLD, assessQueryRead } from './queryExecutionSafety.js';
 import { primitiveWriteBindingEntries } from './writeBindingShape.js';
 import { conditionalWriteWarning } from './arithmeticWriteContract.js';
+import { mongoArrayReplacementIssues } from './mongoWriteContract.js';
+import { normalizeWorkflowQueryOptions, workflowQueryIssues } from './workflowQueryOptions.js';
 
 export interface QueryValidationIssue {
   code: string;
@@ -273,11 +276,208 @@ export function runjsSyntaxError(code: string): string | undefined {
       if (loc && line !== undefined) {
         const from = Math.max(0, loc.column - 60);
         const excerpt = line.slice(from, loc.column + 20).trim();
-        return `${error.message}, at line ${loc.line - 1} column ${loc.column + 1}: ${from > 0 ? '…' : ''}${excerpt}`;
+        return `${error.message}, at line ${loc.line - 1} column ${loc.column + 1}: ${from > 0 ? '…' : ''}${excerpt}${bracketBalance(code)}`;
       }
     }
-    return error.message;
+    return `${error.message}${bracketBalance(code)}`;
   }
+}
+
+/** What the brackets of a query's code leave open or close wrongly, outside strings, template text and comments. A
+ *  figure missing its last brace failed as "Unexpected token ';'" at column 927, twice (2026-10-05). */
+function bracketBalance(code: string): string {
+  const stack: Array<{ ch: string; line: number; at: number }> = [];
+  const pairs: Record<string, string> = { ')': '(', ']': '[', '}': '{' };
+  const lines = code.split('\n');
+  const lineOf = (i: number) => code.slice(0, i).split('\n').length;
+  const snippet = (i: number) => { const l = lineOf(i); const start = code.lastIndexOf('\n', i - 1) + 1; const col = i - start;
+    return (lines[l - 1] ?? '').slice(Math.max(0, col - 30), col + 30).trim(); };
+  let quote: string | null = null;
+  for (let i = 0; i < code.length; i += 1) {
+    const ch = code[i]!;
+    if (quote) {
+      if (ch === '\\') { i += 1; continue; }
+      if (quote === '`' && ch === '$' && code[i + 1] === '{') { stack.push({ ch: '${', line: lineOf(i), at: i }); quote = null; i += 1; continue; }
+      if (ch === quote) quote = null;
+      continue;
+    }
+    if (ch === '/' && code[i + 1] === '/') { const end = code.indexOf('\n', i); i = end === -1 ? code.length : end; continue; }
+    if (ch === '/' && code[i + 1] === '*') { const end = code.indexOf('*/', i + 2); i = end === -1 ? code.length : end + 1; continue; }
+    if (ch === '"' || ch === "'" || ch === '`') { quote = ch; continue; }
+    if (ch === '(' || ch === '[' || ch === '{') stack.push({ ch, line: lineOf(i), at: i });
+    else if (ch === ')' || ch === ']' || ch === '}') {
+      const top = stack.pop();
+      if (top?.ch === '${' && ch === '}') { quote = '`'; continue; }
+      if (!top || top.ch !== pairs[ch]) {
+        return top
+          ? ` A \`${ch}\` at line ${lineOf(i)} closes the \`${top.ch}\` opened at line ${top.line} (${snippet(top.at)}).`
+          : ` A \`${ch}\` at line ${lineOf(i)} closes nothing.`;
+      }
+    }
+  }
+  const open = stack.filter((s) => s.ch !== '${');
+  if (!open.length) return '';
+  const last = open[open.length - 1]!;
+  return ` ${open.length} bracket${open.length > 1 ? 's are' : ' is'} never closed; the last, \`${last.ch}\` opened at line ${last.line} ` +
+    `(${snippet(last.at)}), needs its \`${({ '(': ')', '[': ']', '{': '}' } as Record<string, string>)[last.ch]}\`.`;
+}
+
+/** Names a RunJS query may use without declaring: what ToolJet passes it (RUNJS_PARAMETERS, plus `parameters` when
+ *  the query has parameters and `input` in a module), JavaScript's own globals, and the browser's. A JavaScript
+ *  library added to the workspace also arrives as a parameter; agent-built apps add none, so it is not listed. */
+const RUNJS_KNOWN_NAMES = new Set([
+  ...RUNJS_PARAMETERS, 'parameters', 'input', 'arguments', 'undefined', 'NaN', 'Infinity', 'globalThis',
+  'eval', 'isFinite', 'isNaN', 'parseFloat', 'parseInt', 'decodeURI', 'decodeURIComponent', 'encodeURI', 'encodeURIComponent',
+  'escape', 'unescape', 'Object', 'Function', 'Boolean', 'Symbol', 'Error', 'AggregateError', 'EvalError', 'RangeError',
+  'ReferenceError', 'SyntaxError', 'TypeError', 'URIError', 'Number', 'BigInt', 'Math', 'Date', 'String', 'RegExp', 'Array',
+  'Int8Array', 'Uint8Array', 'Uint8ClampedArray', 'Int16Array', 'Uint16Array', 'Int32Array', 'Uint32Array', 'Float32Array',
+  'Float64Array', 'BigInt64Array', 'BigUint64Array', 'Map', 'Set', 'WeakMap', 'WeakSet', 'WeakRef', 'FinalizationRegistry',
+  'ArrayBuffer', 'SharedArrayBuffer', 'DataView', 'Atomics', 'JSON', 'Promise', 'Proxy', 'Reflect', 'Intl',
+  'window', 'self', 'document', 'navigator', 'location', 'history', 'screen', 'localStorage', 'sessionStorage', 'console',
+  'alert', 'confirm', 'prompt', 'fetch', 'Blob', 'File', 'FileReader', 'FormData', 'Headers', 'Request', 'Response', 'URL',
+  'URLSearchParams', 'AbortController', 'atob', 'btoa', 'crypto', 'performance', 'structuredClone', 'queueMicrotask',
+  'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'requestAnimationFrame', 'cancelAnimationFrame',
+  'TextEncoder', 'TextDecoder', 'DOMParser', 'XMLHttpRequest', 'WebSocket', 'Image', 'getComputedStyle', 'Event', 'CustomEvent',
+]);
+
+type AstNode = { type: string; [key: string]: unknown };
+const isNode = (value: unknown): value is AstNode => !!value && typeof value === 'object' && typeof (value as AstNode).type === 'string';
+
+/** Names a binding pattern declares: `a`, `{ a, b: c, ...d }`, `[e, = f]`. */
+function patternNames(node: unknown, out: Set<string>): void {
+  if (!isNode(node)) return;
+  if (node.type === 'Identifier') out.add(String(node.name));
+  else if (node.type === 'ObjectPattern') for (const p of node.properties as AstNode[]) patternNames(p.type === 'RestElement' ? p.argument : p.value, out);
+  else if (node.type === 'ArrayPattern') for (const e of node.elements as unknown[]) patternNames(e, out);
+  else if (node.type === 'RestElement') patternNames(node.argument, out);
+  else if (node.type === 'AssignmentPattern') patternNames(node.left, out);
+}
+
+/** Identifiers a RunJS query reads but never declares, in first-use order. A name counts as declared only inside the
+ *  function that declares it (its parameters, and its var/let/const/function/class declarations anywhere in its body,
+ *  so hoisting and block scope are not checked). This reports only names that cannot exist where they are read: a
+ *  ReferenceError the first time that line runs, which fails the query and empties what it feeds. Code that does not
+ *  parse returns [] (the syntax check reports it). */
+export function runjsUndeclaredNames(code: string): string[] {
+  return undeclaredNames(`async function __runjs__(){\n${code}\n}`, RUNJS_KNOWN_NAMES);
+}
+
+/** Names a {{ }} binding reads but never declares. Bindings get ToolJet's state (components, queries, variables,
+ *  globals, page, constants), moment and lodash, and the names some properties are evaluated with: a table column's
+ *  rowData/cellValue/currentRow, a list view's listItem, a Kanban card's cardData. */
+export function bindingUndeclaredNames(expression: string): string[] {
+  // A reference ToolJet saved by id (components.d883eafc-af1c-...) is resolved before evaluation; leave those alone.
+  if (/\b(components|queries)\.[0-9a-f]{8}-[0-9a-f]{4}-/i.test(expression)) return [];
+  return undeclaredNames(`(function __binding__(){ return (\n${expression}\n); })`, BINDING_KNOWN_NAMES);
+}
+
+/** Errors for every {{ }} in `value` (any nesting) that reads an undeclared name. Over 149,513 bindings in a local
+ *  workspace this flagged 15, all broken: a filter that lost its `r =>`, a query read without `queries.`, a cell
+ *  style reading `row` instead of `rowData`. */
+export function lintBindingNames(value: unknown, label: string, path = ''): string[] {
+  if (Array.isArray(value)) return value.flatMap((child, i) => lintBindingNames(child, label, `${path}[${i}]`));
+  if (value && typeof value === 'object') {
+    return Object.entries(value).flatMap(([key, child]) => lintBindingNames(child, label, path ? `${path}.${key}` : key));
+  }
+  if (typeof value !== 'string' || !value.includes('{{')) return [];
+  const names = [...new Set([...value.matchAll(/\{\{([\s\S]*?)\}\}/g)].flatMap((m) => bindingUndeclaredNames(m[1]!)))];
+  if (!names.length) return [];
+  const hints = names.map((n) => (/^[a-z_$][\w$]*$/i.test(n) && n.length > 2 && !['row', 'item', 'r', 'x', 'd', 'e'].includes(n)
+    ? `\`${n}\` (a query is read as queries.${n})` : `\`${n}\``));
+  return [`${label}${path ? ` ${path}` : ''}: the binding reads ${hints.join(', ')}, which nothing declares there, so it throws and ` +
+    'the component shows nothing. Declare it (a callback needs its parameter: `rows.filter(r => r.status === "Open")`), or use ' +
+    "ToolJet's names: components, queries, variables, globals, page, constants, and in a table column rowData/cellValue, in a " +
+    'list view listItem, on a Kanban card cardData.'];
+}
+
+const BINDING_KNOWN_NAMES = new Set([
+  ...RUNJS_KNOWN_NAMES, 'rowData', 'cellValue', 'currentRow', 'listItem', 'cardData', 'theme',
+]);
+
+const FUNCTION_TYPES = new Set(['FunctionDeclaration', 'FunctionExpression', 'ArrowFunctionExpression', 'ObjectMethod', 'ClassMethod', 'ClassPrivateMethod']);
+
+function undeclaredNames(source: string, known: Set<string>): string[] {
+  let ast: unknown;
+  try {
+    ast = babelParse(source, { sourceType: 'script', errorRecovery: false });
+  } catch {
+    return [];
+  }
+  /** Declarations that belong to this function body: not those inside nested functions (their own scope). */
+  const declaredIn = (body: unknown, into: Set<string>): void => {
+    const visit = (node: unknown): void => {
+      if (Array.isArray(node)) { node.forEach(visit); return; }
+      if (!isNode(node)) return;
+      if (node.type === 'VariableDeclarator') patternNames(node.id, into);
+      if ((node.type === 'FunctionDeclaration' || node.type === 'ClassDeclaration') && isNode(node.id)) into.add(String(node.id.name));
+      if (node.type === 'CatchClause') patternNames(node.param, into);
+      if (FUNCTION_TYPES.has(node.type)) return;
+      for (const [k, v] of Object.entries(node)) if (k !== 'loc' && k !== 'extra' && !k.endsWith('Comments')) visit(v);
+    };
+    visit(body);
+  };
+  const used: string[] = [];
+  const scopes: Set<string>[] = [];
+  const isDeclared = (name: string) => scopes.some((scope) => scope.has(name));
+  const walk = (node: unknown, parent?: AstNode, key?: string): void => {
+    if (Array.isArray(node)) { for (const child of node) walk(child, parent, key); return; }
+    if (!isNode(node)) return;
+    if (node.type === 'Identifier') {
+      const p = parent?.type;
+      const notARead =
+        ((p === 'MemberExpression' || p === 'OptionalMemberExpression') && key === 'property' && !parent!.computed) ||
+        ((p === 'ObjectProperty' || p === 'ObjectMethod' || p === 'ClassMethod' || p === 'ClassProperty' || p === 'ClassPrivateProperty') &&
+          key === 'key' && !parent!.computed) ||
+        ((p === 'LabeledStatement' || p === 'BreakStatement' || p === 'ContinueStatement') && key === 'label') ||
+        (p === 'UnaryExpression' && parent!.operator === 'typeof') ||
+        p === 'MetaProperty' ||
+        // a declaration's own name, a parameter or a pattern binding is not a read
+        (p === 'VariableDeclarator' && key === 'id') || (p !== undefined && FUNCTION_TYPES.has(p) && (key === 'id' || key === 'params')) ||
+        ((p === 'ClassDeclaration' || p === 'ClassExpression') && key === 'id') || (p === 'CatchClause' && key === 'param');
+      const name = String(node.name);
+      if (!notARead && !isDeclared(name)) used.push(name);
+      return;
+    }
+    if (node.type === 'Program' || FUNCTION_TYPES.has(node.type)) {
+      const scope = new Set<string>();
+      if (FUNCTION_TYPES.has(node.type)) {
+        // A function expression's own name is visible inside it (a named recursive callback).
+        if (node.type === 'FunctionExpression' && isNode(node.id)) scope.add(String(node.id.name));
+        for (const param of (node.params as unknown[]) ?? []) patternNames(param, scope);
+        declaredIn(node.body, scope);
+      } else {
+        declaredIn(node.body, scope);
+      }
+      scopes.push(scope);
+      for (const [k, v] of Object.entries(node)) {
+        if (k === 'loc' || k === 'extra' || k.endsWith('Comments')) continue;
+        // Parameters: their default values are reads; the bound names themselves are not.
+        if (k === 'params') { for (const param of v as unknown[]) walkPatternDefaults(param); continue; }
+        walk(v, node, k);
+      }
+      scopes.pop();
+      return;
+    }
+    if (node.type === 'VariableDeclarator') { walkPatternDefaults(node.id); walk(node.init, node, 'init'); return; }
+    if (node.type === 'CatchClause') { walk(node.body, node, 'body'); return; }
+    for (const [k, v] of Object.entries(node)) {
+      if (k === 'loc' || k === 'start' || k === 'end' || k === 'extra' || k.endsWith('Comments')) continue;
+      walk(v, node, k);
+    }
+  };
+  /** In a binding pattern, only default values and computed keys are reads. */
+  const walkPatternDefaults = (pattern: unknown): void => {
+    if (!isNode(pattern)) return;
+    if (pattern.type === 'AssignmentPattern') { walkPatternDefaults(pattern.left); walk(pattern.right, pattern, 'right'); }
+    else if (pattern.type === 'ObjectPattern') for (const p of pattern.properties as AstNode[]) {
+      if (p.type === 'RestElement') walkPatternDefaults(p.argument);
+      else { if (p.computed) walk(p.key, p, 'computedKey'); walkPatternDefaults(p.value); }
+    }
+    else if (pattern.type === 'ArrayPattern') for (const e of pattern.elements as unknown[]) walkPatternDefaults(e);
+    else if (pattern.type === 'RestElement') walkPatternDefaults(pattern.argument);
+  };
+  walk(ast);
+  return [...new Set(used.filter((name) => !known.has(name) && name !== '__runjs__' && name !== '__binding__'))];
 }
 
 /* A transformation is three fields, not one. `transformations` / `transformation` carries the code,
@@ -347,9 +547,10 @@ function influxTransformWarnings(kind: string, options: Record<string, unknown>)
 /** Fields naming what a query acts on. */
 const TARGET_FIELD = /(^|_)(table|table_name|table_id|collection|collection_name|spreadsheet_id|base_id|bucket|bucket_name|index|index_name|container|url|endpoint|list_id|database_id|page_id|object_type|resource_name)$/i;
 
-export function validateQueryOptions(kind: string, options: Record<string, unknown>): QueryValidationResult {
+export function validateQueryOptions(kind: string, options: Record<string, unknown>, executionContext: 'app' | 'workflow' = 'app'): QueryValidationResult {
   const errors: QueryValidationIssue[] = [];
   errors.push(...queryToggleIssues(options));
+  if (kind === 'workflows') errors.push(...workflowQueryIssues(options));
   if (kind === 'hubspot') errors.push(...hubspotQueryIssues(options).map((issue) => ({ code: 'invalid_hubspot_query', ...issue })));
   errors.push(...apiEndpointQueryIssues(kind, options).map((issue) => ({ code: 'invalid_api_endpoint_query', ...issue })));
   if (kind === 'hubspot' && options.operation !== 'get' &&
@@ -357,9 +558,19 @@ export function validateQueryOptions(kind: string, options: Record<string, unkno
     errors.push({ code: 'automatic_hubspot_write', message: 'HubSpot writes must run from an explicit user action, not on page load or dependency changes.' });
   }
   const warnings: QueryValidationIssue[] = tableStateWarnings(options);
+  if (kind === 'workflows') {
+    const normalized = normalizeWorkflowQueryOptions(options);
+    if (normalized !== options) warnings.push({ code: 'legacy_workflow_selector', message: 'Legacy workflow selector keys are equivalent to workflowId/workflowVersionId; writes use the native camelCase keys.' });
+    options = normalized;
+  }
   const conditionalWrite = conditionalWriteWarning(kind, options);
   if (conditionalWrite) warnings.push({ code: 'conditional_write_result', path: 'update_rows', message: conditionalWrite });
-  if (kind === 'runjs' && typeof options.code === 'string' && options.code.trim()) {
+  if (kind === 'mongodb') errors.push(...mongoArrayReplacementIssues(options));
+  if (kind === 'runpy') {
+    const message = runpyReturnError(options.code);
+    if (message) errors.push({ code: 'runpy_return_outside_function', path: 'code', message });
+  }
+  if (executionContext === 'app' && kind === 'runjs' && typeof options.code === 'string' && options.code.trim()) {
     const syntax = runjsSyntaxError(options.code);
     if (syntax) {
       errors.push({
@@ -369,6 +580,18 @@ export function validateQueryOptions(kind: string, options: Record<string, unkno
           `the JavaScript does not parse (${syntax}). ToolJet marks the query failed and every component bound to its data stays empty; ` +
           'fix the code before writing it.',
       });
+    } else {
+      const undeclared = runjsUndeclaredNames(options.code);
+      if (undeclared.length) {
+        errors.push({
+          code: 'runjs_undeclared_name',
+          path: 'code',
+          message:
+            `the JavaScript uses ${undeclared.map((n) => `\`${n}\``).join(', ')} but never declares ${undeclared.length > 1 ? 'them' : 'it'}. ` +
+            'The query throws a ReferenceError when that line runs, ToolJet marks it failed, and every component bound to its data stays ' +
+            'empty. Declare the value, or use the name you meant.',
+        });
+      }
     }
   }
   warnings.push(...transformationWarnings(options));
@@ -610,7 +833,20 @@ export function validateQueryOptions(kind: string, options: Record<string, unkno
       const flat = Object.entries(columns).filter(
         ([, clause]) => !isObject(clause) || typeof clause.column !== 'string' || clause.column === ''
       );
-      if (flat.length > 0) {
+      const nested = Object.entries(columns).find(
+        ([, clause]) => isObject(clause) && (isColumnRecordMap(clause) || isColumnRecordMap(clause.value))
+      );
+      if (nested) {
+        errors.push({
+          code: 'malformed_write_columns',
+          path: `${columnsPath}.${nested[0]}`,
+          message:
+            `ToolJet DB ${operation} "${columnsPath}" holds a whole column map inside "${nested[0]}". ToolJet writes ` +
+            `each entry as one column, so this inserts a column named "${(nested[1] as any).column ?? nested[0]}" and ` +
+            `fails with "Could not find the column ... in the schema cache". Put the {column, value} entries directly ` +
+            `under "${columnsPath}" (ToolJet DB has no "columns" level; that is the SQL plugins' shape).`,
+        });
+      } else if (flat.length > 0) {
         const example = flat[0][0];
         errors.push({
           code: 'malformed_write_columns',
@@ -655,6 +891,26 @@ export function validateQueryOptions(kind: string, options: Record<string, unkno
             : `${kind} create_row requires "create_row.columns" as {"0": {"column": "<name>", "value": <v>}, …}. ` +
               'With no usable column entry the driver emits INSERT ... DEFAULT VALUES, inserting a BLANK ROW ' +
               'and reporting success.',
+      });
+    }
+  }
+
+  if (kind === 'tooljetdb' && operation === 'delete_rows') {
+    // The backend defaults an omitted limit to 1. PostgREST rejects any bounded
+    // delete without an explicit order, even when its filter targets one row.
+    const limit = valueAtPath(options, 'delete_rows.limit');
+    const hasOrder = ['order_column', 'order_column_id'].some((key) => {
+      const value = valueAtPath(options, `delete_rows.${key}`);
+      return typeof value === 'string' && value.trim() !== '';
+    });
+    if ((limit === undefined || Boolean(limit)) && !hasOrder) {
+      errors.push({
+        code: 'missing_delete_order',
+        path: 'delete_rows.order_column',
+        message:
+          'ToolJet DB delete_rows defaults to limit 1 and bounded deletes require an explicit order. ' +
+          'Set delete_rows.order_column or order_column_id to the actual primary key from get_table_schema. ' +
+          'Preserve the intended filters and limit; do not assume the primary key is named id.',
       });
     }
   }
@@ -789,12 +1045,23 @@ export function issueMessages(issues: QueryValidationIssue[], prefix?: string): 
  * unambiguous; normalizing here fixes it at authoring time and the validation above stays as the
  * backstop for anything that reaches the spec another way. Entries already in {column, value} form
  * are passed through untouched, so a partially-correct map is preserved. */
+/** A non-empty {index: {column, value}} map: the whole write, not one column's value. */
+function isColumnRecordMap(value: unknown): value is Record<string, Record<string, unknown>> {
+  return (
+    isObject(value) &&
+    Object.keys(value).length > 0 &&
+    Object.values(value).every((clause) => isObject(clause) && typeof clause.column === 'string' && clause.column !== '')
+  );
+}
+
 function normalizeWriteColumnMap(columns: unknown): Record<string, unknown> | null {
   if (!isObject(columns) || Object.keys(columns).length === 0) return null;
   const entries = Object.entries(columns);
   if (entries.every(([, clause]) => isObject(clause) && typeof clause.column === 'string' && clause.column !== '')) {
     return null; // already correct — do not rewrite keys
   }
+  // A whole column map under one key is not a column and its value: left alone, the validation refuses it.
+  if (entries.some(([, clause]) => isColumnRecordMap(clause))) return null;
   const normalized: Record<string, unknown> = {};
   entries.forEach(([key, clause], index) => {
     if (isObject(clause) && typeof clause.column === 'string' && clause.column !== '') {
@@ -811,6 +1078,7 @@ function normalizeWriteColumnMap(columns: unknown): Record<string, unknown> | nu
  * persisted query is never the silently-broken flat shape. */
 export function normalizeQueryOptions(kind: string, rawOptions: Record<string, unknown>): Record<string, unknown> {
   const options = normalizeQueryToggles(rawOptions);
+  if (kind === 'workflows') return normalizeWorkflowQueryOptions(options);
   if (kind === 'mongodb' && isObject(options)) {
     // The plugin's parseEJSON calls JSON5.parse, which receives "[object Object]" for objects.
     // Preserve string bindings and EJSON markers; only serialize already-structured literals.
@@ -828,8 +1096,20 @@ export function normalizeQueryOptions(kind: string, rawOptions: Record<string, u
   const operation = typeof options.operation === 'string' ? options.operation : '';
 
   if (operation === 'create_row') {
-    const normalized = normalizeWriteColumnMap(options.create_row);
-    return normalized ? { ...options, create_row: normalized } : options;
+    // The SQL plugins' shape, `create_row.columns`, written for ToolJet DB: unwrapped first. Repaired as a flat map it
+    // became one column named "columns", and every insert failed with "Could not find the 'columns' column of <table> in
+    // the schema cache" (QA 2026-11-06: HOTEL-01, HOTEL-03, I18N-01).
+    // An app saved with that broken repair ({"0": {"column": "columns", "value": <map>}}) is mended the same way.
+    const createRow = options.create_row;
+    const only = isObject(createRow) && Object.keys(createRow).length === 1 ? Object.values(createRow)[0] : undefined;
+    const unwrapped = isColumnRecordMap((createRow as any)?.columns)
+      ? (createRow as any).columns
+      : isObject(only) && only.column === 'columns' && isColumnRecordMap(only.value)
+        ? only.value
+        : createRow;
+    const normalized = normalizeWriteColumnMap(unwrapped);
+    if (normalized) return { ...options, create_row: normalized };
+    return unwrapped === createRow ? options : { ...options, create_row: unwrapped };
   }
 
   if (operation === 'update_rows') {

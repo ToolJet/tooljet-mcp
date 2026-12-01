@@ -2,7 +2,40 @@
 
 An MCP server that lets a coding agent (Codex, Claude Code, …) build and maintain **ToolJet** apps through ToolJet's governed APIs: workspaces, apps/pages, datasource queries, ToolJet DB tables, components, layouts, and lifecycle events. It includes generated component and datasource catalogs so agents use first-party contracts instead of guessing configuration keys.
 
+## Browser OAuth connections
+
+For remote HTTP clients, [OAuth setup](docs/oauth.md) connects through the workspace's ToolJet login and consent flow without copying a PAT. OAuth is Cloud-only in this release and requires the companion ToolJet Cloud backend with `MCP_OAUTH_ENABLED=true` and all five OAuth migrations. Existing local PAT plugins remain supported; the prerequisites below describe that local setup.
+
+## Gemini CLI and Kiro
+
+Build a [Gemini CLI extension](#tooljet-for-gemini-cli) or [Kiro power](#tooljet-for-kiro)
+from the same maintained skill, then configure a native Cloud OAuth connection.
+Generated packages are ignored build artifacts; local installation does not
+establish public gallery availability or successful live OAuth/app editing.
+
 ## Prerequisites
+
+### Grok Build Cloud plugin
+
+See [Grok Build setup](docs/grok-build.md) for the separate native HTTP/OAuth package,
+workspace selection, validation and reviewer checks. Build it with
+`npm run build:grok-plugin`; it reuses the canonical skill and does not ship a PAT or
+local MCP runtime. Live Grok OAuth compatibility must be verified before marketplace submission.
+
+### GitHub Copilot
+
+See [Copilot setup](docs/copilot.md) for the shared app-builder skill package and
+native Cloud OAuth connection instructions. `npm run build:copilot-plugin` builds
+ignored distribution output; no separate skill source is maintained. The package
+requires an existing ToolJet MCP connection and is not yet marketplace-listed.
+
+### Cursor and MCP Registry
+
+Cursor users can use the same maintained skill with a native Cloud OAuth connection;
+see [Cursor setup](docs/cursor.md). The [official MCP Registry metadata](docs/mcp-registry.md)
+is prepared separately. Neither build publishes a marketplace or registry listing.
+
+### Local server
 
 - A ToolJet instance with personal access token support.
 - A personal access token for the target ToolJet workspace.
@@ -131,6 +164,9 @@ credential may come from either side:
 - `TOOLJET_PAT` in the server's environment, or
 - per request from the client, as `Authorization: Bearer <pat>` or `x-tooljet-pat: <pat>`
 
+When `MCP_HTTP_HOST` is not a loopback address, only the per-request credential is accepted: the
+process's `TOOLJET_PAT` would otherwise act for anyone who can reach the port.
+
 A per-request token replaces the process one outright rather than merging with it, so one server can
 serve several people without any of them inheriting another's identity.
 
@@ -142,7 +178,9 @@ attribute a build to a token holder rather than to the person who asked for it.
 
 There is also `npm run start:http` (`src/http.ts`, port 3001, loopback, `TOOLJET_MCP_HTTP_HOST` /
 `TOOLJET_MCP_HTTP_PORT`, plus a `/health` endpoint) for local development. It accepts the same
-per-request credentials and, like direct mode, has no bearer gate of its own.
+per-request credentials and, like direct mode, has no bearer gate of its own. It refuses to bind
+beyond loopback unless `MCP_OAUTH_ENABLED=true` or `TOOLJET_MCP_HTTP_REQUIRE_IDENTITY=1`; the latter
+makes every session bring its own ToolJet credential and never uses the process's.
 
 The local stateful transport binds identity at initialization. Send the same bearer and acting-user
 headers on every POST, GET/SSE and DELETE; the session ID alone does not authenticate an authenticated
@@ -167,6 +205,10 @@ network policy, HTTP errors and missing widgets.
 The configured ToolJet viewer origin is trusted, including an explicitly configured localhost or
 private/self-hosted address. Alternate viewer/API/CDN origins require the operator-controlled
 MCP_RENDER_AUDIT_ALLOWED_ORIGINS comma-separated list. A tool argument cannot extend it.
+The egress proxy resolves each allowed host name itself, connects to the address it got, and refuses
+private, loopback, link-local, metadata and reserved addresses, except for the configured viewer
+origin, TOOLJET_URL, origins written as an IP address or localhost, and the operator-controlled
+MCP_RENDER_AUDIT_PRIVATE_ORIGINS list (an allowed API or CDN origin on a private network goes there).
 All HTTP(S) resources use the same allowlist; HTTP redirects are not followed (configure canonical
 URLs), service workers are blocked, and WebSocket dependencies are reported as unverified.
 Use a dedicated browser container with infrastructure egress restrictions as defense in depth:
@@ -184,37 +226,78 @@ environment the editor launches from (`TOOLJET_URL` too, only if the API is on a
 than `TOOLJET_DEPLOYMENT_URL`); unset or blank values fall back to the server's own defaults, and a
 missing token is reported at handshake rather than killing the server.
 
+## Skill-only plugin for remote MCP connections
+
+Use `tooljet-app-builder-skills` when ToolJet is already connected through remote
+MCP/OAuth. It supplies the same app-builder skill, focused references, and browser audit
+helper as the combined plugin. Component contracts come from the connected MCP's
+`get_component_catalog` tool; generated offline catalog JSON is excluded. It registers no MCP
+server, requests no credentials, and does not start a second PAT connection.
+
+In Claude Code, add the marketplace and install the skill-only entry:
+
+```text
+/plugin marketplace add ToolJet/tooljet-mcp
+/plugin install tooljet-app-builder-skills@tooljet
+```
+
+Connect and authenticate the remote ToolJet MCP server separately. The skill uses
+the connection's exposed tool names, so the server does not need to be named
+`tooljet`. Use either this package or the combined `tooljet-app-builder` plugin in
+a session to avoid loading duplicate guidance. The Codex marketplace also exposes
+`tooljet-app-builder-skills` with its own skill-only manifest.
+
+Build the self-contained directory from the repository root:
+
+```bash
+npm run build:skill-plugin
+claude plugin validate ./plugins/tooljet-app-builder-skills
+claude --plugin-dir ./plugins/tooljet-app-builder-skills
+```
+
+The command regenerates the skill and references before packaging them in
+`plugins/tooljet-app-builder-skills/`. No server bundle, running ToolJet instance,
+TypeScript build, or credentials are needed to build it. Generated skill files are committed for installation
+from Git; edit `scripts/generate-skill.mjs` or its referenced sources, then rebuild.
+Package metadata comes from `scripts/build-skill-plugin.mjs` and `package.json`.
+
 ## Install as a Claude Code plugin
 
-This repo is also a **self-contained Claude Code plugin** — installing it registers the MCP server *and* the `tooljet-app-builder` skill together. No `npm install`/build on the user's side: a single-file bundle (`bundle/index.js`) plus the runtime catalogs in `data/` are committed.
+The Claude marketplace installs a self-contained **local MCP server + app-builder skill** from the root of `chore/claude-plugin-dist`. It supports self-hosted ToolJet and ToolJet Cloud through a personal access token. Node.js 20 or newer must already be installed; the package has no dependency installation or runtime download.
 
-**Install (no marketplace needed):**
-```
-/plugin install github:ToolJet/tooljet-mcp
-```
-Or via the marketplace, which lets you get updates:
-```
+```text
 /plugin marketplace add ToolJet/tooljet-mcp
 /plugin install tooljet-app-builder@tooljet
 ```
-For local development you can also install from a path: `/plugin install path:/absolute/path/to/tooljet-mcp`.
 
-**Provide credentials.** Run `tj` once (see [Connect to ToolJet](#connect-to-tooljet-profiles)) — a plugin cannot prompt for secrets, so they are entered in a terminal and never in chat. Environment variables still work, for CI and containers:
+**Configure the connection in Claude.** The plugin configuration dialog asks for your deployment URL, optional separate API URL, and a personal access token. The token is a sensitive field stored by Claude. Run `/plugin configure tooljet-app-builder@tooljet` to change these values, then reload the plugin. The local stdio entry uses only those explicit settings; it does not fall back to ambient PAT, session, gateway, or OAuth credentials. See the [Claude package guide](integrations/claude/README.md) for setup and data access.
+
+The local server runs in Claude Code and supported Cowork hosts; claude.ai web chat cannot run it. The separate hosted OAuth integration and skill-only package remain optional alternatives, not dependencies of this plugin.
+
+**Build and validate:**
+
 ```bash
-export TOOLJET_DEPLOYMENT_URL="https://your-instance.tooljet.com"
-export TOOLJET_PAT="tj_pat_..."
-# only needed if the API lives on a different origin than TOOLJET_DEPLOYMENT_URL above:
-# export TOOLJET_URL="https://api.your-instance.tooljet.com"
+npm run build:plugin
+npm run build:claude-plugin
+node scripts/test-claude-package.mjs
+claude plugin validate plugins/tooljet-claude --strict --profile directory
 ```
-With no saved server and no `TOOLJET_PAT`, the server still starts; every tool answers with the setup command, and `use_profile` brings the chat to life afterwards without a restart.
 
-**What ships / how it's built.** `bundle/index.js` is an esbuild single-file bundle of the server (all deps inlined, so it runs with no `node_modules`), with the `tj` CLI beside it as `bundle/cli/index.js`, loaded only when asked for; it reads the component/datasource schemas and component compatibility metadata from `data/` at runtime. `generate:skill` writes both `skill/` and the packaged `skills/tooljet-app-builder/` from the same source, including every focused reference. Rebuild all of that after a source or catalog change with:
-```bash
-npm run generate:catalogs && npm run generate:skill && npm run build:plugin
-```
-The plugin manifest is `.claude-plugin/plugin.json` (declares the MCP server via `${CLAUDE_PLUGIN_ROOT}/bundle/index.js`); the marketplace catalog is `.claude-plugin/marketplace.json`.
+The maintained metadata and guide live in `integrations/claude/`. The generated `plugins/tooljet-claude/` folder is ignored by Git. Generation includes the local runtime and its readable dependencies, required catalogs, canonical skill, icon, and license notices. Modules use `.mjs` so the installed package needs neither `package.json` nor a lockfile. Keep all generated files together. The package version is maintained in `integrations/claude/plugin.json` and included in `scripts/bump-version.sh`.
 
-For skill-only changes, run `npm run generate:skill && npm run build:plugin`; no sibling checkout,
+**Publication:** after the complete `MCP tests and packaging` workflow succeeds for a push to `main`, `Publish Claude plugin distribution` downloads that run's tested artifact and publishes its contents at the root of `chore/claude-plugin-dist`. PR runs never publish automatically. Superseded main commits are skipped, and the workflow records both source and distribution commits. To retry a failed publication, rerun the publishing workflow.
+
+**Initial switch:** before merging, the distribution branch can be seeded once from an approved PR's successful CI artifact. Verify the package and record its tested source commit, then switch the existing Claude listing to that branch before merging the PR. This avoids another directory scan of the development root during rollout. After merge, successful main CI maintains the same distribution branch.
+
+**Existing directory listing:** once the branch is published, change only **Tracked branch or tag** to `chore/claude-plugin-dist`. Keep the same repository and existing root plugin path; no new listing is needed. [Claude does not allow this setting to change while a reviewer has the plugin](https://claude.com/docs/plugins/submit#change-the-tracked-branch-or-tag). The development root keeps its existing direct-install manifest and standalone-client files; marketplace and directory installs use the separate distribution.
+
+Bundling removes dependency-install findings, but [local non-shell programs can still require manual review](https://claude.com/docs/plugins/pre-submission-checklist#choices-a-reviewer-always-checks), including at a branch root. Local validation cannot clear Anthropic's existing hold or satisfy organization-verification requirements. The publishing workflow does not edit portal settings or request publication there; subsequent branch updates follow the listing's configured review/publish policy.
+
+`npm run check:claude-package` verifies file-size/count limits, portability, icon and skill references, complete module imports, and explicit sensitive configuration. The extracted-package test starts the local server without installed dependencies, compares every tool schema and resource against the standard MCP runtime, and checks PAT exchange, ambient-credential rejection, and stale-runtime blocking. Standalone clients keep their existing entry point.
+
+`npm run build:plugin` also creates `plugins/tooljet-standalone/` with the standard runtime and existing host manifests. CI tests and uploads this separately for standalone installs. `npm run check:plugin-package` retains repository file-safety checks and enforces each generated package's 512-file limit independently. Claude directory submissions use `plugins/tooljet-claude/` and its dedicated distribution branch.
+
+For skill-only changes, run `npm run generate:skill && npm run build:plugin && npm run build:claude-plugin`; no sibling checkout,
 MCP server, Python MCP package, or credentials are needed. Generation uses the pinned grid/widget
 snapshot in `data/skill-source-snapshot.json`. Refresh upstream facts explicitly with
 `TOOLJET_ROOT=/path/to/ToolJet node scripts/generate-skill.mjs --refresh-source-snapshot`, review the
@@ -238,12 +321,16 @@ Codex should: `list_datasources` → `create_app` → `lint_app_spec` → `apply
 | `list_profiles()` / `use_profile(name)` | The ToolJet servers saved on this machine (names and hosts, never tokens), and switching THIS chat to another one; stdio only, confirmation-gated, refused when `TOOLJET_PROFILE` pins the process |
 | `list_workspaces()` / `use_workspace(workspace_id)` | Inspect or switch the active ToolJet workspace; results include its manual datasource-settings URL |
 | `manage_app_permissions(...)` | List eligible users/groups and inspect, restrict, or clear page/query/component access; mutations are confirmed and license-gated |
-| `list_workspace_apps(...)` | List apps in the workspace pinned to the current PAT |
+| `list_workspace_folders(search_text?)` | List visible app folders with IDs, names, and accessible app counts; search folder names |
+| `list_workspace_apps(page?, search_text?, folder_id?)` | List/search front-end apps with folder memberships; optionally filter by a discovered folder ID |
 | `list_workspace_users(...)` | List/search workspace users with pagination and status filtering through PAT auth |
 | `list_workspace_groups(...)` | List groups/members; read permission switches and granular rules with `include_permissions:true`; discover selectable resources with `resource_type` |
 | `manage_workspace_groups(...)` | Create/rename/delete/duplicate groups, remove members, update permission switches, and create/update/delete granular access; requires confirmation and ToolJet admin permissions |
 | `manage_workspace_users(...)` | Invite/update/archive workspace users through PAT auth; mutations require confirmation and remain subject to ToolJet role checks |
 | `create_app(name)` | New app + version + Home page → ids, explicit editor/viewer links, and the workspace datasource-settings URL (`app_url` remains an editor alias) |
+| `create_app_version(app_id, version_name, version_from_id, version_description?)` | Clone an existing version into a new draft and return its new `version_id` for continued editing |
+| `switch_app_version(app_id, version_id)` | Validate an exact app version and return metadata the ToolJet editor can use to select it |
+| `release_app(app_id, version_id, confirm:true)` | Publish and promote a specific version to production when needed, make it the live released version, and verify the change by reading the app back |
 | `list_datasources(version_id)` | Workspace sources available automatically to new/existing apps, each with a direct settings URL; no per-app linking |
 | `get_datasource_query_schema({datasource_id, version_id, operation?, sections?})` | Fetch compact request contracts plus response shape/status when known; also supports kind lookup and batches |
 | `inspect_datasource_schema({datasource_id, version_id, method, ...})` | Invoke one plugin-advertised read-only metadata method (schemas/tables/columns/collections) |
@@ -262,6 +349,10 @@ Codex should: `list_datasources` → `create_app` → `lint_app_spec` → `apply
 | `add_events(...)` / `add_query_lifecycles(...)` | Add arbitrary interactions or expand standard mutation success/failure flows in one batch |
 | `update_*` / confirmed `delete_*` / `run_query(...)` | Repair apps in place; require exact-target confirmation for deletion and explicit approval for large/billable reads |
 
+To browse a folder, call `list_workspace_folders({search_text:"Nursery"})`, then pass its returned ID to `list_workspace_apps({folder_id:"<returned-id>",page:1})`. Folder search matches folder names; app search matches app names and can be combined with `folder_id`. Both tools use the current connection's workspace and ToolJet permissions. They list front-end app folders, not workflow or query folders.
+
+Each app includes `folders: [{id,name}]`, with an empty array for unfiled apps. The app-list response includes `folder` (the selected folder or `null`), `meta.workspace_folder_count` (all visible app folders), and `meta.folder_app_count` (accessible apps matching the search in the selected folder, or `null` without a folder filter). The ambiguous backend `meta.folder_count` field is omitted from MCP responses; use the explicit counts above. `meta.total_count` remains the workspace-wide count of matching apps even with `folder_id`; use `meta.folder_app_count` for the folder. `meta.total_pages` follows the selected folder when filtered. Folder discovery makes one API request; app listing makes two regardless of the number of apps on the page.
+
 Group management stays within the PAT workspace. `manage_workspace_groups` supports `create`, `rename`, `delete`, `remove_member`, `duplicate`, `update_permissions`, `create_access`, `update_access`, and `delete_access`. Read groups and membership IDs with `list_workspace_groups`; add `group_id` and `include_permissions:true` for permission switches and granular rule IDs. Use `resource_type` (`app`, `module`, `workflow`, or `data_source`) to discover selectable resources.
 
 Permission updates change only supplied switches. New granular rules disable omitted action switches; updates preserve unrelated actions. Enabling `canEdit`/`canView` or `canConfigure`/`canUse` disables its paired switch; both cannot be enabled together. `access.resource_ids` replaces the selected resources, while `access.is_all:true` includes all current and future resources of that type. Duplication requires at least one selected `copy` category. Disabled groups cannot be changed. Synthetic rules supplied by restricted plans are returned with `read_only:true` and a reason, without a writable rule ID. Role-changing updates require explicit `allow_role_change:true` and remain subject to ToolJet's authorization and license checks. Default Admin permissions and default role group names/memberships are protected. Existing `manage_workspace_users` adds members to custom groups.
@@ -270,6 +361,22 @@ Permission updates change only supplied switches. New granular rules disable omi
 Workspace theme creation and management are exposed through `manage_theme`; applying a theme to an app remains part
 of `update_app_settings`. The definition structure and token-backed styling guidance are documented in
 [`docs/theme-api-tool.md`](docs/theme-api-tool.md).
+
+## Resources
+
+Read-only catalog data, for clients that validate or build plans locally and need the same catalog this server
+checks plans against. Each is `application/json`: `{ "mcp_version", "catalog_version", "data_version", "data" }`,
+where `data` is the data file as the server reads it and `data_version` is the first 12 hex characters of its SHA-256.
+`catalog_version` is the same kind of hash over all four parts together and is identical in each of them, so a client
+that reads the parts one at a time can confirm they form one coherent catalog (not a mix from two servers during a
+rolling deployment). The resource list carries both in each entry's `_meta`, so a client can skip a read it has cached.
+
+| URI | Data |
+|---|---|
+| `tooljet://catalog/components` | Component types: properties, styles, events, actions, sizing and authoring hints (`data/component-schemas.json`) |
+| `tooljet://catalog/component-compatibility` | Legacy component types and their replacements (`data/component-compatibility.json`) |
+| `tooljet://catalog/datasources` | Query contract of every datasource kind (`data/datasource-schemas.json`) |
+| `tooljet://catalog/page-icons` | Page icon package, version and names (`data/page-icons.json`) |
 
 ## Privacy Policy
 
@@ -286,3 +393,216 @@ npm run generate:catalogs  # refresh component + datasource contracts from local
 ```
 
 Endpoint implementation notes and their evidence level are in `docs/contracts.md`; current mocked contract tests are the regression source of truth.
+
+<!-- agent-guide:gemini:start -->
+## ToolJet for Gemini CLI
+
+Build and edit private dashboards, internal tools and business applications with
+Gemini CLI and ToolJet Cloud OAuth. The extension packages the maintained
+`tooljet-app-builder` skill and its references, rather than a second skill source.
+
+### Build and install locally
+
+This is a source preparation, not a published gallery listing. From this checkout:
+
+```sh
+npm run build:gemini-extension
+gemini extensions install /absolute/path/to/tooljet-mcp/plugins/tooljet-gemini
+```
+
+Review the native install confirmation. Restart Gemini after installing. The
+generated directory is ignored by Git: edit the shared skill generator/references
+and rebuild, never edit or commit its copied skill. The extension has no hooks,
+server runtime, credentials, tool auto-approval policies or automatic publishing.
+
+### Connect a Cloud workspace through OAuth
+
+The extension supplies guidance; the native client manages the connection.
+
+Gemini's model authentication is separate from ToolJet OAuth. Google has retired
+consumer Google sign-in for Gemini CLI (including individuals, Google AI Pro and
+Ultra); see https://developers.google.com/gemini-code-assist/docs/deprecations/code-assist-individuals.
+Use a separately configured Gemini API key or an eligible existing enterprise /
+Vertex AI setup according to Google's current instructions. Do not paste keys
+into chat, put them in this extension, or infer that a Google browser sign-in
+success establishes model access. Consumer users should consider Antigravity.
+
+1. Open the intended workspace at `https://app.tooljet.ai/<workspace-id>` and copy
+   its UUID. Start in a dedicated test workspace.
+2. In a separate project, merge this configuration into `.gemini/settings.json`,
+   replacing `YOUR-WORKSPACE-UUID` with that UUID before saving. Do not run inside
+   the MCP source checkout, whose local-server setup serves a different purpose.
+
+   ```json
+   {
+     "mcpServers": {
+       "tooljet": {
+         "httpUrl": "https://mcp-oauth.tooljet.com/mcp/YOUR-WORKSPACE-UUID",
+         "oauth": { "enabled": true }
+       }
+     }
+   }
+   ```
+
+3. Start Gemini CLI and run `/mcp auth tooljet` if prompted for authentication.
+   Review the ToolJet browser consent and personally approve the intended
+   workspace and permissions. Do not paste tokens into the terminal or chat.
+4. Use `/mcp list` to check discovery and `/skills list` to check the app-builder
+   skill. Ask Gemini to check the MCP runtime and active workspace before writes;
+   restart if the runtime reports `restart_required`.
+
+ToolJet's Cloud service currently requests app, data, workflow and workspace-user
+scopes. Your workspace permissions still apply. Disconnect through ToolJet profile
+settings → Connected AI clients. This guide does not establish self-hosted OAuth
+support. Sign-in to Gemini itself is separate from approving ToolJet access.
+
+### Starting prompts
+
+- "Build a private ToolJet support dashboard with synthetic tickets and filters.
+  Plan the app, validate it and verify the saved result."
+- "Plan how to turn a spreadsheet request tracker into a shared ToolJet app.
+  Explain the data model and permissions before importing any data."
+- "Inspect this ToolJet back-office app and add a summary of outstanding work.
+  Preserve existing queries and permissions and verify the change."
+
+### Public distribution and gallery
+
+Gemini requires `gemini-extension.json` at the root of the public repository or
+release archive. This source checkout's ignored build directory is not a public
+distribution. Publish only a reviewed generated artifact with an immutable source
+commit, then verify installation from its public URL. The official gallery crawls
+public repositories with the `gemini-cli-extension` topic daily; listing depends
+on validation. Adding a topic to the unprepared MCP source root is insufficient.
+Source approval does not create a repository, add topics or publish a release.
+
+### Verification status
+
+On 29 October 2026, Gemini CLI 0.66.0 installed the generated v0.11.0 extension
+in an isolated profile and discovered the enabled `tooljet-app-builder` skill.
+Its native MCP command reached the Cloud endpoint and reported authentication
+required. Google browser sign-in completed, but native model access was rejected with
+`UNSUPPORTED_CLIENT` for the consumer tier. ToolJet consent, live app editing and
+reconnection remain unverified. No API credentials, billing or subscriptions were
+added. Another client's OAuth success does not verify Gemini.
+
+Support: https://github.com/ToolJet/tooljet-mcp/issues
+
+### Primary references
+
+- https://geminicli.com/docs/extensions/reference/
+- https://geminicli.com/docs/extensions/releasing/
+- https://geminicli.com/docs/tools/mcp-server/
+
+ISC; see LICENSE. Gemini and ToolJet account/service terms remain separate.
+
+<!-- agent-guide:gemini:end -->
+
+<!-- agent-guide:kiro:start -->
+## ToolJet for Kiro
+
+Use ToolJet's maintained app-builder skill as a Kiro power for dashboards,
+spreadsheet-to-app projects, internal tools, back-office apps and workflows.
+The package follows Agent Plugins 1.0, using the same shared guidance as the
+other ToolJet clients. It is a skills-only power; configure Cloud OAuth separately.
+
+### Build and install locally
+
+```sh
+npm run build:kiro-power
+```
+
+The ignored output is `plugins/tooljet-kiro/`. In Kiro's Powers panel choose
+Add Custom Power → Import power from a folder and select that directory. Kiro
+CLI with Powers support can use:
+
+```sh
+kiro-cli powers install /absolute/path/to/tooljet-mcp/plugins/tooljet-kiro
+```
+
+Review the native install prompt and test activation with a relevant task. Do not
+edit or commit copied skills: update the shared generator/references and rebuild.
+The package contains no MCP runtime, credential helper, hooks or auto-approval
+configuration. It does not configure a PAT fallback.
+
+### Connect a Cloud workspace through OAuth
+
+1. Open the intended Cloud workspace and copy its UUID from
+   `https://app.tooljet.ai/<workspace-id>`. Use a dedicated workspace for testing.
+2. In a separate project, merge this into `.kiro/settings/mcp.json`, replacing
+   `YOUR-WORKSPACE-UUID` before saving. Preserve other server settings and do not
+   put secrets in the file. Native CLI configuration can differ by version; check
+   `kiro-cli mcp --help` before choosing its equivalent add command.
+
+   ```json
+   {
+     "mcpServers": {
+       "tooljet": {
+         "url": "https://mcp-oauth.tooljet.com/mcp/YOUR-WORKSPACE-UUID"
+       }
+     }
+   }
+   ```
+
+3. Enable only the intended connection. Kiro can discover the OAuth authorization
+   server and dynamically register a public client; no client secret is needed.
+   Personally review and approve ToolJet's browser consent for that workspace.
+4. Verify native discovery and power activation. Before writing, ask Kiro to check
+   the runtime and active workspace. Restart if `restart_required` is true.
+
+Sign-in to Kiro and approval of ToolJet access are separate. ToolJet's Cloud
+service requests app, data, workflow and workspace-user scopes; your workspace
+permissions still apply. Revoke access in ToolJet profile settings → Connected AI
+clients. These instructions do not establish self-hosted OAuth support.
+
+### Starting prompts
+
+- "Build a ToolJet dashboard for our operations team using synthetic tickets.
+  Include search and status filters, validate it and verify the saved app."
+- "Plan a shared internal app to replace our spreadsheet approval tracker.
+  Explain the ToolJet data model and authorization rules before importing data."
+- "Inspect this ToolJet back-office app and add a summary of open requests.
+  Preserve its permissions and queries and verify the change."
+
+### Sharing and curated listing
+
+Kiro supports powers imported from public GitHub repositories as well as local
+folders. Its docs allow multiple powers in separate directories. Our generated
+directory is ignored, so a reviewed public distribution is still required; the
+MCP source root is a different package. Record an immutable source/distribution
+commit and test importing it before asking users to install it.
+
+A custom import does not make ToolJet a curated partner power. The public intake
+is https://kiro.dev/powers/submit/ and requires a complete, tested power in a public
+GitHub repository, a privacy link and support contact. It also accepts Publisher
+Terms on submission; the account owner must review that separately. Kiro's enterprise MCP registry is an
+administrator allowlist, not the public Powers catalog. Nothing in this builder
+publishes a power, accepts terms or changes an existing account.
+
+### Verification status
+
+On 29 October 2026, Kiro CLI 2.36.0 installed the generated v0.11.0 power in an
+isolated profile. The manifest passed the official Agent Plugins 1.0 schema.
+Kiro account sign-in, native power activation and skill loading, ToolJet Cloud
+OAuth, one bounded Text edit, exact persisted readback and structural validation
+all passed. The selected workspace UUID matched; the API returned its UUID as the
+name rather than the UI label. The runtime was fresh v0.11.0. A separate remote
+OAuth client independently confirmed the saved value and clean validation.
+A fresh native Kiro process read the exact saved value without another login
+more than ten minutes after the first verified authenticated call. This is
+behavioral reconnection evidence; token stores and refresh HTTP traffic were not
+inspected. Visual rendering and IDE/Web installation were not tested; another
+client's OAuth success is not Kiro evidence.
+
+Support: https://github.com/ToolJet/tooljet-mcp/issues
+
+ToolJet privacy policy: https://tooljet.com/privacy
+
+### Primary references
+
+- https://kiro.dev/docs/powers/create/
+- https://kiro.dev/docs/powers/installation/
+- https://kiro.dev/docs/mcp/configuration/
+
+ISC; see LICENSE. Kiro and ToolJet account/service terms remain separate.
+
+<!-- agent-guide:kiro:end -->

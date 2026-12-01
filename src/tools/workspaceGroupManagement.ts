@@ -1,24 +1,25 @@
 import { z } from 'zod';
 import { WORKSPACE_PERMISSION_KEYS, WORKSPACE_ACCESS_KEYS, workspaceAccessKeys, type ToolJetClient } from '../tooljetClient.js';
-import { fail, ok, type ToolDef } from './types.js';
+import { exposeActions, fail, ok, type ActionTool, type ToolDef } from './types.js';
+
+const listWorkspaceGroupsInput = z.object({ group_id: z.string().uuid().optional(), include_permissions: z.boolean().optional(),
+  resource_type: z.enum(['app', 'module', 'workflow', 'data_source']).optional() }).strict();
 
 export function listWorkspaceGroupsTool(client: ToolJetClient): ToolDef {
-  const schema = z.object({ group_id: z.string().uuid().optional(), include_permissions: z.boolean().optional(),
-    resource_type: z.enum(['app', 'module', 'workflow', 'data_source']).optional() }).strict();
   return {
     name: 'list_workspace_groups',
     title: 'List Workspace Groups',
-    annotations: { readOnlyHint: true, openWorldHint: true },
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
     description:
-      'List groups in the current PAT-pinned workspace. Supply group_id to list its non-archived members ' +
+      'List groups in the workspace pinned to the current connection. OAuth connections require the workspace_users scope. Supply group_id to list its non-archived members ' +
       'with group_user_id (membership id, distinct from user_id and organization_user_id). ' +
       'Use include_permissions:true with group_id to read permission switches and granular access rules. ' +
       'Use resource_type (app/module/workflow/data_source) to discover selectable resources and their names/IDs. ' +
       'Use exact returned ids for group changes. Requires ToolJet admin permissions.',
-    inputSchema: schema.shape,
+    inputSchema: listWorkspaceGroupsInput.shape,
     async handler(input) {
       try {
-        const args = schema.parse(input);
+        const args = listWorkspaceGroupsInput.parse(input);
         if (args.include_permissions && !args.group_id) throw new Error('group_id is required with include_permissions.');
         const resources = args.resource_type ? { resources: await client.listWorkspaceGroupResources(args.resource_type) } : {};
         if (!args.group_id) return ok({ ...(args.resource_type ? {} : { groups: await client.listWorkspaceGroups() }), ...resources });
@@ -32,32 +33,33 @@ export function listWorkspaceGroupsTool(client: ToolJetClient): ToolDef {
   };
 }
 
+const manageWorkspaceGroupsInput = z.object({
+  action: z.enum(['create', 'rename', 'delete', 'remove_member', 'duplicate', 'update_permissions', 'create_access', 'update_access', 'delete_access']),
+  group_id: z.string().uuid().optional(),
+  name: z.string().trim().min(1).max(50).optional(),
+  group_user_id: z.string().uuid().optional(),
+  confirm: z.boolean().optional(),
+  permissions: z.object(Object.fromEntries(WORKSPACE_PERMISSION_KEYS.map(key => [key, z.boolean().optional()]))).strict().optional(),
+  copy: z.object({ permissions: z.boolean().optional(), members: z.boolean().optional(), apps: z.boolean().optional(),
+    modules: z.boolean().optional(), workflows: z.boolean().optional(), data_sources: z.boolean().optional() }).strict().optional(),
+  rule_id: z.string().uuid().optional(),
+  resource_type: z.enum(['app', 'module', 'workflow', 'data_source']).optional(),
+  access: z.object({ name: z.string().trim().min(1).max(255).optional(), is_all: z.boolean().optional(),
+    actions: z.object(Object.fromEntries(WORKSPACE_ACCESS_KEYS.map(key => [key, z.boolean().optional()]))).strict().optional(),
+    resource_ids: z.array(z.string().uuid()).max(1000).optional(),
+    add_resource_ids: z.array(z.string().uuid()).min(1).max(1000).optional(),
+    remove_resource_ids: z.array(z.string().uuid()).min(1).max(1000).optional() }).strict().optional(),
+  allow_role_change: z.boolean().optional(),
+}).strict();
+
 export function manageWorkspaceGroupsTool(client: ToolJetClient): ToolDef {
-  const schema = z.object({
-    action: z.enum(['create', 'rename', 'delete', 'remove_member', 'duplicate', 'update_permissions', 'create_access', 'update_access', 'delete_access']),
-    group_id: z.string().uuid().optional(),
-    name: z.string().trim().min(1).max(50).optional(),
-    group_user_id: z.string().uuid().optional(),
-    confirm: z.boolean().optional(),
-    permissions: z.object(Object.fromEntries(WORKSPACE_PERMISSION_KEYS.map(key => [key, z.boolean().optional()]))).strict().optional(),
-    copy: z.object({ permissions: z.boolean().optional(), members: z.boolean().optional(), apps: z.boolean().optional(),
-      modules: z.boolean().optional(), workflows: z.boolean().optional(), data_sources: z.boolean().optional() }).strict().optional(),
-    rule_id: z.string().uuid().optional(),
-    resource_type: z.enum(['app', 'module', 'workflow', 'data_source']).optional(),
-    access: z.object({ name: z.string().trim().min(1).max(255).optional(), is_all: z.boolean().optional(),
-      actions: z.object(Object.fromEntries(WORKSPACE_ACCESS_KEYS.map(key => [key, z.boolean().optional()]))).strict().optional(),
-      resource_ids: z.array(z.string().uuid()).max(1000).optional(),
-      add_resource_ids: z.array(z.string().uuid()).min(1).max(1000).optional(),
-      remove_resource_ids: z.array(z.string().uuid()).min(1).max(1000).optional() }).strict().optional(),
-    allow_role_change: z.boolean().optional(),
-  }).strict();
   return {
     name: 'manage_workspace_groups',
     title: 'Manage Workspace Groups',
     strictInput: true,
-    annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: true },
+    annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
     description:
-      'Create, rename, delete custom groups or remove a member in the current PAT-pinned workspace. ' +
+      'Create, rename, delete custom groups or remove a member in the workspace pinned to the current connection. OAuth connections require the workspace_users scope. ' +
       'All actions require confirm:true after reviewing the exact change. create needs name; rename needs ' +
       'group_id and name; delete needs group_id; remove_member needs group_id and group_user_id from ' +
       'list_workspace_groups. Removing membership does not delete the workspace user. Deleting a group ' +
@@ -77,10 +79,10 @@ export function manageWorkspaceGroupsTool(client: ToolJetClient): ToolDef {
       'allow_role_change is only for permission updates and access updates, and only with explicit consent to change affected member roles. ' +
       'Admin permissions cannot be changed; default group names/memberships cannot be changed here. ' +
       'To add members use manage_workspace_users with group_ids. ToolJet admin and license checks apply.',
-    inputSchema: schema.shape,
+    inputSchema: manageWorkspaceGroupsInput.shape,
     async handler(input) {
       try {
-        const args = schema.parse(input);
+        const args = manageWorkspaceGroupsInput.parse(input);
         if (args.confirm !== true) throw new Error(`${args.action} requires confirm:true after reviewing the exact change.`);
         const needsName = args.action === 'create' || args.action === 'rename';
         if (needsName !== (args.name !== undefined)) throw new Error(needsName ? 'name is required.' : 'name must be omitted.');
@@ -207,4 +209,43 @@ export function manageWorkspaceGroupsTool(client: ToolJetClient): ToolDef {
       }
     },
   };
+}
+
+const groupBoundary = ' Requires confirm:true for the exact change, workspace_users OAuth scope, and ToolJet admin permissions. License restrictions apply.';
+const accessBehavior = ' App actions: canEdit/canView/hideFromDashboard/canAccessDevelopment/canAccessStaging/canAccessProduction/canAccessReleased; module: canEdit/canView/hideFromDashboard; workflow: canEdit/canView; data_source: canConfigure/canUse. canEdit/canView and canConfigure/canUse are exclusive pairs; enabling one disables the other. is_all:true includes current and future resources.';
+const workspaceGroups: ActionTool[] = [
+  { action: 'create', name: 'create_workspace_group', title: 'Create Workspace Group',
+    description: 'Create an empty custom group in the pinned workspace.' + groupBoundary,
+    required: ['name', 'confirm'], annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false } },
+  { action: 'rename', name: 'rename_workspace_group', title: 'Rename Workspace Group',
+    description: 'Rename an existing custom group. Default group names cannot be changed.' + groupBoundary,
+    required: ['group_id', 'name', 'confirm'], annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false } },
+  { action: 'delete', name: 'delete_workspace_group', title: 'Delete Workspace Group',
+    description: 'Delete an existing custom group, including its memberships and permissions. Cannot delete default groups.' + groupBoundary,
+    required: ['group_id', 'confirm'], annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false } },
+  { action: 'remove_member', name: 'remove_workspace_group_member', title: 'Remove Workspace Group Member',
+    description: 'Remove one membership from a custom group without deleting the workspace user. group_user_id is the membership ID returned by list_workspace_groups, not a user ID; membership must belong to this group.' + groupBoundary,
+    required: ['group_id', 'group_user_id', 'confirm'], annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false } },
+  { action: 'duplicate', name: 'duplicate_workspace_group', title: 'Duplicate Workspace Group',
+    description: 'Duplicate a group with selected categories: permissions, members, apps, modules, workflows, or data_sources. At least one copy flag must be true; omitted flags are false. ToolJet assigns the copy name. Copying members and permissions can grant access through the new group.' + groupBoundary,
+    required: ['group_id', 'copy', 'confirm'], annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false } },
+  { action: 'update_permissions', name: 'update_workspace_group_permissions', title: 'Update Workspace Group Permissions',
+    description: 'Update only supplied permission switches on a group. Admin permissions cannot be changed. allow_role_change requires explicit consent to change affected member roles.' + groupBoundary,
+    required: ['group_id', 'permissions', 'confirm'], optional: ['allow_role_change'],
+    annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false } },
+  { action: 'create_access', name: 'create_workspace_group_access', title: 'Create Workspace Group Access Rule',
+    description: 'Create a granular group access rule for the selected resource type. access requires name, is_all, and actions; selected-resource rules also need resource_ids from list_workspace_groups. Omitted action switches are disabled.' + accessBehavior + groupBoundary,
+    required: ['group_id', 'resource_type', 'access', 'confirm'], annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false } },
+  { action: 'update_access', name: 'update_workspace_group_access', title: 'Update Workspace Group Access Rule',
+    description: 'Update an existing rule belonging to this group; read IDs with list_workspace_groups include_permissions:true. Only supplied fields change. add_resource_ids/remove_resource_ids preserve other selections and require a selected-resource rule; do not combine with resource_ids or is_all. resource_ids replaces the entire selection. Optional resource_type must match the rule. allow_role_change needs explicit role-change consent.' + accessBehavior + groupBoundary,
+    required: ['group_id', 'rule_id', 'access', 'confirm'], optional: ['resource_type', 'allow_role_change'],
+    annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false } },
+  { action: 'delete_access', name: 'delete_workspace_group_access', title: 'Delete Workspace Group Access Rule',
+    description: 'Delete a granular access rule belonging to this group. Read rule IDs with list_workspace_groups include_permissions:true. Optional resource_type must match. Read-only rules cannot be deleted.' + groupBoundary,
+    required: ['group_id', 'rule_id', 'confirm'], optional: ['resource_type'],
+    annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false } },
+];
+
+export function workspaceGroupActionTools(source: ToolDef): ToolDef[] {
+  return exposeActions(source, workspaceGroups);
 }

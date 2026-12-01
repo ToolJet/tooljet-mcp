@@ -22,13 +22,16 @@ import { existsSync } from 'node:fs';
 import type { AgentAdapter, Connection } from '../src/cli/agents/shared.js';
 
 const ENV_KEYS = ['TOOLJET_MCP_HOME', 'TOOLJET_MCP_BIN_DIR', 'TOOLJET_PAT', 'TOOLJET_URL', 'TOOLJET_DEPLOYMENT_URL', 'TOOLJET_APP_URL',
-  'TOOLJET_SESSION_TOKEN', 'TOOLJET_WORKSPACE_ID', 'TOOLJET_PROFILE', 'TOOLJET_AGENT', 'TOOLJET_MCP_NO_AUTO_SETUP'];
+  'TOOLJET_SESSION_TOKEN', 'TOOLJET_WORKSPACE_ID', 'TOOLJET_PROFILE', 'TOOLJET_AGENT', 'TOOLJET_MCP_NO_AUTO_SETUP',
+  'TOOLJET_CREDENTIALS_FILE', 'TOOLJET_BRANCH_ID'];
 let dir: string;
 
 beforeEach(() => {
   for (const k of ENV_KEYS) delete process.env[k];
   dir = mkdtempSync(join(tmpdir(), 'tj-profiles-'));
   process.env.TOOLJET_MCP_HOME = join(dir, 'home');
+  // Never this machine's real `tooljet auth login` sign-in.
+  process.env.TOOLJET_CREDENTIALS_FILE = join(dir, 'tooljet-login.json');
   setActiveScope(undefined);
   clearAppPlansForTests();
   vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -229,6 +232,20 @@ describe('resolveStartup()', () => {
   it('says what to run when nothing is saved', () => {
     expect(() => resolveStartup()).toThrow(NoProfileError);
   });
+
+  it('falls back to the `tooljet auth login` sign-in last, and never saves it as a profile', () => {
+    writeFileSync(process.env.TOOLJET_CREDENTIALS_FILE!, JSON.stringify({ default: 'w', workspaces: { w: { url: 'https://login.example.com', apiToken: 'tj_pat_cli' } } }));
+    expect(resolveStartup()).toMatchObject({ source: 'default', pinned: false, scope: { name: 'tooljet-login', host: 'login.example.com' }, config: { pat: 'tj_pat_cli' } });
+    two();
+    expect(resolveStartup().scope.name).toBe('alpha');
+    expect(Object.keys(loadStore().profiles)).toEqual(['alpha', 'beta']);
+  });
+
+  it('gives a saved profile the TOOLJET_BRANCH_ID branch, as main does for an env token', () => {
+    two();
+    process.env.TOOLJET_BRANCH_ID = '11111111-1111-4111-8111-111111111111';
+    expect(resolveStartup().config.branchId).toBe('11111111-1111-4111-8111-111111111111');
+  });
 });
 
 describe('switchable client', () => {
@@ -272,6 +289,15 @@ describe('profile session (one chat)', () => {
     two();
     process.env.TOOLJET_PROFILE = 'alpha';
     expect(() => createProfileSession().use('beta')).toThrow(/pinned/);
+  });
+
+  it("hands every login to the server: start-up, the agent's own default, and use()", () => {
+    two({ codex: 'beta' });
+    const logins: string[] = [];
+    const session = createProfileSession(({ config }) => logins.push(config.apiUrl));
+    session.onClient('codex-mcp-client');
+    session.use('alpha');
+    expect(logins).toEqual(['https://alpha.example.com', 'https://beta.example.com', 'https://alpha.example.com']);
   });
 
   it('starts without any profile and comes alive on use()', async () => {
@@ -361,9 +387,9 @@ describe('tj uninstall', () => {
   beforeEach(() => { process.env.TOOLJET_MCP_BIN_DIR = join(dir, 'bin'); });
 
   const fakeInstall = () => {
-    mkdirSync(join(homeDir(), 'bundle', 'cli'), { recursive: true });
+    mkdirSync(join(homeDir(), 'bundle'), { recursive: true });
     writeFileSync(join(homeDir(), 'bundle', 'index.js'), '// server');
-    writeFileSync(join(homeDir(), 'bundle', 'cli', 'index.js'), '// cli');
+    writeFileSync(join(homeDir(), 'bundle', 'chunk-cli.js'), '// cli');
     mkdirSync(join(homeDir(), 'data'), { recursive: true });
     writeFileSync(join(homeDir(), 'data', 'x.json'), '{}');
     writeFileSync(join(homeDir(), 'package.json'), '{ "type": "module" }\n');

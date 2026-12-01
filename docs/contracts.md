@@ -80,6 +80,24 @@ Headers: Cookie + tj-workspace-id
 ```
 **`create_app` flow:** POST /apps → get `app_id`; GET /apps/:app_id → `version_id = editing_version.id`, `home_page_id = pages.find(name=='Home').id`. It returns `editor_url = ${appUrl}/${workspaceSlug}/apps/${appSlug}`, `viewer_url = ${appUrl}/applications/${appId}/${homeHandle}?env=development&version=${editingVersionName}`, and the backward-compatible `app_url` editor alias.
 
+### Create another app version
+```
+POST /api/apps/:appId/versions
+Body: { "versionName": "v2", "versionFromId": "<source-version-uuid>", "versionDescription"?: "..." }
+```
+The response is the cloned draft version. MCP returns its `id` as `version_id`; subsequent edits must use that id.
+Name conflicts fail, including retries after an uncertain timeout. The API has no operation idempotency key, so matching draft metadata cannot prove ownership; MCP never adopts an existing draft as a recovered clone.
+
+### Release a version
+```
+PUT /api/apps/:appId/release
+Body: { "versionToBeReleased": "<version-uuid>" }
+```
+The endpoint has no useful response body. MCP reads `GET /api/apps/:appId` afterward and succeeds only when
+`current_version_id` matches the requested version. Multi-environment installations enforce ToolJet's existing
+save and promote-to-production steps. Before writing, MCP reads the exact version from
+`GET /api/apps/:appId/versions?releasePreflightFor=:versionId`. ToolJet checks release permission, save permission for a draft, promotion permission for remaining environments, and any applicable review and security policies. The response includes `release_preflight.version_id` and an ordered `environment_path` starting at the current environment. An older server without this field cannot confirm permissions, so MCP stops before saving. After saving a draft, MCP checks the plan again. If the saved build only needs its scan result, MCP polls preflight every two seconds for up to 30 seconds before promotion or release. Other refusals stop the operation immediately. A later failure preserves completed steps. After resolving the reported issue, retry from the observed environment or continue in the version menu. An explicit release rejection is reported even if that version is already live.
+
 ---
 
 ## 3. Create query (route + DTO confirmed from source; tjdb options shape from code)

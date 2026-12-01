@@ -4,10 +4,11 @@ import { hubspotQueryIssues } from './hubspotQuery.js';
 import { apiEndpointQueryIssues, singleSpecRef } from './specEndpointKinds.js';
 import type { QuerySummary, RunQueryResult } from './tooljetClient.js';
 import { applyResolvedBindings, resolvedBindingValues } from './staticBindings.js';
+import { connectorLabel, sqlConnectorPath } from './sqlConnectorDispatch.js';
 
 export const LARGE_READ_ROW_THRESHOLD = 1000;
 
-const SQL_KINDS = new Set([
+export const SQL_KINDS = new Set([
   'postgresql', 'mysql', 'mariadb', 'mssql', 'sqlserver', 'cockroachdb', 'redshift',
   'snowflake', 'bigquery', 'clickhouse', 'oracle', 'oracledb', 'sqlite',
   'databricks', 'athena', 'awsredshift', 'harperdb', 'ibmdb', 'saphana',
@@ -633,6 +634,35 @@ function sqlSource(sql: string): ReadSource | undefined {
   return match ? { kind: 'sql_table', value: normalizeSqlTable(match[1]!) } : undefined;
 }
 
+/** The same text with every quoted literal blanked to spaces, so positions still line up. */
+function blankQuoted(sql: string): string {
+  return sql.replace(/'(?:[^']|'')*'|"(?:[^"]|"")*"|`[^`]*`/g, (m) => ' '.repeat(m.length));
+}
+
+/** The statement after a WITH list (`WITH a AS (...), b AS (...) SELECT ...`), or undefined when it cannot be found. */
+function mainStatementAfterCtes(sql: string): string | undefined {
+  const blank = blankQuoted(sql);
+  const head = /^with\s+(?:recursive\s+)?/i.exec(blank);
+  if (!head) return undefined;
+  let i = head[0].length;
+  for (let guard = 0; guard < 50; guard++) {
+    const name = /^\s*[`"\[]?[A-Za-z_$][\w$]*[`"\]]?\s*(?:\([^()]*\)\s*)?as\s+(?:not\s+)?(?:materialized\s+)?\(/i.exec(blank.slice(i));
+    if (!name) return undefined;
+    i += name[0].length;
+    let depth = 1;
+    while (i < blank.length && depth > 0) {
+      if (blank[i] === '(') depth++;
+      else if (blank[i] === ')') depth--;
+      i++;
+    }
+    if (depth !== 0) return undefined;
+    const next = /^\s*,/.exec(blank.slice(i));
+    if (!next) return sql.slice(i).trim();
+    i += next[0].length;
+  }
+  return undefined;
+}
+
 function assessSql(sql: string, datasourceKind: string, datasourceId?: string): QueryReadAssessment {
   const compact = stripSql(sql);
   const identity = { datasourceKind, ...(datasourceId ? { datasourceId } : {}) };
@@ -657,6 +687,26 @@ function assessSql(sql: string, datasourceKind: string, datasourceId?: string): 
       provenRead: false, directSafe: false, countOnly: false, selectStar: false,
       requiresCountPreflight: false, reason: 'SQL is empty or contains more than one statement', ...identity,
     };
+  }
+  // WITH ... SELECT is the usual shape of analytics SQL (a warehouse dashboard's every read was refused, 2026-09-28): a
+  // read when nothing in it writes, assessed by its final statement (a LIMIT inside a CTE bounds nothing it returns).
+  if (/^with\b/i.test(compact)) {
+    if (/\b(insert|update|delete|merge|upsert|truncate|drop|alter|create|grant|revoke|copy|call|exec|execute)\b/i.test(unquoted)) {
+      return {
+        provenRead: false, directSafe: false, countOnly: false, selectStar: false,
+        requiresCountPreflight: false, reason: 'A WITH statement that writes or runs code is not a read', ...identity,
+      };
+    }
+    const main = mainStatementAfterCtes(compact);
+    if (!main || !/^select\b/i.test(main)) {
+      return {
+        provenRead: false, directSafe: false, countOnly: false, selectStar: false,
+        requiresCountPreflight: false, reason: 'WITH statement: its final statement is not a SELECT that can be proven', ...identity,
+      };
+    }
+    const assessed = assessSql(main, datasourceKind, datasourceId);
+    // The source is a CTE, not a table: never treated as a whole-table count or a simple table read.
+    return { ...assessed, simpleSourceRead: false, ...(assessed.fullSourceCount ? { fullSourceCount: false } : {}) };
   }
   if (/^(show\b|describe\b|desc\b|explain\s+(?:select\b|show\b))/i.test(compact)) {
     return {
@@ -799,7 +849,12 @@ function assessListRows(kind: string, options: Record<string, unknown>, datasour
     };
   }
   const listRows = record(options.list_rows);
-  const maxRows = staticPositiveInteger(listRows?.limit ?? options.limit);
+  // Each connector reads its bound from one place (CM-37): ToolJet Database from list_rows.limit, the SQL connectors'
+  // GUI list_rows from the top-level limit only. A bound anywhere else is ignored by the connector, so it bounds nothing.
+  const maxRows = staticPositiveInteger(kind === 'tooljetdb' ? listRows?.limit : options.limit);
+  const misplaced = kind === 'tooljetdb'
+    ? options.limit !== undefined && listRows?.limit === undefined
+    : listRows?.limit !== undefined && options.limit === undefined;
   if (maxRows !== undefined && maxRows <= LARGE_READ_ROW_THRESHOLD) {
     return {
       provenRead: true, directSafe: !billableRead, countOnly: false, selectStar: false,
@@ -812,7 +867,11 @@ function assessListRows(kind: string, options: Record<string, unknown>, datasour
     requiresCountPreflight: true, requiresBillableReadConfirmation: billableRead,
     simpleSourceRead: true, source, maxRows, ...identity,
     reason: maxRows === undefined
-      ? 'list_rows has no statically provable row limit.'
+      ? misplaced
+        ? kind === 'tooljetdb'
+          ? 'list_rows has no statically provable row limit: ToolJet Database reads it from list_rows.limit and ignores a top-level limit.'
+          : `list_rows has no statically provable row limit: ${connectorLabel(kind)} reads it from the top-level limit and ignores list_rows.limit.`
+        : 'list_rows has no statically provable row limit.'
       : `list_rows can return up to ${maxRows} rows, above the ${LARGE_READ_ROW_THRESHOLD}-row safety threshold.`,
   };
 }
@@ -889,11 +948,29 @@ export function assessQueryRead(query: QuerySummary): QueryReadAssessment {
   }
 
   if (SQL_KINDS.has(kind)) {
-    if (operation === 'list_rows' || options.mode === 'gui') return assessListRows(kind, options, datasourceId);
+    // The connector's own discriminator decides what runs (CM-37): `operation: 'list_rows'` beside SQL text, or any
+    // GUI operation, was classified as a bounded list_rows read, so a GUI delete_rows with a limit passed as a read.
+    const path = sqlConnectorPath(kind, options);
+    if (path?.path === 'not_read') {
+      return {
+        provenRead: false, directSafe: false, countOnly: false, selectStar: false,
+        requiresCountPreflight: false, reason: path.reason, datasourceKind: kind, ...(datasourceId ? { datasourceId } : {}),
+      };
+    }
+    if (path?.path === 'gui_list_rows') return assessListRows(kind, options, datasourceId);
+    if (!path && operation === 'list_rows') {
+      return {
+        provenRead: false, directSafe: false, countOnly: false, selectStar: false, requiresCountPreflight: false,
+        reason: `Datasource kind ${kind} has no GUI list_rows; its operation and options do not name a proven read.`,
+        datasourceKind: kind, ...(datasourceId ? { datasourceId } : {}),
+      };
+    }
     // Plugins disagree on the field name; databricks, awsredshift and harperdb use `sql_query`.
-    const sql = ['query', 'sql_query', 'sql', 'presto_sql_query', 'soql_query']
-      .map((field) => options[field])
-      .find((value): value is string => typeof value === 'string' && !!value.trim());
+    const sql = path
+      ? path.sql
+      : ['query', 'sql_query', 'sql', 'presto_sql_query', 'soql_query']
+        .map((field) => options[field])
+        .find((value): value is string => typeof value === 'string' && !!value.trim());
     return sql
       ? assessSql(sql, kind, datasourceId)
       : {

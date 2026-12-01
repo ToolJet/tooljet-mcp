@@ -1,5 +1,5 @@
 /** Query-option schemas compiled from ToolJet's core + marketplace plugin definitions. */
-import { readFileSync } from 'node:fs';
+import { readCatalog } from '../lib/catalogFiles.js';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
 
@@ -89,6 +89,13 @@ export interface DatasourceOperationContract {
 
 export const COMMON_QUERY_OPTION_FIELDS: Record<string, DatasourceFieldContract> = {
   runOnPageLoad: { path: 'runOnPageLoad', type: 'boolean|binding', description: 'Run when the app first loads.' },
+  // Query parameters, on every kind: values passed to a run (a code page's run({ ... }), a run-query action) and read in
+  // the query as {{parameters.<name>}}.
+  parameters: {
+    path: 'parameters',
+    type: 'array',
+    description: 'Query parameters [{ name, defaultValue }]: read as {{parameters.name}}, set by whoever runs the query.',
+  },
   runOnDependencyChange: { path: 'runOnDependencyChange', type: 'boolean|binding' },
   requestConfirmation: { path: 'requestConfirmation', type: 'boolean|binding' },
   requestConfirmationFx: { path: 'requestConfirmationFx', type: 'boolean' },
@@ -102,6 +109,9 @@ export const COMMON_QUERY_OPTION_FIELDS: Record<string, DatasourceFieldContract>
   transformation: { path: 'transformation', type: 'string' },
   query_timeout: { path: 'query_timeout', type: 'number|string' },
   disableQuery: { path: 'disableQuery', type: 'boolean|binding' },
+  // Not read by any datasource: a builder's record of a query it generated (a server-paged read and its count), so a
+  // rebuild updates only queries it made and never one of the same name another page wrote.
+  compiledPaging: { path: 'compiledPaging', type: 'object', description: 'Record of a generated server-paging query; leave as written.' },
   disabledMessage: { path: 'disabledMessage', type: 'string|binding' },
 };
 
@@ -111,7 +121,7 @@ const dataPath = resolve(dirname(fileURLToPath(import.meta.url)), '../data/datas
 let cache: Record<string, DatasourceQuerySchema> | null = null;
 
 function load(): Record<string, DatasourceQuerySchema> {
-  if (!cache) cache = JSON.parse(readFileSync(dataPath, 'utf8')) as Record<string, DatasourceQuerySchema>;
+  if (!cache) cache = readCatalog(dataPath) as Record<string, DatasourceQuerySchema>;
   return cache;
 }
 

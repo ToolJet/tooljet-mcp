@@ -5,8 +5,11 @@ import { fileURLToPath } from 'node:url';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { buildServer, buildStdioServer, buildUnconfiguredServer } from './server.js';
+import { buildServer, buildStdioServer, buildUnconfiguredServer, packsReady } from './server.js';
 import { CLI_MIN_NODE, CLI_WORDS } from './cli/words.js';
+import { isLoopbackHost, readJsonBody } from './httpServer.js';
+import { refuseForeignRequest } from './requestOrigin.js';
+import { createOAuthHttpServer, oauthHttpOptionsFromEnv } from './oauthHttp.js';
 import { bearerValue, checkBearerToken } from './httpAuth.js';
 import { isBuildToken, mintAuthorized, mintBuildToken, mintSecret, resolveBuildToken, revokeBuildToken } from './buildTokens.js';
 import {
@@ -18,6 +21,9 @@ import {
   SESSION_TOKEN_HEADER,
   type RequestIdentity,
 } from './config.js';
+
+/** Upper bound on one MCP request body (a large lint_app_spec plan with seed rows stays far below it). */
+const MAX_REQUEST_BODY_BYTES = 64 * 1024 * 1024;
 
 export interface GatewayHttpServer {
   server: Server;
@@ -31,7 +37,9 @@ export interface GatewayHttpServer {
  * bearer auth, the user-session requirement, the request-URL requirement — with real HTTP requests,
  * the same way httpServer.ts's createHttpMcpServer is tested.
  */
-export function createGatewayHttpServer(): GatewayHttpServer {
+export function createGatewayHttpServer({ bindHost }: { bindHost?: string } = {}): GatewayHttpServer {
+  const oauth = oauthHttpOptionsFromEnv();
+  if (oauth) return { server: createOAuthHttpServer(oauth), gatewayMode: false };
   const sharedToken = process.env.MCP_SHARED_TOKEN;
 
   /* Two deployment shapes, told apart by whether a shared token is configured.
@@ -46,21 +54,27 @@ export function createGatewayHttpServer(): GatewayHttpServer {
      default precisely because that token now travels over the wire. */
   const gatewayMode = Boolean(sharedToken);
 
-  /* Gateway mode serves EVERY user, so the acting user must arrive per request. Require it
-     explicitly when asked: a deployment that also has a PAT configured would otherwise fall back to
-     that shared identity the moment the caller forgot the header, and every build would still
-     succeed, just attributed to the wrong person. Where no PAT is configured the requirement is
-     already implicit, since there would be nothing to fall back to. Direct mode is exempt: its
-     whole point is that one operator's own credential drives the server. */
-  const requireUserSession =
-    gatewayMode &&
-    (/^(1|true|yes|on)$/i.test(process.env.MCP_REQUIRE_USER_SESSION ?? '') ||
-      !(process.env.TOOLJET_PAT || process.env.TOOLJET_SESSION_TOKEN));
+  /* Gateway mode serves EVERY user, so the acting user must arrive per request, always: a request
+     that named nobody used to fall back to a TOOLJET_PAT configured on the process (unless
+     MCP_REQUIRE_USER_SESSION was set), acting as the operator for whoever held the shared bearer.
+     The process credential never acts for a gateway request now. Direct mode is exempt: its whole
+     point is that one operator's own credential drives the server. */
+  const requireUserSession = gatewayMode;
 
   /* Same idea, for the target backend rather than the acting user: gateway mode can serve many
      different ToolJet backends, so a deployment can demand every request name its own via
      x-tooljet-url rather than silently writing into this process's static TOOLJET_URL. */
   const requireRequestUrl = gatewayMode && /^(1|true|yes|on)$/i.test(process.env.MCP_REQUIRE_REQUEST_URL ?? '');
+
+  /* Direct mode bound beyond loopback (MCP_HTTP_HOST): the process's TOOLJET_PAT would act for anyone who can reach
+     the port, so every request must bring its own credential, which ToolJet checks. On loopback it stays the
+     operator's own server, where the configured credential is theirs. */
+  const requireRequestCredential = !gatewayMode && bindHost !== undefined && !isLoopbackHost(bindHost);
+
+  /* DNS rebinding: a web page whose host name resolves to this machine could drive a loopback server with the
+     operator's PAT. Every request must name this server in Host, and a browser's Origin must be local or allowed
+     (requestOrigin.ts). The address is the one serveHttp listens on when none is configured. */
+  const listenHost = bindHost ?? (gatewayMode ? '0.0.0.0' : '127.0.0.1');
 
   /** POST mints a build token for the caller's own session; DELETE revokes one. Authorised by the
    *  mint secret, and the minted identity comes from this request's own headers, so a caller can only
@@ -120,6 +134,7 @@ export function createGatewayHttpServer(): GatewayHttpServer {
   };
 
   const httpServer = createServer(async (req, res) => {
+    if (refuseForeignRequest(req, res, { bindHost: listenHost })) return;
     const requestPath = new URL(req.url ?? '/', 'http://localhost').pathname;
     const bearer = bearerValue(req.headers.authorization);
 
@@ -197,16 +212,29 @@ export function createGatewayHttpServer(): GatewayHttpServer {
       return;
     }
 
-    // Direct mode with nothing to act as: no PAT on the request and none in the environment. Say so
-    // in the response rather than letting buildServer throw into a bare 500.
-    if (!gatewayMode && !hasUserCredential && !(process.env.TOOLJET_PAT || process.env.TOOLJET_SESSION_TOKEN)) {
+    // Direct mode with nothing to act as: no PAT on the request and none in the environment (or one that may not be
+    // used off loopback). Say so in the response rather than letting buildServer throw into a bare 500.
+    if (!gatewayMode && !hasUserCredential && (requireRequestCredential || !(process.env.TOOLJET_PAT || process.env.TOOLJET_SESSION_TOKEN))) {
       res
         .writeHead(401, { 'Content-Type': 'text/plain' })
         .end(
           `No ToolJet credential. Send your personal access token as \`Authorization: Bearer <token>\` ` +
-            `or in the ${PAT_HEADER} header, or set TOOLJET_PAT on this server. Create a token in ` +
+            `or in the ${PAT_HEADER} header${requireRequestCredential ? '' : ', or set TOOLJET_PAT on this server'}. Create a token in ` +
             'ToolJet under Settings → Access tokens.'
         );
+      return;
+    }
+
+    // Stateless means no session to stream notifications on or to delete, so only POST is served. A GET used to
+    // open an SSE stream that never ended, holding a whole server until the client hung up; clients open one per
+    // connection, and enough of them took the hosted server past its heap limit. 405 is the spec's answer for a
+    // server that offers no GET stream, and clients carry on without one.
+    if (req.method !== 'POST') {
+      res.writeHead(405, { 'Content-Type': 'application/json', Allow: 'POST' }).end(JSON.stringify({
+        jsonrpc: '2.0',
+        error: { code: -32000, message: 'Method not allowed: this server is stateless and serves POST only.' },
+        id: null,
+      }));
       return;
     }
 
@@ -214,8 +242,29 @@ export function createGatewayHttpServer(): GatewayHttpServer {
     // one `initialize` handshake for its whole lifetime — reusing one across independent
     // dev clients breaks every client after the first. It also means `identity` cannot leak
     // between users: nothing built here outlives the response.
-    const server = buildServer(identity);
-    const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
+    // resources/read is answered with one JSON body instead of an SSE stream: a catalog resource can be larger than
+    // the 1 MiB some clients accept for a single server-sent event (the Python MCP SDK's default), and a JSON body has
+    // no such cap. Every other request keeps its SSE stream. Reading the body here means handing it to the transport
+    // parsed; a body that is not JSON gets the transport's own parse error.
+    let parsedBody: unknown;
+    if (req.method === 'POST' && /^application\/json\b/i.test(req.headers['content-type'] ?? '')) {
+      try {
+        parsedBody = await readJsonBody(req, MAX_REQUEST_BODY_BYTES);
+      } catch (err) {
+        res.writeHead(400, { 'Content-Type': 'application/json' }).end(JSON.stringify({
+          jsonrpc: '2.0',
+          error: { code: -32700, message: `Parse error: ${err instanceof Error ? err.message : 'invalid JSON'}` },
+          id: null,
+        }));
+        return;
+      }
+    }
+    const readsResource = !!parsedBody && typeof parsedBody === 'object' && !Array.isArray(parsedBody) &&
+      (parsedBody as { method?: unknown }).method === 'resources/read';
+
+    // A gateway request always names its user (checked above), so this process's own credential never acts for it.
+    const server = buildServer(identity, { hosted: true, requireIdentity: gatewayMode });
+    const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: readsResource });
     res.on('close', () => {
       transport.close();
       server.close();
@@ -223,7 +272,7 @@ export function createGatewayHttpServer(): GatewayHttpServer {
 
     server
       .connect(transport)
-      .then(() => transport.handleRequest(req, res))
+      .then(() => transport.handleRequest(req, res, parsedBody))
       .catch((err) => {
         console.error('tooljet-mcp: request failed', err);
         if (!res.headersSent) {
@@ -247,7 +296,7 @@ async function serveHttp(): Promise<void> {
     throw new Error(`tooljet-mcp: invalid ${ALLOWED_API_ORIGINS_VAR}: ${reason}`);
   }
 
-  const { server: httpServer, gatewayMode } = createGatewayHttpServer();
+  const { server: httpServer, gatewayMode } = createGatewayHttpServer({ bindHost: process.env.MCP_HTTP_HOST });
   const host = process.env.MCP_HTTP_HOST ?? (gatewayMode ? '0.0.0.0' : '127.0.0.1');
 
   await new Promise<void>((resolve, reject) => {
@@ -255,7 +304,7 @@ async function serveHttp(): Promise<void> {
     httpServer.listen(port, host, resolve);
   });
   console.error(
-    `tooljet-mcp: listening on http://${host}:${port} (${gatewayMode ? 'gateway' : 'direct'} mode)`
+    `tooljet-mcp: listening on http://${host}:${port} (${process.env.MCP_OAUTH_ENABLED === 'true' ? 'OAuth' : gatewayMode ? 'gateway' : 'direct'} mode)`
   );
 }
 
@@ -290,6 +339,9 @@ async function main(): Promise<void> {
     console.error(`tooljet-mcp: ${reason}`);
     server = buildUnconfiguredServer(reason);
   }
+  // The catalogue includes the workspace's component packs before the first tool call (bounded: a slow server must
+  // not stall the handshake; the offline catalogue stands in).
+  await Promise.race([packsReady, new Promise((r) => setTimeout(r, 8000))]);
   await server.connect(new StdioServerTransport());
 }
 

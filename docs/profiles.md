@@ -77,7 +77,7 @@ The first profile saved becomes the shared default; later ones never take it ove
 | `src/cli/agents/` | one adapter per agent: detect, status, connect, disconnect |
 | `skills/use-tj/` | skill that lets an agent find, install and run `tj`; never handles a token |
 
-`node bundle/index.js <cli|auth|agents|install|doctor|help|version>` runs the CLI; anything else starts the server. The CLI is its own file, `bundle/cli/index.js`, loaded only then: its prompt library needs Node 20.12, the server does not.
+`node bundle/index.js <cli|auth|agents|install|doctor|help|version>` runs the CLI; anything else starts the server. The CLI is a separate file in `bundle/`, loaded only then: its prompt library needs Node 20.12, the server does not. `scripts/build-plugin.mjs` fails the build if a file the server loads at start-up imports it.
 
 ## 6. CLI conventions
 

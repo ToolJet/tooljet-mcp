@@ -29,7 +29,10 @@ export function resolveProfile(name: string): { config: Config; scope: ActiveSco
   return { config: configFromProfile(profile), scope: { name, host: hostOf(profile) } };
 }
 
-/** Start-up order: environment token → TOOLJET_PROFILE (pins) → saved default. Reads only; the agent's own default is applied after the handshake. */
+/**
+ * Start-up order: environment token → TOOLJET_PROFILE (pins) → saved default → the `tooljet auth login` sign-in.
+ * Reads only; the agent's own default is applied after the handshake.
+ */
 export function resolveStartup(): Resolved {
   if (hasEnvCredential()) {
     const config = loadConfig();
@@ -40,6 +43,8 @@ export function resolveStartup(): Resolved {
 
   const store = loadStore();
   if (!store.active) {
+    const signedIn = cliLogin();
+    if (signedIn) return { config: signedIn, scope: { name: 'tooljet-login', host: hostOfUrl(signedIn.appUrl) }, pinned: false, source: 'default' };
     throw new NoProfileError(
       Object.keys(store.profiles).length
         ? 'No ToolJet profile is active. In a terminal run: tj auth switch — or ask this chat to use one of the saved profiles.'
@@ -47,4 +52,13 @@ export function resolveStartup(): Resolved {
     );
   }
   return { ...resolveProfile(store.active), pinned: false, source: 'default' };
+}
+
+/** With no token in the environment, main's loadConfig succeeds only through the sign-in `tooljet auth login` saved. */
+function cliLogin(): Config | undefined {
+  try {
+    return loadConfig();
+  } catch {
+    return undefined;
+  }
 }

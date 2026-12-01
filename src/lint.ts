@@ -1,3 +1,7 @@
+import { emptyLibraryHostError, isLibraryPackType, packRowSlotNames, packSlotOnOwnId, serverLibraryPacks } from './libraryPack.js';
+import { packCanvases } from './packItemSlots.js';
+import { packValueTypeError } from './packValueTypes.js';
+import { defaultPack } from './componentLibrary.js';
 // Mechanical, catalog-independent checks that catch the render bugs the skill can only *advise*
 // against. Used by add_component(s) (component-level, pre-write) and validate_app (whole-app,
 // post-write). Errors block; warnings are surfaced to the agent but don't block.
@@ -9,6 +13,7 @@ import {
   lintChartDataShape,
   lintEmbeddedBindingSyntax,
   lintHtmlRootSurface,
+  surfaceAroundResolver,
   lintOversizedWidths,
   lintUnguardedComponentRefs,
   lintUnguardedSelectionText,
@@ -16,23 +21,36 @@ import {
   lintTextFormat,
   lintUntriggeredDataQueries, lintAutomaticWrites,
 } from './renderReadiness.js';
-import { bindingReferences } from './bindingReferences.js';
+import { bindingReferences, dynamicBindingNamespaces, QUERY_PROPERTIES, unknownQueryMemberReads } from './bindingReferences.js';
+import { bindingSpans } from './bindingSpans.js';
+import { componentNameError } from './componentName.js';
 import { lintEditPrefill, lintUninitializedWriteSelections } from './editPrefillContract.js';
 import { lintWhitespaceGuards } from './whitespaceGuard.js';
 import { lintSelectedRowObjectGuards } from './selectedRowGuard.js';
 import { lintSurfaceInsets } from './surfaceInsets.js';
-import { lintComponentStateBindings } from './componentStateBindings.js';
+import { lintComponentStateBindings, lintEmptyDateWrites } from './componentStateBindings.js';
+import { lintBindingNames } from './queryValidation.js';
 import { pageIconError } from './pageIcons.js';
-import { runjsComponentReferences, runjsQueryReferences } from './runjsReferences.js';
+import { runjsComponentReferences, runjsQueryReferences, runjsReturnsNothing } from './runjsReferences.js';
 import { lintBindingSyntax } from './bindingSyntax.js';
 import { lintSelectedRowProjections } from './selectedRowProjection.js';
 import { dropdownDefaultVisibilityWarning, dropdownSelfDefaultWarning } from './dropdownDefaultContract.js';
-import { getCatalog, getComponentSchema, getLegacyComponentReplacement } from './catalog.js';
-import { decodeComponentParent, isComponentSlotName, isTabSlot, type ComponentSlotName } from './componentParent.js';
+import { getCatalog, getComponentSchema, getLegacyComponentReplacement, internalComponentTypeNote } from './catalog.js';
+import { decodeComponentParent, isComponentSlotName, isNativeSlotName, isPackContainerType, isTabSlot, type ComponentSlotName } from './componentParent.js';
+import { packSlotsOfType, resolvePackSlot } from './packSlots.js';
 import {
   FORM_SCHEMA_FIELD_TYPE_SET,
   SAFE_GENERATED_FORM_FIELD_TYPE_SET,
 } from './formFieldTypes.js';
+import { isModalV2Type } from './modalTypes.js';
+import { retiredUi2Name } from './ui2LegacyNames.js';
+import { lintUnformattedNumbers } from './numberFormatLint.js';
+import { lintCopiedCards } from './repeatedCardsLint.js';
+import { lintTallContainers } from './containerExtentLint.js';
+import { lintChartAccents } from './chartAccentLint.js';
+import { lintKpiCardGrids } from './kpiGridLint.js';
+import { lintShadMaps } from './shadMapLint.js';
+import { lintTruthySelectionGuards } from './selectionGuardLint.js';
 
 export interface LintResult {
   errors: string[];
@@ -56,6 +74,15 @@ export const STYLE_KEYS_IN_PROPERTIES = new Set([
   'accentColor',
   'iconColor',
 ]);
+
+/** A style key authored under `properties` where ToolJet ignores it. A key the component's own schema declares as a
+ *  property, and not as a style, is where it belongs: FlexContainer `padding` is a property (widgets/flexContainer.js). */
+export function isMisplacedStyleKey(type: string | undefined, key: string): boolean {
+  if (!STYLE_KEYS_IN_PROPERTIES.has(key)) return false;
+  const schema = type ? getComponentSchema(type) : null;
+  if (!schema) return true;
+  return !(schema.properties.some((entry) => entry.key === key) && !schema.styles.some((entry) => entry.key === key));
+}
 
 /** Known wrong property/style keys (CSS or other-builder names, or bad casing) mapped to the correct
  *  ToolJet key. The edit-distance suggester misses these because the names differ too much
@@ -164,15 +191,23 @@ const STATISTICS_WITH_SECONDARY_MIN_WIDTH_COLS = 18;
 const STATISTICS_VALUE_ONLY_WITH_ICON_MIN_WIDTH_COLS = 18;
 // A primaryValueSize at/under this is small enough that a value-only tile fits without the icon squeeze.
 const STATISTICS_SAFE_VALUE_FONT_PX = 22;
-const TABLE_REGULAR_ROW_HEIGHT_PX = 46;
-const TABLE_CONDENSED_ROW_HEIGHT_PX = 40;
-const TABLE_COLUMN_HEADER_HEIGHT_PX = 40;
+// Measured in the viewer (2026-10-05, five tables): a one-line row 45px regular and 42px condensed, column header 33px,
+// footer 45px. The compiler sizes tables with the same numbers, so its tables never trip this check.
+const TABLE_REGULAR_ROW_HEIGHT_PX = 45;
+const TABLE_CONDENSED_ROW_HEIGHT_PX = 42;
+const TABLE_COLUMN_HEADER_HEIGHT_PX = 34;
 const TABLE_TOOLBAR_HEIGHT_PX = 56;
-const TABLE_FOOTER_HEIGHT_PX = 56;
+const TABLE_FOOTER_HEIGHT_PX = 46;
 const TABLE_BORDER_PX = 2;
 /** Above this many visible Table columns, a default-width table usually forces horizontal scrolling. */
 const TABLE_VISIBLE_COLUMN_WARN = 10;
-const SLOT_PARENT_TYPES = new Set(['ModalV2', 'Form', 'Container', 'Accordion']);
+const SLOT_PARENT_TYPES = new Set(['ModalV2', 'ShadDialog', 'Form', 'Container', 'Accordion']);
+// Widgets with the Tabs contract (tabItems, per-tab canvases, tab-<id> slots): the native Tabs and the shadcn/ui pack's.
+const TABS_TYPES = new Set(['Tabs', 'ShadTabs']);
+// Row-scoped lists that repeat one canvas per item (listItem): the native Listview and the shadcn/ui pack's.
+const LIST_TYPES = new Set(['Listview', 'ShadListView']);
+// The shadcn/ui Tabs' catalog default titles: left in place they mean the tabs were never authored.
+const SHAD_TABS_DEFAULT_TITLES = ['Overview', 'Activity', 'Settings'];
 /** ToolJet's viewer chrome reduces the usable height of a common ~800px desktop window. Keep a
  * primary action above this authored-canvas boundary when it follows an independently scrolling
  * Table/Listview, otherwise users must operate two nested vertical scroll regions. */
@@ -683,10 +718,19 @@ export function lintUnusableTextGeometry(components: LintComponent[]): string[] 
   return errors;
 }
 
-export function introducedLintFindings(before: string[], after: string[]): string[] {
-  const existing = new Set(before);
-  return after.filter((finding) => !existing.has(finding));
+export function introducedLintFindings(
+  before: string[],
+  after: string[],
+  keyOf: (finding: string) => string = (finding) => finding
+): string[] {
+  const existing = new Set(before.map(keyOf));
+  return after.filter((finding) => !existing.has(keyOf(finding)));
 }
+
+/** A slot finding without the container's canvas list (lintPackItemSlots), which an item change rewords: the same child
+ *  on the same canvas is the same finding, so a child already stranded does not block adding or restoring an item. */
+export const slotFindingKey = (finding: string): string =>
+  finding.replace(/ \(its canvases: [^)]*\)| \(parent \+ slot_name: [^)]*\)|Pass slot_name with the parent: .*$/, '');
 
 export function lintTextGeometry(components: LintComponent[]): string[] {
   const warnings: string[] = [];
@@ -712,7 +756,7 @@ export function lintTextGeometry(components: LintComponent[]): string[] {
 }
 
 function componentKey(component: LintComponent): string | undefined {
-  return component.clientRef ?? component.id;
+  return component.clientRef ?? component.id ?? component.name;
 }
 
 function parentPlacement(component: LintComponent): {
@@ -744,14 +788,25 @@ export function lintComponentSlots(components: LintComponent[]): string[] {
   for (const component of components) {
     const persistedSlot = component.parent ? decodeComponentParent(component.parent).slotName : 'body';
     const slotName = component.slotName ?? (persistedSlot === 'body' ? undefined : persistedSlot);
-    if (!slotName) continue;
     const placement = parentPlacement(component);
     const parent = placement ? refs.get(placement.parentId) : undefined;
-    const validParent = slotName === 'modal' ? parent?.type === 'Kanban' : isTabSlot(slotName) ? parent?.type === 'Tabs' :
-      SLOT_PARENT_TYPES.has(parent?.type ?? '') || (slotName === 'body' && parent?.type === 'Kanban');
+    // A pack widget whose pack this server read takes the slots it draws (packSlots.ts), and a child with none named
+    // only where it has a body or a single slot (QA DVRL-9, DVRL-60).
+    if (parent && isLibraryPackType(parent.type) && packSlotsOfType(parent.type)) {
+      const slot = resolvePackSlot(parent, slotName, String(component.name ?? component.id ?? component.type));
+      if (!slot.ok) errors.push(slot.error);
+      continue;
+    }
+    if (!slotName) continue;
+    // A FlexContainer has one canvas, its body: slot_name "body" there is the plain parent, as for a Container.
+    // A published library's container (libraryPack.ts) takes its own named slots (ToolJet.Slot, e.g. tab_details).
+    const validParent = isLibraryPackType(parent?.type) || isPackContainerType(parent?.type) ? !['header', 'footer', 'modal'].includes(slotName) && !isTabSlot(slotName) :
+      !isNativeSlotName(slotName) ? false :
+      slotName === 'modal' ? parent?.type === 'Kanban' : isTabSlot(slotName) ? TABS_TYPES.has(parent?.type ?? '') :
+      SLOT_PARENT_TYPES.has(parent?.type ?? '') || (slotName === 'body' && ['Kanban', 'ShadKanban', 'FlexContainer'].includes(parent?.type ?? ''));
     // A child in a tab the Tabs does not have is saved but never shown (review 2026-09-25). Static tabItems only:
     // with useDynamicOptions the ids come from a binding.
-    if (parent?.type === 'Tabs' && isTabSlot(slotName) && !isTruthyBinding(propVal(parent.properties, 'useDynamicOptions'))) {
+    if (parent && TABS_TYPES.has(parent.type ?? '') && isTabSlot(slotName) && !isTruthyBinding(propVal(parent.properties, 'useDynamicOptions'))) {
       const items = propVal(parent.properties, 'tabItems');
       const ids = Array.isArray(items) ? items.map((item) => String((item as Record<string, unknown>)?.id ?? '')) : undefined;
       if (ids && !ids.includes(slotName.slice('tab-'.length))) {
@@ -764,14 +819,170 @@ export function lintComponentSlots(components: LintComponent[]): string[] {
     if (parent && !validParent) {
       errors.push(
         `Component "${component.name ?? component.id ?? component.type}" uses slot_name:"${slotName}" with ` +
-          `${parent.type ?? 'unknown'} parent "${parent.name ?? parent.id}"; header/body/footer belong to ModalV2, Form, and Container (header and body also to Accordion); Kanban supports body (card) and modal; tab-t0, tab-t1 ... belong to Tabs.`
+          `${parent.type ?? 'unknown'} parent "${parent.name ?? parent.id}"; header/body/footer belong to ModalV2 (and ShadDialog), Form, and Container (header and body also to Accordion); Kanban supports body (card) and modal; tab-t0, tab-t1 ... belong to Tabs.`
+      );
+    }
+  }
+  errors.push(...lintPackItemSlots(components));
+  return errors;
+}
+
+/** A child on a canvas its pack container does not draw: saved, never shown and unreachable in the editor. A plain
+ *  parent is the body canvas, which a Split Pane, Stepper, Accordion Container or tabs container has none of (DVRL-129);
+ *  an item canvas (tab_<id>, step_<id> ...) goes when the item's id is renamed or the item removed. A pack component
+ *  that draws no canvas (a Button) holds no child at all. `persisted`: the components are as saved, where a child on the
+ *  container's bare id is never drawn either (a pack draws its body on "<id>-body"); a tool's input there means body. */
+export function lintPackItemSlots(components: LintComponent[], options: { persisted?: boolean } = {}): string[] {
+  const errors: string[] = [];
+  for (const container of components) {
+    const drawn = packCanvases(container.type, container.properties);
+    if (!drawn) continue;
+    const key = componentKey(container);
+    for (const component of components) {
+      const bare = !!container.id && component.parent === container.id && !component.slotName && !component.parentRef;
+      const slot =
+        key && component.parentRef === key
+          ? (component.slotName ?? 'body')
+          : container.id && component.parent === container.id
+            ? (component.slotName ?? 'body')
+            : container.id && component.parent?.startsWith(`${container.id}-`)
+              ? component.parent.slice(container.id.length + 1)
+              : undefined;
+      if (!slot) continue;
+      const label = `Component "${component.name ?? component.id ?? component.type}"`;
+      const where = `${container.type} "${container.name ?? container.id}"`;
+      const canvases = drawn.bound ? `${drawn.prefix}_<item id>` : [...drawn.names].join(', ') || 'none';
+      if (!drawn.bound && !drawn.names.size) {
+        errors.push(
+          `${label} is a child of ${where}, which draws no canvas, so it would be saved and never shown. ` +
+            'Parent it to a container (a Card, Split Pane, Stepper ...) or to the page.'
+        );
+        continue;
+      }
+      // A list's repeating rows are drawn on its own id (ToolJet's List view row): a child there is on the row, and one on
+      // "<id>-row" is where nothing draws.
+      if (bare && packSlotOnOwnId(container.type)) continue;
+      const suffixed = !!container.id && !!component.parent?.startsWith(`${container.id}-`);
+      if (suffixed && packRowSlotNames(container.type).includes(slot)) {
+        errors.push(
+          `${label} is saved on "${component.parent}", but ${where} draws its ${slot} on its own id, so it is not shown. ` +
+            `Move it with update_components (parent: ${container.name ?? container.id}, slot_name: ${slot}).`
+        );
+        continue;
+      }
+      if (options.persisted && bare) {
+        errors.push(
+          `${label} is saved on ${where}'s bare id, which a pack component never draws, so it is not shown. ` +
+            `Move it with update_components (parent + slot_name: ${canvases}).`
+        );
+        continue;
+      }
+      if (drawn.names.has(slot) || (drawn.bound && slot.startsWith(`${drawn.prefix}_`))) continue;
+      errors.push(
+        drawn.prefix && slot.startsWith(`${drawn.prefix}_`)
+          ? `${label} is on ${where}'s "${slot}" canvas, but no item of its ${drawn.property} has that id (its canvases: ${canvases}), ` +
+              'so it would be saved and never shown. Keep the item id, move the child to one of those canvases in the same call ' +
+              '(parent + slot_name), or delete it first with delete_components.'
+          : `${label} is on ${where}'s "${slot}" canvas, which it does not draw, so it would be saved and never shown. ` +
+              `Pass slot_name with the parent: ${canvases}.`
       );
     }
   }
   return errors;
 }
 
+/** The shadcn/ui Kanban shows child components only with cardLayout "custom", where each card renders them with its
+ *  own cardData; with the default Fields content they are saved but never shown, and a custom board without children
+ *  draws blank cards. */
+export function lintShadKanbanCards(components: LintComponent[]): string[] {
+  const warnings: string[] = [];
+  for (const board of components.filter((component) => component.type === 'ShadKanban')) {
+    const key = componentKey(board);
+    if (!key) continue;
+    const custom = propVal(board.properties, 'cardLayout') === 'custom';
+    const children = components.filter((component) => parentPlacement(component)?.parentId === key);
+    const label = `ShadKanban "${board.name ?? board.id ?? 'ShadKanban'}"`;
+    if (children.length && !custom) {
+      warnings.push(
+        `${label} has ${children.length} card child component(s), but its cardLayout is not "custom", so they are never shown. ` +
+          'Set properties.cardLayout to "custom" (and cardHeight to the card content height), or remove the children and map fields instead.'
+      );
+    } else if (!children.length && custom) {
+      warnings.push(
+        `${label} uses cardLayout "custom" but has no card child components, so every card renders blank. ` +
+          'Add children with parent_ref to the board, laid out on the card canvas and bound to {{cardData.<field>}}, or use the default Fields content.'
+      );
+    }
+  }
+  return warnings;
+}
+
+/** One day on a Schedule's days scale is a single column, every booking a bar across the whole width (the widget now
+ *  draws it by its hours, but the build should say what it means): a one-day room board is scale "hours". Scale
+ *  "hours" ignores days, and the catalogue default sets days 7, so that pairing is not a finding. */
+export function lintShadScheduleScale(components: LintComponent[]): string[] {
+  const warnings: string[] = [];
+  const unwrap = (value: unknown) => String(value ?? '').trim().replace(/^\{\{\s*['"]?(.*?)['"]?\s*\}\}$/, '$1');
+  for (const schedule of components.filter((component) => component.type === 'ShadSchedule')) {
+    const days = unwrap(propVal(schedule.properties, 'days'));
+    if (unwrap(propVal(schedule.properties, 'scale')) !== 'days' || !/^\d+$/.test(days) || Number(days) > 1) continue;
+    warnings.push(
+      `ShadSchedule "${schedule.name ?? schedule.id ?? 'ShadSchedule'}" uses scale "days" with days ${days}. A one-day room or ` +
+        'resource board is scale "hours" with dayStart and dayEnd (and slotMinutes); scale "days" is the multi-day overview, a column a day.'
+    );
+  }
+  return warnings;
+}
+
+/** Whether a string opens a {{ binding that no }} closes: ToolJet then shows the whole expression as text. */
+export function hasUnclosedBinding(value: string): boolean {
+  let at = value.indexOf('{{');
+  while (at !== -1) {
+    const close = value.indexOf('}}', at + 2);
+    if (close === -1) return true;
+    at = value.indexOf('{{', close + 2);
+  }
+  return false;
+}
+
+/** Whether a string opens a second {{ before the first binding's }} closes. */
+export function hasNestedBinding(value: string): boolean {
+  let at = value.indexOf('{{');
+  while (at !== -1) {
+    const close = value.indexOf('}}', at + 2);
+    if (close === -1) return false;
+    const inner = value.indexOf('{{', at + 2);
+    if (inner !== -1 && inner < close) return true;
+    at = value.indexOf('{{', close + 2);
+  }
+  return false;
+}
+
 /** Cross-component Kanban checks that require seeing both the board and its card children. */
+/** Three or more tables reading one query, each filtered to its own value, are a board drawn as tables (a recruiting
+ *  pipeline drew a table per stage). Advice, not a rule: the board is one component with drag between stages. */
+export function lintStageTables(components: LintComponent[]): string[] {
+  const byQuery = new Map<string, string[]>();
+  for (const component of components) {
+    if (component.type !== 'Table' && component.type !== 'ShadTable') continue;
+    const data = propVal(component.properties as Record<string, unknown> | undefined, 'data');
+    if (typeof data !== 'string' || !/\.filter\s*\(/.test(data)) continue;
+    const query = /queries\.([A-Za-z_$][\w$]*)/.exec(data)?.[1];
+    if (!query) continue;
+    byQuery.set(query, [...(byQuery.get(query) ?? []), component.name ?? '?']);
+  }
+  const warnings: string[] = [];
+  for (const [query, names] of byQuery) {
+    if (names.length < 3) continue;
+    warnings.push(
+      `Tables ${names.slice(0, 5).map((n) => `"${n}"`).join(', ')} each show a filtered slice of queries.${query}: ` +
+        'if the slices are stages (status, stage, column), one ShadKanban board with statusField set to that field ' +
+        'shows them side by side with drag between stages. Keep the tables if they are separate views on purpose.'
+    );
+  }
+  return warnings;
+}
+
 export function lintKanbanInteractions(components: LintComponent[]): string[] {
   const warnings: string[] = [];
   const boards = components.filter((component) => component.type === 'Kanban');
@@ -992,6 +1203,64 @@ export function lintTableProjectionRender(spec: LintComponent, warnings: string[
 /** An empty-state message ("No users found", "Keine Nutzer gefunden.") with no visibility binding shows
  *  under a populated table (round nine, 2026-09-12). It must be bound to the data being empty. */
 const EMPTY_STATE_TEXT = /^(?:no\s+(?:\w+\s+){0,3}(?:found|available|yet|records?|results?|items?)|nothing\s+(?:found|available|yet)|keine?\s+\w+\s+gefunden)[.!\s]*$/i;
+/** A shadcn-look Table showing a state (status, stage, priority, severity) as plain text: advice to draw it as a chip.
+ *  Hotel, recruiting and construction builds (2026-10-10) listed "Occupied", "Delayed", "Critical" as bare words. */
+export function lintPlainStateColumns(spec: LintComponent): string[] {
+  if (spec.type !== 'Table') return [];
+  const look = propVal(spec.styles as Record<string, unknown> | undefined, 'tableLook');
+  if (look !== 'shadcn') return [];
+  const columns = propVal(spec.properties as Record<string, unknown> | undefined, 'columns');
+  if (!Array.isArray(columns)) return [];
+  const plain = columns
+    .filter((c): c is Record<string, unknown> => !!c && typeof c === 'object')
+    .filter((c) => c.columnVisibility !== false && c.displayAsChip === undefined && ['string', 'text', undefined].includes(c.columnType as string | undefined))
+    .filter((c) => /^(status|stage|state|priority|severity|availability|health|risk)$/i.test(String(c.key ?? '').replace(/[_\s-]+/g, '')) ||
+      /^(status|stage|state|priority|severity|availability|health|risk)$/i.test(String(c.name ?? '').trim()));
+  if (!plain.length) return [];
+  return [
+    `Table "${spec.name ?? '?'}": ${plain.map((c) => `"${c.name ?? c.key}"`).join(', ')} show a state as plain text. ` +
+      'Draw it as a chip so it reads at a glance: displayAsChip: true on the string column ("Show as status chip", the tone ' +
+      'read from the value: Paid green, Pending amber, Overdue red), or for tones of your own an html column whose data maps each value to ' +
+      '<span class="tj-chip tj-chip-success|warning|danger|info|neutral">Value</span> (theme-aware in light and dark).',
+  ];
+}
+
+/** A shadcn-look Table number column holding money with no currency sign: "Retail price 4.25" (2026-10-10 builds). */
+export function lintBareMoneyColumns(spec: LintComponent): string[] {
+  if (spec.type !== 'Table') return [];
+  if (propVal(spec.styles as Record<string, unknown> | undefined, 'tableLook') !== 'shadcn') return [];
+  const columns = propVal(spec.properties as Record<string, unknown> | undefined, 'columns');
+  if (!Array.isArray(columns)) return [];
+  const bare = columns
+    .filter((c): c is Record<string, unknown> => !!c && typeof c === 'object')
+    .filter((c) => c.columnVisibility !== false && c.columnType === 'number' && !c.prefix && !c.suffix)
+    .filter((c) => /\b(price|amount|cost|total|revenue|balance|fees?|spend|spent|salary|budget|payment|subtotal|refund|mrr|arr)\b/i
+      .test(`${String(c.key ?? '')} ${String(c.name ?? '')}`.replace(/[_-]+/g, ' ')));
+  if (!bare.length) return [];
+  return [
+    `Table "${spec.name ?? '?'}": ${bare.map((c) => `"${c.name ?? c.key}"`).join(', ')} show money without a currency sign. ` +
+      'Set the number column\'s prefix to the sign the request uses ("$", "€", "£", "₹"); decimalPlaces 2 is applied for you.',
+  ];
+}
+
+/** A list of records drawn as one string in a text ("8:00 AM · Kofi James · Outer Sunset · repair • 9:00 AM · ..."): a
+ *  dispatch board of 2026-10-10 rendered each technician's jobs that way and read as unformatted text. */
+export function lintListDrawnAsText(spec: LintComponent): string[] {
+  if (!['ShadText', 'Text', 'ShadHeading'].includes(spec.type ?? '')) return [];
+  const value = propVal(spec.properties ?? {}, 'text');
+  if (typeof value !== 'string' || !value.includes('{{')) return [];
+  const mapped = /\.map\(\s*\(?\s*(\w+)[^=]*=>([\s\S]*?)\)\s*\.join\(/.exec(value);
+  if (!mapped) return [];
+  const item = mapped[1]!;
+  const fields = new Set([...mapped[2]!.matchAll(new RegExp(`\\b${item}\\.(\\w+)`, 'g'))].map((m) => m[1] ?? ""));
+  if (fields.size < 3) return [];
+  return [
+    `${spec.type} "${spec.name ?? '?'}": joins each record's ${fields.size} fields into one string, so a list reads as a run-on ` +
+      'line of text. Draw records as items: ShadListView (one row per record with its title, details and a badge), or ' +
+      'ShadKanban for a board grouped by a field (a column per technician, stage or day).',
+  ];
+}
+
 export function lintUnboundEmptyState(spec: LintComponent): string[] {
   if (spec.type !== 'Text' && spec.type !== 'Html') return [];
   const key = spec.type === 'Html' ? 'rawHtml' : 'text';
@@ -1012,7 +1281,7 @@ export function lintUnboundEmptyState(spec: LintComponent): string[] {
  *  panel on a round-nine docs page). Tab content is children placed with parent_ref and the tab's slot. */
 export function lintEmptyTabs(components: LintComponent[]): string[] {
   const errors: string[] = [];
-  for (const tabs of components.filter((component) => component.type === 'Tabs')) {
+  for (const tabs of components.filter((component) => TABS_TYPES.has(component.type ?? ''))) {
     const key = componentKey(tabs);
     if (!key) continue;
     // Tab children carry the tab index in their parent id ("<tabs>-0"), which the slot decoder leaves intact.
@@ -1089,6 +1358,7 @@ export function lintListviewChildren(components: LintComponent[]): string[] {
   const childrenByParent = new Map<string, LintComponent[]>();
   for (const child of components) {
     const parentId = parentPlacement(child)?.parentId;
+    // Native Listview only: its 7px cell padding is what makes an inset child misplaced. shadcn grid cells have none.
     if (!parentId || refs.get(parentId)?.type !== 'Listview') continue;
     childrenByParent.set(parentId, [...(childrenByParent.get(parentId) ?? []), child]);
   }
@@ -1105,7 +1375,8 @@ export function lintListviewChildren(components: LintComponent[]): string[] {
         if (!siblingRect || siblingRect.top === undefined || siblingRect.height === undefined) return false;
         return rect.top! < siblingRect.top + siblingRect.height && siblingRect.top < rect.top! + rect.height!;
       });
-      if (sharesRow || (rect.left === 0 && rect.width === 43)) continue;
+      // 42 is full too: ToolJet pads the list 7px, so a 43-column child loses its right edge.
+      if (sharesRow || (rect.left === 0 && (rect.width === 43 || rect.width === 42))) continue;
       warnings.push(
         `Component "${child.name ?? child.id ?? child.type}" is the only child on its row inside grid-mode ` +
           `Listview "${parent.name ?? parent.id ?? 'Listview'}", but uses left:${rect.left ?? 'unset'}, ` +
@@ -1117,10 +1388,10 @@ export function lintListviewChildren(components: LintComponent[]): string[] {
 
   for (const child of components.filter((component) => component.type === 'Html')) {
     const parent = refs.get(parentPlacement(child)?.parentId ?? '');
-    if (parent?.type !== 'Listview') continue;
+    if (!parent || !LIST_TYPES.has(parent.type ?? '')) continue;
     const rawHtml = propVal(child.properties, 'rawHtml');
     if (typeof rawHtml !== 'string' || !/\bheight\s*:\s*\d+(?:\.\d+)?px\b/i.test(rawHtml)) continue;
-    if (/\bheight\s*:\s*100%\b/i.test(rawHtml)) continue;
+    if (/\bheight\s*:\s*100%/i.test(rawHtml)) continue;
     warnings.push(
       `Html "${child.name ?? child.id ?? 'Html'}" is repeated inside Listview ` +
         `"${parent.name ?? parent.id ?? 'Listview'}" and uses a fixed pixel CSS height. The Listview wrapper's ` +
@@ -1207,7 +1478,7 @@ export function lintCanvasSideGutter(components: LintComponent[]): string[] {
   const MAX_RIGHT = 41;
   // Modals/drawers carry a trigger-ish desktop rect that is not page content, so a right-edge value
   // there is not a gutter problem.
-  const EXEMPT = new Set(['Modal', 'ModalV2', 'Drawer']);
+  const EXEMPT = new Set(['Modal', 'ModalV2', 'ShadDialog', 'Drawer']);
   const roots = components.filter(
     (component) => !parentPlacement(component) && !EXEMPT.has(component.type ?? '')
   );
@@ -1215,9 +1486,17 @@ export function lintCanvasSideGutter(components: LintComponent[]): string[] {
   // it is adding, and a page-level "no side gutter" verdict from that has no context behind it.
   // Mirrors lintDesktopCanvasCoverage, which guards the same way.
   if (roots.length < 3) return [];
+  // A container painted its own colour across the canvas is a full-bleed band (an app header, a hero strip), as the
+  // page-margin polish treats it (flexPolish.ts): it is meant to touch the edges. The agent blocks a build on this
+  // warning, so a SkyLine header written edge to edge was moved back into the gutter (2026-11-01).
+  const band = (component: LintComponent) => {
+    if (!['FlexContainer', 'Container'].includes(component.type ?? '')) return false;
+    const colour = String(propVal(component.styles, 'backgroundColor') ?? '').trim().toLowerCase();
+    return !!colour && colour !== 'transparent' && !colour.startsWith('var(--cc-appbackground');
+  };
   const offenders = roots.filter((component) => {
     const rect = component.layouts?.desktop ?? component.layout;
-    if (!rect || typeof rect.left !== 'number' || typeof rect.width !== 'number') return false;
+    if (!rect || typeof rect.left !== 'number' || typeof rect.width !== 'number' || band(component)) return false;
     return rect.left < MIN_LEFT || rect.left + rect.width > MAX_RIGHT;
   });
   if (!offenders.length) return [];
@@ -1251,6 +1530,10 @@ export function lintDesktopCanvasCoverage(components: LintComponent[]): string[]
 }
 
 /** Lint a single component spec (pre-write). */
+/** The keys ToolJet keeps on every library component: which library and component it draws. */
+// PackComponent (a shipped pack) carries `pack` and `componentName`; LibraryComponent the library identity.
+const LIBRARY_HOST_KEYS = new Set(['libraryId', 'libraryName', 'componentName', 'correlationId', 'pack']);
+
 /** Text-bearing property keys whose value the customer reads on screen. */
 const RENDERED_TEXT_KEYS = ['text', 'rawHtml', 'label', 'title', 'placeholder', 'description', 'subtitle', 'primaryValue', 'secondaryValue'];
 
@@ -1271,7 +1554,8 @@ export function lintRenderedText(spec: LintComponent): string[] {
   for (const key of RENDERED_TEXT_KEYS) {
     const value = propVal(props, key);
     if (typeof value !== 'string' || !value) continue;
-    if (value.includes('\\n')) {
+    // Inside a {{ }} binding's string, \n is a line break when ToolJet evaluates it; only text outside prints it.
+    if (value.replace(/\{\{[\s\S]*?\}\}/g, '').includes('\\n')) {
       errors.push(
         `Component "${label}".properties.${key} contains a literal backslash-n; ToolJet prints it as the two characters "\\n". ` +
           'Use a real line break, <br> in Html, or separate components.'
@@ -1288,23 +1572,25 @@ export function lintRenderedText(spec: LintComponent): string[] {
   // Tabs has two item surfaces: static tabItems (the default "Tab 1 / Tab 2 / Tab 3") and dynamic tabs, read
   // only when useDynamicOptions is true. Authoring tabs alone leaves the defaults on screen: three pages of an
   // inventory build on 2026-09-12 shipped "Tab 1 / Tab 2 / Tab 3" beside fully authored tabs.
-  if (spec.type === 'Tabs') {
+  if (TABS_TYPES.has(spec.type ?? '')) {
     const dynamic = isTrueBinding(propVal(props, 'useDynamicOptions'));
     const tabs = propVal(props, 'tabs');
     const tabItems = propVal(props, 'tabItems');
-    const authoredItems = Array.isArray(tabItems) && tabItems.length > 0 &&
-      !tabItems.every((item) => /^Tab \d+$/.test(String((item as Record<string, unknown>)?.title ?? '')));
+    const titles = Array.isArray(tabItems) ? tabItems.map((item) => String((item as Record<string, unknown>)?.title ?? '')) : [];
+    const authoredItems = titles.length > 0 && !titles.every((title) => /^Tab \d+$/.test(title)) &&
+      !(spec.type === 'ShadTabs' && titles.join('|') === SHAD_TABS_DEFAULT_TITLES.join('|'));
     if (dynamic && (tabs === undefined || tabs === null || tabs === '')) {
       errors.push(`Tabs "${label}": useDynamicOptions is on but properties.tabs is empty, so nothing renders. Bind tabs to an array of {id, title}.`);
     } else if (!dynamic && !authoredItems) {
+      const placeholder = spec.type === 'ShadTabs' ? SHAD_TABS_DEFAULT_TITLES.join(' / ') : 'Tab 1 / Tab 2 / Tab 3';
       errors.push(
-        `Tabs "${label}": ToolJet renders properties.tabItems (default "Tab 1 / Tab 2 / Tab 3") unless useDynamicOptions is true; ` +
+        `${spec.type} "${label}": it renders properties.tabItems (default "${placeholder}") unless useDynamicOptions is true; ` +
           (tabs !== undefined ? 'the authored properties.tabs is ignored. ' : '') +
           'Either set properties.useDynamicOptions to "{{true}}" and keep tabs as [{id, title}], or author properties.tabItems with the real titles.'
       );
     }
   }
-  const itemsKey = spec.type === 'Tabs' ? undefined : CONTAINER_ITEMS[spec.type ?? ''];
+  const itemsKey = TABS_TYPES.has(spec.type ?? '') ? undefined : CONTAINER_ITEMS[spec.type ?? ''];
   if (itemsKey) {
     // Steps (and the like) with advanced on render properties.schema instead (Steps.jsx reads advanced ? schema : steps).
     const dynamicSchema = isTruthyBinding(propVal(props, 'advanced')) ? propVal(props, 'schema') : undefined;
@@ -1329,9 +1615,27 @@ export function expressionOutsideBinding(value: string): string | null {
 
 const WRAP_REQUIRED_COLUMNS = 5;
 
-/** Rough rendered height of a Text value: one entry per line (<br>, block tags, newlines), each the largest
- *  inline font-size on that line at 1.5 line height (minimum 18px), plus the widget's padding. */
-export function estimateTextHeight(text: string, baseSize: number): { lines: number; px: number; sizes: number[] } {
+/** Rough height of visible static Text: one entry per line (<br>, block tags, newlines), each the largest
+ * inline font-size at 1.5 line height (minimum 18px), plus padding. With bindings this is only the
+ * static minimum; their rendered content (even a quoted HTML string) is deliberately not evaluated. */
+export function estimateTextHeight(text: string, baseSize: number, options: { bindingLines?: boolean } = {}): { lines: number; px: number; sizes: number[]; dynamic?: boolean } {
+  const dynamic = text.includes('{{');
+  if (dynamic) {
+    const literals: string[] = [];
+    let from = 0;
+    // Parse-only boundaries handle strings, comments and nested braces containing markup or `}}`.
+    for (const span of bindingSpans(text)) {
+      literals.push(text.slice(from, span.start));
+      from = span.end;
+    }
+    literals.push(text.slice(from));
+    // Whitespace avoids inventing a nonempty line or joining fragments into an HTML tag. If a
+    // boundary could not be parsed, keep only the known prefix; syntax lint owns invalid bindings.
+    // With bindingLines, a binding between static lines stands for one line of plain text (never its source or
+    // markup): "{{name}}<br>{{email}}<br>{{phone}}" is three lines. Used only for a non-blocking warning.
+    const standIn = options.bindingLines && literals.some((part) => part.replace(/<[^>]+>/g, '').trim() || /<br\s*\/?>/i.test(part)) ? 'x' : ' ';
+    text = literals.join(standIn).split('{{', 1)[0]!;
+  }
   // Blank lines from a doubled <br> still take space (about half a line each).
   const blankLines = (text.match(/<br\s*\/?>\s*<br\s*\/?>/gi) ?? []).length;
   const rawParts = text.split(/<br\s*\/?>|<\/(?:div|p|h[1-6]|li)>|\n/i);
@@ -1350,7 +1654,7 @@ export function estimateTextHeight(text: string, baseSize: number): { lines: num
   });
   const blockBoundaries = parts.filter((part) => /<(?:h[1-6]|p|div|li)\b/i.test(part)).length;
   const px = Math.round(sizes.reduce((sum, size) => sum + Math.max(18, size * 1.5), 0) + blankLines * 10 + blockBoundaries * 8 + 6);
-  return { lines: parts.length + blankLines, px, sizes };
+  return { lines: parts.length + blankLines, px, sizes, ...(dynamic ? { dynamic: true } : {}) };
 }
 
 // The Chart wrapper (Chart.jsx) spreads layout first, then overrides paper/plot backgrounds from the component's
@@ -1445,7 +1749,15 @@ export function lintChartHouseStyle(spec: LintComponent, warnings: string[] = []
   return [];
 }
 
-export function lintComponentSpec(spec: LintComponent): LintResult {
+/** Properties the inspector stores and the widget reads that the catalog does not list. A FlexContainer's
+ *  layoutVersion picks its layout: ToolJet and the MCP write it on create, an author never sets it. */
+const INSPECTOR_ONLY_PROPERTIES: Record<string, string[]> = {
+  PhoneInput: ['defaultCountry'],
+  CurrencyInput: ['defaultCountry'],
+  FlexContainer: ['layoutVersion'],
+};
+
+export function lintComponentSpec(spec: LintComponent, context: { surfaceAround?: string } = {}): LintResult {
   const errors: string[] = [];
   const warnings: string[] = [];
   const props = spec.properties ?? {};
@@ -1459,6 +1771,69 @@ export function lintComponentSpec(spec: LintComponent): LintResult {
       'Supply the intended text or binding; use an explicit empty string if this display is intentionally blank. ' +
       'Do not invent replacement copy or change its layout.'
     );
+  }
+
+  // A ModuleViewer shows the module its moduleAppId names. add_components wrote one with properties {}: it showed
+  // nothing, and ToolJet failed every load of the app with a 500 (QA DVRL-1, 2026-11-12; the server skips it now).
+  if (spec.type === 'ModuleViewer' && !String(propVal(props, 'moduleAppId') ?? '').trim()) {
+    errors.push(
+      `ModuleViewer "${label}" needs properties.moduleAppId, the co_relation_id of a module app in this workspace. ` +
+        'Without one it shows nothing, and a ToolJet server without the fix fails to load the app. ' +
+        'Place the module in the ToolJet editor if its id is not known.'
+    );
+  }
+
+  // A binding nested inside another (a per-row "{{rowData.x}}" inside a "{{[...]}}" columns binding) ends the outer
+  // one at its first "}}": the property resolves to a broken fragment (a shadcn Table fell back to generated columns,
+  // 2026-10-10).
+  for (const key of Object.keys(props)) {
+    const value = propVal(props, key);
+    if (typeof value === 'string' && hasUnclosedBinding(value)) {
+      errors.push(
+        `Component "${label}".properties.${key} opens a {{ binding that never closes, so ToolJet shows the expression as text. ` +
+          'End it with "}}" (an array or object literal needs its own closing bracket and brace before the final "}}").'
+      );
+    }
+    if (typeof value === 'string' && hasNestedBinding(value)) {
+      errors.push(
+        `Component "${label}".properties.${key} nests a {{ }} binding inside another; ToolJet ends the outer binding at the first "}}", so the value breaks. ` +
+          (spec.type === 'ShadTable'
+            ? 'For per-row styling use the column\'s conditionalStyles ([{ condition, value, textColor, backgroundColor }]) and a button\'s disabledWhen / hiddenWhen ({ key, condition, value }) instead of bindings.'
+            : 'Compute the inner value in the outer expression, or in a JavaScript query.')
+      );
+    }
+  }
+
+  // The shadcn/ui pack's table is ToolJet's own Table in its shadcn look (styles.tableLook), with every Table feature
+  // and convention; ShadTable stays registered only so existing apps keep working.
+  if (spec.type === 'ShadTable') {
+    warnings.push(
+      `ShadTable "${label}" is superseded: for a new table use type "Table" with styles.tableLook "shadcn" ` +
+        "(ToolJet's own Table in the ToolJet UI 2.0 look, with its columns, row action buttons, events and inspector)."
+    );
+  }
+
+  // A shadcn Table with dynamic height off scrolls inside its drawn height (ShadTable.jsx: toolbar 56px, footer
+  // 52px, header ~41px, rows 36/44/56px by cellSize). Drawn too short, it shows part of a page of rows with the
+  // cut-off row at the edge (a Luna build showed 5.5 of 10 rows, 2026-10-10).
+  if (spec.type === 'ShadTable' && isFalseBinding(propVal(props, 'dynamicHeight'))) {
+    const height = Number((spec as { layout?: { height?: unknown } }).layout?.height);
+    const paginated = !isFalseBinding(propVal(props, 'enablePagination'));
+    const rows = Number(String(propVal(props, 'rowsPerPage') ?? '10').replace(/[{}\s]/g, '')) || 10;
+    if (paginated && Number.isFinite(height) && height > 0) {
+      const off = (key: string) => isFalseBinding(propVal(props, key));
+      const on = (key: string) => isTrueBinding(propVal(props, key));
+      const toolbar = !off('displaySearchBox') || !off('showFilterButton') || !on('hideColumnSelectorButton') ||
+        on('showDownloadButton') || on('showRefreshButton');
+      const rowHeight = ({ condensed: 36, spacious: 56 } as Record<string, number>)[String(propVal(props, 'cellSize'))] ?? 44;
+      const needed = (toolbar ? 56 : 0) + 52 + 41 + rows * rowHeight;
+      if (height < needed) {
+        errors.push(
+          `ShadTable "${label}" has dynamicHeight off and height ${height}px, but ${rows} rows per page needs at least ${needed}px, so rows are cut off inside it. ` +
+            `Remove dynamicHeight:false (the table then fits its rows), raise the height to ${needed}, or lower rowsPerPage.`
+        );
+      }
+    }
   }
 
   if (spec.type === 'Table') {
@@ -1525,19 +1900,28 @@ export function lintComponentSpec(spec: LintComponent): LintResult {
       const needed = estimateTextHeight(text, optionalStaticNumber(propVal(spec.styles, 'textSize')) ?? 14);
       if (needed.lines > 1 && needed.px > height + 6) {
         errors.push(
-          `Text "${label}": its ${needed.lines} lines (font sizes ${needed.sizes.join('/')}px) need about ${needed.px}px but the widget is ` +
+          `Text "${label}": its ${needed.lines}${needed.dynamic ? ' static' : ''} lines (font sizes ${needed.sizes.join('/')}px) need about ${needed.px}px but the widget is ` +
             `${height}px tall, so the last line is cut off. Set height to at least ${Math.ceil(needed.px / 10) * 10}, or split the lines into separate Text widgets.`
         );
+      } else if (needed.dynamic) {
+        // A line that is only a binding may render empty, so it never blocks; one line each is the likely case.
+        const likely = estimateTextHeight(text, optionalStaticNumber(propVal(spec.styles, 'textSize')) ?? 14, { bindingLines: true });
+        if (likely.lines > 1 && likely.px > height + 6) {
+          warnings.push(
+            `Text "${label}": with one line for each binding between its line breaks, its ${likely.lines} lines need about ${likely.px}px but the widget is ` +
+              `${height}px tall, so the last line is likely cut off. Set height to at least ${Math.ceil(likely.px / 10) * 10}, or turn on dynamicHeight.`
+          );
+        }
       }
     }
   }
 
   // A ModalV2 keeps its catalog default useDefaultButton:true, so a "Launch Modal" trigger button renders at the
   // modal's own coordinates: on 2026-09-12 that was the stray dark block at the bottom of two inventory-build pages.
-  if (spec.type === 'ModalV2' && !isFalseBinding(propVal(props, 'useDefaultButton'))) {
+  if (isModalV2Type(spec.type) && !isFalseBinding(propVal(props, 'useDefaultButton'))) {
     const top = (spec.layouts?.desktop ?? spec.layout)?.top;
     errors.push(
-      `ModalV2 "${label}": properties.useDefaultButton is on (the catalog default), so ToolJet renders a "Launch Modal" trigger ` +
+      `${spec.type} "${label}": properties.useDefaultButton is on (the catalog default), so ToolJet renders a "Launch Modal" trigger ` +
         `button at the modal's own coordinates${typeof top === 'number' ? ` (top ${top})` : ''} as a stray block on the page. ` +
         'Set properties.useDefaultButton to false and open the modal from your own Button with a show-modal event.'
     );
@@ -1571,7 +1955,7 @@ export function lintComponentSpec(spec: LintComponent): LintResult {
 
   if (spec.slotName !== undefined) {
     if (!isComponentSlotName(spec.slotName)) {
-      errors.push(`Component "${label}": unsupported slot_name "${String(spec.slotName)}"; use header, body, footer, Kanban modal, or a Tabs tab (tab-t0, tab-t1, ...).`);
+      errors.push(`Component "${label}": unsupported slot_name "${String(spec.slotName)}"; use header, body, footer, Kanban modal, a Tabs tab (tab-t0, tab-t1, ...), or a pack widget's slot (body, tab_<key>, panel_<key>, first ...).`);
     }
     if (!spec.parentRef && !spec.parent) {
       errors.push(`Component "${label}": slot_name requires parent_ref or parent.`);
@@ -1579,7 +1963,7 @@ export function lintComponentSpec(spec: LintComponent): LintResult {
   }
 
   // ERROR: style keys under `properties` are silently dropped by ToolJet.
-  const misplaced = Object.keys(props).filter((k) => STYLE_KEYS_IN_PROPERTIES.has(k));
+  const misplaced = Object.keys(props).filter((k) => isMisplacedStyleKey(spec.type, k));
   if (misplaced.length) {
     errors.push(
       `Component "${label}": style keys ${JSON.stringify(misplaced)} are under \`properties\`, where ToolJet ` +
@@ -1604,6 +1988,18 @@ export function lintComponentSpec(spec: LintComponent): LintResult {
       `Component "${label}": unknown component type "${spec.type}"; ToolJet may persist an unusable component.` +
         (suggestion ? ` Did you mean "${suggestion}"?` : ' Call get_component_catalog with no type to list supported types.')
     );
+  } else if (/^Shad[A-Z]/.test(spec.type) && defaultPack() && serverLibraryPacks().length) {
+    // A server that ships component packs has no ToolJet UI 2.0 Shad* widgets: a ShadButton written by an edit saved and
+    // drew "This widget is not available" (Rocket 2.0 todo app, logout button, staging 2026-10-29).
+    const name = spec.type.slice(4);
+    const matches = serverLibraryPacks().filter((p) => p.components[name]).map((p) => `${p.prefix}${name}`);
+    errors.push(
+      `Component "${label}": "${spec.type}" is not available on this ToolJet; UI 2.0 widgets draw as the app's component ` +
+        'pack. ' +
+        (matches.length
+          ? `Write the app's pack component instead: ${matches.join(' or ')} (the one matching the app's pack).`
+          : 'Call get_component_catalog for the pack components.')
+    );
   } else {
     const replacement = getLegacyComponentReplacement(spec.type);
     if (replacement) {
@@ -1622,6 +2018,19 @@ export function lintComponentSpec(spec: LintComponent): LintResult {
     for (const key of Object.keys(authored)) {
       if (knownKeys.includes(key)) continue;
       if (sectionName === 'property' && STYLE_KEYS_IN_PROPERTIES.has(key)) continue;
+      if (sectionName === 'property' && INSPECTOR_ONLY_PROPERTIES[spec.type ?? '']?.includes(key)) continue;
+      // A pack widget (Lib_<pack>_<Component>) carries which library and component it draws: ToolJet's own keys, not
+      // the author's. Warned on, a pack app's lint ran to 88 such lines and was cut mid-JSON, so its pages were
+      // never applied (Together round, 2026-10-24).
+      if (sectionName === 'property' && spec.type?.startsWith('Lib_') && LIBRARY_HOST_KEYS.has(key)) continue;
+      const renamed = sectionName === 'property' ? retiredUi2Name(spec.type, 'properties', key) : undefined;
+      if (renamed) {
+        errors.push(
+          `Component "${label}": ${spec.type} property "${key}" was renamed "${renamed}"; the old key is ignored. ` +
+            `Write properties.${renamed} instead.`
+        );
+        continue;
+      }
       const aliasTarget = PROPERTY_KEY_ALIASES[key.toLowerCase()];
       const alias =
         aliasTarget && (knownKeys.includes(aliasTarget) || STYLE_KEYS_IN_PROPERTIES.has(aliasTarget))
@@ -1644,7 +2053,14 @@ export function lintComponentSpec(spec: LintComponent): LintResult {
       }
     }
     for (const entry of entries) {
+      // A pack boolean or number property given a value the pack cannot use: it would read as false or unset.
+      const literal = propVal(authored, entry.key);
+      if (literal !== undefined && !isDynamicBinding(literal)) {
+        const typeError = packValueTypeError(spec.type, entry.key, entry.valueType, literal);
+        if (typeError) errors.push(`Component "${label}": ${typeError}`);
+      }
       if (!entry.allowedValues?.length) continue;
+      if (spec.type === 'Form' && entry.key === 'buttonToSubmit') continue; // names a Button: lintFormSubmitButtons
       const value = propVal(authored, entry.key);
       if (value === undefined || isDynamicBinding(value)) continue;
       if (!entry.allowedValues.some((allowed) => Object.is(allowed, value))) {
@@ -1979,7 +2395,7 @@ export function lintComponentSpec(spec: LintComponent): LintResult {
   // Text holding markdown in the default html format renders the markdown literally.
   errors.push(...lintTextFormat(spec));
   errors.push(...lintHtmlContentHeight(spec));
-  errors.push(...lintHtmlRootSurface(spec));
+  errors.push(...lintHtmlRootSurface(spec, context.surfaceAround));
   errors.push(...lintUnguardedComponentRefs(spec));
   errors.push(...lintEmbeddedBindingSyntax(spec));
   errors.push(...lintChartDataShape(spec));
@@ -2032,8 +2448,16 @@ export function lintComponentSpec(spec: LintComponent): LintResult {
       !isTruthyBinding(expandableRows)
     ) {
       const cellSize = catalogValue('Table', spec.styles, 'cellSize', 'styles');
-      const baseRowHeight = cellSize === 'condensed' ? TABLE_CONDENSED_ROW_HEIGHT_PX : TABLE_REGULAR_ROW_HEIGHT_PX;
-      const rowHeight = isTruthyBinding(contentWrap) ? Math.max(baseRowHeight, 60) : baseRowHeight;
+      const textRowHeight = cellSize === 'condensed' ? TABLE_CONDENSED_ROW_HEIGHT_PX : TABLE_REGULAR_ROW_HEIGHT_PX;
+      const hasVisibleChips = Array.isArray(columns) && columns.some((column) => {
+        const c = recordValue(column);
+        return c?.columnVisibility !== false && c?.columnType === 'tagsV2';
+      });
+      // Chip rows have a measured 49px minimum even with one short value, unlike possible text wrapping.
+      const baseRowHeight = hasVisibleChips ? Math.max(49, textRowHeight) : textRowHeight;
+      // Measured in the viewer: a wrapped row allowance of 4px (a known one-line row draws at its base height); a page of long
+      // wrapped rows scrolls inside the table. The flat 60px asked for tables far taller than they need.
+      const rowHeight = Math.max(baseRowHeight, isTruthyBinding(contentWrap) ? textRowHeight + 4 : textRowHeight);
       const toolbarVisible = ['displaySearchBox', 'showFilterButton', 'showDownloadButton', 'showAddNewRowButton', 'showBulkUpdateActions']
         .some((key) => isTruthyBinding(catalogValue('Table', props, key)));
       const chromeHeight =
@@ -2041,7 +2465,11 @@ export function lintComponentSpec(spec: LintComponent): LintResult {
         TABLE_COLUMN_HEADER_HEIGHT_PX +
         TABLE_FOOTER_HEIGHT_PX +
         TABLE_BORDER_PX;
-      const minimumHeight = chromeHeight + rowsPerPage * rowHeight;
+      // Wrapping is a possibility, not a minimum. Without the rendered rows this linter cannot tell
+      // whether an enabled contentWrap actually adds a line. Use the one-line floor to decide whether
+      // to warn, and retain the conservative estimate only as sizing advice for genuinely short tables.
+      const minimumHeight = chromeHeight + rowsPerPage * baseRowHeight;
+      const estimatedHeight = chromeHeight + rowsPerPage * rowHeight;
       if (desktopHeight < chromeHeight + baseRowHeight) {
         errors.push(
           `Table "${label}": desktop height ${desktopHeight}px cannot show even one data row; ` +
@@ -2051,7 +2479,7 @@ export function lintComponentSpec(spec: LintComponent): LintResult {
         warnings.push(
           `Table "${label}": desktop height ${desktopHeight}px is too short to show ${rowsPerPage} ` +
             `${cellSize === 'condensed' ? 'condensed' : 'regular'} rows without an inner scrollbar; use about ` +
-            `${minimumHeight}px, reduce rowsPerPage, or enable dynamicHeight. This is an estimate; wrapped rows vary. ` +
+            `${estimatedHeight}px, reduce rowsPerPage, or enable dynamicHeight. This is an estimate; wrapped rows vary. ` +
             'Deliberate inner scrolling is valid when the rows and actions remain usable.'
         );
       }
@@ -2157,7 +2585,12 @@ export function lintComponentSpec(spec: LintComponent): LintResult {
           );
         }
       }
-      if (visibleColumnCount >= WRAP_REQUIRED_COLUMNS && !isTrueBinding(propVal(spec.styles, 'contentWrap'))) {
+      // The ToolJet UI 2.0 look (tableLook "shadcn") ends long text in an ellipsis on one-line rows, and normalization sets
+      // its contentWrap off: demanding wrap there refused every write to such a table (a deal tracker's two registers,
+      // twenty refusals, then rebuilt without Tables).
+      const tableLook = propVal(spec.styles, 'tableLook');
+      const uiTwoLook = (tableLook && typeof tableLook === 'object' ? (tableLook as { value?: unknown }).value : tableLook) === 'shadcn';
+      if (visibleColumnCount >= WRAP_REQUIRED_COLUMNS && !uiTwoLook && !isTrueBinding(propVal(spec.styles, 'contentWrap'))) {
         errors.push(
           `Table "${label}" has ${visibleColumnCount} columns and styles.contentWrap off (the catalog default), so any value wider than its ` +
             'cell (an email, a description, a timestamp) is cut mid word with no ellipsis. Set styles.contentWrap to true ' +
@@ -2234,6 +2667,8 @@ export function lintComponentSpec(spec: LintComponent): LintResult {
         }
         if (
           c?.columnType === 'string' &&
+          // Hidden raw fields preserve selectedRow data; they do not display timestamp cells.
+          c.columnVisibility !== false && c.columnVisibility !== '{{false}}' &&
           // The key says what the cell holds; a header alone ("Due" over due_display) is not evidence of a raw timestamp.
           (typeof c.key === 'string' && c.key ? looksDateLikeField(c.key) : looksDateLikeField(c.name)) &&
           !authorComputesKey(props?.data, c.key)
@@ -2392,18 +2827,39 @@ export function lintComponentSpec(spec: LintComponent): LintResult {
   return { errors, warnings };
 }
 
-/** Pairwise desktop-rect overlap within a set of components. */
-export function detectOverlaps(components: LintComponent[]): string[] {
+/** Which components a geometry check knows about besides the ones it is given: FlexContainers already on the
+ *  page that new children in the checked set target by id. */
+export interface GeometryContext {
+  flexContainerIds?: Iterable<string>;
+}
+
+/** Placement keys (see placementKey) of FlexContainer bodies. A FlexContainer lays its children out with CSS
+ *  flexbox in childOrder order, so their grid top/left are not where they render: two children at the same
+ *  coordinates are stacked, not overlapping, and their rects say nothing about siblings outside the container. */
+function flexPlacementKeys(components: LintComponent[], context: GeometryContext = {}): Set<string> {
+  const keys = new Set<string>();
+  for (const id of context.flexContainerIds ?? []) keys.add(`${id}::body`);
+  for (const component of components) {
+    if (component.type !== 'FlexContainer') continue;
+    for (const ref of [component.clientRef, component.id, component.name]) if (ref) keys.add(`${ref}::body`);
+  }
+  return keys;
+}
+
+/** Pairwise desktop-rect overlap within a set of components. Children of a FlexContainer are skipped: the browser
+ *  places them, so their authored rects cannot overlap each other or anything outside the container. */
+export function detectOverlaps(components: LintComponent[], context: GeometryContext = {}): string[] {
   const warnings: string[] = [];
+  const flexBodies = flexPlacementKeys(components, context);
   const items = components
-    .filter((c) => !(c.type === 'ModalV2' && isFalseBinding(propVal(c.properties, 'useDefaultButton'))))
+    .filter((c) => !(isModalV2Type(c.type) && isFalseBinding(propVal(c.properties, 'useDefaultButton'))))
     .map((c) => ({
       component: c,
       name: c.name ?? c.type ?? '?',
       r: c.layouts?.desktop ?? c.layout,
       parent: placementKey(c),
     }))
-    .filter((x): x is { component: LintComponent; name: string; r: Rect; parent: string } => !!x.r);
+    .filter((x): x is { component: LintComponent; name: string; r: Rect; parent: string } => !!x.r && !flexBodies.has(x.parent));
   for (let i = 0; i < items.length; i++) {
     for (let j = i + 1; j < items.length; j++) {
       if (items[i].parent !== items[j].parent) continue;
@@ -2444,7 +2900,7 @@ export function lintHiddenModalHitTargets(components: LintComponent[]): string[]
   const interactive = new Set(['Button', 'ButtonGroup', 'ButtonGroupV2', 'Table', 'Kanban', 'Calendar', 'Map', ...FORM_INPUT_TYPES]);
   const warnings: string[] = [];
   for (const modal of components) {
-    if (modal.type !== 'ModalV2' || !isFalseBinding(propVal(modal.properties, 'useDefaultButton'))) continue;
+    if (!isModalV2Type(modal.type) || !isFalseBinding(propVal(modal.properties, 'useDefaultButton'))) continue;
     const a = modal.layouts?.desktop ?? modal.layout;
     if (!a) continue;
     const targets: string[] = [];
@@ -2457,7 +2913,7 @@ export function lintHiddenModalHitTargets(components: LintComponent[]): string[]
         targets.push(target.name ?? target.type ?? '?');
       }
     }
-    if (targets.length) warnings.push(`ModalV2 "${modal.name ?? '?'}" hides its launch button but its canvas footprint overlaps interactive component(s) ${targets.map(n=>`"${n}"`).join(', ')}. The invisible wrapper can intercept clicks even with useDefaultButton:false. Move its footprint to unused canvas space, keeping modal contents in their own slots, and verify the actual trigger is clickable. Do not disable the modal or remove its open action.`);
+    if (targets.length) warnings.push(`${modal.type} "${modal.name ?? '?'}" hides its launch button but its canvas footprint overlaps interactive component(s) ${targets.map(n=>`"${n}"`).join(', ')}. The invisible wrapper can intercept clicks even with useDefaultButton:false. Move its footprint to unused canvas space, keeping modal contents in their own slots, and verify the actual trigger is clickable. Do not disable the modal or remove its open action.`);
   }
   return warnings;
 }
@@ -2468,11 +2924,12 @@ const TOOLBAR_BUTTON_TYPES = new Set(['Button', 'ButtonGroup']);
  *  A top-labelled input renders its label in the first 20px and its box below (see renderedHeight), so a
  *  button authored at the inputs' top sits on the label band, visibly above the fields. Measured on
  *  2026-09-12 in three Luna builds (todo, vendors, inventory): every toolbar button was misaligned. */
-export function lintToolbarButtonAlignment(components: LintComponent[]): string[] {
+export function lintToolbarButtonAlignment(components: LintComponent[], context: GeometryContext = {}): string[] {
   const errors: string[] = [];
+  const flexBodies = flexPlacementKeys(components, context);
   const items = components
     .map((c) => ({ component: c, name: c.name ?? c.type ?? '?', r: c.layouts?.desktop ?? c.layout, parent: placementKey(c) }))
-    .filter((x): x is { component: LintComponent; name: string; r: Rect; parent: string } => !!x.r);
+    .filter((x): x is { component: LintComponent; name: string; r: Rect; parent: string } => !!x.r && !flexBodies.has(x.parent));
   const grownInputs = items.filter((x) => renderedHeight(x.component, x.r) > (x.r.height ?? 0));
   if (!grownInputs.length) return errors;
   for (const button of items) {
@@ -2502,25 +2959,59 @@ export function lintToolbarButtonAlignment(components: LintComponent[]): string[
   return errors;
 }
 
-function isTitleLikeText(component: LintComponent): boolean {
+/** Compare only knowable display text. Never evaluate record bindings or infer their runtime title. */
+function modalTitleText(component: LintComponent): string | undefined {
+  if (component.type !== 'Text') return undefined;
+  const value = propVal(component.properties, 'text');
+  if (typeof value !== 'string') return undefined;
+  let text = '';
+  let from = 0;
+  for (const span of bindingSpans(value)) {
+    let literal: ReturnType<typeof parseExpression>;
+    try {
+      literal = parseExpression(`(${span.body})`);
+    } catch {
+      return undefined; // Malformed bindings belong to syntax lint, not title advice.
+    }
+    if (literal.type !== 'StringLiteral' &&
+        !(literal.type === 'TemplateLiteral' && literal.expressions.length === 0)) return undefined;
+    text += value.slice(from, span.start) + (literal.type === 'StringLiteral'
+      ? literal.value : literal.quasis[0]?.value.cooked ?? '');
+    from = span.end;
+  }
+  text += value.slice(from);
+  if (text.includes('{{')) return undefined; // Incomplete/unknown bindings belong to syntax lint.
+  return text
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/&(?:nbsp|#160|#x0*a0);/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/\s+/g, ' ').trim().toLowerCase();
+}
+
+function isTitleLikeText(component: LintComponent, headerChildren: LintComponent[]): boolean {
   if (component.type !== 'Text') return false;
   const top = (component.layouts?.desktop ?? component.layout)?.top ?? 0;
   if (top > 100) return false;
-  const name = component.name ?? '';
-  const text = propVal(component.properties, 'text');
+  const text = modalTitleText(component);
+  if (!text) return false;
+  // A populated header needs actual duplicate wording. A distinct customer/product name, section
+  // heading, or helper is legitimate regardless of its component name, size, or weight.
+  if (headerChildren.length) return headerChildren.some((header) => modalTitleText(header) === text);
+
+  // An empty header can take a short, visibly authored heading. Action verbs and component names
+  // alone are not evidence: "Add the contact details..." is instructional copy, not a modal title.
+  if (text.length > 80 || text.split(' ').length > 8 || /[.!?;…]/.test(text) ||
+      /^(?:please|enter|select|choose|use|fill|provide)\b/.test(text) ||
+      /^(?:add|create|edit|update)\s+(?:the|your)\b/.test(text) ||
+      /\b(?:below|above|to continue|to get started)\b/.test(text)) return false;
   const fontWeight = propVal(component.styles, 'fontWeight');
   const textSize = optionalStaticNumber(propVal(component.styles, 'textSize'));
-  // Bold dynamic text below 18px is a record label ("{row.product_name}" under "Change price"), not a second
-  // title: five plans failed on exactly that (trace review, 2026-09-25).
-  // A bold question below 18px ("Mark this invoice as paid?") is the prompt the modal asks, not a title (n1 vet).
-  const recordLabel = typeof text === 'string' && (text.includes('{{') || /\?\s*$/.test(text.trim())) &&
-    (textSize === undefined || textSize < 18);
+  const bold = typeof fontWeight === 'number' ? fontWeight >= 600
+    : typeof fontWeight === 'string' && /^(?:bold|[6-9]00)$/.test(fontWeight);
+  const rawText = propVal(component.properties, 'text') as string;
   return (
-    /(?:title|heading|header)/i.test(name) ||
-    (typeof text === 'string' && !text.includes('{{') && text.trim().length > 0 && text.trim().length <= 80 &&
-      (/^(?:add|create|edit|new|view|update)\b/i.test(text.trim()) || /(?:title|details?)$/i.test(text.trim()))) ||
-    (!recordLabel && typeof fontWeight === 'string' && /bold|[6-9]00/.test(fontWeight)) ||
-    (!recordLabel && typeof fontWeight === 'number' && fontWeight >= 600) ||
+    /<h[1-6]\b/i.test(rawText) ||
+    (bold && /(?:title|heading|header)/i.test(component.name ?? '')) ||
     (textSize !== undefined && textSize >= 18)
   );
 }
@@ -2538,7 +3029,7 @@ export function lintModalChildren(components: LintComponent[]): string[] {
     refs.get(parentPlacement(component)?.parentId ?? '');
   const modalChildren = components.filter((component) => {
     const parent = parentOf(component);
-    return parent?.type === 'ModalV2' || parent?.type === 'Modal';
+    return isModalV2Type(parent?.type) || parent?.type === 'Modal';
   });
   const bodyChildren = modalChildren.filter((component) => parentPlacement(component)?.slotName === 'body');
 
@@ -2578,11 +3069,11 @@ export function lintModalChildren(components: LintComponent[]): string[] {
     }
   }
 
-  for (const modal of components.filter((component) => component.type === 'ModalV2' || component.type === 'Modal')) {
+  for (const modal of components.filter((component) => isModalV2Type(component.type) || component.type === 'Modal')) {
     const key = componentKey(modal);
     if (!key) continue;
     const children = bodyChildren.filter((child) => parentPlacement(child)?.parentId === key);
-    if (modal.type === 'ModalV2' && !isFalseBinding(propVal(modal.properties, 'showHeader'))) {
+    if (isModalV2Type(modal.type) && !isFalseBinding(propVal(modal.properties, 'showHeader'))) {
       const headerChildren = modalChildren.filter((child) => {
         const placement = parentPlacement(child);
         return placement?.parentId === key && placement.slotName === 'header';
@@ -2593,10 +3084,12 @@ export function lintModalChildren(components: LintComponent[]): string[] {
             'Add a Text child with the modal parent_ref/parent and slot_name:"header", or set showHeader:false.'
         );
       }
-      for (const child of children.filter(isTitleLikeText)) {
+      for (const child of children.filter((child) => isTitleLikeText(child, headerChildren))) {
         warnings.push(
           `Modal "${modal.name ?? modal.type}" has title-like Text "${child.name ?? child.type}" in the body while the native header is visible. ` +
-            'Move that Text to slot_name:"header" instead of spending body space on a second title row.'
+            (headerChildren.length
+              ? 'It repeats the native header text; consider removing the duplicate body title.'
+              : 'Move that Text to slot_name:"header" to fill the empty native header.')
         );
       }
     }
@@ -2608,7 +3101,7 @@ export function lintModalChildren(components: LintComponent[]): string[] {
 
     const lowest = childBottoms.reduce((current, candidate) => candidate.bottom > current.bottom ? candidate : current);
     const modalHeight = staticNumber(propVal(modal.properties, 'modalHeight'), 400);
-    const isV2 = modal.type === 'ModalV2';
+    const isV2 = isModalV2Type(modal.type);
     const headerHeight = !isV2 || isFalseBinding(propVal(modal.properties, 'showHeader'))
       ? 0
       : staticNumber(propVal(modal.properties, 'headerHeight'), 80);
@@ -2633,13 +3126,65 @@ export function lintModalChildren(components: LintComponent[]): string[] {
 /** Geometry a customer sees as broken: components on top of each other, a toolbar button on the label
  *  band, modal or list children outside their parent. Filed as errors: on 2026-09-12 the same overlaps
  *  shipped in every round while they were warnings, because a model reads a warning as optional. */
-export function lintRenderedGeometryBlocking(components: LintComponent[]): string[] {
+export function lintRenderedGeometryBlocking(components: LintComponent[], context: GeometryContext = {}): string[] {
   return [
-    ...detectOverlaps(components),
-    ...lintToolbarButtonAlignment(components),
-    ...lintModalChildren(components),
+    ...detectOverlaps(components, context),
+    ...lintToolbarButtonAlignment(components, context),
+    ...lintModalChildren(components).filter((warning) => !MODAL_HEADER_ADVICE.test(warning)),
     ...lintListviewChildren(components),
   ];
+}
+
+/** A modal's header advice (an empty native header, a title-like Text in the body) is about design, not broken
+ *  geometry: a profile titled "Volunteer profile" with the person's name as a large body heading failed six compiles
+ *  overnight (2026-09-29). It stays a warning. */
+const MODAL_HEADER_ADVICE = /native header (?:slot is empty|is visible)/;
+/** Advisory only: a narrow content row may have confused its local grid with the outer span. */
+export function lintNestedContainerWidths(components: LintComponent[]): string[] {
+  const warnings: string[] = [];
+  const refs = new Map(components.flatMap((component) => {
+    const key = componentKey(component);
+    return key ? [[key, component] as const] : [];
+  }));
+  const contentTypes = new Set(['Text', 'Html', 'Table', 'Chart', ...FORM_INPUT_TYPES]);
+  for (const child of components) {
+    const placement = parentPlacement(child);
+    const parent = placement && refs.get(placement.parentId);
+    if (!parent || !['Container', 'Form'].includes(parent.type ?? '') || !contentTypes.has(child.type ?? '')) continue;
+    const findings = new Map<string, string[]>();
+    for (const resolution of ['desktop', 'mobile'] as const) {
+      const rect = child.layouts?.[resolution] ?? child.layout;
+      const parentRect = parent.layouts?.[resolution] ?? parent.layout;
+      const parentWidth = parentRect?.width;
+      if (!rect || typeof parentWidth !== 'number' || parentWidth <= 0 || parentWidth > 21 ||
+          typeof rect.width !== 'number' || rect.width <= 0 || typeof rect.left !== 'number' || rect.left < 0 ||
+          rect.left + rect.width > parentWidth || typeof rect.top !== 'number' || typeof rect.height !== 'number') continue;
+      let rowLeft = rect.left;
+      let rowRight = rect.left + rect.width;
+      for (const sibling of components) {
+        if (sibling === child || placementKey(sibling) !== placementKey(child)) continue;
+        const other = sibling.layouts?.[resolution] ?? sibling.layout;
+        if (!other || typeof other.top !== 'number' || typeof other.height !== 'number' ||
+            typeof other.left !== 'number' || typeof other.width !== 'number') continue;
+        if (rect.top < other.top + renderedHeight(sibling, other) && other.top < rect.top + renderedHeight(child, rect)) {
+          rowLeft = Math.min(rowLeft, other.left);
+          rowRight = Math.max(rowRight, other.left + other.width);
+        }
+      }
+      if (rowLeft < 0 || rowRight > parentWidth) continue;
+      const detail = `${rect.width} occupies only ${Math.round(rect.width / 43 * 100)}% of ` +
+        `${parent.type} "${parent.name ?? parent.id ?? '?'}". ` +
+        `The content row spans local columns ${rowLeft}-${rowRight}, fitting the parent's outer ${parentWidth}-column span, ` +
+        'which may confuse the two grids. Every Container/Form slot has its own 43-column grid regardless of the outer width. ' +
+        'For an inset full-row child use left:2,width:39 (or left:0,width:43 for full width); ' +
+        'keep a narrower width only when intentional and browser-verified.';
+      findings.set(detail, [...(findings.get(detail) ?? []), resolution]);
+    }
+    for (const [detail, resolutions] of findings) {
+      warnings.push(`${child.type} "${child.name ?? child.id ?? '?'}": ${resolutions.join('/')} width ${detail}`);
+    }
+  }
+  return warnings;
 }
 
 /** Geometry advice: canvas coverage, gutters. Warnings. The fold rule (lintOperationalViewport) is left out:
@@ -2647,18 +3192,67 @@ export function lintRenderedGeometryBlocking(components: LintComponent[]): strin
  *  the page for nothing (merch m2 two re-plans, m8 two re-layouts and rowsPerPage 4; trace review 2026-09-24). */
 export function lintRenderedGeometryAdvisory(components: LintComponent[]): string[] {
   return [
+    ...lintFlexContainerFit(components),
+    ...lintNestedContainerWidths(components),
     ...lintDesktopCanvasCoverage(components),
     ...lintCanvasSideGutter(components),
+    ...lintModalChildren(components).filter((warning) => MODAL_HEADER_ADVICE.test(warning)),
   ];
 }
 
-export function lintRenderedGeometry(components: LintComponent[]): string[] {
-  return [...lintRenderedGeometryBlocking(components), ...lintRenderedGeometryAdvisory(components)];
+export function lintRenderedGeometry(components: LintComponent[], context: GeometryContext = {}): string[] {
+  return [...lintRenderedGeometryBlocking(components, context), ...lintRenderedGeometryAdvisory(components)];
+}
+
+function flexNumber(value: unknown, fallback: number): number {
+  const text = typeof value === 'string' ? value.replace(/[{}\s]/g, '').replace(/px$/, '') : value;
+  const n = typeof text === 'number' ? text : typeof text === 'string' && text !== '' ? Number(text) : NaN;
+  return Number.isFinite(n) ? n : fallback;
+}
+
+/** A FlexContainer's children keep their authored pixel heights (unless dynamicHeight), and the container keeps its
+ *  own height in the editor; it grows only in view mode with dynamicHeight on. Children that need more room than
+ *  the container has are cut off. Advisory: wrapping rows and dynamic children are estimates. */
+export function lintFlexContainerFit(components: LintComponent[]): string[] {
+  const warnings: string[] = [];
+  for (const container of components) {
+    if (container.type !== 'FlexContainer') continue;
+    const rect = container.layouts?.desktop ?? container.layout;
+    if (!rect || typeof rect.height !== 'number') continue;
+    const keys = new Set([container.clientRef, container.id, container.name].filter(Boolean).map((ref) => `${ref}::body`));
+    const children = components.filter((child) => child !== container && keys.has(placementKey(child)));
+    if (!children.length) continue;
+    const props = container.properties;
+    // Only a fixed height cuts content off: dynamic height is the create default (tooljetClient), and ToolJet always
+    // fits a card (shadcnCard) or a row to its content in the viewer (frontend dynamicHeightPolicy).
+    const dynamic = propVal(props, 'dynamicHeight');
+    if (dynamic === undefined || isTruthyBinding(dynamic)) continue;
+    if (propVal(props, 'cardStyle') === 'shadcnCard') continue;
+    const padding = flexNumber(propVal(props, 'padding'), 12);
+    const gap = flexNumber(propVal(props, 'gap'), 12);
+    const direction = String(propVal(props, 'direction') ?? 'column');
+    if (direction === 'row') continue;
+    const heights = children.map((child) => renderedHeight(child, child.layouts?.desktop ?? child.layout));
+    const content = direction === 'column'
+      ? heights.reduce((sum, h) => sum + h, 0) + gap * (children.length - 1)
+      : Math.max(...heights);
+    const needed = Math.ceil(content + 2 * padding + 2);
+    if (needed <= rect.height) continue;
+    warnings.push(
+      `FlexContainer "${container.name ?? container.id ?? '?'}": its ${children.length} ${direction === 'column' ? 'stacked ' : ''}children need about ` +
+        `${needed}px (heights${direction === 'column' ? ` + ${gap}px gaps` : ''} + ${padding}px padding top and bottom` +
+        `) but the container is ${rect.height}px tall, so the rest is cut off. ` +
+        'Raise its height, or set properties.dynamicHeight to {{true}} so it grows in view mode (the editor still shows the authored height).'
+    );
+  }
+  return warnings;
 }
 
 // Widgets that are legitimately a few pixels tall, or whose authored box is not what renders.
-const THIN_BY_DESIGN = new Set(['Divider', 'VerticalDivider', 'Spacer', 'ModalV2', 'Modal', 'Icon']);
+const THIN_BY_DESIGN = new Set(['Divider', 'VerticalDivider', 'Spacer', 'ModalV2', 'ShadDialog', 'Modal', 'Icon']);
 const MIN_RENDERABLE_HEIGHT = 24;
+/** UI 2.0 widgets the app draws under 24px (packHeights.ts): a small-tone text line is 18px, a checkbox row 20. */
+const LOWER_RENDERABLE_HEIGHT: Record<string, number> = { ShadText: 18, ShadCheckbox: 20 };
 
 /** A model that mistakes the pixel grid for row units authors 14px headers, 10px inputs and 1px
  *  modals; every other lint passes and the app renders as a row of slivers. Measured on one Grok 4.5
@@ -2669,7 +3263,7 @@ export function lintUnrenderableHeights(components: LintComponent[]): string[] {
   for (const c of components) {
     if (!c.type || THIN_BY_DESIGN.has(c.type)) continue;
     const height = c.layouts?.desktop?.height;
-    if (typeof height !== 'number' || height >= MIN_RENDERABLE_HEIGHT) continue;
+    if (typeof height !== 'number' || height >= (LOWER_RENDERABLE_HEIGHT[c.type] ?? MIN_RENDERABLE_HEIGHT)) continue;
     errors.push(
       `${c.type} "${c.name ?? c.id ?? '?'}": desktop height ${height}px cannot render its content; heights are ` +
         `pixels on a 10px grid, not row units. Use at least ${MIN_RENDERABLE_HEIGHT}px (inputs 40, headers 60+, ` +
@@ -2743,17 +3337,56 @@ export function lintWidgetContracts(c: LintComponent): string[] {
   return errors;
 }
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** A Form submits when the Button whose component id is buttonToSubmit is clicked (Form.jsx). A plan names that Button
+ *  by its client_ref (or name), resolved to the id on apply, so it must be a Button of the same batch inside the Form
+ *  (body, header or footer); an id read back from an app, a binding and "none" are kept as they are. */
+export function lintFormSubmitButtons(components: LintComponent[]): string[] {
+  const errors: string[] = [];
+  for (const form of components.filter((c) => c.type === 'Form')) {
+    const value = propVal(form.properties ?? {}, 'buttonToSubmit');
+    if (value === undefined || value === 'none' || (typeof value === 'string' && (UUID_RE.test(value) || isDynamicBinding(value)))) continue;
+    const formKeys = new Set([form.clientRef, form.name, form.id].filter(Boolean));
+    const button = components.find((c) => (c.clientRef ?? c.name) === value);
+    const inForm = button && [button.parentRef, button.parent].some((p) => p && formKeys.has(p.replace(/-(header|footer)$/, '')));
+    if (!button || button.type !== 'Button' || !inForm) {
+      errors.push(`Component "${form.name ?? form.clientRef}": buttonToSubmit ${JSON.stringify(value)} must name a Button inside this Form ` +
+        '(its body, header or footer) by its client_ref (or its name when it has none), or be "none"; the form submits when ' +
+        'that Button is clicked.');
+    }
+  }
+  return errors;
+}
+
 /** Lint a batch: per-component checks + overlap detection across the batch. */
-export function lintComponents(components: LintComponent[]): LintResult {
+export function lintComponents(components: LintComponent[], options: { canvasColor?: string } & GeometryContext = {}): LintResult {
   const errors: string[] = [];
   const warnings: string[] = [];
+  const around = surfaceAroundResolver(components, options.canvasColor);
   warnings.push(...lintSelectedRowProjections(components));
   for (const c of components) {
-    const r = lintComponentSpec(c);
+    // This batch contains newly authored components. Persisted legacy names are not
+    // revalidated by lintComponentSpec when checking unrelated edits or app bindings.
+    const nameError = componentNameError(c.name);
+    if (nameError) errors.push(nameError);
+    // ToolJet's own hosts draw an empty box in an app: a module container always, a LibraryComponent or PackComponent
+    // naming no component (a custom library's copied component names its library and is kept).
+    const internal = c.type === 'ModuleContainer' ? internalComponentTypeNote(c.type) : null;
+    if (internal) {
+      errors.push(`Component "${c.name ?? c.type}": "${c.type}" ${internal} It is internal and cannot be written by a build.`);
+    }
+    const emptyHost = emptyLibraryHostError(c);
+    if (emptyHost) errors.push(emptyHost);
+    const r = lintComponentSpec(c, { surfaceAround: around(c) });
     errors.push(...r.errors);
     errors.push(...lintStandardSingleLineInputHeight(c));
     errors.push(...lintButtonLabelWidth(c));
     warnings.push(...lintUnboundEmptyState(c));
+    warnings.push(...lintListDrawnAsText(c));
+    warnings.push(...lintPlainStateColumns(c));
+    warnings.push(...lintBareMoneyColumns(c));
+    warnings.push(...lintUnformattedNumbers(c));
     errors.push(...lintTableProjectionRender(c, warnings));
     errors.push(...lintStaticDisabledSurface(c));
     errors.push(...lintDefaultInputLabel(c));
@@ -2761,16 +3394,28 @@ export function lintComponents(components: LintComponent[]): LintResult {
     warnings.push(...r.warnings);
   }
   errors.push(...lintComponentSlots(components));
+  errors.push(...lintFormSubmitButtons(components));
   warnings.push(...lintKanbanCardChildren(components));
+  warnings.push(...lintShadKanbanCards(components));
+  warnings.push(...lintShadScheduleScale(components));
+  warnings.push(...lintStageTables(components));
   warnings.push(...lintStatisticsRows(components));
   warnings.push(...lintEmptyTabs(components)); // a partial add may create the parent before its children
+  warnings.push(...lintCopiedCards(components));
+  warnings.push(...lintTallContainers(components));
+  warnings.push(...lintChartAccents(components));
+  warnings.push(...lintKpiCardGrids(components));
+  const maps = lintShadMaps(components);
+  errors.push(...maps.errors);
+  warnings.push(...maps.warnings);
+  errors.push(...lintTruthySelectionGuards(components));
   errors.push(...lintUnusableTextGeometry(components));
   errors.push(...lintUnrenderableHeights(components));
   errors.push(...lintOversizedWidths(components));
-  for (const c of components) errors.push(...lintHtmlContentHeight(c), ...lintHtmlRootSurface(c), ...lintUnguardedComponentRefs(c), ...lintEmbeddedBindingSyntax(c), ...lintChartDataShape(c), ...lintUnguardedSelectionText(c));
+  for (const c of components) errors.push(...lintHtmlContentHeight(c), ...lintHtmlRootSurface(c, around(c)), ...lintUnguardedComponentRefs(c), ...lintEmbeddedBindingSyntax(c), ...lintChartDataShape(c), ...lintUnguardedSelectionText(c));
   warnings.push(...lintTextGeometry(components));
   for (const c of components) warnings.push(...lintSurfaceInsets(c));
-  errors.push(...lintRenderedGeometryBlocking(components));
+  errors.push(...lintRenderedGeometryBlocking(components, options));
   warnings.push(...lintRenderedGeometryAdvisory(components));
   warnings.push(...lintKanbanInteractions(components));
   warnings.push(...lintHiddenModalHitTargets(components));
@@ -2882,7 +3527,7 @@ export function lintStatTileConsistency(summary: AppSummary): string[] {
 /** Whole-app structural validation over a compact app summary (post-write). Catches dangling
  *  references, ambiguous duplicate names, and bindings to non-existent queries/components, plus
  *  re-runs the per-component render lints against what actually persisted. */
-export function validateAppStructure(summary: AppSummary): LintResult {
+export function validateAppStructure(summary: AppSummary, options: { canvasColor?: string } = {}): LintResult {
   const errors: string[] = [];
   const warnings: string[] = [];
   warnings.push(...lintEditPrefill(summary));
@@ -2891,6 +3536,7 @@ export function validateAppStructure(summary: AppSummary): LintResult {
   warnings.push(...lintSelectedRowObjectGuards(summary));
 
   const allComponents = summary.pages.flatMap((p) => p.components);
+  const around = surfaceAroundResolver(allComponents, options.canvasColor);
   const componentNames = new Set(allComponents.map((c) => c.name).filter(Boolean) as string[]);
   const componentIds = new Set(allComponents.map((c) => c.id));
   const queryNames = new Set(summary.queries.map((q) => q.name).filter(Boolean) as string[]);
@@ -2980,6 +3626,23 @@ export function validateAppStructure(summary: AppSummary): LintResult {
         `RunJS query "${query.name ?? query.id}" references components[${JSON.stringify(name)}], but no component is named ` +
           `${JSON.stringify(name)}. Use the persisted component name exactly (bracket notation for spaces); ` +
           'a plan client_ref is not a runtime component name. A fallback can hide the missing reference and silently ignore user input.'
+      );
+    }
+    // Its data is read (a binding, another query or an event) but the body never returns at the top level, so the
+    // data is always empty.
+    if (query.name && runjsReturnsNothing(code)) {
+      const name = query.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      // Searched in JSON text, so a bracket read's quotes arrive escaped.
+      const read = new RegExp(`queries\\s*(?:\\??\\.\\s*${name}|\\[\\s*\\\\?['"\`]${name}\\\\?['"\`]\\s*\\])\\s*\\??\\.\\s*data\\b`);
+      const elsewhere = JSON.stringify([
+        summary.pages.map((page) => page.components),
+        summary.queries.filter((other) => other.id !== query.id).map((other) => other.options),
+        summary.events,
+      ]);
+      if (read.test(elsewhere)) errors.push(
+        `RunJS query "${query.name}" never returns a value at the top level, but queries.${query.name}.data is read. ToolJet ` +
+          'uses the body\'s top-level return as the query\'s data, so it is always undefined and everything bound to it shows ' +
+          'empty. Write the body as statements that end in `return { ... }`, not as an expression such as `(() => { ... })()`.'
       );
     }
     const referencedNames = runjsQueryReferences(code);
@@ -3185,6 +3848,23 @@ export function validateAppStructure(summary: AppSummary): LintResult {
     }
   }
 
+  // A board move is in lastCardMovement; lastSelectedCard is the card last clicked, which a drag does not change. A
+  // staging build (2026-10-18) saved drags with lastSelectedCard.status and .id: nothing was written, or the clicked
+  // card's old status was written back to it.
+  for (const e of summary.events) {
+    const ev = (e.event ?? {}) as Record<string, unknown>;
+    if (ev.eventId !== 'onCardMoved' || ev.actionId !== 'run-query') continue;
+    const board = allComponents.find((c) => c.id === e.sourceId);
+    if (!board?.name || !['ShadKanban', 'Kanban'].includes(String(board.type))) continue;
+    const query = summary.queries.find((q) => q.id === ev.queryId || (ev.queryName && q.name === ev.queryName));
+    const reads = new RegExp(`components\\??\\.${board.name.replace(/[$]/g, '\\$')}\\??\\.lastSelectedCard\\b`);
+    if (!query || !reads.test(JSON.stringify(query.options ?? {}))) continue;
+    const move = board.type === 'ShadKanban' ? `components.${board.name}.lastCardMovement.cardId and .to` :
+      `components.${board.name}.lastCardMovement.cardDetails.id and .destinationColumnId`;
+    errors.push(`Query "${query.name ?? query.id}" runs on ${board.name} onCardMoved but reads ${board.name}.lastSelectedCard, ` +
+      `the card last clicked, which a drag does not change. Save the move with ${move}.`);
+  }
+
   // Bindings to non-existent queries/components + re-run per-component render lints.
   const bindingSources = [
     ...allComponents.map((c) => ({ label: `Component "${c.name ?? c.id}"`, value: { p: c.properties, s: c.styles, v: c.validation, o: c.others } })),
@@ -3194,10 +3874,17 @@ export function validateAppStructure(summary: AppSummary): LintResult {
   warnings.push(...lintSelectedRowProjections(allComponents, bindingSources.filter(s => !s.label.startsWith('Component '))));
   for (const source of bindingSources) {
     errors.push(...lintComponentStateBindings(source.value, allComponents, source.label));
+    if (source.label.startsWith('Query ')) errors.push(...lintEmptyDateWrites(source.value, allComponents, source.label));
+    if (!source.label.startsWith('Query ')) errors.push(...lintBindingNames(source.value, source.label));
+    for (const namespace of dynamicBindingNamespaces(source.value)) {
+      const kind = namespace === 'components' ? 'component' : 'query';
+      errors.push(`${source.label} builds a ${kind} name at runtime (${namespace}["a" + b]). ToolJet resolves only literal ` +
+        `names in {{ }}, so the read is always empty. Write ${namespace}.name or ${namespace}["exact name"].`);
+    }
     const seen = new Set<string>();
     for (const ref of bindingReferences(source.value)) {
       const names = ref.namespace === 'components' ? componentNames : queryNames;
-      // ToolJet saves references by id (components["<id>"]) and shows names on load: an id that belongs to
+      // ToolJet saves references by id (components.<id>) and shows names on load: an id that belongs to
       // an existing entity is valid (merch m9's clean apply failed validation on exactly this).
       const ids = ref.namespace === 'components' ? componentIds : queryIds;
       const key = `${ref.namespace}.${ref.name}`;
@@ -3207,19 +3894,19 @@ export function validateAppStructure(summary: AppSummary): LintResult {
           `is named "${ref.name}". Binding names are case-sensitive; use the persisted name.`);
       }
     }
+    // A query publishes a fixed set of values: validate_app passed {{queries.getData.dataa}}, which reads undefined and
+    // shows nothing (QA DVRL-112, 2026-11-12). A query that does not exist is reported above.
+    for (const read of unknownQueryMemberReads(source.value)) {
+      const query = summary.queries.find((q) => q.name === read.name || q.id === read.name);
+      const key = `queries.${query?.name ?? read.name}.${read.member}`;
+      if (!query || seen.has(key)) continue;
+      seen.add(key);
+      const meant = nearestCatalogKey(read.member, QUERY_PROPERTIES);
+      errors.push(`${source.label} reads ${key}, but a query has no ${read.member}; it reads undefined at runtime. ` +
+        (meant ? `Read queries.${query.name}.${meant}. ` : '') + `A query has ${QUERY_PROPERTIES.join(', ')}.`);
+    }
   }
   for (const c of allComponents) {
-    const blob = JSON.stringify({ p: c.properties ?? {}, s: c.styles ?? {} });
-    for (const m of blob.matchAll(/\{\{\s*queries\.([A-Za-z0-9_]+)/g)) {
-      if (!queryNames.has(m[1])) {
-        warnings.push(`Component "${c.name ?? c.id}" binds {{queries.${m[1]}…}} but no query is named "${m[1]}".`);
-      }
-    }
-    for (const m of blob.matchAll(/\{\{\s*components\.([A-Za-z0-9_]+)/g)) {
-      if (!componentNames.has(m[1])) {
-        warnings.push(`Component "${c.name ?? c.id}" binds {{components.${m[1]}…}} but no component is named "${m[1]}".`);
-      }
-    }
     const r = lintComponentSpec({
       id: c.id,
       name: c.name ?? c.id,
@@ -3228,7 +3915,7 @@ export function validateAppStructure(summary: AppSummary): LintResult {
       styles: c.styles,
       layouts: c.layouts as LintComponent['layouts'],
       parent: c.parent,
-    });
+    }, { surfaceAround: around(c) });
     errors.push(...r.errors);
     warnings.push(...r.warnings);
   }
@@ -3306,12 +3993,15 @@ export function validateAppStructure(summary: AppSummary): LintResult {
     errors.push(...lintUnusableTextGeometry(p.components as LintComponent[]));
     errors.push(...lintUnrenderableHeights(p.components as LintComponent[]));
     errors.push(...lintOversizedWidths(p.components as LintComponent[]));
-    for (const c of p.components as LintComponent[]) errors.push(...lintHtmlContentHeight(c), ...lintHtmlRootSurface(c), ...lintUnguardedComponentRefs(c), ...lintEmbeddedBindingSyntax(c), ...lintChartDataShape(c), ...lintUnguardedSelectionText(c));
+    for (const c of p.components as LintComponent[]) errors.push(...lintHtmlContentHeight(c), ...lintHtmlRootSurface(c, around(c)), ...lintUnguardedComponentRefs(c), ...lintEmbeddedBindingSyntax(c), ...lintChartDataShape(c), ...lintUnguardedSelectionText(c));
     warnings.push(...lintTextGeometry(p.components as LintComponent[]));
     for (const c of p.components) warnings.push(...lintSurfaceInsets(c));
     errors.push(...lintRenderedGeometryBlocking(p.components as LintComponent[]));
     warnings.push(...lintRenderedGeometryAdvisory(p.components as LintComponent[]));
     warnings.push(...lintKanbanInteractions(p.components as LintComponent[]));
+    warnings.push(...lintShadKanbanCards(p.components as LintComponent[]));
+    warnings.push(...lintShadScheduleScale(p.components as LintComponent[]));
+    warnings.push(...lintStageTables(p.components as LintComponent[]));
   }
   warnings.push(...lintInnerPageBands(summary));
   // Data-bound components whose query nothing runs render No data forever.

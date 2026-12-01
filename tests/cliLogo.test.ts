@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { MARK } from '../src/cli/ui.js';
@@ -17,7 +17,8 @@ describe('the menu banner mark', () => {
   });
 
   it('is the same art in the shipped bundle — edit src, then run: npm run build:plugin', () => {
-    const bundle = readFileSync(join(resolve(__dirname, '..'), 'bundle/cli/index.js'), 'utf8');
-    for (const row of MARK) expect(bundle, 'bundle/cli/index.js is stale').toContain(row);
+    const dir = join(resolve(__dirname, '..'), 'bundle');
+    const bundle = readdirSync(dir).map((file) => readFileSync(join(dir, file), 'utf8')).join('\n');
+    for (const row of MARK) expect(bundle, 'bundle/ is stale').toContain(row);
   });
 });

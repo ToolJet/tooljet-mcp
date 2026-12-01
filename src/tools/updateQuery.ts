@@ -1,9 +1,10 @@
 import { z } from 'zod';
-import type { ToolJetClient } from '../tooljetClient.js';
+import { PartialWriteError, type ToolJetClient } from '../tooljetClient.js';
 import { prepareQueryOptionsForWrite } from '../queryPersistence.js';
 import { ok, fail, type ToolDef } from './types.js';
 import { resolveRef } from '../refResolution.js';
 import { inspectUpdateCompatibility } from '../tableQueryCompatibility.js';
+import { refuseBrowserUser } from './addQueries.js';
 
 export function updateQueryTool(client: ToolJetClient): ToolDef {
   return {
@@ -12,14 +13,17 @@ export function updateQueryTool(client: ToolJetClient): ToolDef {
     annotations: {
       readOnlyHint: false,
       destructiveHint: true,
-      openWorldHint: true,
+      openWorldHint: false,
     },
     description:
+      'Edit a stored query definition in the ToolJet app editor. Does not execute its SQL, code, API request, ' +
+      'or datasource operation; options are saved configuration for later app use. ' +
       'Change an existing query in place. `options` REPLACES the stored options wholesale — send the ' +
       'FULL options object, not a partial. Pass app_id so the existing query kind is resolved and options are ' +
       'validated. To repoint a query, also pass datasource_id; validation happens before the datasource changes, ' +
       'and MCP attempts to roll back the source if the subsequent option update fails. The query toggles (runOnPageLoad, ' +
-      'runOnDependencyChange, requestConfirmation, showSuccessNotification) must be true or false on every call.',
+      'runOnDependencyChange, requestConfirmation, showSuccessNotification) must be true or false on every call. ' +
+      'In a Code mode app (pass app_id), {{globals.currentUser.*}} in options is refused: use {{globals.server.currentUser.*}}.',
     inputSchema: {
       query_id: z.string().optional().describe('the query id, or its name; with only name given, name picks the query'),
       version_id: z.string(),
@@ -48,6 +52,7 @@ export function updateQueryTool(client: ToolJetClient): ToolDef {
         }
         const resolutionWarnings: string[] = [];
         let currentDatasourceId: string | undefined;
+        let originalDatasourceAvailable = false;
         let kind = args.kind;
         if (args.app_id || !input.query_id) {
           const queries = args.app_id
@@ -73,14 +78,16 @@ export function updateQueryTool(client: ToolJetClient): ToolDef {
               new Error(`Query "${args.query_id}" has no current datasource id in the app summary; refusing an unrollbackable repoint.`)
             );
           }
-          const datasource = (await client.listDatasources(args.version_id)).find(
-            (item) => item.id === args.datasource_id
-          );
+          const inventory = await client.listDatasources(args.version_id);
+          originalDatasourceAvailable = inventory.some(item => item.id === currentDatasourceId);
+          const datasource = inventory.find(item => item.id === args.datasource_id);
           if (!datasource) {
             return fail(new Error(`Datasource "${args.datasource_id}" is not available on version "${args.version_id}".`));
           }
           kind = datasource.kind;
         }
+
+        await refuseBrowserUser(client, args.app_id, [{ name: args.name ?? input.query_id ?? args.query_id, options: args.options }]);
 
         // The shared write preparation. Its toggle rules hold with or without a kind; the kind's normalization and
         // contract only when this call can resolve it (a bare query_id + version_id update cannot).
@@ -107,7 +114,24 @@ export function updateQueryTool(client: ToolJetClient): ToolDef {
             name: args.name,
           });
         } catch (error) {
+          // Options were saved; restoring only the old source would pair it with the new options.
+          if (error instanceof PartialWriteError) throw error;
           if (args.datasource_id && currentDatasourceId && args.datasource_id !== currentDatasourceId) {
+            if (!originalDatasourceAvailable) {
+              try {
+                await client.assertDatasourceAllowed(currentDatasourceId, args.version_id);
+                originalDatasourceAvailable = true;
+              } catch {
+                // Never restore an excluded or unverifiable source, including Sample.
+              }
+            }
+            if (!originalDatasourceAvailable) {
+              throw new Error(
+                `Query options update failed after moving query ${args.query_id} to datasource ${args.datasource_id}. ` +
+                `The original datasource is unavailable to AI, so it was not restored. The query remains on the new ` +
+                `datasource with its previous options; repair those options before running it. ${String(error)}`
+              );
+            }
             try {
               await client.updateQueryDatasource({
                 queryId: args.query_id,

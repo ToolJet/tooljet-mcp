@@ -1,7 +1,9 @@
+import { componentLibraryChoices } from '../componentLibrary.js';
+import { mapKeyRefusal } from '../mapKeyGuard.js';
 import { z } from 'zod';
 import type { ToolJetClient } from '../tooljetClient.js';
 import type { ComponentSchema } from '../catalog.js';
-import { getCatalog, getComponentSchema, getLegacyComponentReplacement } from '../catalog.js';
+import { getCatalog, getComponentSchema, getLegacyComponentReplacement, internalComponentTypeNote } from '../catalog.js';
 import { ok, fail, type ToolDef } from './types.js';
 
 const CATALOG_SECTIONS = [
@@ -30,6 +32,7 @@ const DEFAULT_TYPED_SECTIONS: CatalogSection[] = [
 ];
 
 interface CatalogArgs {
+  list_libraries?: boolean;
   type?: string;
   types?: string[];
   requests?: Array<{
@@ -57,9 +60,55 @@ function resolveCatalogType(requestedType: string): {
   alias?: { requested_type: string; note: string };
 } {
   const alias = CATALOG_TYPE_ALIASES.get(requestedType.replace(/[\s_-]+/g, '').toLowerCase());
-  return alias
-    ? { type: alias.type, alias: { requested_type: requestedType, note: alias.note } }
+  if (alias) return { type: alias.type, alias: { requested_type: requestedType, note: alias.note } };
+  if (getComponentSchema(requestedType)) return { type: requestedType };
+  // A name that differs only in case, or lacks the current widget's version suffix ("Dropdown" for DropdownV2).
+  const wanted = requestedType.replace(/[\s_-]+/g, '').toLowerCase();
+  const types = getCatalog().map((entry) => entry.type);
+  const near = types.find((type) => type.toLowerCase() === wanted) ?? types.find((type) => type.toLowerCase().replace(/v\d+$/, '') === wanted);
+  return near
+    ? { type: near, alias: { requested_type: requestedType, note: `There is no "${requestedType}"; this is ${near}. Use type "${near}".` } }
     : { type: requestedType };
+}
+
+/** Names models reach for from shadcn/ui and other kits, mapped to the pack's types (or how to compose them). */
+const PACK_CONCEPTS: Array<[RegExp, string[]]> = [
+  [/table|grid|datatable/i, ['ShadTable']],
+  [/metric|stat|kpi/i, ['ShadStat', 'ShadSparkline', 'ShadSummaryStrip']],
+  [/summary|figures|totals|strip|headline/i, ['ShadSummaryStrip']],
+  [/recent|activity|feed|records?|orders|people|contacts|inbox/i, ['ShadRecordList']],
+  [/card|panel|surface/i, ['FlexContainer (cardStyle "shadcnCard")', 'ShadCardGrid']],
+  [/gallery|tiles?|catalog|products?|cards|grid/i, ['ShadCardGrid']],
+  [/hero|header|masthead|jumbotron|cover|welcome/i, ['ShadHero']],
+  [/modal|dialog|sheet|drawer/i, ['ShadDialog']],
+  [/dropdown|menu/i, ['ShadDropdownMenu', 'ShadSelect', 'ShadCombobox']],
+  [/list/i, ['ShadListView', 'ShadRecordList', 'ShadKeyValue']],
+  [/chat|message|assistant|conversation|copilot|bot|thread/i, ['ShadChat']],
+  [/question|survey|quiz|onboarding|intake|wizard|poll|triage|form/i, ['ShadQuestionnaire']],
+  [/chart|graph/i, ['ShadBarChart', 'ShadLineChart', 'ShadAreaChart', 'ShadPieChart', 'ShadComboChart', 'ShadScatterChart', 'ShadFunnelChart', 'ShadHeatmapChart']],
+  [/funnel|conversion/i, ['ShadFunnelChart']],
+  [/scatter|bubble|correlation/i, ['ShadScatterChart']],
+  [/heat|matrix|grid|calendar/i, ['ShadHeatmapChart']],
+  [/board|kanban|pipeline|stage|trello|dispatch|grouped by/i, ['ShadKanban']],
+  [/combo|composed|mixed|dual/i, ['ShadComboChart']],
+  [/label|title|typography/i, ['ShadHeading', 'ShadText']],
+  [/date/i, ['ShadDatePicker', 'ShadDateTimePicker', 'ShadCalendar']],
+  [/toast|notification|banner/i, ['ShadAlert']],
+  [/divider/i, ['ShadSeparator']],
+  [/schedule|scheduler|booking|reservation|roster|rota|shift|on.?call|resource|timeline.?view|gantt|availability|rooms?/i, ['ShadSchedule']],
+  [/progress|goal|budget|quota|target|onboarding|checklist|capacity|completion/i, ['ShadProgressList', 'ShadProgress']],
+  [/map|geo|location|pins?$|markers?|route|locator|spatial|leaflet|places|zones?$|territor|geofence|dispatch|fleet/i, ['ShadMap']],
+];
+function packSuggestions(requestedType: string): string[] {
+  if (!/^Shad[A-Z]/.test(requestedType)) return [];
+  const rest = requestedType.slice(4);
+  return [...new Set(PACK_CONCEPTS.filter(([pattern]) => pattern.test(rest)).flatMap(([, types]) => types))];
+}
+
+/** Catalog types whose name shares a word with an unknown one, for the error that names it. */
+function nearbyTypes(requestedType: string): string[] {
+  const words = requestedType.split(/(?=[A-Z])|[\s_-]+/).map((word) => word.toLowerCase()).filter((word) => word.length >= 4);
+  return getCatalog().map((entry) => entry.type).filter((type) => words.some((word) => type.toLowerCase().includes(word))).slice(0, 6);
 }
 
 function selectEntries(
@@ -71,9 +120,10 @@ function selectEntries(
     ? entries.filter((entry) => keys.includes(entry.key))
     : entries;
   if (detail === 'full' || keys?.length) return selected;
-  return selected.map(({ key, valueType, allowedValues, requires, mutuallyExclusiveWith }) => ({
+  return selected.map(({ key, valueType, valueTypes, allowedValues, requires, mutuallyExclusiveWith }) => ({
     key,
     ...(valueType !== undefined ? { valueType } : {}),
+    ...(valueTypes !== undefined ? { valueTypes } : {}),
     ...(allowedValues !== undefined ? { allowedValues } : {}),
     ...(requires !== undefined ? { requires } : {}),
     ...(mutuallyExclusiveWith !== undefined ? { mutuallyExclusiveWith } : {}),
@@ -125,13 +175,21 @@ function legacyNotice(type: string): Record<string, unknown> {
     : {};
 }
 
-export function getComponentCatalogTool(_client: ToolJetClient): ToolDef {
+/** What this instance cannot render for a component type: a Map without the instance's Google Maps key shows a Google
+ *  error, and two builds learnt that only when the write refused a page already written (2026-10-05). */
+async function instanceNote(client: ToolJetClient, type: string): Promise<Record<string, string>> {
+  const refusal = type === 'Map' ? await mapKeyRefusal(client, ['Map']) : undefined;
+  return refusal ? { instance_note: refusal } : {};
+}
+
+export function getComponentCatalogTool(client: ToolJetClient): ToolDef {
   return {
     name: 'get_component_catalog',
     title: 'Get Component Catalog',
     // Served from the bundled catalog in data/; never reaches the ToolJet instance.
     annotations: {
       readOnlyHint: true,
+      destructiveHint: false,
       openWorldHint: false,
     },
     description:
@@ -150,6 +208,7 @@ export function getComponentCatalogTool(_client: ToolJetClient): ToolDef {
       'authoringHints covers nested contracts such as ModalV2 native slots, Table row-action Button columns, and Form JSON-schema field types. Fetch complex/unfamiliar ' +
       'contracts once and reuse them; never guess property/event/action ids.',
     inputSchema: {
+      list_libraries: z.boolean().optional().describe("List available shipped packs and published workspace libraries with their exact picker values and catalog prefixes."),
       type: z.string().optional(),
       types: z.array(z.string()).min(1).max(25).optional(),
       requests: z.array(z.object({
@@ -166,6 +225,7 @@ export function getComponentCatalogTool(_client: ToolJetClient): ToolDef {
     },
     async handler(args: CatalogArgs) {
       try {
+        if (args?.list_libraries) return ok({ component_libraries: componentLibraryChoices() });
         const singleType = args?.type;
         const typesList = args?.types ?? [];
         const batch = args?.requests ?? [];
@@ -180,15 +240,29 @@ export function getComponentCatalogTool(_client: ToolJetClient): ToolDef {
 
         // Back-compat: a lone `type` returns a single flat schema object.
         if (singleType && typesList.length === 0 && batch.length === 0) {
+          const internal = internalComponentTypeNote(singleType);
+          if (internal) return fail(new Error(`"${singleType}" ${internal}`));
           const resolved = resolveCatalogType(singleType);
           const schema = getComponentSchema(resolved.type);
           if (!schema) {
-            return ok({ error: `Unknown component type "${singleType}". Call with no argument to list valid types.` });
+            const near = nearbyTypes(singleType);
+            const suggested = [...new Set([...packSuggestions(singleType), ...near])].slice(0, 6);
+            // A guessed pack name (ShadCard, even ShadZZZ to fish for a list) gets the pack's whole type list, as a
+            // batch request does: a build that never saw ShadFunnelChart wrote its funnel as a line of text.
+            const packTypes = /^Shad[A-Z]/.test(singleType)
+              ? getCatalog().map((entry) => entry.type).filter((type) => /^Shad[A-Z]/.test(type))
+              : [];
+            return ok({
+              error: `Unknown component type "${singleType}". Call with no argument to list valid types.`,
+              ...(suggested.length ? { did_you_mean: suggested } : {}),
+              ...(packTypes.length ? { pack_types: packTypes } : {}),
+            });
           }
           return ok({
             ...selectSchema(schema, args),
             ...legacyNotice(schema.type),
             ...(resolved.alias ? { alias: resolved.alias } : {}),
+            ...(await instanceNote(client, schema.type)),
           });
         }
 
@@ -216,7 +290,8 @@ export function getComponentCatalogTool(_client: ToolJetClient): ToolDef {
         for (const request of ordered) {
           if (!request.type) continue;
           const resolved = resolveCatalogType(request.type);
-          const schema = getComponentSchema(resolved.type);
+          // An internal type is not authorable: listed with the unknown ones, not served as a component to write.
+          const schema = internalComponentTypeNote(request.type) ? null : getComponentSchema(resolved.type);
           if (!schema) {
             if (!seenUnknown.has(request.type)) {
               seenUnknown.add(request.type);
@@ -243,11 +318,25 @@ export function getComponentCatalogTool(_client: ToolJetClient): ToolDef {
             ...legacyNotice(schema.type),
             ...(resolved.alias ? { alias: resolved.alias } : {}),
             ...(resolved.alias ? { requested_aliases: [request.type] } : {}),
+            ...(await instanceNote(client, schema.type)),
           };
           components.push(component);
           componentByResolvedType.set(resolved.type, component);
         }
-        return ok({ components, unknown_types: unknownTypes });
+        const suggestions = Object.fromEntries(
+          unknownTypes
+            .map((type) => [type, [...new Set([...packSuggestions(type), ...nearbyTypes(type)])].slice(0, 6)] as const)
+            .filter(([, near]) => near.length)
+        );
+        const guessedPack = unknownTypes.some((type) => /^Shad[A-Z]/.test(type));
+        return ok({
+          components,
+          unknown_types: unknownTypes,
+          ...(Object.keys(suggestions).length ? { suggestions } : {}),
+          ...(guessedPack
+            ? { pack_types: getCatalog().map((entry) => entry.type).filter((type) => /^Shad[A-Z]/.test(type)) }
+            : {}),
+        });
       } catch (err) {
         return fail(err);
       }

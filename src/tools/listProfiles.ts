@@ -7,7 +7,7 @@ export function listProfilesTool(session: ProfileSession): ToolDef {
     name: 'list_profiles',
     title: 'List ToolJet Profiles',
     // Reads one local file. Returns names and hosts — never a token, and never the API override.
-    annotations: { readOnlyHint: true, openWorldHint: false },
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
     description:
       'List the ToolJet servers saved on this machine: [{ name, host, active_on_disk, used_by_this_chat }]. ' +
       '`used_by_this_chat` is what every other tool in this conversation acts on; `active_on_disk` is only what a NEW ' +

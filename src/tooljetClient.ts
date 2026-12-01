@@ -1,18 +1,41 @@
+import { runpyReturnError } from './runpyReturn.js';
+import { resolveWorkflowReference } from './workflowReference.js';
+import { componentRef, indexComponentReferences } from './componentReferences.js';
+import { assertAiDatasource, isSampleDatasource } from './datasourcePolicy.js';
+import { componentLibraryChoices, resolveComponentLibrary, type ResolvedComponentLibrary } from './componentLibrary.js';
+import { createAppVersionLifecycle } from './appVersionLifecycle.js';
+import { createWorkflowClient, type WorkflowClient } from './workflowClient.js';
+import { assertWorkflowQueryOptions, normalizeWorkflowQueryOptions, workflowMappingMatches } from './workflowQueryOptions.js';
 import { TableQuotaError, tableQuotaError } from './tableQuotaError.js';
 import { randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import { assertPageIcon } from './pageIcons.js';
-import type { Auth, Workspace } from './auth.js';
-import type { Config } from './config.js';
-import { STYLE_KEYS_IN_PROPERTIES } from './lint.js';
+import type { Auth, Workspace, ViewerSession } from './auth.js';
+import { branchIdFor, type Config } from './config.js';
+import { isMisplacedStyleKey } from './lint.js';
+import { packDefaultDefinition } from './packDefaults.js';
+import { downgradeFlexForLibrary, libraryTypeOf, missingLibraryPins, toLibraryComponent } from './libraryPack.js';
 import { assertPersistableQueryToggles } from './queryToggles.js';
 import { hasNonEmptyDefinition } from './strictEntry.js';
-import { decodeComponentParent, encodeComponentParent, type ComponentSlotName } from './componentParent.js';
+import { decodeComponentParent, encodeComponentParent, isPackContainerType, type ComponentSlotName } from './componentParent.js';
+import { resolvePackSlot } from './packSlots.js';
+import {
+  appendedChildOrders,
+  batchChildOrders,
+  childOrderProperty,
+  flexBodyParentId,
+  isFlexContainerType,
+  type FlexPageComponent,
+} from './flexContainer.js';
 import { tableCreationLevels, TOOLJET_DB_RESERVED_COLUMN_NAMES } from './tableValidation.js';
 import { booleanBindingValue, isCanonicalStaticBooleanBinding, staticBooleanBinding } from './bindings.js';
 import { invalidSeedTimestamps } from './seedTimestampValidation.js';
+import { z } from 'zod';
 
 export interface CreateAppResult {
+  branch_id?: string;
+  /** "code" for a Code mode app (React, built with the code_app_* tools); "visual" otherwise. */
+  build_mode?: 'visual' | 'code';
   app_id: string;
   version_id: string;
   home_page_id: string;
@@ -21,6 +44,42 @@ export interface CreateAppResult {
   editor_url: string;
   viewer_url: string;
   datasources_url: string;
+}
+
+export interface AppVersionResult {
+  app_id: string;
+  version_id: string;
+  version_name: string;
+  status?: string;
+  source_version_id?: string;
+  current_environment_id?: string;
+  description?: string | null;
+}
+
+export interface SwitchAppVersionResult {
+  app_id: string;
+  version_id: string;
+  version_name: string;
+  status?: string;
+  current_environment_id?: string;
+  selected: true;
+}
+
+export interface CreateAppVersionParams {
+  appId: string;
+  versionName: string;
+  versionFromId: string;
+  versionDescription?: string;
+}
+
+export interface ReleaseAppResult {
+  app_id: string;
+  version_id: string;
+  released: true;
+  current_version_id: string;
+  current_environment_id?: string;
+  published_for_release: boolean;
+  promoted_to_environments: string[];
 }
 
 export interface Datasource {
@@ -64,6 +123,30 @@ export interface SetAppPermissionParams {
 
 export type WorkspaceUserStatus = 'active' | 'archived' | 'invited';
 export type WorkspaceUserRole = 'admin' | 'builder' | 'end-user';
+
+export interface WorkspaceFolder {
+  id: string;
+  name: string;
+  app_count: number;
+}
+
+export interface WorkspaceFoldersPage {
+  folders: WorkspaceFolder[];
+  meta: { total_count: number };
+}
+
+const workspaceFoldersResponse = z.object({
+  folders: z.array(z.object({
+    id: z.string().min(1),
+    name: z.string(),
+    folder_apps: z.array(z.object({ app_id: z.string().min(1) })),
+  })),
+});
+
+const workspaceAppsResponse = z.object({
+  apps: z.array(z.object({ id: z.string().min(1) }).loose()),
+  meta: z.object({ folder_count: z.number().int().nonnegative() }).loose(),
+}).loose();
 
 export interface WorkspaceUser {
   id: string;
@@ -198,6 +281,14 @@ export interface ComponentLayout {
   left?: number;
   width?: number;
   height?: number;
+  /** FlexContainer child only: fill the remaining main-axis width (ToolJet's default) or use widthPx. */
+  fillWidth?: boolean;
+  /** FlexContainer child only: fixed width in pixels, used when fillWidth is false. */
+  widthPx?: number;
+  /** FlexContainer row child only: share of the free width among fill children (default 1). */
+  grow?: number;
+  /** FlexContainer row child only: narrowest width before a wrapping row moves the child down. */
+  minWidthPx?: number;
 }
 
 export interface CreateComponentParams {
@@ -234,10 +325,15 @@ export interface ComponentSpec {
   layout?: ComponentLayout;
   /** Explicit per-resolution layout; takes precedence over `layout` for the resolution it sets. */
   layouts?: { desktop?: ComponentLayout; mobile?: ComponentLayout };
-  /** Caller-stable reference used only inside one createComponents batch. */
+  /** Create the component under this id instead of a new one: a page replace recreates a changed component under
+   *  the id it had, so events and bindings that hold the id stay valid (pageReplaceInPlace.ts). */
+  id?: string;
+  /** Caller-stable reference; defaults to name when omitted. */
   clientRef?: string;
-  /** Parent another component in the same batch by its clientRef. */
+  /** Parent another component in the same batch by its clientRef, or name when it has no clientRef. */
   parentRef?: string;
+  /** The parent's type when it is not in this batch: a pack widget stores even its body slot suffixed. */
+  parentType?: string;
   /** Parent an already-existing component by its ToolJet component id. */
   parent?: string;
   /** Logical parent slot. ToolJet stores header/footer as suffixed parent ids; the client translates it. */
@@ -250,6 +346,9 @@ export interface CreateComponentsParams {
   versionId: string;
   pageId: string;
   components: ComponentSpec[];
+  /** The page's components as already read, used to append new children to an existing FlexContainer's
+   *  childOrder. Read from ToolJet when omitted and a component targets an existing parent. */
+  pageComponents?: FlexPageComponent[];
 }
 
 /** One query in a batch (versionId is shared across the batch). */
@@ -314,6 +413,25 @@ export interface CreateTableResult {
 
 export interface CreateTablesParams {
   tables: CreateTableParams[];
+}
+
+/** Give every row the keys any row has, as null, for columns with no default (see insertRows). */
+export function alignSeedRowKeys(schema: SchemaColumn[], rows: Record<string, unknown>[]): void {
+  const noDefault = new Set(schema.filter((column) => column.defaultValue === undefined || column.defaultValue === null).map((column) => column.name));
+  const keys = new Set(rows.flatMap((row) => Object.keys(row)));
+  for (const key of keys) {
+    if (!noDefault.has(key)) continue;
+    for (const row of rows) if (!(key in row)) row[key] = null;
+  }
+}
+
+/** The rows from `start` that share the first row's keys, up to `limit`, so they can go up as one list. */
+export function sameKeysRun(rows: Record<string, unknown>[], start: number, limit: number): Record<string, unknown>[] {
+  const keysOf = (row: Record<string, unknown>) => Object.keys(row).sort().join('\0');
+  const keys = keysOf(rows[start]);
+  let end = start + 1;
+  while (end < rows.length && end - start < limit && keysOf(rows[end]) === keys) end++;
+  return rows.slice(start, end);
 }
 
 export interface SchemaColumn {
@@ -450,7 +568,7 @@ export interface EventSpec {
   sourceId: string;
   /** Source kind. Modern Table row buttons use table_column; table_action is legacy/deprecated. */
   sourceType: EventSourceType;
-  /** Sub-element reference. Table Button columns use `<column key or name>::<button id>`. */
+  /** Sub-element reference: Table Button columns use `<column key or name>::<button id>`; Navigation onClick uses a non-group menu item id. */
   ref?: string;
   /** The trigger event id, e.g. onClick, onDataQuerySuccess, onDataQueryFailure, onPageLoad. */
   trigger: string;
@@ -495,6 +613,9 @@ export interface AppSummary {
   editor_frozen?: boolean;
   /** The editing version's environment (development, staging, production). */
   environment?: string;
+  /** The library the app is built in (ToolJet UI 1.0 or 2.0): its saved setting, else inferred from its widgets. */
+  component_library?: ResolvedComponentLibrary;
+  component_libraries?: ReturnType<typeof componentLibraryChoices>;
   pages: Array<{
     id: string;
     name?: string;
@@ -524,10 +645,14 @@ export interface QuerySummary {
    back, which left the app public whenever the restore failed — a best-effort call with nobody watching.
    An app's visibility belongs to its owner, changed by them, in the product. Do not add it back. */
 export interface ToolJetClient {
+  branchId?: string;
+  appVersions: ReturnType<typeof createAppVersionLifecycle>;
+  workflows: WorkflowClient;
+  assertWorkflowQueryTarget(options: Record<string, unknown>, consumerVersionId?: string): Promise<void>;
   listWorkspaces(): Promise<Workspace[]>;
-  /** Toggle the app's public viewer (PUT /api/apps/:id/public). Used by the render audit when allowed. */
   useWorkspace(workspaceId: string): Promise<Workspace>;
-  listWorkspaceApps(params?: { page?: number; searchText?: string }): Promise<Record<string, unknown>>;
+  listWorkspaceApps(params?: { page?: number; searchText?: string; folderId?: string }): Promise<Record<string, unknown>>;
+  listWorkspaceFolders(params?: { searchText?: string }): Promise<WorkspaceFoldersPage>;
   listWorkspaceUsers(params?: {
     page?: number;
     searchText?: string;
@@ -549,11 +674,24 @@ export interface ToolJetClient {
   inviteWorkspaceUser(params: InviteWorkspaceUserParams): Promise<void>;
   updateWorkspaceUser(organizationUserId: string, params: UpdateWorkspaceUserParams): Promise<{ user: WorkspaceUser; updated: boolean }>;
   setWorkspaceUserArchived(organizationUserId: string, archived: boolean): Promise<void>;
-  createApp(name: string): Promise<CreateAppResult>;
+  createApp(name: string, options?: { buildMode?: 'visual' | 'code' }): Promise<CreateAppResult>;
+  listWorkspaceBranches(): Promise<Record<string, unknown>>;
+  createAppVersion(params: CreateAppVersionParams): Promise<AppVersionResult>;
+  switchAppVersion(appId: string, versionId: string): Promise<SwitchAppVersionResult>;
+  releaseApp(appId: string, versionId: string): Promise<ReleaseAppResult>;
   renameApp(appId: string, versionId: string, name: string): Promise<void>;
   getApp(appId: string): Promise<any>;
-  getAppSummary(appId: string): Promise<AppSummary>;
+  /**
+   * What ToolJet's Code source API lets the caller do with the app's code (its own answer, public apps included): read
+   * for editors and for builders who can view the app, write for editors. Both false for an end user or no access.
+   */
+  codeSourceAccess(appId: string, versionId: string): Promise<{ read: boolean; write: boolean }>;
+  /** The app version's stored Code mode source files, or null when it has none (a visual app, or no Code mode here). */
+  codeSourceFiles?(appId: string, versionId: string): Promise<Array<{ path: string; content: string }> | null>;
+  getAppSummary(appId: string, versionId?: string): Promise<AppSummary>;
   listAppPermissionSubjects(appId: string): Promise<AppPermissionSubjects>;
+  /** The workspace's license features (GET /api/license/access): serverSideGlobalResolve, appPermissionQuery, ... */
+  getLicenseFeatureAccess(): Promise<Record<string, unknown>>;
   getAppPermission(
     appId: string,
     resourceType: AppPermissionResourceType,
@@ -596,6 +734,14 @@ export interface ToolJetClient {
   createComponents(params: CreateComponentsParams): Promise<Array<CreateComponentResult & { name: string }>>;
   updateComponents(params: UpdateComponentsParams): Promise<{ updated: number }>;
   deleteComponents(params: DeleteComponentsParams): Promise<{ deleted: number }>;
+  /** The workspace's custom-component libraries with their latest manifests (component packs, packCatalog.ts). */
+  listComponentLibraries(): Promise<import('./packCatalog.js').InstalledLibrary[]>;
+  /** The packs this ToolJet ships (GET /api/builtin-packs) with their manifests; null when the server has no
+   *  builtin-packs module (it then serves packs as custom-component libraries). */
+  listBuiltinPacks(): Promise<Array<{
+    info: import('./packCatalog.js').BuiltinPackInfo;
+    manifest: import('./packCatalog.js').InstalledLibrary['manifest'];
+  }> | null>;
   updateLayouts(params: UpdateLayoutsParams): Promise<{ updated: number }>;
   updateQuery(params: UpdateQueryParams): Promise<{ query_id: string }>;
   updateQueryDatasource(params: { queryId: string; versionId: string; dataSourceId: string }): Promise<void>;
@@ -603,8 +749,11 @@ export interface ToolJetClient {
   getQueries(versionId: string): Promise<QuerySummary[]>;
   getQuery(queryId: string, versionId: string): Promise<QuerySummary>;
   runQuery(params: { queryId: string; versionId: string; environmentId?: string; resolvedOptions?: Record<string, unknown> }): Promise<RunQueryResult>;
+  assertDatasourceAllowed(dataSourceId: string, versionId?: string, environmentId?: string): Promise<void>;
   invokeDatasourceMethod(params: InvokeDatasourceMethodParams): Promise<RunQueryResult>;
   getDatasourceConnectionDetails(dataSourceId: string, environmentId?: string): Promise<DatasourceConnectionDetails>;
+  /** A workspace datasource's kind without a version: the identity already listed, else its own record. */
+  datasourceKind?(dataSourceId: string): Promise<string | undefined>;
   getPluginSpec(pluginKind: string, specName: string): Promise<string>;
   /** Which ToolJet server and workspace this client reads plugin specs from, for a cache shared across clients.
    *  Undefined when it cannot be established; such a client's specs are not cached. */
@@ -618,7 +767,10 @@ export interface ToolJetClient {
   /** Whether the instance has a Google Maps API key in its public config (the Map component needs it); undefined when unknown. */
   hasGoogleMapsKey?(): Promise<boolean | undefined>;
   /** The builder's session token, for the render audit's browser. */
-  viewerSession?(): Promise<string | undefined>;
+  viewerSession?(appId?: string): Promise<ViewerSession | undefined>;
+  /** OAuth viewer credentials are pinned to the configured deployment, never a tool-supplied origin. */
+  browserRenderOrigin?: string;
+  renderAuditGrant?: string;
   /** The name of the version being edited (the preview's version= parameter). */
   editingVersionName?(appId: string): Promise<string | undefined>;
 }
@@ -639,6 +791,8 @@ export interface UpdateComponentSpec {
   name?: string;
   parent?: string;
   slotName?: ComponentSlotName;
+  /** The new parent's type: a pack widget's slots, body included, are suffixed (componentParent.ts). */
+  parentType?: string;
 }
 export interface UpdateComponentsParams {
   appId: string;
@@ -662,6 +816,8 @@ export interface UpdateLayoutsParams {
     mobile?: ComponentLayout;
     parent?: string;
     slotName?: ComponentSlotName;
+    /** The new parent's type: a pack widget's slots, body included, are suffixed (componentParent.ts). */
+    parentType?: string;
   }>;
 }
 export interface UpdateQueryParams {
@@ -716,6 +872,12 @@ export function condenseErrorBody(detail: string, limit = 600): string {
   return text.length > limit ? `${text.slice(0, limit)} …[${text.length - limit} more chars]` : text;
 }
 
+export class ReleaseScanTimeout extends Error {
+  constructor(public readonly environment: string) {
+    super(`The version was saved in ${environment}. The release stopped while waiting for the security scan. Once the Security panel shows it passed, retry the release with this saved version.`);
+  }
+}
+
 export class ToolJetHttpError extends Error {
   constructor(
     public readonly status: number,
@@ -739,7 +901,7 @@ function pageHiddenNeedsUpdate(page: any, expected: boolean): boolean {
 
 async function assertOk(res: Response, method: string): Promise<void> {
   if (!res.ok) {
-    const detail = await res.text();
+    const detail = await res.text().catch(() => res.statusText);
     if (method === 'createTable' && res.status === 451) throw new TableQuotaError();
     throw new ToolJetHttpError(res.status, method, detail);
   }
@@ -802,14 +964,60 @@ export function createClient(auth: Auth, config: Config): ToolJetClient {
     `${config.appUrl}/${encodeURIComponent(workspaceSlug)}/data-sources` +
     (datasourceId ? `/${encodeURIComponent(datasourceId)}` : '');
 
+  async function getWorkspaceFolders() {
+    const res = await auth.authedFetch('/api/folder-apps?type=front-end');
+    await assertOk(res, 'listWorkspaceFolders');
+    const parsed = workspaceFoldersResponse.safeParse(await res.json());
+    if (!parsed.success) throw new Error('Unexpected workspace folders response.');
+    // The backend filters folder_apps through the current user's app permissions.
+    // Keep the membership index internal; do not return raw folder/entity metadata.
+    return parsed.data.folders.map(folder => {
+      const appIds = new Set(folder.folder_apps.map(membership => membership.app_id));
+      return { summary: { id: folder.id, name: folder.name, app_count: appIds.size }, appIds };
+    });
+  }
+
+  async function listWorkspaceFolders(params: { searchText?: string } = {}): Promise<WorkspaceFoldersPage> {
+    const search = params.searchText?.trim().toLowerCase() ?? '';
+    // The API's searchKey filters APP names, so folder-name search belongs here.
+    const folders = (await getWorkspaceFolders())
+      .map(folder => folder.summary)
+      .filter(folder => folder.name.toLowerCase().includes(search));
+    return { folders, meta: { total_count: folders.length } };
+  }
+
   async function listWorkspaceApps(
-    params: { page?: number; searchText?: string } = {}
+    params: { page?: number; searchText?: string; folderId?: string } = {}
   ): Promise<Record<string, unknown>> {
+    const folders = await getWorkspaceFolders();
+    const selectedFolder = folders.find(folder => folder.summary.id === params.folderId);
+    // Resolve only against the current workspace, before sending a folder ID to /apps.
+    if (params.folderId !== undefined && !selectedFolder) {
+      throw new Error('Folder not found or not accessible in the current workspace. Use list_workspace_folders to find an accessible folder_id.');
+    }
     const query = new URLSearchParams({ page: String(params.page ?? 1), type: 'front-end' });
     if (params.searchText) query.set('searchKey', params.searchText);
+    if (params.folderId) query.set('folder', params.folderId);
     const res = await auth.authedFetch(`/api/apps?${query}`);
     await assertOk(res, 'listWorkspaceApps');
-    return (await res.json()) as Record<string, unknown>;
+    const parsed = workspaceAppsResponse.safeParse(await res.json());
+    if (!parsed.success) throw new Error('Unexpected workspace apps response.');
+    const data = parsed.data;
+    const { folder_count: folderAppCount, ...meta } = data.meta;
+    return {
+      ...data,
+      apps: data.apps.map(app => ({
+        ...app,
+        folders: folders.filter(folder => folder.appIds.has(app.id))
+          .map(({ summary: { id, name } }) => ({ id, name })),
+      })),
+      folder: selectedFolder?.summary ?? null,
+      meta: {
+        ...meta,
+        folder_app_count: selectedFolder ? folderAppCount : null,
+        workspace_folder_count: folders.length,
+      },
+    };
   }
 
   async function listWorkspaceUsers(
@@ -1089,6 +1297,37 @@ export function createClient(auth: Auth, config: Config): ToolJetClient {
     return res.json();
   }
 
+  /*
+    GET /api/code-mode-source/:id/versions/:versionId (no content) is authorized by the Code source module's GET_SOURCE
+    feature, which is checked on public apps too (shouldNotSkipPublicApp): editors and builders who can view the app get
+    200, with canWrite from WRITE_SOURCE (editors only); an end user gets 403, and an app outside the caller's workspace
+    or a backend without Code mode 404. The apps module's UPDATE check (GET /api/apps/:id/tables, used before) passes
+    for any workspace member on a public app, so it never said whether the caller may edit.
+  */
+  async function codeSourceAccess(appId: string, versionId: string): Promise<{ read: boolean; write: boolean }> {
+    const res = await auth.authedFetch(
+      `/api/code-mode-source/${encodeURIComponent(appId)}/versions/${encodeURIComponent(versionId)}`
+    );
+    if (res.status === 403 || res.status === 404) return { read: false, write: false };
+    await assertOk(res, 'codeSourceAccess');
+    const body = (await res.json().catch(() => null)) as { canWrite?: unknown } | null;
+    if (!body || typeof body !== 'object') throw new Error('codeSourceAccess: ToolJet sent no answer');
+    return { read: true, write: body.canWrite === true };
+  }
+
+  /** GET /api/code-mode-source/:id/versions/:versionId?content=1: the stored files, or null when there are none. */
+  async function codeSourceFiles(appId: string, versionId: string): Promise<Array<{ path: string; content: string }> | null> {
+    const res = await auth.authedFetch(
+      `/api/code-mode-source/${encodeURIComponent(appId)}/versions/${encodeURIComponent(versionId)}?content=1`
+    );
+    if (res.status === 404) return null;
+    await assertOk(res, 'codeSourceFiles');
+    const body = (await res.json().catch(() => null)) as { exists?: boolean; files?: Array<{ path?: unknown; content?: unknown }> } | null;
+    if (!body || body.exists === false || !Array.isArray(body.files)) return null;
+    return body.files.flatMap((file) =>
+      typeof file.path === 'string' && typeof file.content === 'string' ? [{ path: file.path, content: file.content }] : []);
+  }
+
   // In GET /api/apps/:id, each placed component lives at pages[].components[<id>] as
   // { component: { name, component: <type>, definition: { properties, styles, others } }, layouts }.
   // `component.definition` holds the ACTUAL bound values; `component.properties`/`styles` is the full
@@ -1101,7 +1340,9 @@ export function createClient(auth: Auth, config: Config): ToolJetClient {
     return {
       id,
       name: c.name,
-      type: c.component,
+      // A component of the published library reads back as its Lib_* type, so the catalogue checks its events,
+      // actions and properties (libraryPack.ts).
+      type: libraryTypeOf({ type: c.component, properties: def.properties }) ?? c.component,
       layouts: entry?.layouts,
       properties: def.properties,
       styles: def.styles,
@@ -1112,8 +1353,24 @@ export function createClient(auth: Auth, config: Config): ToolJetClient {
     };
   }
 
-  async function getAppSummary(appId: string): Promise<AppSummary> {
-    const full = await getApp(appId);
+  async function getAppSummary(appId: string, versionId?: string): Promise<AppSummary> {
+    let full: any;
+    if (versionId) {
+      const res = await auth.authedFetch(
+        `/api/v2/apps/${encodeURIComponent(appId)}/versions/${encodeURIComponent(versionId)}?mode=edit`
+      );
+      await assertOk(res, 'getAppSummary.version');
+      full = await res.json();
+      const returnedVersionId = full.editing_version?.id ?? full.editingVersion?.id;
+      if (returnedVersionId !== versionId) {
+        throw new Error(
+          `ToolJet getAppSummary.version failed: requested version ${versionId}, ` +
+            `but the response identified ${String(returnedVersionId)}.`
+        );
+      }
+    } else {
+      full = await getApp(appId);
+    }
     const pages = (full.pages ?? []).map((p: any) => ({
       id: p.id,
       name: p.name,
@@ -1140,8 +1397,16 @@ export function createClient(auth: Auth, config: Config): ToolJetClient {
       event: e.event,
       ...(typeof e.index === 'number' ? { index: e.index } : {}),
     }));
+    const globalSettings = full.editing_version?.global_settings ?? full.editing_version?.globalSettings
+      ?? full.editingVersion?.globalSettings ?? full.global_settings ?? full.globalSettings;
+    const componentLibrary = resolveComponentLibrary(
+      globalSettings,
+      pages.flatMap((page: { components: ComponentSummary[] }) => page.components.map((component) => component.type)),
+    );
     return {
       app_id: full.id, name: full.name, version_id: full.editing_version?.id,
+      component_library: componentLibrary,
+      component_libraries: componentLibraryChoices(),
       ...(full.should_freeze_editor === true ? { editor_frozen: true } : {}),
       ...(typeof full.editorEnvironment?.name === 'string' ? { environment: full.editorEnvironment.name } : {}),
       pages, queries, events,
@@ -1183,6 +1448,16 @@ export function createClient(auth: Auth, config: Config): ToolJetClient {
         ...(typeof group.count === 'number' ? { count: group.count } : {}),
       })),
     };
+  }
+
+  async function getLicenseFeatureAccess(): Promise<Record<string, unknown>> {
+    const res = await auth.authedFetch('/api/license/access');
+    await assertOk(res, 'getLicenseFeatureAccess');
+    const body = await res.json();
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      throw new Error('ToolJet getLicenseFeatureAccess failed: expected an object response.');
+    }
+    return body as Record<string, unknown>;
   }
 
   async function getAppPermission(
@@ -1352,7 +1627,9 @@ export function createClient(auth: Auth, config: Config): ToolJetClient {
     return auth.switchWorkspace(workspaceId);
   }
 
-  async function createApp(name: string): Promise<CreateAppResult> {
+  async function createApp(name: string, options: { buildMode?: 'visual' | 'code' } = {}): Promise<CreateAppResult> {
+    const wantsCode = options.buildMode === 'code';
+    const branchId = branchIdFor(config);
     // A taken name is a 409 that used to bounce back to the model, which then spent a turn (and at
     // max reasoning effort, a minute) inventing "… 2026" or "… A9". Every build in a shared workspace
     // paid it twice. Append a counter ourselves; the model sees the name it got in the result.
@@ -1363,7 +1640,13 @@ export function createClient(auth: Auth, config: Config): ToolJetClient {
       createRes = await auth.authedFetch('/api/apps', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: finalName, type: 'front-end' }),
+        body: JSON.stringify({
+          name: finalName,
+          type: 'front-end',
+          ...(branchId ? { branchId } : {}),
+          // The build mode is set when the app is created, as the dashboard does: ToolJet has no call that changes it later.
+          ...(wantsCode ? { buildMode: 'code' } : {}),
+        }),
       });
       if (createRes.status !== 409) break;
     }
@@ -1371,6 +1654,20 @@ export function createClient(auth: Auth, config: Config): ToolJetClient {
     const created = (await createRes!.json()) as { id: string; slug?: string };
 
     const app = await getApp(created.id);
+    const buildMode = app?.build_mode ?? app?.buildMode;
+    if (wantsCode && buildMode !== 'code') {
+      // A ToolJet without Code mode drops the unknown field and makes a visual app. Remove it, so nothing gets built on
+      // an app that can never hold code; a failed delete is named so the app can be removed by hand.
+      const removed = await auth
+        .authedFetch(`/api/apps/${created.id}`, { method: 'DELETE' })
+        .then((res) => res.ok)
+        .catch(() => false);
+      throw new Error(
+        'This ToolJet server does not support Code mode apps: it created a visual app instead. ' +
+          (removed ? 'That app was deleted. ' : `Delete app ${created.id} ("${finalName}"); it could not be removed here. `) +
+          'Build a visual app (create_app without build_mode), or connect to a ToolJet version with Code mode.'
+      );
+    }
     const versionId: string = app.editing_version.id;
     const versionName: string = app.editing_version.name ?? 'v1';
     const pages: Array<{ id: string; name: string; handle?: string }> = app.pages ?? [];
@@ -1383,14 +1680,18 @@ export function createClient(auth: Auth, config: Config): ToolJetClient {
     const orgSlug = await auth.getOrganizationSlug();
     const appSlug = created.slug ?? created.id;
 
-    const editorUrl = `${config.appUrl}/${orgSlug}/apps/${appSlug}`;
+    const branchName = app.editing_version.branch?.name;
+    const branchQuery = typeof branchName === 'string' ? `branch=${encodeURIComponent(branchName)}` : '';
+    const editorUrl = `${config.appUrl}/${orgSlug}/apps/${appSlug}${branchQuery ? `?${branchQuery}` : ''}`;
     const homeHandle = homePage.handle ?? 'home';
     const viewerUrl =
       `${config.appUrl}/applications/${created.id}/${encodeURIComponent(homeHandle)}` +
-      `?env=development&version=${encodeURIComponent(versionName)}`;
+      `?env=development&version=${encodeURIComponent(versionName)}${branchQuery ? `&${branchQuery}` : ''}`;
 
     return {
       app_id: created.id,
+      ...(branchId ? { branch_id: branchId } : {}),
+      build_mode: buildMode === 'code' ? 'code' : 'visual',
       version_id: versionId,
       home_page_id: homePage.id,
       app_url: editorUrl,
@@ -1398,6 +1699,236 @@ export function createClient(auth: Auth, config: Config): ToolJetClient {
       viewer_url: viewerUrl,
       datasources_url: datasourceManagementUrl(orgSlug),
     };
+  }
+
+  async function createAppVersion(params: CreateAppVersionParams): Promise<AppVersionResult> {
+    const inventory = await auth.authedFetch(`/api/apps/${encodeURIComponent(params.appId)}/versions`);
+    await assertOk(inventory, 'createAppVersion.readSource');
+    const body = (await inventory.json()) as { versions?: Array<Record<string, unknown>> };
+    const source = body.versions?.find(version => version.id === params.versionFromId);
+    if (!source) {
+      throw new Error(`ToolJet createAppVersion failed: version ${params.versionFromId} was not found in app ${params.appId}.`);
+    }
+    // Feature branches allow one branch head, not a second named draft. Native Save
+    // creates a published snapshot on the default branch, which is a different operation.
+    if (String(source.version_type ?? source.versionType).toLowerCase() === 'branch') {
+      throw new Error('Cannot clone a branch head into a named draft. Save a named version in ToolJet, then use its version_id as the clone source. No version was created or published.');
+    }
+    const sourceBranchId = source.branch_id ?? source.branchId;
+    const selectedBranchId = branchIdFor(config);
+    if (selectedBranchId && typeof sourceBranchId === 'string' && sourceBranchId !== selectedBranchId) {
+      throw new Error('Cannot create a named draft on a different branch from its source. Select the source version\'s branch before cloning. No version was created.');
+    }
+    const res = await auth.authedFetch(`/api/apps/${encodeURIComponent(params.appId)}/versions`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        versionName: params.versionName,
+        versionFromId: params.versionFromId,
+        ...(params.versionDescription !== undefined
+          ? { versionDescription: params.versionDescription }
+          : {}),
+      }),
+    });
+    // The backend has no operation idempotency key. A same-name draft, even with the
+    // same source/description, is not evidence that this request created it. Fail
+    // closed on conflicts and uncertain retries instead of adopting someone else's work.
+    if (res.status === 409 || (res.status === 422 && /already exists/i.test(await res.clone().text()))) {
+      throw new Error(
+        `ToolJet createAppVersion failed (${res.status}): version name already exists. ` +
+          'No existing draft was adopted. Inspect the versions and ask the user whether to use ' +
+          'an existing version or create a version with a different name; do not edit or release ' +
+          'a matching draft as a recovered clone.'
+      );
+    }
+    await assertOk(res, 'createAppVersion');
+    const created = (await res.json()) as Record<string, unknown>;
+    if (typeof created.id !== 'string' || typeof created.name !== 'string') {
+      throw new Error('ToolJet createAppVersion failed: response did not include the new version id and name.');
+    }
+    return {
+      app_id: params.appId,
+      version_id: created.id,
+      version_name: created.name,
+      source_version_id: params.versionFromId,
+      ...(typeof created.status === 'string' ? { status: created.status } : {}),
+      ...(typeof created.current_environment_id === 'string'
+        ? { current_environment_id: created.current_environment_id }
+        : {}),
+      ...(created.description === null || typeof created.description === 'string'
+        ? { description: created.description as string | null }
+        : {}),
+    };
+  }
+
+  async function switchAppVersion(appId: string, versionId: string): Promise<SwitchAppVersionResult> {
+    const versionsRes = await auth.authedFetch(`/api/apps/${encodeURIComponent(appId)}/versions`);
+    await assertOk(versionsRes, 'switchAppVersion.listVersions');
+    const body = (await versionsRes.json()) as { versions?: Array<Record<string, unknown>> };
+    const version = body.versions?.find((candidate) => candidate.id === versionId);
+    if (!version || typeof version.name !== 'string') {
+      throw new Error(`ToolJet switchAppVersion failed: version ${versionId} was not found in app ${appId}.`);
+    }
+    return {
+      app_id: appId,
+      version_id: versionId,
+      version_name: version.name,
+      ...(typeof version.status === 'string' ? { status: version.status } : {}),
+      ...(typeof version.current_environment_id === 'string'
+        ? { current_environment_id: version.current_environment_id }
+        : typeof version.currentEnvironmentId === 'string'
+          ? { current_environment_id: version.currentEnvironmentId }
+          : {}),
+      selected: true,
+    };
+  }
+
+  async function releaseApp(appId: string, versionId: string): Promise<ReleaseAppResult> {
+    const appPath = `/api/apps/${encodeURIComponent(appId)}`;
+    const versionPath = `/api/v2/apps/${encodeURIComponent(appId)}/versions/${encodeURIComponent(versionId)}`;
+    async function readVersion(preflight = false, signal?: AbortSignal) {
+      const query = preflight ? `?releasePreflightFor=${encodeURIComponent(versionId)}` : '';
+      const response = await auth.authedFetch(`${appPath}/versions${query}`, { signal });
+      await assertReleaseResponse(response, preflight ? 'releaseApp.checkPermissions' : 'releaseApp.readVersion');
+      const body = await response.json();
+      const row = body.versions?.find((v: Record<string, unknown>) => v.id === versionId);
+      if (!row) throw new Error(`Version ${versionId} was not found in app ${appId}.`);
+      if (String(row.version_type ?? row.versionType).toLowerCase() === 'branch') {
+        throw new Error('Cannot release a branch head. Save a named version in ToolJet, then select it for release.');
+      }
+      if (row.status !== 'PUBLISHED' && row.status !== 'DRAFT') {
+        throw new Error('Cannot verify whether the selected version is saved.');
+      }
+      return {
+        status: row.status as 'PUBLISHED' | 'DRAFT',
+        environmentId: row.current_environment_id ?? row.currentEnvironmentId,
+        plan: body.release_preflight,
+      };
+    }
+    // Only this explicit preflight reason may wait. A rejected write is never replayed.
+    class SavedBuildScanRequired extends Error {}
+    async function assertReleaseResponse(response: Response, action: string) {
+      if (response.status === 403) {
+        const refusal = await response.clone().json().catch(() => null);
+        if (refusal?.reason === 'saved_build_scan_required' && action === 'releaseApp.checkPermissions') {
+          throw new SavedBuildScanRequired('The saved build needs a completed security scan. Check the Security panel.');
+        }
+        if (refusal?.reason === 'security_gate' && typeof refusal.message === 'string' && refusal.message.trim()) {
+          throw new Error(refusal.message);
+        }
+      }
+      await assertOk(response, action);
+    }
+    async function readPlan(signal?: AbortSignal) {
+      const version = await readVersion(true, signal);
+      const plan = z.object({
+        version_id: z.literal(versionId),
+        environment_path: z.array(z.object({ id: z.string().min(1), name: z.string().min(1) })).min(1),
+      }).safeParse(version.plan);
+      if (!plan.success) {
+        throw new Error('ToolJet could not confirm release permissions. Use the version menu or update the ToolJet server to a version with release preflight support.');
+      }
+      const path = plan.data.environment_path;
+      if (path[0].id !== version.environmentId || new Set(path.map(env => env.id)).size !== path.length) {
+        throw new Error('Cannot verify the release path from the selected environment.');
+      }
+      return { ...version, path };
+    }
+    async function readPlanAfterSave() {
+      const controller = new AbortController();
+      let timeoutError: Error = new Error('Timed out checking the saved release plan.');
+      let timer: ReturnType<typeof setTimeout>;
+      const timeout = new Promise<never>((_, reject) => {
+        timer = setTimeout(() => {
+          controller.abort(timeoutError);
+          reject(timeoutError);
+        }, 30_000);
+      });
+      try {
+        for (;;) {
+          controller.signal.throwIfAborted();
+          try {
+            return await Promise.race([readPlan(controller.signal), timeout]);
+          } catch (error) {
+            controller.signal.throwIfAborted();
+            if (!(error instanceof SavedBuildScanRequired)) throw error;
+            timeoutError = error;
+            await Promise.race([new Promise(resolve => setTimeout(resolve, 2_000)), timeout]);
+          }
+        }
+      } finally {
+        clearTimeout(timer!);
+      }
+    }
+    const initial = await readPlan();
+    const path = initial.path;
+    const destination = path[path.length - 1];
+    const publish = initial.status === 'DRAFT';
+    const promoted: string[] = [];
+    let releasing = false;
+    const result = (): ReleaseAppResult => ({
+      app_id: appId, version_id: versionId, current_version_id: versionId, released: true,
+      current_environment_id: destination.id, published_for_release: publish, promoted_to_environments: promoted,
+    });
+    async function put(url: string, body: Record<string, string>, action: string) {
+      const response = await auth.authedFetch(url, {
+        method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+      });
+      await assertReleaseResponse(response, action);
+    }
+    try {
+      if (publish) {
+        await put(versionPath, { status: 'PUBLISHED' }, 'releaseApp.save');
+        const saved = await readPlanAfterSave();
+        if (saved.path.length !== path.length || saved.path.some((env, i) => env.id !== path[i].id)) {
+          throw new Error('The release path changed after saving. Check the version menu before retrying.');
+        }
+        if (saved.status !== 'PUBLISHED' || saved.environmentId !== initial.environmentId) {
+          throw new Error('Could not verify the saved version in its original environment.');
+        }
+      }
+      for (let i = 1; i < path.length; i++) {
+        await put(`${versionPath}/promote`, { currentEnvironmentId: path[i - 1].id }, `releaseApp.promote to ${path[i].name}`);
+        const saved = await readVersion();
+        if (saved.environmentId !== path[i].id || saved.status !== 'PUBLISHED') {
+          throw new Error(`Could not verify promotion to ${path[i].name}.`);
+        }
+        promoted.push(path[i].name);
+      }
+      releasing = true;
+      await put(`${appPath}/release`, { versionToBeReleased: versionId }, 'releaseApp.release');
+    } catch (error) {
+      // A timed-out write can already have committed. Reconcile without repeating or undoing it.
+      const lostResponse = error instanceof TypeError ||
+        (error instanceof Error && (error.name === 'AbortError' || error.name === 'TimeoutError'));
+      if (releasing && lostResponse) {
+        const app = await getApp(appId).catch(() => undefined);
+        if ((app?.current_version_id ?? app?.currentVersionId) === versionId) return result();
+        if (!app || !('current_version_id' in app || 'currentVersionId' in app)) {
+          throw new Error(`${String(error)}. Could not verify which version is live. Check the version menu before retrying.`);
+        }
+      }
+      const observed = await readVersion(false, AbortSignal.timeout(10_000)).catch(() => undefined);
+      const env = path.find(env => env.id === observed?.environmentId);
+      if (!observed || !env) {
+        throw new Error(`${String(error)}. Could not verify the version's current state. Check the version menu before retrying.`);
+      }
+      if (error instanceof SavedBuildScanRequired && observed.status === 'PUBLISHED') {
+        throw new ReleaseScanTimeout(env.name);
+      }
+      const nextAction = env.id === destination.id ? 'release' : 'promote';
+      let guidance = 'You can continue editing this draft.';
+      if (observed.status === 'PUBLISHED') {
+        const retry = lostResponse ? 'Retry release_app' : 'Resolve the reported issue, then retry release_app';
+        guidance = `${retry} from ${env.name}, or use the version menu to ${nextAction} it manually. Create a new draft to chat or edit.`;
+      }
+      throw new Error(`${String(error)}. The version is ${observed.status === 'DRAFT' ? 'a draft' : 'saved'} in ${env.name}. ${guidance}`);
+    }
+    const app = await getApp(appId).catch(() => undefined);
+    if ((app?.current_version_id ?? app?.currentVersionId) !== versionId) {
+      throw new Error(`Could not verify that version ${versionId} is live. Check the version menu before retrying.`);
+    }
+    return result();
   }
 
   async function renameApp(appId: string, versionId: string, name: string): Promise<void> {
@@ -1441,8 +1972,9 @@ export function createClient(auth: Auth, config: Config): ToolJetClient {
     const startIndex = Math.max(highestPersistedIndex, existingPages.length) + 1;
     const handleOf = (name: string): string =>
       name
+        .normalize('NFKC')
         .toLowerCase()
-        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/[^\p{L}\p{N}]+/gu, '-')
         .replace(/^-+|-+$/g, '')
         .slice(0, 50) || 'page';
     const existingNames = new Set((app.pages ?? []).map((page: any) => String(page.name).toLowerCase()));
@@ -1451,12 +1983,14 @@ export function createClient(auth: Auth, config: Config): ToolJetClient {
     const seenHandles = new Set<string>();
     const entries = params.pages.map((page, offset) => {
       const nameKey = page.name.toLowerCase();
-      const handle = handleOf(page.name);
       if (existingNames.has(nameKey) || seenNames.has(nameKey)) {
         throw new Error(`ToolJet createPages failed: duplicate page name "${page.name}".`);
       }
-      if (existingHandles.has(handle) || seenHandles.has(handle)) {
-        throw new Error(`ToolJet createPages failed: page "${page.name}" resolves to duplicate handle "${handle}".`);
+      const base = handleOf(page.name);
+      let handle = base;
+      for (let suffix = 2; existingHandles.has(handle) || seenHandles.has(handle); suffix++) {
+        const tail = `-${suffix}`;
+        handle = `${base.slice(0, 50 - tail.length)}${tail}`;
       }
       seenNames.add(nameKey);
       seenHandles.add(handle);
@@ -1763,6 +2297,27 @@ export function createClient(auth: Auth, config: Config): ToolJetClient {
     return developmentEnvironmentIdPromise;
   }
 
+  // Identity only, scoped to the authenticated workspace. Never retain connection options here.
+  const datasourceIdentities = new Map<string, { name: string; kind: string; type?: unknown }>();
+  async function assertDatasourceAllowed(dataSourceId: string, versionId?: string, environmentId?: string): Promise<void> {
+    const key = `${await auth.getOrganizationId()}:${dataSourceId}`;
+    // App users can run a saved query without permission to inspect connection settings.
+    // Prefer the version inventory, which also includes sources already used by the app.
+    if (!datasourceIdentities.has(key) && versionId) await listDatasources(versionId);
+    const known = datasourceIdentities.get(key);
+    if (known) return assertAiDatasource(known);
+    // Legacy app-local sources may be absent from the global inventory. Verify their actual
+    // identity instead of treating every missing source as Sample.
+    await getDatasourceConnectionDetails(dataSourceId, environmentId);
+  }
+
+  async function assertQueryDatasourceAllowed(queryId: string, versionId: string, environmentId?: string): Promise<QuerySummary> {
+    const query = await getQuery(queryId, versionId);
+    if (!query.data_source_id) throw new Error('Cannot verify the saved query datasource; refusing AI access.');
+    await assertDatasourceAllowed(query.data_source_id, versionId, environmentId);
+    return query;
+  }
+
   async function listDatasources(versionId: string): Promise<Datasource[]> {
     const [orgId, orgSlug, envId] = await Promise.all([
       auth.getOrganizationId(),
@@ -1779,7 +2334,10 @@ export function createClient(auth: Auth, config: Config): ToolJetClient {
     // typical app. The agent only needs identity + a repair URL; strip the rest at runtime (the TS type does
     // NOT strip fields on its own).
     const body = (await res.json()) as { data_sources: Array<Datasource & Record<string, unknown>> };
-    return body.data_sources.map((d) => ({
+    for (const source of body.data_sources) {
+      datasourceIdentities.set(`${orgId}:${source.id}`, { name: source.name, kind: source.kind, type: source.type });
+    }
+    return body.data_sources.filter((source) => !isSampleDatasource(source)).map((d) => ({
       id: d.id,
       name: d.name,
       kind: d.kind,
@@ -1979,6 +2537,7 @@ export function createClient(auth: Auth, config: Config): ToolJetClient {
   // A timed-out POST may already have committed. Bound the wait, but never replay an insert after
   // a transport failure or uncertain server response without server-side idempotency.
   const INSERT_ATTEMPT_TIMEOUT_MS = 45_000;
+  const BULK_INSERT_ROWS = 500;
   const UNKNOWN_INSERT_OUTCOME = 'Insert outcome unknown: the row may already have been inserted. ' +
     'Verify persisted rows before retrying; do not replay the whole batch.';
 
@@ -1993,7 +2552,7 @@ export function createClient(auth: Auth, config: Config): ToolJetClient {
     }
   }
 
-  async function insertRowViaProxy(tableId: string, row: Record<string, unknown>): Promise<Response> {
+  async function insertRowViaProxy(tableId: string, row: Record<string, unknown> | Record<string, unknown>[]): Promise<Response> {
     let schemaWaits = 0;
     for (;;) {
       let res: Response;
@@ -2024,10 +2583,16 @@ export function createClient(auth: Auth, config: Config): ToolJetClient {
       if (schemaWaits >= SCHEMA_CACHE_RETRY_DELAYS_MS.length) return res;
       const body = await res.clone().text().catch(() => '');
       if (!/PGRST205|schema cache/i.test(body)) return res; // a real error — let assertOk surface it
+      // A server without the proxy fix turns a list into column "0", which PostgREST also words as a schema-cache miss;
+      // waiting would not help (insertRows falls back to one row per request).
+      if (Array.isArray(row) && /['"]0['"] column|column ['"]0['"]/i.test(body)) return res;
       await new Promise((resolve) => setTimeout(resolve, SCHEMA_CACHE_RETRY_DELAYS_MS[schemaWaits]));
       schemaWaits += 1;
     }
   }
+
+  // Whether this server takes a list of rows in one insert (see insertRows); false after its first rejection.
+  let bulkInsertAccepted = true;
 
   async function insertRows(params: InsertRowsParams): Promise<{ processed_rows: number }> {
     if (!params.rows.length) return { processed_rows: 0 };
@@ -2050,12 +2615,41 @@ export function createClient(auth: Auth, config: Config): ToolJetClient {
     const table = (await listTables()).find((candidate) => candidate.table_name === params.tableName);
     if (!table) throw new Error(`insertRows: ToolJet DB table "${params.tableName}" was not found in the active workspace.`);
 
-    // ToolJet's PostgREST proxy object-spreads POST bodies while validating JSONB values, which
-    // turns an array payload into numeric column names. Send one ordinary INSERT per row instead.
-    // Unlike bulk-upload, this path does not upsert on primary-key conflicts, and omitted
-    // serial/generated keys use the table's real sequence.
+    // Rows go up to BULK_INSERT_ROWS per request, in order, so omitted serial keys still take the table's sequence
+    // in seed order. Unlike bulk-upload, this path does not upsert on primary-key conflicts. ToolJet's PostgREST proxy
+    // used to object-spread POST bodies while validating JSONB values, turning a list of rows into columns "0", "1",
+    // ...; a server without that fix rejects the list, PostgREST writes nothing for a rejected statement, and the
+    // rows then go one per request as before (one ~180 ms request a row was most of an apply, 2026-10-22).
+    //
+    // PostgREST rejects a list whose rows have different keys, which sent any batch with an optional column left out of
+    // some rows one row per request (7 of 46 seed calls and 188 s in 10 builds, 2026-11-03). So a key a row leaves out
+    // goes in as null when the column has no default, which is what leaving it out means. A column with a default keeps
+    // its default: rows that differ there go in separate lists, in order.
+    alignSeedRowKeys(schema, rows);
     let processedRows = 0;
+    while (bulkInsertAccepted && rows.length - processedRows >= 2) {
+      const chunk = sameKeysRun(rows, processedRows, BULK_INSERT_ROWS);
+      let res: Response;
+      try {
+        res = await insertRowViaProxy(table.id, chunk);
+      } catch (error) {
+        if (!processedRows) throw error;
+        throw new PartialWriteError('insertRows', [{ processed_rows: processedRows }], [
+          `rows ${processedRows + 1}-${processedRows + chunk.length}/${rows.length}: ${error instanceof Error ? error.message : String(error)}`,
+        ]);
+      }
+      if (res.ok) {
+        processedRows += chunk.length;
+        continue;
+      }
+      // A rejected statement wrote nothing (a timeout or 5xx, whose outcome is unknown, threw above and is never retried
+      // row by row). The rest go one per request, which also names the row at fault. A server without the proxy fix
+      // rejects every list, so lists stop for this session.
+      if (/['"]0['"] column|column ['"]0['"]/i.test(await res.clone().text().catch(() => ''))) bulkInsertAccepted = false;
+      break;
+    }
     for (const [index, row] of rows.entries()) {
+      if (index < processedRows) continue;
       try {
         const res = await insertRowViaProxy(table.id, row);
         await assertOk(res, 'insertRows');
@@ -2100,13 +2694,15 @@ export function createClient(auth: Auth, config: Config): ToolJetClient {
   // in this client, including overlapping single/batch calls. Other versions remain independent.
   // This is not a distributed lock; separate MCP processes can still contend.
   const queryCreateTails = new Map<string, Promise<void>>();
-  async function createQuery(params: CreateQueryParams): Promise<CreateQueryResult> {
+  async function createQuery(params: CreateQueryParams, batchCheck?: Promise<{ error: unknown } | undefined>): Promise<CreateQueryResult> {
     const previous = queryCreateTails.get(params.versionId);
     let release!: () => void;
     const tail = new Promise<void>(resolve => { release = resolve; });
     queryCreateTails.set(params.versionId, tail);
     await previous;
     try {
+      const failedPreflight = await batchCheck;
+      if (failedPreflight) throw failedPreflight.error;
       return await createQueryUnqueued(params);
     } finally {
       release();
@@ -2117,6 +2713,11 @@ export function createClient(auth: Auth, config: Config): ToolJetClient {
   async function createQueryUnqueued(params: CreateQueryParams): Promise<CreateQueryResult> {
     assertPersistableQueryToggles(params.options, `ToolJet createQuery refused query "${params.name}"`);
     const kind = params.kind ?? (await resolveDatasourceKind(params.versionId, params.dataSourceId));
+    if (kind === 'workflows') {
+      params = { ...params, options: normalizeWorkflowQueryOptions(params.options) };
+      params = { ...params, options: (await resolveWorkflowReference(auth, params.options, params.versionId)).options };
+    }
+    await assertDatasourceAllowed(params.dataSourceId, params.versionId);
     const res = await auth.authedFetch(
       `/api/data-queries/data-sources/${params.dataSourceId}/versions/${params.versionId}`,
       {
@@ -2127,16 +2728,28 @@ export function createClient(auth: Auth, config: Config): ToolJetClient {
     );
     await assertOk(res, 'createQuery');
     const body = (await res.json()) as { id: string; name: string };
+    if (kind === 'workflows') {
+      try {
+        await verifyWorkflowMapping(body.id, params.versionId, params.options);
+      } catch (error) {
+        throw new PartialWriteError('createQuery', [{ query_id: body.id, name: body.name }], [String(error)]);
+      }
+    }
     return { query_id: body.id, name: body.name };
   }
 
   // One model call, N ordered HTTP writes. Preserve partial-write reporting without replaying
   // successful or uncertain writes; serial execution avoids this client's own lock contention.
   async function createQueries(params: CreateQueriesParams): Promise<CreateQueryResult[]> {
-    // Resolve datasource kinds once; createQuery queues the writes per version.
-    const needResolve = params.queries.some((q) => !q.kind);
-    const dsList = needResolve ? await listDatasources(params.versionId) : [];
-    const kindOf = (id: string): string | undefined => dsList.find((d) => d.id === id)?.kind;
+    // Reserve the queues immediately, but verify the entire batch before its first write.
+    const batchCheck = (async () => {
+      const datasources = await listDatasources(params.versionId);
+      for (const query of params.queries) {
+        if (datasources.find(source => source.id === query.dataSourceId)?.kind === 'workflows') await assertWorkflowQueryTarget(query.options, params.versionId);
+      }
+      await Promise.all(params.queries.map(q => assertDatasourceAllowed(q.dataSourceId)));
+      return undefined;
+    })().catch(error => ({ error })); // Handle rejection immediately, even while an earlier write holds the queue.
     const settled = await Promise.allSettled(
       params.queries.map((q) =>
         createQuery({
@@ -2144,11 +2757,12 @@ export function createClient(auth: Auth, config: Config): ToolJetClient {
           dataSourceId: q.dataSourceId,
           name: q.name,
           options: q.options,
-          kind: q.kind ?? kindOf(q.dataSourceId),
-        })
+          kind: q.kind,
+        }, batchCheck)
       )
     );
-    const completed = settled.flatMap((result) => result.status === 'fulfilled' ? [result.value] : []);
+    const completed = settled.flatMap((result) => result.status === 'fulfilled' ? [result.value] :
+      result.reason instanceof PartialWriteError ? result.reason.completed : []);
     const failures = settled.flatMap((result, index) => result.status === 'rejected'
       ? [`${params.queries[index]!.name}: ${result.reason instanceof Error ? result.reason.message : String(result.reason)}`]
       : []);
@@ -2159,20 +2773,86 @@ export function createClient(auth: Auth, config: Config): ToolJetClient {
   function buildComponentDto(spec: ComponentSpec): Record<string, unknown> {
     // Guard: styling nested under `properties` is silently discarded by ToolJet (its renderer
     // reads styles from `definition.styles`). Reject early with an actionable message.
-    const misplaced = Object.keys(spec.properties ?? {}).filter((k) => STYLE_KEYS_IN_PROPERTIES.has(k));
+    const misplaced = Object.keys(spec.properties ?? {}).filter((k) => isMisplacedStyleKey(spec.type, k));
     if (misplaced.length) {
       throw new Error(
         `Component "${spec.name}": style keys ${JSON.stringify(misplaced)} were placed under \`properties\`, ` +
           `where ToolJet silently ignores them. Move them to the top-level \`styles\` object instead.`
       );
     }
+    // A component-pack widget is stored with its full default definition, the caller's entries winning: the server
+    // merges no defaults over pack types, so an omitted property would stay unset (and read as off in the inspector).
+    const pack = packDefaultDefinition(spec.type);
+    if (pack) {
+      // Sample content (array or object literals such as a Table's sample columns) only fills a component given no
+      // data of its own: beside the caller's data it would describe someone else's rows.
+      const ownData = spec.properties?.data !== undefined;
+      const sample = (entry: unknown) => {
+        const value = (entry as { value?: unknown } | undefined)?.value;
+        return typeof value === 'string' && /^\{\{\s*[[{]/.test(value);
+      };
+      // A chart's field-name defaults name the sample rows' fields (month, revenue, type, value): beside the caller's
+      // data they plot nothing (a bar chart kept "revenue" against rows with "amount", 2026-10-10).
+      const sampleField = (key: string) =>
+        /Chart$|^ShadSparkline$/.test(spec.type) && [
+          'xField',
+          'yFields',
+          'categoryField',
+          'valueField',
+          'nameField',
+          'barFields',
+          'lineFields',
+          'rightAxisFields',
+          'yField',
+          'sizeField',
+          'groupField',
+          'stageField',
+          'xLabel',
+          'yLabel',
+          'seriesLabels',
+        ].includes(key);
+      const packProperties = Object.fromEntries(
+        Object.entries(pack.properties ?? {}).filter(([key, entry]) => !(ownData && (sample(entry) || sampleField(key))))
+      );
+      spec = {
+        ...spec,
+        properties: { ...packProperties, ...(spec.properties ?? {}) },
+        styles: { ...(pack.styles ?? {}), ...(spec.styles ?? {}) },
+        others: { ...(pack.others ?? {}), ...(spec.others ?? {}) },
+      };
+    }
+    // A component of the published library (Lib_*): stored as LibraryComponent with the library named (libraryPack.ts).
+    spec = downgradeFlexForLibrary(toLibraryComponent(spec));
     const dto: Record<string, unknown> = {
       name: spec.name,
       type: spec.type,
-      properties: spec.properties,
-      styles: spec.styles ?? {},
+      // A FlexContainer grows with its children unless the author fixes its height: with dynamic height off, a row or
+      // card whose children grew scrolled inside or clipped them (Air India fleet build, 2026-10-09).
+      // ToolJet gives a FlexContainer the UI 2.0 layout only when it carries layoutVersion '2', and the server adds no
+      // defaults on create, so the MCP writes it, with Equal heights on, as the widget's default definition does.
+      properties:
+        spec.type === 'FlexContainer'
+          ? {
+              dynamicHeight: { value: '{{true}}' },
+              layoutVersion: { value: '2' },
+              equalHeights: { value: '{{true}}' },
+              ...(spec.properties ?? {}),
+            }
+          : spec.properties,
+      // A FlexContainer is layout: invisible unless the author gives it a surface (cardStyle 'shadcnCard', or a
+      // background or border). ToolJet's own default draws every row and column as a bordered box.
+      styles:
+        spec.type === 'FlexContainer'
+          ? { backgroundColor: { value: 'transparent' }, borderColor: { value: 'transparent' }, ...(spec.styles ?? {}) }
+          : spec.styles ?? {},
       validation: spec.validation ?? {},
-      others: spec.others ?? {},
+      // Device visibility defaults, as a drag and drop sets them. The server fills these for its own widget types but
+      // not for types it has no defaults for, which then count as hidden on desktop.
+      others: { showOnDesktop: { value: '{{true}}' }, showOnMobile: { value: '{{false}}' }, ...(spec.others ?? {}) },
+      // The editor always sends these two sections. For a widget type the server has no defaults for (for example
+      // the UI 2.0 widgets) an omitted section is stored as null, and one null section stops the page loading.
+      general: {},
+      generalStyles: { boxShadow: { value: '0px 0px 0px 0px #00000040' } },
     };
     // layouts are keyed by resolution type (desktop/mobile) — a flat {top,left,...} returns 422
     // "invalid input value for enum layout_type". Explicit per-resolution `layouts` wins; otherwise
@@ -2190,16 +2870,29 @@ export function createClient(auth: Auth, config: Config): ToolJetClient {
   async function createComponents(
     params: CreateComponentsParams
   ): Promise<Array<CreateComponentResult & { name: string }>> {
-    const entries = params.components.map((spec) => ({ id: randomUUID(), spec }));
-    const refToId = new Map<string, string>();
-    for (const e of entries) {
-      if (!e.spec.clientRef) continue;
-      if (refToId.has(e.spec.clientRef)) {
-        throw new Error(`createComponents: duplicate clientRef "${e.spec.clientRef}".`);
-      }
-      refToId.set(e.spec.clientRef, e.id);
-    }
+    const references = indexComponentReferences(params.components);
+    if (references.errors.length) throw new Error(`createComponents: ${references.errors.join(' ')}`);
+    const entries = params.components.map((spec) => ({ id: spec.id ?? randomUUID(), spec }));
+    const refToId = new Map(entries.map((entry) => [componentRef(entry.spec), entry.id]));
     const diff: Record<string, unknown> = {};
+    // A pack widget's slots are stored suffixed, so a child needs its parent's type: from this batch, else from the
+    // page as already read (a child added to a pack card that is already there: review, 2026-11-11, its text was saved
+    // on the bare id and never shown), else as the caller passed it (an in-place page replace knows every type).
+    // add_components and add_component_batches pass the page they read; apply_app_phase passes parentType.
+    const typeById = new Map<string, string | undefined>(
+      (params.pageComponents ?? []).map((component) => [component.id, component.type] as [string, string | undefined])
+    );
+    for (const e of entries) typeById.set(e.id, e.spec.type);
+    // A child of a pack widget goes in a slot the widget draws (packSlots.ts), checked against the widget as this batch
+    // or the page has it; a parent known only by its type keeps its item slots open.
+    const parentFacts = new Map<string, { name?: string; properties?: unknown }>(
+      (params.pageComponents ?? []).map((component) => [
+        component.id,
+        { name: (component as { name?: string }).name, properties: component.properties },
+      ])
+    );
+    for (const e of entries) parentFacts.set(e.id, { name: e.spec.name, properties: e.spec.properties });
+    const slotErrors: string[] = [];
     for (const e of entries) {
       if (e.spec.parent && e.spec.parentRef) {
         throw new Error(`createComponents "${e.spec.name}": set EITHER parent or parentRef, not both.`);
@@ -2214,9 +2907,67 @@ export function createClient(auth: Auth, config: Config): ToolJetClient {
       if (e.spec.slotName && !resolvedParent) {
         throw new Error(`createComponents "${e.spec.name}": slotName requires parent or parentRef.`);
       }
-      if (resolvedParent) dto.parent = encodeComponentParent(resolvedParent, e.spec.slotName);
+      if (resolvedParent) {
+        const decoded = decodeComponentParent(resolvedParent);
+        const parentType = typeById.get(decoded.parentId) ?? e.spec.parentType;
+        let slotName = e.spec.slotName;
+        if (isPackContainerType(parentType)) {
+          // A parent given as one of its canvases ("<id>-panel_a") names that slot.
+          const named = slotName ?? (resolvedParent !== decoded.parentId ? decoded.slotName : undefined);
+          const facts = parentFacts.get(decoded.parentId);
+          const slot = resolvePackSlot(
+            { id: decoded.parentId, name: facts?.name, type: parentType, properties: facts?.properties },
+            named,
+            e.spec.name,
+            { propertiesKnown: !!facts }
+          );
+          if (!slot.ok) {
+            slotErrors.push(slot.error);
+            continue;
+          }
+          slotName = slot.slotName;
+        }
+        dto.parent = encodeComponentParent(resolvedParent, slotName, parentType);
+      }
+      // A Form submits when the Button whose component id is buttonToSubmit is clicked (Form.jsx); a plan names that
+      // Button by its client ref (or its name when it has none), as lint checks, and ids are made here.
+      const submit = e.spec.type === 'Form' ? (dto.properties as Record<string, { value?: unknown }> | undefined)?.buttonToSubmit : undefined;
+      const submitId = submit && typeof submit.value === 'string'
+        ? refToId.get(submit.value)
+        : undefined;
+      if (submit && submitId) {
+        dto.properties = { ...(dto.properties as Record<string, unknown>), buttonToSubmit: { ...submit, value: submitId } };
+      }
       diff[e.id] = dto;
     }
+    if (slotErrors.length) {
+      throw new Error(`createComponents: ${slotErrors.join(' ')} (Nothing was saved: refused before any write.)`);
+    }
+
+    // FlexContainer renders its children in properties.childOrder order (ids), not by grid position. A container
+    // created here gets its children in request order, after any order the caller set; a child added under a
+    // container that already exists is appended to that container's stored order (a second write, below).
+    const batchIds = new Set(entries.map((e) => e.id));
+    const flexEntries = entries.map((e) => ({
+      id: e.id,
+      type: e.spec.type,
+      parentId: flexBodyParentId((diff[e.id] as { parent?: string }).parent),
+    }));
+    const explicitOrders = new Map(entries
+      .filter((e) => isFlexContainerType(e.spec.type) && e.spec.properties?.childOrder !== undefined)
+      .map((e) => {
+        const raw = e.spec.properties.childOrder as { value?: unknown } | unknown[];
+        const value = Array.isArray(raw) ? raw : raw?.value;
+        return [e.id, Array.isArray(value) ? value : []] as const;
+      }));
+    const nameToId = new Map(entries.map((e) => [e.spec.name, e.id]));
+    const orders = batchChildOrders(flexEntries, explicitOrders, (ref) => refToId.get(ref) ?? nameToId.get(ref));
+    for (const [id, order] of orders) {
+      const dto = diff[id] as { properties?: Record<string, unknown> };
+      dto.properties = { ...(dto.properties ?? {}), childOrder: childOrderProperty(order) };
+    }
+    const additions = flexEntries.flatMap((e) =>
+      e.parentId && !batchIds.has(e.parentId) ? [{ parentId: e.parentId, childId: e.id }] : []);
 
     const res = await auth.authedFetch(`/api/v2/apps/${params.appId}/versions/${params.versionId}/components`, {
       method: 'POST',
@@ -2224,7 +2975,64 @@ export function createClient(auth: Auth, config: Config): ToolJetClient {
       body: JSON.stringify({ is_user_switched_version: false, pageId: params.pageId, diff }),
     });
     await assertOk(res, 'createComponents');
-    return entries.map((e) => ({ component_id: e.id, name: e.spec.name }));
+    const created = entries.map((e) => ({ component_id: e.id, name: e.spec.name }));
+    await pinWrittenLibraries(params.appId, params.versionId, Object.values(diff) as Array<{ properties?: unknown }>);
+    // Read after the create, so the page read never holds up or precedes the write.
+    let pageComponents = params.pageComponents;
+    if (additions.length && !pageComponents) {
+      // Only FlexContainer parents need their stored order; when the page cannot be read, no order is appended.
+      const summary = await getAppSummary(params.appId, params.versionId).catch(() => undefined);
+      pageComponents = summary?.pages.find((page) => page.id === params.pageId)?.components ?? [];
+    }
+    const appended = additions.length ? appendedChildOrders(pageComponents ?? [], additions) : new Map<string, string[]>();
+    if (appended.size) {
+      try {
+        await writeFlexChildOrders(params.appId, params.versionId, params.pageId, appended);
+      } catch (err) {
+        throw new PartialWriteError('createComponents', created, [
+          `FlexContainer child order (${[...appended.keys()].join(', ')}): ${err instanceof Error ? err.message : String(err)}. ` +
+            'The components exist; set the container\'s childOrder with update_components.',
+        ], err);
+      }
+    }
+    return created;
+  }
+
+  /** A library component draws only while its version pins the library, and only create_app used to write the pin, so
+   *  an app that started elsewhere drew empty Slots. Each version and library is checked once per client. A failure
+   *  never fails the write: the components exist, and validate_app reports the missing pin. */
+  const pinChecks = new Map<string, Promise<void>>();
+  function pinWrittenLibraries(appId: string, versionId: string, components: Array<{ properties?: unknown }>): Promise<unknown> {
+    const wanted = missingLibraryPins(components, {});
+    if (!wanted) return Promise.resolve();
+    const fresh = Object.keys(wanted).filter((id) => !pinChecks.has(`${versionId}:${id}`));
+    const check = fresh.length
+      ? (async () => {
+          const settings = await getAppSettings(appId, versionId);
+          const stored = settings.global_settings.customComponentLibraries;
+          const pins = (stored && typeof stored === 'object' ? stored : {}) as Record<string, unknown>;
+          const missing = missingLibraryPins(components, pins);
+          if (missing) {
+            await updateAppSettings({ appId, versionId, globalSettings: { customComponentLibraries: { ...pins, ...missing } } });
+          }
+        })().catch(() => { for (const id of fresh) pinChecks.delete(`${versionId}:${id}`); })
+      : Promise.resolve();
+    for (const id of fresh) pinChecks.set(`${versionId}:${id}`, check);
+    return Promise.all(Object.keys(wanted).map((id) => pinChecks.get(`${versionId}:${id}`)));
+  }
+
+  /** Persist FlexContainer child orders. The server merges arrays index by index for this widget, which is safe:
+   *  ToolJet's renderer drops unknown and repeated ids from childOrder, so a shorter order cannot reorder. */
+  async function writeFlexChildOrders(appId: string, versionId: string, pageId: string, orders: Map<string, string[]>): Promise<void> {
+    const diff = Object.fromEntries([...orders].map(([id, order]) => [
+      id, { component: { definition: { properties: { childOrder: childOrderProperty(order) } } } },
+    ]));
+    const res = await auth.authedFetch(`/api/v2/apps/${appId}/versions/${versionId}/components`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ is_user_switched_version: false, pageId, diff }),
+    });
+    await assertOk(res, 'writeFlexChildOrders');
   }
 
   async function createComponent(params: CreateComponentParams): Promise<CreateComponentResult> {
@@ -2275,12 +3083,17 @@ export function createClient(auth: Auth, config: Config): ToolJetClient {
         throw new Error(`updateComponents "${u.componentId}": slotName requires parent.`);
       }
       if (hasDef) {
-        diff[u.componentId] = { component: { definition: u.definition } };
+        // An update carries no type: only FlexContainer has these keys (libraryPack.ts downgradeFlexForLibrary).
+        const definition = u.definition as { properties?: Record<string, unknown> } | undefined;
+        const properties = definition?.properties
+          ? downgradeFlexForLibrary({ type: 'FlexContainer', properties: definition.properties as Record<string, unknown> }).properties
+          : undefined;
+        diff[u.componentId] = { component: { definition: properties ? { ...definition, properties } : u.definition } };
       } else {
         diff[u.componentId] = {
           component: {
             ...(u.name !== undefined ? { name: u.name } : {}),
-            ...(u.parent !== undefined ? { parent: encodeComponentParent(u.parent, u.slotName) } : {}),
+            ...(u.parent !== undefined ? { parent: encodeComponentParent(u.parent, u.slotName, u.parentType) } : {}),
           },
         };
       }
@@ -2298,6 +3111,31 @@ export function createClient(auth: Auth, config: Config): ToolJetClient {
   }
 
   // Delete = DELETE /components with a JSON body whose `diff` is a bare array of component ids.
+  async function listComponentLibraries() {
+    const res = await auth.authedFetch('/api/custom-component-libraries');
+    await assertOk(res, 'listComponentLibraries');
+    const body = (await res.json()) as unknown;
+    return (Array.isArray(body) ? body : ((body as { libraries?: unknown[] })?.libraries ?? [])) as import('./packCatalog.js').InstalledLibrary[];
+  }
+
+  async function listBuiltinPacks() {
+    const res = await auth.authedFetch('/api/builtin-packs');
+    // An older server has no such route (404): its packs are custom-component libraries.
+    if (!res.ok) return null;
+    const body = (await res.json()) as unknown;
+    if (!Array.isArray(body)) return null;
+    const packs = body as import('./packCatalog.js').BuiltinPackInfo[];
+    return Promise.all(
+      packs.map(async (info) => {
+        const file = await auth.authedFetch(
+          `/api/builtin-packs/${encodeURIComponent(info.pack)}/${encodeURIComponent(info.hash)}/manifest.json`,
+        );
+        const manifest = file.ok ? ((await file.json()) as import('./packCatalog.js').InstalledLibrary['manifest']) : null;
+        return { info, manifest };
+      }),
+    );
+  }
+
   async function deleteComponents(params: DeleteComponentsParams): Promise<{ deleted: number }> {
     const res = await auth.authedFetch(
       `/api/v2/apps/${params.appId}/versions/${params.versionId}/components`,
@@ -2333,7 +3171,7 @@ export function createClient(auth: Auth, config: Config): ToolJetClient {
       if (l.slotName !== undefined && l.parent === undefined) {
         throw new Error(`updateLayouts "${l.componentId}": slotName requires parent.`);
       }
-      if (l.parent !== undefined) entry.component = { parent: encodeComponentParent(l.parent, l.slotName) };
+      if (l.parent !== undefined) entry.component = { parent: encodeComponentParent(l.parent, l.slotName, l.parentType) };
       diff[l.componentId] = entry;
     }
     const res = await auth.authedFetch(
@@ -2351,6 +3189,16 @@ export function createClient(auth: Auth, config: Config): ToolJetClient {
   // Update query = PATCH /:id/versions/:versionId. `options` REPLACES the stored options wholesale.
   async function updateQuery(params: UpdateQueryParams): Promise<{ query_id: string }> {
     assertPersistableQueryToggles(params.options, `ToolJet updateQuery refused query "${params.queryId}"`);
+    const query = await assertQueryDatasourceAllowed(params.queryId, params.versionId);
+    // A bare-ID update only learns the saved kind at this point.
+    if (query.kind === 'runpy') {
+      const message = runpyReturnError(params.options.code);
+      if (message) throw new Error(message);
+    }
+    if (query.kind === 'workflows') {
+      params = { ...params, options: normalizeWorkflowQueryOptions(params.options) };
+      params = { ...params, options: (await resolveWorkflowReference(auth, params.options, params.versionId)).options };
+    }
     const body: Record<string, unknown> = { options: params.options };
     if (params.name !== undefined) body.name = params.name;
     const res = await auth.authedFetch(
@@ -2362,7 +3210,28 @@ export function createClient(auth: Auth, config: Config): ToolJetClient {
       }
     );
     await assertOk(res, 'updateQuery');
+    if (query.kind === 'workflows') {
+      try { await verifyWorkflowMapping(params.queryId, params.versionId, params.options); }
+      catch (error) { throw new PartialWriteError('updateQuery', [{ query_id: params.queryId, datasource_id: query.data_source_id }], [String(error)]); }
+    }
     return { query_id: params.queryId };
+  }
+
+  async function verifyWorkflowMapping(queryId: string, versionId: string, options: Record<string, unknown>): Promise<void> {
+    try {
+      const saved = await getQuery(queryId, versionId);
+      if (saved.kind !== 'workflows' || !workflowMappingMatches(options, saved.options)) {
+        throw new Error('Saved workflow target differs from the requested mapping.');
+      }
+    } catch (error) {
+      throw new Error(`Query ${queryId} was written, but its workflow mapping could not be verified. ` +
+        `Inspect this query and repair it in place; do not recreate it. ${String(error)}`);
+    }
+  }
+
+
+  async function assertWorkflowQueryTarget(raw: Record<string, unknown>, consumerVersionId?: string): Promise<void> {
+    await resolveWorkflowReference(auth, raw, consumerVersionId);
   }
 
   async function updateQueryDatasource(params: {
@@ -2370,6 +3239,8 @@ export function createClient(auth: Auth, config: Config): ToolJetClient {
     versionId: string;
     dataSourceId: string;
   }): Promise<void> {
+    // Repointing away from a sample source remains possible; only the destination is authorized.
+    await assertDatasourceAllowed(params.dataSourceId, params.versionId);
     const res = await auth.authedFetch(
       `/api/data-queries/${params.queryId}/versions/${params.versionId}/data-source`,
       {
@@ -2435,6 +3306,7 @@ export function createClient(auth: Auth, config: Config): ToolJetClient {
     /** Values for the query's {{ }} bindings, keyed as ToolJet looks them up (see staticBindings.ts). */
     resolvedOptions?: Record<string, unknown>;
   }): Promise<RunQueryResult> {
+    await assertQueryDatasourceAllowed(params.queryId, params.versionId, params.environmentId);
     const envId = params.environmentId ?? (await getDevelopmentEnvironmentId());
     const res = await auth.authedFetch(
       `/api/data-queries/${params.queryId}/versions/${params.versionId}/run/${envId}`,
@@ -2449,6 +3321,7 @@ export function createClient(auth: Auth, config: Config): ToolJetClient {
   }
 
   async function invokeDatasourceMethod(params: InvokeDatasourceMethodParams): Promise<RunQueryResult> {
+    await assertDatasourceAllowed(params.dataSourceId, undefined, params.environmentId);
     const environmentId = params.environmentId ?? (await getDevelopmentEnvironmentId());
     const res = await auth.authedFetch(`/api/data-sources/${params.dataSourceId}/invoke`, {
       method: 'POST',
@@ -2505,6 +3378,13 @@ export function createClient(auth: Auth, config: Config): ToolJetClient {
     );
     await assertOk(res, 'getDatasourceConnectionDetails');
     const body = (await res.json()) as Record<string, any>;
+    assertAiDatasource(body);
+    if (body.id !== dataSourceId || typeof body.name !== 'string' || typeof body.kind !== 'string') {
+      throw new Error('Cannot verify datasource identity; refusing AI access.');
+    }
+    datasourceIdentities.set(`${await auth.getOrganizationId()}:${dataSourceId}`, {
+      name: body.name, kind: body.kind, type: body.type,
+    });
     const pluginId = body.pluginId ?? body.plugin_id ?? undefined;
     return {
       kind: body.kind,
@@ -2513,12 +3393,18 @@ export function createClient(auth: Auth, config: Config): ToolJetClient {
     };
   }
 
+  async function datasourceKind(dataSourceId: string): Promise<string | undefined> {
+    const known = datasourceIdentities.get(`${await auth.getOrganizationId()}:${dataSourceId}`);
+    return known?.kind ?? (await getDatasourceConnectionDetails(dataSourceId)).kind;
+  }
+
   /** Run ToolJet's own connection test for a saved datasource — the same call the datasource
    *  settings page makes. Options are the stored ones; a caller never supplies its own, so no
    *  credential passes through this process. */
   async function testDatasourceConnection(
     params: TestDatasourceConnectionParams
   ): Promise<ConnectionTestResult> {
+    await assertDatasourceAllowed(params.dataSourceId, undefined, params.environmentId);
     const environmentId = params.environmentId ?? (await getDevelopmentEnvironmentId());
     const res = await auth.authedFetch(
       `/api/data-sources/${encodeURIComponent(params.dataSourceId)}/test-connection`,
@@ -2602,9 +3488,13 @@ export function createClient(auth: Auth, config: Config): ToolJetClient {
   }
 
   return {
+    appVersions: createAppVersionLifecycle(auth, getApp),
+    assertWorkflowQueryTarget,
+    workflows: createWorkflowClient(auth, config, { assertDatasourceAllowed, getQueries, listDatasources, createQuery, updateQuery, deleteQuery, getDevelopmentEnvironmentId }),
     listWorkspaces,
     useWorkspace,
     listWorkspaceApps,
+    listWorkspaceFolders,
     listWorkspaceUsers,
     listWorkspaceGroups,
     getWorkspaceGroup,
@@ -2621,11 +3511,29 @@ export function createClient(auth: Auth, config: Config): ToolJetClient {
     inviteWorkspaceUser,
     updateWorkspaceUser,
     setWorkspaceUserArchived,
+    branchId: config.branchId,
     createApp,
+    async listWorkspaceBranches() {
+      const res = await auth.authedFetch('/api/workspace-branches');
+      if (res.status === 404) return { branches: [], is_multi_branching_enabled: false };
+      await assertOk(res, 'listWorkspaceBranches');
+      const body = await res.json();
+      return {
+        branches: body.branches.map((branch: any) => ({ id: branch.id, name: branch.name, is_default: branch.isDefault })),
+        active_branch_id: branchIdFor(config) ?? body.activeBranchId,
+        is_multi_branching_enabled: body.isMultiBranchingEnabled,
+      };
+    },
+    createAppVersion,
+    switchAppVersion,
+    releaseApp,
     renameApp,
     getApp,
+    codeSourceAccess,
+    codeSourceFiles,
     getAppSummary,
     listAppPermissionSubjects,
+    getLicenseFeatureAccess,
     getAppPermission,
     setAppPermission,
     clearAppPermission,
@@ -2644,7 +3552,9 @@ export function createClient(auth: Auth, config: Config): ToolJetClient {
     deletePage,
     createEvents,
     hasGoogleMapsKey,
-    viewerSession: () => auth.viewerSession?.() ?? Promise.resolve(undefined),
+    viewerSession: (appId?: string) => auth.viewerSession?.(appId) ?? Promise.resolve(undefined),
+    renderAuditGrant: config.isOAuthDelegation ? `${config.apiUrl}\0${config.oauthGrantId}` : undefined,
+    browserRenderOrigin: config.isOAuthDelegation ? new URL(config.viewerUrl || config.appUrl).origin : undefined,
     editingVersionName: async (appId: string) => ((await getApp(appId))?.editing_version?.name as string | undefined) ?? undefined,
     getDevelopmentEnvironmentId,
     listDatasources,
@@ -2663,6 +3573,8 @@ export function createClient(auth: Auth, config: Config): ToolJetClient {
     createComponents,
     updateComponents,
     deleteComponents,
+    listComponentLibraries,
+    listBuiltinPacks,
     updateLayouts,
     updateQuery,
     updateQueryDatasource,
@@ -2671,8 +3583,10 @@ export function createClient(auth: Auth, config: Config): ToolJetClient {
     getQuery,
     hasRows,
     runQuery,
+    assertDatasourceAllowed,
     invokeDatasourceMethod,
     getDatasourceConnectionDetails,
+    datasourceKind,
     getPluginSpec,
     specCacheScope,
     testDatasourceConnection,

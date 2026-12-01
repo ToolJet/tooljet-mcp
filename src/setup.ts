@@ -1,4 +1,4 @@
-import { chmodSync, cpSync, existsSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { delimiter, dirname, join, resolve } from 'node:path';
 import { homeDir, installedBundlePath } from './profiles/paths.js';
@@ -62,13 +62,19 @@ export function installBundle(): { from: string; to: string } {
     throw new Error('This command must run from a built bundle (bundle/index.js). From a source checkout run: npm run build:plugin');
   }
   if (resolve(from) === resolve(to)) return { from, to };
-  // The CLI first, the server entry last: a half-done copy still starts the old server.
-  copyFile(join(dirname(from), 'cli', 'index.js'), join(dirname(to), 'cli', 'index.js'));
-  copyFile(from, to);
-  cpSync(resolve(dirname(from), '..', 'data'), join(homeDir(), 'data'), { recursive: true });
+  const source = dirname(from);
+  const target = dirname(to);
+  // Chunks first, each swapped in whole, and the server entry last: a half-done copy still starts the old server.
+  for (const name of readdirSync(source)) if (name !== 'index.js') copyFile(join(source, name), join(target, name));
+  cpSync(resolve(source, '..', 'data'), join(homeDir(), 'data'), { recursive: true });
   // Node 20 only treats the copy as an ES module when a package.json beside it says so.
   writeFileSync(join(homeDir(), 'package.json'), '{ "type": "module" }\n');
+  copyFile(from, to);
   writeFileSync(versionPath(), TOOLJET_MCP_VERSION);
+  // shortcut: two different newer versions installing in the same instant can mix files; tj install --force repairs it.
+  for (const name of readdirSync(target)) {
+    if (name !== 'version' && !existsSync(join(source, name))) rmSync(join(target, name), { recursive: true, force: true });
+  }
   return { from, to };
 }
 
@@ -137,7 +143,7 @@ export function autoSetup(): void {
     } catch {
       // not installed yet
     }
-    const complete = existsSync(join(homeDir(), 'package.json')) && existsSync(join(homeDir(), 'bundle', 'cli', 'index.js'));
+    const complete = existsSync(join(homeDir(), 'package.json'));
     if (!isInstalled() || !complete || newerVersion(TOOLJET_MCP_VERSION, installed)) installBundle();
     if (shimState() === 'absent') writeShim();
   } catch {

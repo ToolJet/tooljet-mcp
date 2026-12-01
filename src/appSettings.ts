@@ -1,4 +1,4 @@
-import type { AppSettingsSnapshot, AppTheme } from './tooljetClient.js';
+import type { AppSettingsSnapshot, AppTheme, ToolJetClient } from './tooljetClient.js';
 import { booleanBindingValue } from './bindings.js';
 
 function asRecord(value: unknown): Record<string, unknown> {
@@ -39,6 +39,8 @@ export function projectAppSettings(snapshot: AppSettingsSnapshot): Record<string
       mode: global.appMode,
     },
     theme: compactTheme(theme),
+    // The saved component library (ToolJet UI 1.0 or 2.0); absent on apps from before the setting.
+    component_library: global.componentLibrary ?? global.component_library,
     header: {
       hidden: properties.hideHeader,
       logo_hidden: properties.hideLogo,
@@ -101,4 +103,30 @@ export function projectJavascriptRuntime(snapshot: AppSettingsSnapshot): Record<
       'This MCP does not configure JavaScript libraries through update_app_settings. If required dependencies are missing, report the prerequisite and request supported setup instead of inventing globals or claiming OCR works. ' +
       'PDF.js rasterization, Tesseract worker initialization and actual image/PDF extraction still need runtime testing. Source URLs omit credentials, query strings and fragments; do not reuse redacted URLs as configuration.',
   };
+}
+
+/** The app's canvas colour when it is a plain literal colour, which a top-level Html root may then paint; undefined when
+ *  the canvas follows the theme, or the settings cannot be read (the token rules apply then). */
+export async function literalCanvasColor(client: Partial<Pick<ToolJetClient, 'getAppSettings'>>, appId: string, versionId?: string): Promise<string | undefined> {
+  if (!versionId || typeof client.getAppSettings !== 'function') return undefined;
+  try {
+    const snapshot = await client.getAppSettings(appId, versionId);
+    const colour = asRecord(snapshot.global_settings).canvasBackgroundColor;
+    return typeof colour === 'string' && /^(#[0-9a-f]{3,8}|rgba?\([\d\s.,%]+\)|hsla?\([\d\s.,%deg]+\))$/i.test(colour.trim()) ? colour.trim() : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** A derived theme whose light-mode canvas is dark: the request wants a dark app. Left in light mode, ToolJet draws
+ *  its own light-mode parts (table tags, inputs' chrome) for a light surface, and they read dark on dark. */
+export function paintsDarkCanvasInLightMode(definition: unknown): boolean {
+  const light = (definition as { surface?: { colors?: { appBackground?: { light?: unknown } } } })?.surface?.colors?.appBackground?.light;
+  const hex = typeof light === 'string' ? /^#([0-9a-f]{6})$/i.exec(light.trim())?.[1] : undefined;
+  if (!hex) return false;
+  const [r, g, b] = [0, 2, 4].map((at) => {
+    const channel = parseInt(hex.slice(at, at + 2), 16) / 255;
+    return channel <= 0.03928 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r! + 0.7152 * g! + 0.0722 * b! < 0.18;
 }

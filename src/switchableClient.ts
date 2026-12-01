@@ -17,6 +17,8 @@ export function createSwitchableClient(initial: ToolJetClient | undefined, reaso
     get(_obj, prop) {
       if (typeof prop === 'symbol' || prop === 'then') return undefined;
       if (!target) {
+        // Plain values main reads off the client stay unset; only methods fail with the reason.
+        if (prop === 'branchId' || prop === 'renderAuditGrant' || prop === 'browserRenderOrigin') return undefined;
         return async () => {
           throw new Error(reasonIfEmpty);
         };

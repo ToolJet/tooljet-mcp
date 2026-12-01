@@ -1,4 +1,4 @@
-import { createAuth, type PatLogin } from '../auth.js';
+import { createAuth, type Auth, type PatLogin } from '../auth.js';
 import type { Config } from '../config.js';
 import { startupWritesAllowed } from '../setup.js';
 import { createClient, type ToolJetClient } from '../tooljetClient.js';
@@ -27,6 +27,13 @@ export interface ProfileSession {
   current(): ActiveScope | undefined;
 }
 
+/** One login a chat acts with. */
+export interface Login {
+  config: Config;
+  auth: Auth;
+  client: ToolJetClient;
+}
+
 /** How to reach the CLI; a plugin install has no `tj` on PATH. */
 export function cliHint(): string {
   return `tj   (if your terminal cannot find it: node "${installedBundlePath()}" cli)`;
@@ -50,12 +57,15 @@ function keepAsProfile(config: Config): (login: PatLogin) => void {
   };
 }
 
-/** Credential state of one chat. With no profile it still serves; tools fail with the setup step until use() succeeds. */
-export function createProfileSession(): ProfileSession {
+/**
+ * Credential state of one chat. With no profile it still serves; tools fail with the setup step until use() succeeds.
+ * `onLogin` runs for every login the chat acts with, so per-login server state follows it.
+ */
+export function createProfileSession(onLogin: (login: Login) => void = () => {}): ProfileSession {
   let pinned = false;
   let overridable = true;
   let agent: string | undefined;
-  let initial: ToolJetClient | undefined;
+  let startup: Login | undefined;
   let inUse: Config | undefined;
   let emptyReason = '';
 
@@ -64,8 +74,9 @@ export function createProfileSession(): ProfileSession {
     pinned = resolved.pinned;
     overridable = resolved.source === 'default';
     inUse = resolved.config;
-    const onLogin = resolved.source === 'environment' ? keepAsProfile(resolved.config) : undefined;
-    initial = createClient(createAuth(resolved.config, fetch, onLogin), resolved.config);
+    const keep = resolved.source === 'environment' ? keepAsProfile(resolved.config) : undefined;
+    const auth = createAuth(resolved.config, fetch, keep);
+    startup = { config: resolved.config, auth, client: createClient(auth, resolved.config) };
     setActiveScope(resolved.scope);
   } catch (err) {
     setActiveScope(undefined);
@@ -76,7 +87,8 @@ export function createProfileSession(): ProfileSession {
     console.error(`tooljet-mcp: ${emptyReason}`);
   }
 
-  const switchable = createSwitchableClient(initial, emptyReason);
+  const switchable = createSwitchableClient(startup?.client, emptyReason);
+  if (startup) onLogin(startup);
 
   return {
     client: switchable.client,
@@ -113,10 +125,12 @@ export function createProfileSession(): ProfileSession {
       }
       const { config, scope } = resolveProfile(name);
       // Build first, so a failure leaves the chat where it was.
-      const next = createClient(createAuth(config), config);
+      const auth = createAuth(config);
+      const next = createClient(auth, config);
       switchable.set(next);
       inUse = config;
       setActiveScope(scope);
+      onLogin({ config, auth, client: next });
       return scope;
     },
   };

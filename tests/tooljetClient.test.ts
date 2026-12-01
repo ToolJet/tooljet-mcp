@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { releaseAppTool } from '../src/tools/releaseApp.js';
 import { PartialWriteError, createClient } from '../src/tooljetClient.js';
 import type { Config } from '../src/config.js';
 import type { Auth } from '../src/auth.js';
@@ -31,6 +32,18 @@ function makeAuth(): Auth & { authedFetch: ReturnType<typeof vi.fn>; getOrganiza
     getOrganizationSlug: vi.fn().mockResolvedValue('myworkspace'),
   };
 }
+
+async function primeDatasourceIdentities(auth: ReturnType<typeof makeAuth>, client: ReturnType<typeof createClient>) {
+  auth.authedFetch
+    .mockResolvedValueOnce(mockResponse({ json: { environments: [{ id: 'env-dev', name: 'development' }] } }))
+    .mockResolvedValueOnce(mockResponse({ json: { data_sources: ['ds1', 'ds2', 'ds', 'pg1'].map(id => ({
+      id, name: `Workshop ${id}`, kind: 'postgresql', type: 'default',
+    })) } }));
+  await client.listDatasources('ver1');
+  auth.authedFetch.mockClear();
+}
+const sourceInventory = () => mockResponse({ json: { data_sources: [{ id: 'ds1', name: 'Workshop', kind: 'runjs' }] } });
+const savedQuery = () => mockResponse({ json: { data_queries: [{ id: 'q1', data_source_id: 'ds1', kind: 'runjs' }] } });
 
 describe('createClient', () => {
   let auth: ReturnType<typeof makeAuth>;
@@ -121,6 +134,7 @@ describe('createClient', () => {
 
       expect(result).toEqual({
         app_id: 'app1',
+        build_mode: 'visual',
         version_id: 'ver1',
         home_page_id: 'page-home',
         app_url: 'http://localhost:8082/myworkspace/apps/app1',
@@ -166,6 +180,48 @@ describe('createClient', () => {
       expect(names).toEqual(['Coffee Order Desk', 'Coffee Order Desk 2', 'Coffee Order Desk 3']);
     });
 
+    it('asks for a Code mode app with buildMode "code" and reports the mode the app got', async () => {
+      auth.authedFetch
+        .mockResolvedValueOnce(mockResponse({ status: 201, json: { id: 'app4' } }))
+        .mockResolvedValueOnce(
+          mockResponse({ status: 200, json: { id: 'app4', build_mode: 'code', editing_version: { id: 'v1', name: 'v1' }, pages: [{ id: 'p1', name: 'Home' }] } })
+        );
+
+      const client = createClient(auth, config);
+      const result = await client.createApp('Accord', { buildMode: 'code' });
+
+      expect(JSON.parse(auth.authedFetch.mock.calls[0][1].body)).toEqual({ name: 'Accord', type: 'front-end', buildMode: 'code' });
+      expect(result.build_mode).toBe('code');
+    });
+
+    it('deletes the visual app a server without Code mode made, and says so', async () => {
+      auth.authedFetch
+        .mockResolvedValueOnce(mockResponse({ status: 201, json: { id: 'app5' } }))
+        .mockResolvedValueOnce(
+          mockResponse({ status: 200, json: { id: 'app5', editing_version: { id: 'v1', name: 'v1' }, pages: [{ id: 'p1', name: 'Home' }] } })
+        )
+        .mockResolvedValueOnce(mockResponse({ status: 200, json: {} }));
+
+      const client = createClient(auth, config);
+      await expect(client.createApp('Accord', { buildMode: 'code' })).rejects.toThrow(
+        /does not support Code mode apps.*That app was deleted/
+      );
+      expect(auth.authedFetch.mock.calls[2][0]).toBe('/api/apps/app5');
+      expect(auth.authedFetch.mock.calls[2][1].method).toBe('DELETE');
+    });
+
+    it('names the visual app it could not delete', async () => {
+      auth.authedFetch
+        .mockResolvedValueOnce(mockResponse({ status: 201, json: { id: 'app6' } }))
+        .mockResolvedValueOnce(
+          mockResponse({ status: 200, json: { id: 'app6', build_mode: 'visual', editing_version: { id: 'v1', name: 'v1' }, pages: [{ id: 'p1', name: 'Home' }] } })
+        )
+        .mockResolvedValueOnce(mockResponse({ status: 403, text: 'forbidden' }));
+
+      const client = createClient(auth, config);
+      await expect(client.createApp('Accord', { buildMode: 'code' })).rejects.toThrow(/Delete app app6 \("Accord"\)/);
+    });
+
     it('throws when the create call is non-2xx', async () => {
       auth.authedFetch.mockResolvedValueOnce(mockResponse({ status: 500, text: 'boom' }));
 
@@ -173,6 +229,320 @@ describe('createClient', () => {
       await expect(client.createApp('Bad App')).rejects.toThrow(
         /ToolJet createApp failed \(500\): boom/
       );
+    });
+  });
+
+  describe('app version lifecycle', () => {
+    it.each(['version_type', 'versionType'])('rejects a branch-head clone before writing (%s)', async (field) => {
+      auth.authedFetch.mockResolvedValueOnce(mockResponse({ json: {
+        versions: [{ id: 'ceramic-branch', name: 'internal-name', [field]: 'branch' }],
+      } }));
+      const client = createClient(auth, config);
+      await expect(client.createAppVersion({
+        appId: 'ceramic-app', versionName: 'kiln-review', versionFromId: 'ceramic-branch',
+      })).rejects.toThrow(/branch head.*Save a named version/i);
+      expect(auth.authedFetch.mock.calls.every(([, init]) => !init?.method)).toBe(true);
+    });
+
+    it('rejects a clone source outside the target app before writing', async () => {
+      auth.authedFetch.mockResolvedValueOnce(mockResponse({ json: { versions: [] } }));
+      const client = createClient(auth, config);
+      await expect(client.createAppVersion({
+        appId: 'ceramic-app', versionName: 'kiln-review', versionFromId: 'foreign-source',
+      })).rejects.toThrow(/not found in app/);
+      expect(auth.authedFetch.mock.calls.every(([, init]) => !init?.method)).toBe(true);
+    });
+
+    it.each(['branch_id', 'branchId'])('does not clone a named source onto another branch (%s)', async (field) => {
+      auth.authedFetch.mockResolvedValueOnce(mockResponse({ json: {
+        versions: [{ id: 'ceramic-snapshot', version_type: 'version', [field]: 'main-branch' }],
+      } }));
+      const client = createClient(auth, { ...config, branchId: 'feature-branch' });
+      await expect(client.createAppVersion({
+        appId: 'ceramic-app', versionName: 'kiln-review', versionFromId: 'ceramic-snapshot',
+      })).rejects.toThrow(/different branch from its source/i);
+      expect(auth.authedFetch.mock.calls.every(([, init]) => !init?.method)).toBe(true);
+    });
+
+    it('creates a version from an explicit source and maps the response', async () => {
+      auth.authedFetch
+        .mockResolvedValueOnce(mockResponse({ json: { versions: [{ id: 'version-old', version_type: 'version' }] } }))
+        .mockResolvedValueOnce(mockResponse({
+        status: 201,
+        json: {
+          id: 'version-new',
+          name: 'v2',
+          status: 'DRAFT',
+          current_environment_id: 'environment-dev',
+          description: 'Candidate',
+        },
+      }));
+      const client = createClient(auth, config);
+
+      const result = await client.createAppVersion({
+        appId: 'app-1',
+        versionName: 'v2',
+        versionFromId: 'version-old',
+        versionDescription: 'Candidate',
+      });
+
+      expect(auth.authedFetch).toHaveBeenCalledWith('/api/apps/app-1/versions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          versionName: 'v2',
+          versionFromId: 'version-old',
+          versionDescription: 'Candidate',
+        }),
+      });
+      expect(result).toEqual({
+        app_id: 'app-1',
+        version_id: 'version-new',
+        version_name: 'v2',
+        source_version_id: 'version-old',
+        status: 'DRAFT',
+        current_environment_id: 'environment-dev',
+        description: 'Candidate',
+      });
+    });
+
+    it('verifies and returns the version selected for the editor', async () => {
+      auth.authedFetch.mockResolvedValueOnce(mockResponse({ json: {
+        versions: [{ id: 'version-2', name: 'v2', status: 'DRAFT', current_environment_id: 'environment-dev' }],
+      } }));
+      const client = createClient(auth, config);
+      await expect(client.switchAppVersion('app-1', 'version-2')).resolves.toEqual({
+        app_id: 'app-1', version_id: 'version-2', version_name: 'v2', status: 'DRAFT',
+        current_environment_id: 'environment-dev', selected: true,
+      });
+      expect(auth.authedFetch).toHaveBeenCalledWith('/api/apps/app-1/versions');
+    });
+
+    it('rejects switching to a version outside the target app', async () => {
+      auth.authedFetch.mockResolvedValueOnce(mockResponse({ json: {
+        versions: [{ id: 'version-1', name: 'v1' }],
+      } }));
+      const client = createClient(auth, config);
+      await expect(client.switchAppVersion('app-1', 'version-other')).rejects.toThrow(
+        /version version-other was not found in app app-1/
+      );
+    });
+
+    it.each([409, 422])('rejects a first-call %s conflict even when an edited draft matches every field', async (status) => {
+      auth.authedFetch
+        .mockResolvedValueOnce(mockResponse({ json: { versions: [{ id: 'orchard-source' }] } }))
+        .mockResolvedValueOnce(mockResponse({ status, text: 'Already exists!' }))
+        .mockResolvedValueOnce(mockResponse({ json: { versions: [{
+          id: 'orchard-draft', name: 'harvest-review', parent_version_id: 'orchard-source', status: 'DRAFT',
+          description: 'Harvest candidate', definition: { pages: [{ name: 'Existing edits' }] },
+        }] } }));
+      const client = createClient(auth, config);
+
+      await expect(client.createAppVersion({
+        appId: 'orchard-app', versionName: 'harvest-review', versionFromId: 'orchard-source',
+        versionDescription: 'Harvest candidate',
+      })).rejects.toThrow('No existing draft was adopted');
+      expect(auth.authedFetch).toHaveBeenCalledTimes(2);
+    });
+
+    it('does not adopt a matching draft after an uncertain clone timeout', async () => {
+      auth.authedFetch
+        .mockResolvedValueOnce(mockResponse({ json: { versions: [{ id: 'orchard-source' }] } }))
+        .mockRejectedValueOnce(new Error('Response timed out after submission'))
+        .mockResolvedValueOnce(mockResponse({ json: { versions: [{ id: 'orchard-source' }] } }))
+        .mockResolvedValueOnce(mockResponse({ status: 409, text: 'Already exists!' }));
+      const client = createClient(auth, config);
+      const request = { appId: 'orchard-app', versionName: 'harvest-review', versionFromId: 'orchard-source' };
+
+      await expect(client.createAppVersion(request)).rejects.toThrow('timed out');
+      await expect(client.createAppVersion(request)).rejects.toThrow('No existing draft was adopted');
+      expect(auth.authedFetch.mock.calls.filter(([, init]) => init?.method).map(([, init]) => init.method)).toEqual(['POST', 'POST']);
+    });
+
+  });
+
+  describe('releaseApp', () => {
+    const inventory = '/api/apps/garden/versions';
+    const preflight = inventory + '?releasePreflightFor=harvest';
+    const version = '/api/v2/apps/garden/versions/harvest';
+    const release = '/api/apps/garden/release';
+
+    function server(initial: 'DRAFT' | 'PUBLISHED', path: string[], deny?: string) {
+      const state = { status: initial, environment: path[0], live: 'previous' };
+      const writes: string[] = [];
+      const scanRefusals: string[] = [];
+      auth.authedFetch.mockImplementation(async (url: string, init?: RequestInit) => {
+        if (url === preflight && state.status === 'PUBLISHED' && scanRefusals.length) {
+          return Response.json({ reason: scanRefusals.shift(), message: 'Package review required' }, { status: 403 });
+        }
+        const row = { id: 'harvest', status: state.status, current_environment_id: state.environment };
+        if (url === preflight) return Response.json({ versions: [row], release_preflight: {
+          version_id: row.id, environment_path: path.map(id => ({ id, name: id })),
+        } });
+        if (url === inventory) return Response.json({ versions: [row] });
+        if (url === '/api/apps/garden') return Response.json({ current_version_id: state.live });
+        if (init?.method !== 'PUT') throw new Error('Unexpected read: ' + url);
+        const body = JSON.parse(String(init.body));
+        if (url === version) {
+          expect(body).toEqual({ status: 'PUBLISHED' });
+          writes.push('save');
+          if (deny === 'save') return new Response('Unresolved reference', { status: 400 });
+          state.status = 'PUBLISHED';
+        } else if (url === version + '/promote') {
+          expect(body.currentEnvironmentId).toBe(state.environment);
+          const next = path[path.indexOf(state.environment) + 1];
+          writes.push('promote ' + next);
+          if (deny === next) return new Response('Denied', { status: 403 });
+          state.environment = next;
+          if (deny === 'lost promotion response') throw new DOMException('Request timed out', 'TimeoutError');
+        } else if (url === release) {
+          expect(body).toEqual({ versionToBeReleased: row.id });
+          writes.push('release');
+          if (deny === 'release') return new Response('Release blocked', { status: 403 });
+          if (deny !== 'stale pointer') state.live = row.id;
+          if (deny === 'lost release response') throw new DOMException('Request timed out', 'TimeoutError');
+        } else throw new Error('Unexpected write: ' + url);
+        return new Response(null, { status: 204 });
+      });
+      return { state, writes, scanRefusals, run: () => createClient(auth, config).releaseApp('garden', 'harvest') };
+    }
+
+    it('stops before saving and reports the preflight denial', async () => {
+      auth.authedFetch.mockResolvedValue(new Response('Approval required', { status: 403 }));
+      await expect(createClient(auth, config).releaseApp('garden', 'harvest')).rejects.toThrow('Approval required');
+      expect(auth.authedFetch.mock.calls.map(([url]) => url)).toEqual([preflight]);
+    });
+    it.each([['staging', 'production'], ['development', 'development']])(
+      'rejects an inconsistent path %s -> %s before writing', async (start, end) => {
+        auth.authedFetch.mockResolvedValue(Response.json({
+          versions: [{ id: 'harvest', status: 'DRAFT', current_environment_id: 'development' }],
+          release_preflight: { version_id: 'harvest', environment_path: [start, end].map(id => ({ id, name: id })) },
+        }));
+        await expect(createClient(auth, config).releaseApp('garden', 'harvest')).rejects.toThrow('Cannot verify the release path');
+        expect(auth.authedFetch.mock.calls.map(([url]) => url)).toEqual([preflight]);
+      }
+    );
+    it('refuses an older server that ignores preflight before writing', async () => {
+      auth.authedFetch.mockResolvedValue(Response.json({ versions: [{ id: 'harvest', status: 'DRAFT' }] }));
+      await expect(createClient(auth, config).releaseApp('garden', 'harvest')).rejects.toThrow('could not confirm release permissions');
+      expect(auth.authedFetch.mock.calls.map(([url]) => url)).toEqual([preflight]);
+    });
+    it.each([
+      { initial: 'PUBLISHED' as const, path: ['production'], writes: ['release'] },
+      { initial: 'DRAFT' as const, path: ['development'], writes: ['save', 'release'] },
+      { initial: 'DRAFT' as const, path: ['development', 'staging', 'production'], writes: ['save', 'promote staging', 'promote production', 'release'] },
+    ])('verifies release from $initial in $path', async ({ initial, path, writes }) => {
+      const app = server(initial, path);
+      expect(await app.run()).toEqual({ app_id: 'garden', version_id: 'harvest', released: true, current_version_id: 'harvest',
+        current_environment_id: path.at(-1), published_for_release: initial === 'DRAFT', promoted_to_environments: path.slice(1) });
+      expect(app.writes).toEqual(writes);
+    });
+    it.each([
+      ['staging', 'development'], ['production', 'staging'], ['release', 'production'], ['lost promotion response', 'staging'],
+    ])('reports the observed state after %s fails', async (deny, environment) => {
+      const app = server('DRAFT', ['development', 'staging', 'production'], deny);
+      const next = environment === 'production' ? 'release' : 'promote';
+      const retry = deny === 'lost promotion response' ? 'Retry release_app' : 'Resolve the reported issue, then retry release_app';
+      await expect(app.run()).rejects.toThrow(`saved in ${environment}. ${retry} from ${environment}, or use the version menu to ${next}`);
+      expect(app.state).toEqual({ status: 'PUBLISHED', environment, live: 'previous' });
+      expect(app.writes.filter(write => write === 'release')).toHaveLength(deny === 'release' ? 1 : 0);
+    });
+    it.each([['build'], ['build', 'preview', 'live']])('waits for the saved scan before advancing from %s', async (...path) => {
+      vi.useFakeTimers();
+      try {
+        const app = server('DRAFT', path);
+        app.scanRefusals.push('saved_build_scan_required', 'saved_build_scan_required');
+        const finished = app.run();
+        await vi.advanceTimersByTimeAsync(2_000);
+        expect(app.writes).toEqual(['save']);
+        await vi.advanceTimersByTimeAsync(2_000);
+        await expect(finished).resolves.toMatchObject({ released: true });
+        expect(app.writes).toEqual(['save', ...path.slice(1).map(env => 'promote ' + env), 'release']);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+    it('reports a blocking scan and the saved environment without attempting promotion', async () => {
+      const app = server('DRAFT', ['build', 'live']);
+      app.scanRefusals.push('security_gate');
+      await expect(app.run()).rejects.toThrow('Package review required. The version is saved in build.');
+      expect(app.writes).toEqual(['save']);
+    });
+    it('stops waiting for a missing scan and reports the saved environment', async () => {
+      vi.useFakeTimers();
+      try {
+        const app = server('DRAFT', ['build', 'live']);
+        app.scanRefusals.push(...Array(25).fill('saved_build_scan_required'));
+        const stopped = releaseAppTool(createClient(auth, config)).handler({
+          app_id: 'garden', version_id: 'harvest', confirm: true,
+        });
+        await vi.advanceTimersByTimeAsync(30_000);
+        const result = await stopped;
+        expect(result.isError).toBe(true);
+        expect(JSON.parse(result.content[0].text).error).toEqual({
+          code: 'release_scan_timeout', app_id: 'garden', version_id: 'harvest', environment: 'build',
+          message: expect.stringMatching(/saved in build.*Security panel.*retry/i),
+        });
+        expect(app.writes).toEqual(['save']);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+    it('stops a stalled preflight read at the scan deadline without issuing another write', async () => {
+      vi.useFakeTimers();
+      try {
+        const app = server('DRAFT', ['build', 'live']);
+        app.scanRefusals.push('saved_build_scan_required');
+        const respond = auth.authedFetch.getMockImplementation()!;
+        let pendingRead: AbortSignal | undefined;
+        auth.authedFetch.mockImplementation((url: string, init?: RequestInit) => {
+          if (url === preflight && app.state.status === 'PUBLISHED' && !app.scanRefusals.length) {
+            pendingRead = init?.signal ?? undefined;
+            return new Promise<Response>((_, reject) => pendingRead?.addEventListener('abort', () => reject(pendingRead?.reason)));
+          }
+          return respond(url, init);
+        });
+        const stopped = app.run();
+        const outcome = expect(stopped).rejects.toThrow(/saved in build.*security scan/i);
+        await vi.advanceTimersByTimeAsync(30_000);
+        expect(pendingRead?.aborted).toBe(true);
+        await outcome;
+        expect(app.writes).toEqual(['save']);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+    it('leaves a rejected save editable', async () => {
+      const app = server('DRAFT', ['development', 'production'], 'save');
+      await expect(app.run()).rejects.toThrow('a draft in development. You can continue editing');
+      expect(app.writes).toEqual(['save']);
+    });
+    it('reports an explicit release rejection even if the selected version is already live', async () => {
+      const app = server('PUBLISHED', ['production'], 'release');
+      app.state.live = 'harvest';
+      await expect(app.run()).rejects.toThrow(/403.*Release blocked.*saved in production/);
+      expect(app.writes).toEqual(['release']);
+    });
+    it.each([
+      { lost: 'release', message: 'Could not verify which version is live' },
+      { lost: 'save', message: "Could not verify the version's current state" },
+    ])('reports an unknown state when the $lost response and readback are lost', async ({ lost, message }) => {
+      const status = lost === 'release' ? 'PUBLISHED' : 'DRAFT';
+      auth.authedFetch.mockResolvedValueOnce(Response.json({
+        versions: [{ id: 'harvest', status, current_environment_id: 'production' }],
+        release_preflight: { version_id: 'harvest', environment_path: [{ id: 'production', name: 'production' }] },
+      })).mockRejectedValue(new TypeError('fetch failed'));
+      await expect(createClient(auth, config).releaseApp('garden', 'harvest')).rejects.toThrow(message);
+      expect(auth.authedFetch.mock.calls.filter(([, init]) => init?.method === 'PUT')).toHaveLength(1);
+    });
+    it('checks the live pointer after a lost release response without repeating the release', async () => {
+      const app = server('PUBLISHED', ['production'], 'lost release response');
+      await expect(app.run()).resolves.toMatchObject({ current_version_id: 'harvest' });
+      expect(app.writes).toEqual(['release']);
+    });
+    it('does not report a release when the readback points at a different version', async () => {
+      const app = server('PUBLISHED', ['production'], 'stale pointer');
+      await expect(app.run()).rejects.toThrow('Could not verify');
     });
   });
 
@@ -257,6 +627,37 @@ describe('createClient', () => {
   };
 
   describe('getAppSummary', () => {
+    it('reads the explicitly requested version instead of the editor-selected version', async () => {
+      const response = structuredClone(rawAppResponse);
+      response.editing_version.id = 'ver2';
+      auth.authedFetch.mockResolvedValueOnce(mockResponse({ status: 200, json: response }));
+      const client = createClient(auth, config);
+
+      await expect(client.getAppSummary('app1', 'ver2')).resolves.toMatchObject({
+        app_id: 'app1',
+        version_id: 'ver2',
+      });
+      expect(auth.authedFetch).toHaveBeenCalledWith('/api/v2/apps/app1/versions/ver2?mode=edit');
+    });
+
+    it('reports the saved component library from the version\'s global settings', async () => {
+      const response = structuredClone(rawAppResponse) as any;
+      response.editing_version.global_settings = { appMode: 'light', componentLibrary: 'ui2' };
+      auth.authedFetch.mockResolvedValueOnce(mockResponse({ status: 200, json: response }));
+      const client = createClient(auth, config);
+
+      await expect(client.getAppSummary('app1')).resolves.toMatchObject({
+        component_library: { library: 'ui2', source: 'saved' },
+      });
+    });
+
+    it('rejects an exact-version read when the response identifies another version', async () => {
+      auth.authedFetch.mockResolvedValueOnce(mockResponse({ status: 200, json: rawAppResponse }));
+      const client = createClient(auth, config);
+
+      await expect(client.getAppSummary('app1', 'ver2')).rejects.toThrow(/requested version ver2.*identified ver1/i);
+    });
+
     it('projects values-only components, compact queries and events', async () => {
       auth.authedFetch.mockResolvedValueOnce(mockResponse({ status: 200, json: rawAppResponse }));
       const client = createClient(auth, config);
@@ -266,6 +667,9 @@ describe('createClient', () => {
         app_id: 'app1',
         name: 'My App',
         version_id: 'ver1',
+        // No saved library and no Shad* widget: an app from before the setting, built in ToolJet UI 1.0.
+        component_library: { library: 'ui1', source: 'inferred' },
+        component_libraries: [],
         pages: [
           {
             id: 'page-home',
@@ -476,11 +880,12 @@ describe('createClient', () => {
 
   describe('createQuery', () => {
     it('posts to the data-source-scoped query route with kind tooljetdb', async () => {
+      const client = createClient(auth, config);
+      await primeDatasourceIdentities(auth, client);
       auth.authedFetch.mockResolvedValueOnce(
         mockResponse({ status: 201, json: { id: 'query1', name: 'getUsers' } })
       );
 
-      const client = createClient(auth, config);
       const result = await client.createQuery({
         versionId: 'ver1',
         dataSourceId: 'ds1',
@@ -517,8 +922,9 @@ describe('createClient', () => {
     });
 
     it('throws when non-2xx', async () => {
-      auth.authedFetch.mockResolvedValueOnce(mockResponse({ status: 422, text: 'invalid options' }));
       const client = createClient(auth, config);
+      await primeDatasourceIdentities(auth, client);
+      auth.authedFetch.mockResolvedValueOnce(mockResponse({ status: 422, text: 'invalid options' }));
       await expect(
         client.createQuery({ versionId: 'ver1', dataSourceId: 'ds1', name: 'q', options: {}, kind: 'tooljetdb' })
       ).rejects.toThrow(/ToolJet createQuery failed \(422\): invalid options/);
@@ -582,7 +988,9 @@ describe('createClient', () => {
       const dto = body.diff['component-uuid-1'];
       expect(dto.styles).toEqual({ textSize: { value: 24 }, fontWeight: { value: 'bold' } });
       expect(dto.validation).toEqual({ customRule: { value: null } });
-      expect(dto.others).toEqual({ showOnMobile: { value: '{{true}}' } });
+      // Device visibility defaults first (the server leaves them unset for widget types it has no defaults for); the
+      // caller's values win.
+      expect(dto.others).toEqual({ showOnDesktop: { value: '{{true}}' }, showOnMobile: { value: '{{true}}' } });
     });
 
     it('rejects style keys placed under properties (ToolJet silently drops them)', async () => {
@@ -683,6 +1091,87 @@ describe('createClient', () => {
       });
       const body = JSON.parse(auth.authedFetch.mock.calls[0][1].body);
       expect(body.diff['component-uuid-2'].parent).toBe('component-uuid-1');
+    });
+
+    it.each([undefined, 'saved-panel'])('accepts empty parentRef with parent %s', async (parent) => {
+      auth.authedFetch.mockResolvedValueOnce(mockResponse({ status: 201 }));
+      await createClient(auth, config).createComponents({
+        appId: 'app1', versionId: 'ver1', pageId: 'page-home', components: [
+          { name: 'shelfNote', type: 'Text', parentRef: '', parent, properties: {} },
+        ],
+      });
+      expect(JSON.parse(auth.authedFetch.mock.calls[0][1].body).diff['component-uuid-1'].parent).toBe(parent);
+    });
+
+    it('resolves a name-fallback parent even when the child is listed first', async () => {
+      auth.authedFetch.mockResolvedValueOnce(mockResponse({ status: 201 }));
+      await createClient(auth, config).createComponents({
+        appId: 'app1', versionId: 'ver1', pageId: 'page-home', components: [
+          { name: 'shelfLabel', type: 'Text', parentRef: 'shelfPanel', properties: {} },
+          { name: 'shelfPanel', type: 'Container', properties: {} },
+        ],
+      });
+      expect(JSON.parse(auth.authedFetch.mock.calls[0][1].body).diff['component-uuid-1'].parent).toBe('component-uuid-2');
+    });
+
+    it.each([
+      [
+        { name: 'panel', type: 'Container', properties: {}, clientRef: 'panel-alias' },
+        { name: 'label', type: 'Text', properties: {}, parentRef: 'panel' },
+      ],
+      [
+        { name: 'panel', type: 'Container', properties: {} },
+        { name: 'label', type: 'Text', properties: {}, clientRef: 'panel' },
+      ],
+    ])('rejects inconsistent refs before HTTP: %j', async (...components) => {
+      await expect(createClient(auth, config).createComponents({
+        appId: 'app1', versionId: 'ver1', pageId: 'page-home', components,
+      })).rejects.toThrow(/unknown parent_ref|Duplicate component/);
+      expect(auth.authedFetch).not.toHaveBeenCalled();
+    });
+
+    it('resolves a Form buttonToSubmit written as a same-batch Button ref to its id', async () => {
+      // ToolJet matches buttonToSubmit against the clicked Button's component id (Form.jsx), and ids are made here.
+      auth.authedFetch.mockResolvedValueOnce(mockResponse({ status: 201, json: { success: true } }));
+      const client = createClient(auth, config);
+      await client.createComponents({
+        appId: 'app1', versionId: 'ver1', pageId: 'page-home',
+        components: [
+          { name: 'f', type: 'Form', clientRef: 'f', properties: { buttonToSubmit: { value: 'go' } } },
+          { name: 'go', type: 'Button', clientRef: 'go', parentRef: 'f', slotName: 'footer', properties: {} },
+        ],
+      });
+      const body = JSON.parse(auth.authedFetch.mock.calls[0][1].body);
+      expect(body.diff['component-uuid-1'].properties.buttonToSubmit.value).toBe('component-uuid-2');
+    });
+
+    it('resolves a Form buttonToSubmit naming a same-batch Button that has no ref', async () => {
+      auth.authedFetch.mockResolvedValueOnce(mockResponse({ status: 201, json: { success: true } }));
+      const client = createClient(auth, config);
+      await client.createComponents({
+        appId: 'app1', versionId: 'ver1', pageId: 'page-home',
+        components: [
+          { name: 'f', type: 'Form', clientRef: 'f', properties: { buttonToSubmit: { value: 'go' } } },
+          { name: 'go', type: 'Button', parentRef: 'f', properties: {} },
+        ],
+      });
+      const body = JSON.parse(auth.authedFetch.mock.calls[0][1].body);
+      expect(body.diff['component-uuid-1'].properties.buttonToSubmit.value).toBe('component-uuid-2');
+    });
+
+    it('leaves a Form buttonToSubmit that is not a ref of the batch as written', async () => {
+      auth.authedFetch.mockResolvedValueOnce(mockResponse({ status: 201, json: { success: true } }));
+      const client = createClient(auth, config);
+      await client.createComponents({
+        appId: 'app1', versionId: 'ver1', pageId: 'page-home',
+        components: [
+          { name: 'f', type: 'Form', clientRef: 'f', properties: { buttonToSubmit: { value: 'none' } } },
+          { name: 'g', type: 'Form', clientRef: 'g', properties: { buttonToSubmit: { value: '0b6b1c8e-7d0e-4a57-9d0c-2f8a1d3c4b5e' } } },
+        ],
+      });
+      const body = JSON.parse(auth.authedFetch.mock.calls[0][1].body);
+      expect(body.diff['component-uuid-1'].properties.buttonToSubmit.value).toBe('none');
+      expect(body.diff['component-uuid-2'].properties.buttonToSubmit.value).toBe('0b6b1c8e-7d0e-4a57-9d0c-2f8a1d3c4b5e');
     });
 
     it('persists Kanban modal children on the separate card-click canvas', async () => {
@@ -1247,25 +1736,75 @@ describe('createClient', () => {
   });
 
   describe('insertRows', () => {
-    it('omits generated ids and sends one object per insert-only PostgREST request', async () => {
+    it('omits generated ids and sends the rows as one list in one insert-only PostgREST request', async () => {
       auth.authedFetch
         // getTableSchema
         .mockResolvedValueOnce(mockResponse({ status: 200, json: { result: { columns: [{ column_name: 'id', data_type: 'integer', column_default: "nextval('people_id_seq'::regclass)", constraints_type: { is_primary_key: true } }, { column_name: 'name', data_type: 'character varying' }] } } }))
         // listTables
         .mockResolvedValueOnce(mockResponse({ status: 200, json: { result: [{ id: 'people-id', table_name: 'people' }] } }))
-        // insert-only PostgREST proxy, one object at a time because ToolJet's proxy mangles arrays
-        .mockResolvedValueOnce(mockResponse({ status: 201, json: [{ id: 41, name: 'A' }] }))
-        .mockResolvedValueOnce(mockResponse({ status: 201, json: [{ id: 42, name: 'B' }] }));
+        // one insert-only PostgREST request with both rows, in seed order
+        .mockResolvedValueOnce(mockResponse({ status: 201, json: [{ id: 41, name: 'A' }, { id: 42, name: 'B' }] }));
 
       const client = createClient(auth, config);
       const result = await client.insertRows({ tableName: 'people', rows: [{ name: 'A' }, { name: 'B' }] });
 
-      expect(auth.authedFetch).toHaveBeenCalledTimes(4);
+      expect(auth.authedFetch).toHaveBeenCalledTimes(3);
       expect(auth.authedFetch.mock.calls[2][0]).toBe('/api/tooljet-db/proxy/people-id');
       expect(auth.authedFetch.mock.calls[2][1]).toMatchObject({ method: 'POST' });
-      expect(JSON.parse(auth.authedFetch.mock.calls[2][1].body)).toEqual({ name: 'A' });
-      expect(JSON.parse(auth.authedFetch.mock.calls[3][1].body)).toEqual({ name: 'B' });
+      expect(JSON.parse(auth.authedFetch.mock.calls[2][1].body)).toEqual([{ name: 'A' }, { name: 'B' }]);
       expect(result).toEqual({ processed_rows: 2 });
+    });
+
+    it('falls back to one row per request when a server without the proxy fix rejects the list, and stays there', async () => {
+      const schema = mockResponse({ status: 200, json: { result: { columns: [{ column_name: 'name', data_type: 'character varying' }] } } });
+      const tables = mockResponse({ status: 200, json: { result: [{ id: 'people-id', table_name: 'people' }] } });
+      const mangled = { code: 'PGRST204', message: "Could not find the '0' column of 'people' in the schema cache" };
+      auth.authedFetch
+        .mockResolvedValueOnce(schema)
+        .mockResolvedValueOnce(tables)
+        .mockResolvedValueOnce(mockResponse({ status: 400, text: JSON.stringify(mangled) }))
+        .mockResolvedValueOnce(mockResponse({ status: 201, json: [{ id: 1, name: 'A' }] }))
+        .mockResolvedValueOnce(mockResponse({ status: 201, json: [{ id: 2, name: 'B' }] }))
+        // a second table on the same client: no list is tried again
+        .mockResolvedValueOnce(mockResponse({ status: 200, json: { result: { columns: [{ column_name: 'name', data_type: 'character varying' }] } } }))
+        .mockResolvedValueOnce(mockResponse({ status: 200, json: { result: [{ id: 'people-id', table_name: 'people' }] } }))
+        .mockResolvedValueOnce(mockResponse({ status: 201, json: [{ id: 3, name: 'C' }] }))
+        .mockResolvedValueOnce(mockResponse({ status: 201, json: [{ id: 4, name: 'D' }] }));
+
+      const client = createClient(auth, config);
+      expect(await client.insertRows({ tableName: 'people', rows: [{ name: 'A' }, { name: 'B' }] })).toEqual({ processed_rows: 2 });
+      expect(JSON.parse(auth.authedFetch.mock.calls[3][1].body)).toEqual({ name: 'A' });
+      expect(JSON.parse(auth.authedFetch.mock.calls[4][1].body)).toEqual({ name: 'B' });
+      expect(await client.insertRows({ tableName: 'people', rows: [{ name: 'C' }, { name: 'D' }] })).toEqual({ processed_rows: 2 });
+      expect(JSON.parse(auth.authedFetch.mock.calls[7][1].body)).toEqual({ name: 'C' });
+      expect(auth.authedFetch).toHaveBeenCalledTimes(9);
+    });
+
+    it('never replays a list row by row after a timeout, and counts a short last list', async () => {
+      vi.useFakeTimers();
+      try {
+        auth.authedFetch
+          .mockResolvedValueOnce(mockResponse({ status: 200, json: { result: { columns: [{ column_name: 'name', data_type: 'character varying' }] } } }))
+          .mockResolvedValueOnce(mockResponse({ status: 200, json: { result: [{ id: 'people-id', table_name: 'people' }] } }))
+          .mockResolvedValueOnce(mockResponse({ status: 524, text: 'timeout' }));
+        const client = createClient(auth, config);
+        const pending = client.insertRows({ tableName: 'people', rows: [{ name: 'A' }, { name: 'B' }] }).catch((error: Error) => error);
+        await vi.runAllTimersAsync();
+        const error = await pending;
+        expect((error as Error).message).toMatch(/outcome unknown/i);
+        expect(auth.authedFetch).toHaveBeenCalledTimes(3);
+      } finally {
+        vi.useRealTimers();
+      }
+
+      auth.authedFetch.mockReset();
+      const rows = Array.from({ length: 61 }, (_, i) => ({ name: `R${i}` }));
+      auth.authedFetch
+        .mockResolvedValueOnce(mockResponse({ status: 200, json: { result: { columns: [{ column_name: 'name', data_type: 'character varying' }] } } }))
+        .mockResolvedValueOnce(mockResponse({ status: 200, json: { result: [{ id: 'people-id', table_name: 'people' }] } }))
+        .mockResolvedValueOnce(mockResponse({ status: 201, json: rows }));
+      expect(await createClient(auth, config).insertRows({ tableName: 'people', rows })).toEqual({ processed_rows: 61 });
+      expect(auth.authedFetch).toHaveBeenCalledTimes(3);
     });
 
     it('reports an uncertain insert without retrying a gateway timeout', async () => {
@@ -1381,6 +1920,8 @@ describe('createClient', () => {
           status: 200,
           json: { result: [{ id: 'people-id', table_name: 'people' }] },
         }))
+        // the list is rejected whole (PostgREST writes nothing), then the rows go one by one
+        .mockResolvedValueOnce(mockResponse({ status: 409, text: 'duplicate key value violates unique constraint' }))
         .mockResolvedValueOnce(mockResponse({ status: 201, json: [{ id: 1, name: 'A' }] }))
         .mockResolvedValueOnce(mockResponse({ status: 409, text: 'duplicate key value violates unique constraint' }));
 
@@ -1404,44 +1945,70 @@ describe('createClient', () => {
 
   describe('createQueries (batch)', () => {
     it('serializes overlapping single and batch writes per version but not across versions', async () => {
+      const client = createClient(auth, config);
+      await primeDatasourceIdentities(auth, client);
       const releases: Array<() => void> = [];
       const started: string[] = [];
       auth.authedFetch.mockImplementation(async (_path: string, init: RequestInit) => {
+        if (_path.startsWith('/api/data-sources/')) return sourceInventory();
         const { name } = JSON.parse(init.body as string);
         started.push(name);
         await new Promise<void>(resolve => releases.push(resolve));
         return mockResponse({status:201,json:{id:name,name}});
       });
-      const client = createClient(auth, config);
       const query = (name: string) => ({name,dataSourceId:'ds1',kind:'runjs',options:{code:'return [];'}});
       const batch = client.createQueries({versionId:'v1',queries:[query('a'),query('b')]});
       const same = client.createQuery({versionId:'v1',...query('c')});
       const other = client.createQuery({versionId:'v2',...query('d')});
-      await vi.waitFor(() => expect(started).toEqual(['a','d']));
+      await vi.waitFor(() => expect([...started].sort()).toEqual(['a','d']));
       releases[0]!(); releases[1]!();
-      await vi.waitFor(() => expect(started).toEqual(['a','d','b']));
+      await vi.waitFor(() => expect(started.slice(2)).toEqual(['b']));
       releases[2]!();
-      await vi.waitFor(() => expect(started).toEqual(['a','d','b','c']));
+      await vi.waitFor(() => expect(started.slice(2)).toEqual(['b','c']));
       releases[3]!();
       await Promise.all([batch,same,other]);
     });
+    it('handles a failed batch preflight while an earlier write holds the version queue', async () => {
+      const client = createClient(auth, config);
+      await primeDatasourceIdentities(auth, client);
+      let release!: () => void;
+      const writing = new Promise<void>(resolve => { release = resolve; });
+      auth.authedFetch.mockImplementation(async (path: string) => {
+        if (path.startsWith('/api/data-sources/')) throw new Error('Datasource inventory unavailable');
+        await writing;
+        return mockResponse({ json: { id: 'first', name: 'first' } });
+      });
+      const query = { dataSourceId: 'ds1', kind: 'runjs', options: { code: 'return [];' } };
+      const first = client.createQuery({ versionId: 'ver1', name: 'first', ...query });
+      await vi.waitFor(() => expect(auth.authedFetch).toHaveBeenCalledTimes(1));
+      const batch = client.createQueries({ versionId: 'ver1', queries: [{ name: 'second', ...query }] });
+      await vi.waitFor(() => expect(auth.authedFetch).toHaveBeenCalledTimes(2));
+      release();
+      await first;
+      await expect(batch).rejects.toThrow('Datasource inventory unavailable');
+      expect(auth.authedFetch).toHaveBeenCalledTimes(2);
+    });
     it('continues after a failed write, reports partial success and does not automatically retry', async () => {
+      const client = createClient(auth, config);
+      await primeDatasourceIdentities(auth, client);
       auth.authedFetch
+        .mockResolvedValueOnce(sourceInventory())
         .mockRejectedValueOnce(new Error('connection lost: outcome unknown'))
         .mockResolvedValueOnce(mockResponse({status:201,json:{id:'q2',name:'b'}}))
         .mockResolvedValueOnce(mockResponse({status:201,json:{id:'q3',name:'c'}}));
-      const client = createClient(auth, config);
       const query = (name: string) => ({name,dataSourceId:'ds1',kind:'runjs',options:{code:'return [];'}});
       await expect(client.createQueries({versionId:'v1',queries:[query('a'),query('b')]})).rejects.toMatchObject({completed:[{query_id:'q2',name:'b'}]});
       await expect(client.createQuery({versionId:'v1',...query('c')})).resolves.toEqual({query_id:'q3',name:'c'});
-      expect(auth.authedFetch).toHaveBeenCalledTimes(3);
+      expect(auth.authedFetch).toHaveBeenCalledTimes(4);
     });
     it('fans out to one create call per query and returns all results', async () => {
+      const client = createClient(auth, config);
+      await primeDatasourceIdentities(auth, client);
       auth.authedFetch
+        .mockResolvedValueOnce(sourceInventory())
         .mockResolvedValueOnce(mockResponse({ status: 201, json: { id: 'q1', name: 'a' } }))
         .mockResolvedValueOnce(mockResponse({ status: 201, json: { id: 'q2', name: 'b' } }));
 
-      const client = createClient(auth, config);
       const result = await client.createQueries({
         versionId: 'ver1',
         queries: [
@@ -1450,7 +2017,7 @@ describe('createClient', () => {
         ],
       });
 
-      expect(auth.authedFetch).toHaveBeenCalledTimes(2);
+      expect(auth.authedFetch).toHaveBeenCalledTimes(3);
       expect(result).toEqual([
         { query_id: 'q1', name: 'a' },
         { query_id: 'q2', name: 'b' },
@@ -1458,11 +2025,13 @@ describe('createClient', () => {
     });
 
     it('reports successful query ids when another query in the batch fails', async () => {
+      const client = createClient(auth, config);
+      await primeDatasourceIdentities(auth, client);
       auth.authedFetch
+        .mockResolvedValueOnce(sourceInventory())
         .mockResolvedValueOnce(mockResponse({ status: 201, json: { id: 'q1', name: 'a' } }))
         .mockResolvedValueOnce(mockResponse({ status: 422, text: 'invalid options' }));
 
-      const client = createClient(auth, config);
       let caught: unknown;
       try {
         await client.createQueries({
@@ -1597,10 +2166,12 @@ describe('createClient', () => {
 
   describe('updateQuery / deleteQuery', () => {
     it('PATCHes name+options (options replace wholesale)', async () => {
-      auth.authedFetch.mockResolvedValueOnce(mockResponse({ status: 200, json: {} }));
       const client = createClient(auth, config);
+      await primeDatasourceIdentities(auth, client);
+      auth.authedFetch.mockResolvedValueOnce(savedQuery());
+      auth.authedFetch.mockResolvedValueOnce(mockResponse({ status: 200, json: {} }));
       await client.updateQuery({ queryId: 'q1', versionId: 'ver1', name: 'q', options: { a: 1 } });
-      const [path, init] = auth.authedFetch.mock.calls[0];
+      const [path, init] = auth.authedFetch.mock.calls[1];
       expect(path).toBe('/api/data-queries/q1/versions/ver1');
       expect(init.method).toBe('PATCH');
       expect(JSON.parse(init.body)).toEqual({ options: { a: 1 }, name: 'q' });
@@ -1618,11 +2189,13 @@ describe('createClient', () => {
     });
 
     it('sends boolean and omitted toggles', async () => {
-      auth.authedFetch.mockResolvedValue(mockResponse({ status: 200, json: { id: 'q2', name: 'q' } }));
       const client = createClient(auth, config);
+      await primeDatasourceIdentities(auth, client);
+      auth.authedFetch.mockResolvedValueOnce(savedQuery());
+      auth.authedFetch.mockResolvedValue(mockResponse({ status: 200, json: { id: 'q2', name: 'q' } }));
       await client.updateQuery({ queryId: 'q1', versionId: 'ver1', options: { code: 'x', runOnPageLoad: false } });
       await client.createQuery({ versionId: 'ver1', dataSourceId: 'ds', kind: 'runjs', name: 'q', options: { code: 'x' } });
-      expect(auth.authedFetch).toHaveBeenCalledTimes(2);
+      expect(auth.authedFetch).toHaveBeenCalledTimes(3);
     });
 
     it('DELETEs a query with no body', async () => {
@@ -1635,8 +2208,9 @@ describe('createClient', () => {
     });
 
     it('repoints a query datasource through the dedicated route', async () => {
-      auth.authedFetch.mockResolvedValueOnce(mockResponse({ status: 200, json: {} }));
       const client = createClient(auth, config);
+      await primeDatasourceIdentities(auth, client);
+      auth.authedFetch.mockResolvedValueOnce(mockResponse({ status: 200, json: {} }));
       await client.updateQueryDatasource({ queryId: 'q1', versionId: 'ver1', dataSourceId: 'ds2' });
       const [path, init] = auth.authedFetch.mock.calls[0];
       expect(path).toBe('/api/data-queries/q1/versions/ver1/data-source');
@@ -1679,10 +2253,11 @@ describe('createClient', () => {
 
   describe('runQuery', () => {
     it('resolves the dev env, POSTs to /run/:env with empty options, returns the result', async () => {
-      auth.authedFetch
-        .mockResolvedValueOnce(mockResponse({ status: 200, json: { environments: [{ id: 'env-dev', name: 'development' }] } }))
-        .mockResolvedValueOnce(mockResponse({ status: 200, json: { status: 'ok', data: [{ id: 1 }] } }));
       const client = createClient(auth, config);
+      await primeDatasourceIdentities(auth, client);
+      auth.authedFetch
+        .mockResolvedValueOnce(savedQuery())
+        .mockResolvedValueOnce(mockResponse({ status: 200, json: { status: 'ok', data: [{ id: 1 }] } }));
       const r = await client.runQuery({ queryId: 'q1', versionId: 'ver1' });
       const [path, init] = auth.authedFetch.mock.calls[1];
       expect(path).toBe('/api/data-queries/q1/versions/ver1/run/env-dev');
@@ -1692,10 +2267,11 @@ describe('createClient', () => {
     });
 
     it('invokes one datasource metadata method with explicit narrow args', async () => {
+      const client = createClient(auth, config);
+      await primeDatasourceIdentities(auth, client);
       auth.authedFetch.mockResolvedValueOnce(
         mockResponse({ status: 200, json: { status: 'ok', data: [{ value: 'public', label: 'public' }] } })
       );
-      const client = createClient(auth, config);
       const result = await client.invokeDatasourceMethod({
         dataSourceId: 'pg1',
         method: 'listTables',

@@ -1,12 +1,24 @@
+import { componentRef, indexComponentReferences } from './componentReferences.js';
+import { polishFlexRows } from './flexPolish.js';
+import { lintPageArchetype } from './archetypeLint.js';
 import { materializeRequiredDefaultChildren } from './defaultChildren.js';
 import { matchPlannedPage } from './pageMatch.js';
 import { validateEvents } from './eventValidation.js';
-import { lintComponents, validateAppStructure, type LintComponent } from './lint.js';
+import {
+  introducedLintFindings,
+  lintComponents,
+  lintComponentSlots,
+  slotFindingKey,
+  validateAppStructure,
+  type LintComponent,
+} from './lint.js';
 import { prepareQueryOptionsForWrite } from './queryPersistence.js';
 import { expandQueryLifecycles, type LifecycleAlert } from './queryLifecycle.js';
 import { validateTableBatch } from './tableValidation.js';
+import { invalidPlannedGeneratedPrimaryKeySeeds } from './seedGeneratedPrimaryKeyValidation.js';
+import { lintUniformSeedMetrics } from './seedVarietyLint.js';
 import { encodeComponentParent } from './componentParent.js';
-import { normalizeComponentSpec } from './componentNormalization.js';
+import { normalizeComponentSpec, plannedCurrency } from './componentNormalization.js';
 import { normalizePlannedLayouts } from './layoutNormalization.js';
 import { containsNamedBinding } from './referenceSafety.js';
 import { pageIconError } from './pageIcons.js';
@@ -31,6 +43,8 @@ export interface PlannedPage {
   name: string;
   icon: string;
   hidden?: boolean;
+  /** The page's archetype (archetypeLint.ts): checked against its blueprint's choices. */
+  archetype?: string;
   components?: ComponentSpec[];
 }
 
@@ -153,6 +167,78 @@ export function lintRunjsLoadOrder(spec: PlannedAppSpec): { errors: string[]; wa
     }
   }
   return { errors, warnings };
+}
+
+/**
+ * A query that reads a page's components without `?.` and can run while that page is closed throws "Cannot read
+ * properties of undefined": ToolJet mounts only the open page's components. DeepSeek's invoice app (2026-10-13) ran
+ * invoiceRows from allInvoices' success at app start, on Summary, and it read the Invoices page's filters; opening
+ * Invoices never ran it again. A query can run with its page closed at app start (runOnPageLoad), after a query that
+ * runs at app start, or from another page's entry or components. The home page (the first) is open at app start.
+ */
+export function lintCrossPageComponentReads(spec: PlannedAppSpec): string[] {
+  const pages = spec.pages ?? [];
+  if (pages.length < 2) return [];
+  const pageOf = new Map<string, string>();
+  for (const page of pages) {
+    for (const component of page.components ?? []) {
+      if (component.name) pageOf.set(component.name, page.name);
+      if (component.clientRef) pageOf.set(component.clientRef, page.name);
+    }
+    if (page.clientRef) pageOf.set(page.clientRef, page.name);
+  }
+  const home = pages[0]!.name;
+  const queries = spec.queries ?? [];
+  const nameOf = new Map<string, string>();
+  for (const q of queries) {
+    nameOf.set(q.name, q.name);
+    if (q.clientRef) nameOf.set(q.clientRef, q.name);
+  }
+  const startup = new Set(queries.filter((q) => isStaticTrue((q.options as Record<string, unknown> | undefined)?.runOnPageLoad)).map((q) => q.name));
+  // Who runs each query: [query name] -> list of { from, page } (page undefined = runs regardless of the open page).
+  const runners = new Map<string, Array<{ why: string; page?: string; startupChain?: string }>>();
+  const add = (target: string, entry: { why: string; page?: string; startupChain?: string }) => {
+    const name = nameOf.get(target) ?? target;
+    runners.set(name, [...(runners.get(name) ?? []), entry]);
+  };
+  for (const lifecycle of spec.lifecycles ?? []) {
+    const from = nameOf.get(lifecycle.queryRef) ?? lifecycle.queryRef;
+    for (const target of lifecycle.refreshQueryRefs ?? []) add(target, { why: `after "${from}"`, startupChain: from });
+  }
+  for (const event of spec.events ?? []) {
+    const action = event.action ?? {};
+    if (action.actionId !== 'run-query') continue;
+    const target = String(action.target_ref ?? action.queryName ?? action.queryId ?? '');
+    if (!target) continue;
+    if (event.sourceType === 'data_query') add(target, { why: `after "${nameOf.get(event.sourceRef) ?? event.sourceRef}"`, startupChain: nameOf.get(event.sourceRef) ?? event.sourceRef });
+    else if (event.sourceType === 'page') add(target, { why: `from page "${pageOf.get(event.sourceRef) ?? event.sourceRef}"`, page: pageOf.get(event.sourceRef) ?? event.sourceRef });
+    else if (event.sourceType === 'component') add(target, { why: `from page "${pageOf.get(event.sourceRef) ?? '?'}"`, page: pageOf.get(event.sourceRef) });
+  }
+  const errors: string[] = [];
+  for (const query of queries) {
+    const text = JSON.stringify(query.options ?? {});
+    const reads = new Map<string, string>();
+    for (const match of text.matchAll(/components\.([A-Za-z_$][\w$]*)\.([A-Za-z_$][\w$]*)/g)) {
+      const page = pageOf.get(match[1]!);
+      if (page && page !== home && !reads.has(match[1]!)) reads.set(match[1]!, `${match[1]}.${match[2]}`);
+    }
+    if (!reads.size) continue;
+    const [component, read] = [...reads.entries()][0]!;
+    const page = pageOf.get(component)!;
+    const closed: string[] = [];
+    if (startup.has(query.name)) closed.push('at app start');
+    for (const runner of runners.get(query.name) ?? []) {
+      if (runner.startupChain && startup.has(runner.startupChain)) closed.push(`${runner.why}, which runs at app start`);
+      else if (runner.page && runner.page !== page) closed.push(runner.why);
+    }
+    if (!closed.length) continue;
+    errors.push(
+      `Query "${query.name}" reads components.${read} (on page "${page}") but runs while "${page}" may be closed: ${[...new Set(closed)].join('; ')}. ` +
+        `Only the open page's components exist, so it throws "Cannot read properties of undefined". Read them optionally with a default ` +
+        `(components.${read.replace('.', '?.')} ?? ...), and run the query when "${page}" opens (a page onPageLoad run-query event).`
+    );
+  }
+  return errors;
 }
 
 export interface PlannedAppSpec {
@@ -284,7 +370,21 @@ function lintServerSidePaginationRace(
   return errors;
 }
 
-export function lintPlannedApp(spec: PlannedAppSpec, existingSummary?: AppSummary): AppSpecLintResult {
+/** The existing pages (other than the plan's) whose components read queries.<name> or whose events run the query. */
+export function pagesUsingQuery(summary: AppSummary | undefined, name: string, planPages: Set<string>): string[] {
+  if (!summary) return [];
+  const query = (summary.queries ?? []).find((q) => q.name === name);
+  const reads = new RegExp(`queries\\??\\.${name.replace(/[$]/g, '\\$&')}\\b`);
+  return (summary.pages ?? []).filter((page) => {
+    if (!page.name || planPages.has(page.name)) return false;
+    const ids = new Set(page.components.map((component) => component.id));
+    return page.components.some((component) => reads.test(JSON.stringify([component.properties ?? {}, component.styles ?? {}]))) ||
+      (!!query && (summary.events ?? []).some((event) => !!event.sourceId && (ids.has(event.sourceId) || event.sourceId === page.id) &&
+        JSON.stringify(event.event ?? {}).includes(`"${query.id}"`)));
+  }).map((page) => page.name as string);
+}
+
+export function lintPlannedApp(spec: PlannedAppSpec, existingSummary?: AppSummary, options: { canvasColor?: string } = {}): AppSpecLintResult {
   const errors: string[] = [];
   const warnings: string[] = [];
   const checked: string[] = [];
@@ -301,9 +401,33 @@ export function lintPlannedApp(spec: PlannedAppSpec, existingSummary?: AppSummar
     // A table may take several entries: each is capped at 40 rows and they insert one after another (merch m14
     // and m16 split a table's rows and then lost three lint rounds to a "more than once" rule).
     checked.push('seed batches have non-empty rows');
-    for (const seed of seedData) {
+    for (const [batchIndex, seed] of seedData.entries()) {
       if (!seed.rows.length) errors.push(`Seed data for table "${seed.tableName}" has no rows.`);
+      const plannedTable = tables.find((table) => table.tableName.toLowerCase() === seed.tableName.toLowerCase());
+      if (plannedTable) {
+        errors.push(...invalidPlannedGeneratedPrimaryKeySeeds(plannedTable.columns, seed.rows)
+          .map(error => `Seed data for planned table "${seed.tableName}" (batch ${batchIndex + 1}): ${error}`));
+      }
+      // ToolJet DB takes an object or an array for a jsonb column and refuses anything else at insert, after the plan
+      // token is spent (rn50, 2026-10-01: plain strings, refused twice).
+      const columns = plannedTable?.columns ?? [];
+      for (const column of columns) {
+        if (!/^jsonb?$/i.test(String((column as { type?: unknown }).type ?? ''))) continue;
+        const bad = seed.rows.flatMap((row, index) => {
+          const value = row[column.name];
+          return value === undefined || value === null || typeof value === 'object' ? [] : [index + 1];
+        });
+        if (bad.length) {
+          errors.push(`Seed data for table "${seed.tableName}": column "${column.name}" is jsonb, so each value must be an ` +
+            `object or an array (or null), not ${typeof seed.rows[bad[0]! - 1]![column.name]}; row(s) ${bad.slice(0, 8).join(', ')}. ` +
+            'Store a list as ["a","b"], or make the column string if it holds text.');
+        }
+      }
     }
+    // A table's rows may arrive in several batches: judge their variety together.
+    const rowsByTable = new Map<string, Array<Record<string, unknown>>>();
+    for (const seed of seedData) rowsByTable.set(seed.tableName, [...(rowsByTable.get(seed.tableName) ?? []), ...seed.rows]);
+    for (const [tableName, rows] of rowsByTable) warnings.push(...lintUniformSeedMetrics(tableName, rows));
   }
 
   const queryRefs = new Map<string, { id: string; name: string }>();
@@ -323,7 +447,17 @@ export function lintPlannedApp(spec: PlannedAppSpec, existingSummary?: AppSummar
   const plannedQueries = (spec.queries ?? []).map((query, index) => {
     const ref = query.clientRef ?? query.name;
     const id = `planned-query:${index}:${ref}`;
-    if (existingQueryNames.has(query.name)) errors.push(`App already has a query named "${query.name}".`);
+    if (existingQueryNames.has(query.name)) {
+      // A replace redefines only the replaced page's own queries (pageReplace.ts); a query another page also reaches
+      // stays a collision, so say how to use or change it instead, naming the pages that use it: told only "replace
+      // the page that owns it", a build spent five compiles, three of them probing the compiler (2026-09-29).
+      const users = pagesUsingQuery(existingSummary, query.name, new Set((spec.pages ?? []).map((page) => page.name)));
+      errors.push(`App already has a query named "${query.name}"` +
+        (users.length ? `, which page${users.length > 1 ? 's' : ''} ${users.map((u) => `"${u}"`).join(', ')} also read${users.length > 1 ? '' : 's'} or run${users.length > 1 ? '' : 's'}. ` +
+          'To use it as it is, refer to it by name here without defining it. To change it for every page that reads it, ' +
+          'mark this definition update: true.'
+          : '. To use it as it is, refer to it by name without defining it in this plan; to change it, mark this definition update: true.'));
+    }
     registerRef(queryRefs, ref, { id, name: query.name }, 'query', errors);
     if (ref !== query.name) registerRef(queryRefs, query.name, { id, name: query.name }, 'query', errors);
     queryIds.set(id, { id, name: query.name });
@@ -350,6 +484,7 @@ export function lintPlannedApp(spec: PlannedAppSpec, existingSummary?: AppSummar
   {
     const loadOrder = lintRunjsLoadOrder(spec);
     errors.push(...loadOrder.errors);
+    errors.push(...lintCrossPageComponentReads(spec));
     warnings.push(...loadOrder.warnings);
   }
 
@@ -378,6 +513,7 @@ export function lintPlannedApp(spec: PlannedAppSpec, existingSummary?: AppSummar
     }
   }
   let componentCount = 0;
+  const currency = plannedCurrency((spec.pages ?? []).flatMap((page) => page.components ?? []));
 
   (spec.pages ?? []).forEach((plannedPage, pageIndex) => {
     const pageRef = plannedPage.clientRef ?? plannedPage.name;
@@ -389,25 +525,31 @@ export function lintPlannedApp(spec: PlannedAppSpec, existingSummary?: AppSummar
     if (iconError) errors.push(`Page "${plannedPage.name}": ${iconError}`);
 
     const normalized = (plannedPage.components ?? []).map((component) => {
-      const definition = normalizeComponentSpec(component, { stripUnknownKeys: true });
+      const definition = normalizeComponentSpec(component, { stripUnknownKeys: true, currency });
       const geometry = normalizePlannedLayouts(definition.component);
       return { component: geometry.component, warnings: [...definition.warnings, ...geometry.warnings] };
     });
     warnings.push(...normalized.flatMap((item) => item.warnings));
-    const expansion = materializeRequiredDefaultChildren(normalized.map((item) => item.component));
-    warnings.push(...expansion.warnings);
-    const componentLint = lintComponents(expansion.components);
+    const materialized = materializeRequiredDefaultChildren(normalized.map((item) => item.component));
+    warnings.push(...materialized.warnings);
+    // Row alignment polish (flexPolish.ts); prepareComponentBatch runs the same pass, so apply stores what lint saw.
+    const polished = polishFlexRows(materialized.components);
+    warnings.push(...polished.warnings.map((message) => `Page "${plannedPage.name}": ${message}`));
+    const expansion = { ...materialized, components: polished.components };
+    const componentLint = lintComponents(expansion.components, {
+      ...options,
+      flexContainerIds: (existingPage?.components ?? []).filter((component) => component.type === 'FlexContainer').map((component) => component.id),
+    });
     errors.push(...componentLint.errors.map((message) => `Page "${plannedPage.name}": ${message}`));
     errors.push(...lintQueryFedCharts(expansion.components, spec.queries ?? []).map((message) => `Page "${plannedPage.name}": ${message}`));
     warnings.push(...componentLint.warnings.map((message) => `Page "${plannedPage.name}": ${message}`));
+    warnings.push(...lintPageArchetype(plannedPage.archetype, expansion.components).map((message) => `Page "${plannedPage.name}": ${message}`));
 
+    const references = indexComponentReferences(expansion.components, existingPage?.components);
+    errors.push(...references.errors.map((message) => `Page "${plannedPage.name}": ${message}`));
     const localRefs = new Map<string, string>();
-    for (const component of existingPage?.components ?? []) {
-      if (component.name) localRefs.set(component.name, component.id);
-      localRefs.set(component.id, component.id);
-    }
-    const componentEntries = expansion.components.map((component, componentIndex) => {
-      const ref = component.clientRef ?? component.name;
+    const componentEntries = references.components.map((component, componentIndex) => {
+      const ref = componentRef(component);
       const id = `planned-component:${pageIndex}:${componentIndex}:${ref}`;
       if ((existingPage?.components ?? []).some((candidate) => candidate.name === component.name)) {
         errors.push(`Page "${plannedPage.name}" already has a component named "${component.name}".`);
@@ -416,10 +558,10 @@ export function lintPlannedApp(spec: PlannedAppSpec, existingSummary?: AppSummar
       else localRefs.set(ref, id);
       registerRef(componentRefs, ref, { id, name: component.name, type: component.type }, 'component', errors);
       componentCount += 1;
-      return { component, id };
+      return { component, id, originalParentRef: expansion.components[componentIndex]!.parentRef };
     });
 
-    const plannedComponents = componentEntries.map(({ component, id }) => {
+    const plannedComponents = componentEntries.map(({ component, id, originalParentRef }) => {
       let parent: string | undefined;
       if (component.parentRef) {
         parent = localRefs.get(component.parentRef);
@@ -429,7 +571,7 @@ export function lintPlannedApp(spec: PlannedAppSpec, existingSummary?: AppSummar
           );
         }
       } else if (component.parent) {
-        warnings.push(
+        if (!originalParentRef) warnings.push(
           `Page "${plannedPage.name}" component "${component.name}" uses persisted parent id "${component.parent}"; ` +
             'its parent relationship cannot be verified in a pre-write plan. Prefer parent_ref.'
         );
@@ -451,6 +593,20 @@ export function lintPlannedApp(spec: PlannedAppSpec, existingSummary?: AppSummar
         ...(component.slotName && component.slotName !== 'body' ? { slot_name: component.slotName } : {}),
       };
     });
+    // A child parented to a component already on the page: its canvas is checked against that parent here, as
+    // add_components does (lintComponents above sees only the planned components, so it cannot find the parent).
+    const onPage = (existingPage?.components ?? []) as LintComponent[];
+    const pageIds = new Set(onPage.map((component) => component.id));
+    const ontoExisting = componentEntries
+      .filter(({ component }) => component.parent && pageIds.has(component.parent))
+      .map(({ component, id }) => ({ id, name: component.name, type: component.type, parent: component.parent, slotName: component.slotName }) as LintComponent);
+    if (ontoExisting.length) {
+      errors.push(
+        ...introducedLintFindings(lintComponentSlots(onPage), lintComponentSlots([...onPage, ...ontoExisting]), slotFindingKey).map(
+          (message) => `Page "${plannedPage.name}": ${message}`
+        )
+      );
+    }
     const pageSummary = existingPage ?? {
       id: pageId,
       name: plannedPage.name,
@@ -549,13 +705,15 @@ export function lintPlannedApp(spec: PlannedAppSpec, existingSummary?: AppSummar
     // makes a sole final switch-page look as though another switch-page follows it.
     const eventValidation = validateEvents(
       { ...summary, events: existingSummary?.events ?? [] },
-      eventSpecs
+      eventSpecs,
+      // apply_app_phase moves a saved page switch behind the handlers a plan adds (navigationReorders).
+      { navigationMovedLast: true }
     );
     errors.push(...eventValidation.errors);
     warnings.push(...eventValidation.warnings);
   }
 
-  const structure = validateAppStructure(summary);
+  const structure = validateAppStructure(summary, options);
   const forward = splitForwardComponentRefs(structure.errors, existingQueryNames);
   errors.push(...forward.errors);
   warnings.push(...structure.warnings, ...forward.notes);
