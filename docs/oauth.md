@@ -1,6 +1,6 @@
 # Connect through OAuth
 
-OAuth mode lets a remote MCP client open ToolJet in the browser and ask the user to authorize one workspace. The user does not create or paste a PAT. This release is Cloud-only. It requires a ToolJet backend configured with `TOOLJET_EDITION=cloud`, `MCP_OAUTH_ENABLED=true`, and all five OAuth database migrations applied. CE and self-hosted EE do not enable these OAuth endpoints, even when the feature flag is set.
+OAuth mode lets a remote MCP client open ToolJet in the browser and ask the user to authorize one workspace. The user does not create or paste a PAT. ToolJet Cloud and self-hosted Enterprise support OAuth when explicitly enabled. Community Edition keeps the endpoints disabled.
 
 Consent displays the exact callback URI, including remote hosts, and explains that client-supplied names are unverified. Check that the displayed destination belongs to the client you started before approving.
 
@@ -8,21 +8,15 @@ SSO display-name edits and saves with unchanged secrets preserve existing cipher
 
 ## Apply the database migrations
 
-Apply these ToolJet migrations in timestamp order before enabling this backend version:
+Apply the three ToolJet schema migrations `1789416000000`, `1791290000000`, and `1791763200000` before enabling OAuth. These create the client, grant and artifact tables, revocation lookup indexes and client-authentication fields. Revocation is implemented in application transactions. Hosted connections reuse this schema.
 
-| Migration | Database changes |
-|---|---|
-| `1789416000000-AddMcpOAuth.ts` | Creates `mcp_oauth_clients`, `mcp_oauth_grants` and `mcp_oauth_artifacts`, their primary/foreign keys and checks, and four secondary indexes. Existing PAT tables are unchanged. |
-| `1791290000000-AddMcpOAuthRevocationHooks.ts` | Adds two database functions, nine triggers and two partial indexes to make selected local security changes durably revoke grants. |
-| `1791763200000-AddMcpOAuthClientAuthentication.ts` | Adds `token_endpoint_auth_method`, `client_secret_hash` and nullable `first_authorized_at` to `mcp_oauth_clients`, plus one check constraint requiring a consistent method/hash pair. No new tables, indexes, triggers or functions. |
-| `1792540800000-ReduceMcpOAuthPolicyContention.ts` | Replaces policy functions and narrows security triggers; independent security changes share the lock while new approvals take it exclusively. No new tables, columns, indexes or constraints. |
-| `1792627200000-RevokeMcpOAuthOnInstanceBan.ts` | Adds an instance-ban revocation function/trigger, a case-insensitive ban-email index and a partial pending-client index. Revokes existing grants and expires PATs for already-banned users. No new tables, columns or constraints. |
+## Connect a self-hosted Enterprise instance to hosted MCP
 
-The fifth migration is a shared-schema security tightening: its instance-ban trigger/backfill also expires banned users' PATs in CE/self-hosted EE, without enabling OAuth there.
+Provision each participating installation on the Cloud ToolJet backend in the secret-store environment variable `MCP_OAUTH_HOSTED_INSTANCES`. Its value is a JSON array of objects with a stable lowercase `id`, the installation's canonical HTTPS `url` (including any subpath), and a unique `exchangeSecret` of at least 32 characters. Use a fresh secret for each instance. The URL must serve both the browser and the ToolJet API and be reachable from both the broker and MCP. A private instance requires pre-existing private connectivity. A typed browser URL only looks up a provisioned installation.
 
-The second migration's hooks cover user status; workspace status, slug and login restrictions; membership; workspace bans; client disabling; SSO settings; OIDC group-sync settings; and selected instance login settings. The ninth trigger coordinates new grant creation with policy changes. They prevent disable/re-enable or policy change/restore from reviving an old grant. They do not observe offboarding changes that an external IdP has not communicated to ToolJet.
+On that EE installation, set `MCP_OAUTH_ENABLED=true`, `MCP_OAUTH_HOSTED_ISSUER` to the Cloud authorization-server issuer, `MCP_OAUTH_EXCHANGE_SECRET` to that installation's secret, and `MCP_OAUTH_RESOURCE_URL` to the hosted MCP resource followed by `/instances/<id>`. Keep the EE issuer on the EE installation's own hostname. No public MCP process runs at the customer. Apply configuration to every replica. For the shared service, keep its existing Cloud exchange credentials and forward the additional paths under the existing OAuth and MCP prefixes.
 
-The third migration gives existing client rows `none`, preserving their public-client behavior. This database default differs from the DCR default for new requests described below. It also backfills every existing row's `first_authorized_at` from `created_at`: the old schema cannot prove historical consent, so this preserves cached legacy registrations without creating or restoring a user grant. New DCR rows start with a null timestamp; only successful consent sets it. Rolling back disables confidential clients before removing the columns and constraint; it does not silently turn them into public clients. Applying code or setting `MCP_OAUTH_ENABLED` does not apply migrations. Check that all five migrations have been applied to the intended deployment before rollout.
+Users can add the shared MCP URL, choose **Use self-hosted ToolJet**, and enter the registered installation URL. A team can instead share the EE resource URL above, optionally with a workspace ID appended. The team link goes directly to that installation. Each person signs in and approves their client on EE. Disconnect the grant in that workspace's **Connected AI clients**. Removing an installation from the Cloud configuration stops new exchanges. Rotating its secret requires fresh authorization. Existing Cloud workspace links keep their original flow.
 
 ## Run the OAuth MCP service
 
@@ -130,7 +124,7 @@ OAuth preflight responses allow the `Authorization` header used by Basic request
 
 Resource metadata, the initial challenge, and the default consent request advertise `apps data workflows workspace_users`, matching the existing workspace PAT capability ceiling. User/group management remains subject to the user's actual administrative permissions, feature limits, and the tools' confirmation controls. A client may request fewer scopes. Existing connections approved for fewer scopes must reconnect and approve the broader request to use those capabilities. Consent is a limit on top of the user's current permissions. It does not give a viewer edit rights or a builder admin rights.
 
-Profile settings → **Connected AI clients** lets the user disconnect an approval in that workspace. Disconnecting takes effect on subsequent authenticated requests. Instance bans revoke all existing OAuth grants and expire PATs for the matching email, case-insensitively; unbanning does not restore them. Cloud administrative session termination, including password resets while OAuth is disabled, also revokes grants and expires PATs in the session-deletion transaction. PAT issuance/exchange share a user-row lock with revocation and recheck the live browser session or token after waiting; internal service PATs retain the initiating session in memory so a stale request cannot issue a new session after a reset. Ordinary logout remains session-only. Tokens also stop working when user/workspace membership is disabled, the workspace is archived/suspended, or its applicable login policy no longer matches the approval.
+Profile settings → **Connected AI clients** lets the user disconnect an approval in that workspace. Disconnecting takes effect on subsequent authenticated requests. Instance bans revoke all existing OAuth grants and expire PATs for the matching email, case-insensitively; unbanning does not restore them. Administrative session termination on Cloud, including password resets while OAuth is disabled, also revokes grants and expires PATs in the session-deletion transaction. PAT issuance/exchange share a user-row lock with revocation and recheck the live browser session or token after waiting; internal service PATs retain the initiating session in memory so a stale request cannot issue a new session after a reset. Ordinary logout remains session-only. Tokens also stop working when user/workspace membership is disabled, the workspace is archived/suspended, or its applicable login policy no longer matches the approval.
 
 Access tokens last at most 10 minutes and the client refreshes them automatically. Refresh tokens rotate; clients must serialize refresh requests. Reusing a code or refresh token revokes the connection, including any newly issued replacement tokens. A connection has a 30-day absolute lifetime and refresh tokens have a 7-day inactivity lifetime.
 
@@ -158,7 +152,7 @@ PAT-based stdio plugins and explicitly configured legacy HTTP processes keep the
 
 The companion ToolJet deployment must enable MCP OAuth. Each workspace keeps the login providers and features available under its current plan. This change does not unlock paid SSO providers or implement the built-in AI Builder in Community Edition.
 
-Cloud MCP endpoints must be reachable by the configured AI client. OAuth itself does not provide network connectivity.
+MCP endpoints must be reachable by the configured AI client. OAuth itself does not provide network connectivity.
 
 This implementation retains the installed MCP SDK's `2025-11-25` protocol and earlier supported versions. It does not claim the newer `2026-07-28` transport semantics. Client metadata document URLs, `private_key_jwt` client assertions and enterprise-managed identity assertion grants are not implemented. Use a supported DCR method or a previously registered client with matching credentials and redirect. Adding confidential-client support removes the earlier public-only limitation; it does not prove Microsoft or any other hosted client works end to end. Validate each supported client, refresh/reconnect behavior and real SSO provider in the target deployment.
 
