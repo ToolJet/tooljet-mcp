@@ -12,7 +12,10 @@
         "TOOLJET_PAT",
         "TOOLJET_PROFILE",
         "TOOLJET_MCP_HOME",
-        "TOOLJET_MCP_NO_AUTO_SETUP"
+        "TOOLJET_MCP_NO_AUTO_SETUP",
+        "DISPLAY",
+        "WAYLAND_DISPLAY",
+        "XDG_RUNTIME_DIR"
       ]
     }
   }

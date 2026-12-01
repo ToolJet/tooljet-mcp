@@ -1,8 +1,8 @@
 import { createRequire } from "node:module";
-import { e8 as __toESM, e6 as __commonJS } from "./chunk-BNf5EF1n.js";
-import { ec } from "./chunk-BNf5EF1n.js";
-import { T as TOOLJET_MCP_VERSION, a7 as shimState, a8 as shimPath, v as installedBundlePath, a9 as writeShim, aa as shimOnPath, x as loadStore, ab as profilesPath, ac as isInstalled, ad as homeDir, ae as removeShim, af as removeHome, ag as removeInstalled, ah as selfCommand, ai as assertProfileName, aj as saveStore, ak as normalizeUrl, al as runningBundle, am as installBundle, an as urlCandidates, ao as isCloudUrl, ap as requestPatSession, z as hostOf, aq as AGENT_LABEL_VAR, ar as launch, as as isPlaceholder, O as importCredential, at as REPO_URL } from "./chunk-B2nVf60L.js";
-import { existsSync, readFileSync, copyFileSync, mkdirSync, writeFileSync, renameSync } from "node:fs";
+import { e7 as __toESM, e6 as __commonJS } from "./chunk-B8edtIPT.js";
+import { ed } from "./chunk-B8edtIPT.js";
+import { T as TOOLJET_MCP_VERSION, am as shimState, an as shimPath, w as installedBundlePath, ao as writeShim, ap as shimOnPath, y as loadStore, aq as profilesPath, ar as isInstalled, as as homeDir, at as removeShim, au as removeHome, av as removeInstalled, aw as selfCommand, a1 as assertProfileName, a6 as settleUrl, a8 as saveProfile, ax as checkLogin, ay as saveStore, a2 as normalizeUrl, az as runningBundle, aA as installBundle, a3 as CLOUD_URL, a4 as readClipboard, a7 as clearClipboard, A as hostOf, aB as AGENT_LABEL_VAR, aC as launch, aD as isPlaceholder, U as importCredential, a5 as tokenOnClipboard, aE as REPO_URL } from "./chunk-DCULM8Ju.js";
+import { existsSync, readFileSync, copyFileSync, statSync, mkdirSync, writeFileSync, renameSync } from "node:fs";
 import { parseArgs, styleText } from "node:util";
 import { execFile } from "node:child_process";
 import { homedir } from "node:os";
@@ -11,20 +11,19 @@ import process$1, { stdin, stdout } from "node:process";
 import * as f$1 from "node:readline";
 import f$1__default from "node:readline";
 import { ReadStream } from "node:tty";
-import "./chunk-BY4lOJfM.js";
-import "./chunk-BWW_klXi.js";
-import "./chunk-CM8xwdc2.js";
+import "./chunk-dOSPcllf.js";
+import "./chunk-DQT5hElm.js";
+import "./chunk-DLj4zJfk.js";
+import "./chunk-ivyd174-.js";
+import "./chunk-CFLZ7To3.js";
+import "./chunk-xmZfmK9g.js";
+import "./chunk-C6OKul1a.js";
 import "node:url";
 import "node:async_hooks";
-import "./chunk-DMeY72ox.js";
-import "./chunk-U0oPPe2P.js";
-import "./chunk-DxGFH-wO.js";
-import "./chunk-BXn99mke.js";
-import "./chunk-GJRpyQfK.js";
-import "./chunk-CUaHk72x.js";
-import "./chunk-VNhr5hC6.js";
-import "./chunk-DFVDFotq.js";
-import "./chunk-Bi42xc3H.js";
+import "./chunk-B_-m7Jug.js";
+import "./chunk-Dgkx43rR.js";
+import "./chunk-BUVaWzNY.js";
+import "./chunk-DkAxlPC4.js";
 import "node:crypto";
 import "node:fs/promises";
 import "node:vm";
@@ -161,6 +160,7 @@ function readText(path) {
 }
 function editJson(path, mutate) {
   let doc = {};
+  let mode;
   if (existsSync(path)) {
     const raw = readFileSync(path, "utf8");
     if (raw.trim()) {
@@ -171,13 +171,14 @@ function editJson(path, mutate) {
       }
     }
     copyFileSync(path, `${path}.tj.bak`);
+    mode = statSync(path).mode & 511;
   } else {
     mkdirSync(dirname(path), { recursive: true });
   }
   mutate(doc);
   const tmp = `${path}.${process.pid}.tmp`;
   writeFileSync(tmp, `${JSON.stringify(doc, null, 2)}
-`);
+`, { mode });
   renameSync(tmp, path);
 }
 var TOKEN_KEY = /^TOOLJET_(PAT|PASSWORD|SESSION_TOKEN)$/;
@@ -1111,34 +1112,6 @@ var r = class extends C$1 {
     });
   }
 };
-var u = class extends C$1 {
-  _mask = "\u2022";
-  get cursor() {
-    return this._cursor;
-  }
-  get masked() {
-    return this.userInput.replaceAll(/./g, this._mask);
-  }
-  get userInputWithCursor() {
-    if (this.state === "submit" || this.state === "cancel")
-      return this.masked;
-    const t2 = this.userInput;
-    if (this.cursor >= t2.length)
-      return `${this.masked}${styleText(["inverse", "hidden"], "_")}`;
-    const s = this.masked, r2 = s.slice(0, this.cursor), i2 = s.slice(this.cursor, this.cursor + 1), o = s.slice(this.cursor + 1);
-    return `${r2}${styleText("inverse", i2)}${o}`;
-  }
-  clear() {
-    this._clearUserInput();
-  }
-  constructor({ mask: t2, ...s }) {
-    super(s), this._mask = t2 ?? "\u2022", this.on("userInput", (r2) => {
-      this._setValue(r2);
-    }), this.on("finalize", () => {
-      this.value === void 0 && (this.value = "");
-    });
-  }
-};
 var n$1 = class n extends C$1 {
   options;
   cursor = 0;
@@ -1488,16 +1461,15 @@ async function confirm(opts) {
   });
   return await prompt.prompt();
 }
-async function secret(message) {
-  const title = `${message} ${sym("\u{1F511}", "")}`.trimEnd();
-  const prompt = new u({
-    mask: sym("\u2022", "*"),
+async function pressEnter(opts) {
+  const prompt = new C$1({
+    validate: opts.validate,
     render() {
-      const kept = this.state === "submit" || this.state === "cancel" ? dim(this.masked) : this.userInputWithCursor;
-      return fieldFrame(this.state, title, kept, this.error);
+      const done = this.state === "submit" || this.state === "cancel";
+      return fieldFrame(this.state, opts.message, dim(done ? this.state === "submit" ? "done" : "cancelled" : opts.hint), this.error);
     }
-  });
-  return await prompt.prompt();
+  }, false);
+  return prompt.prompt();
 }
 async function select(message, options, initialValue, escape = "back") {
   const prompt = new n$1({
@@ -1574,27 +1546,6 @@ async function onAltScreen(run2) {
     restore();
   }
 }
-async function checkLogin(profile, fetchImpl = fetch) {
-  const base = profile.apiUrl ?? profile.url;
-  const withTimeout = (input, init) => fetchImpl(input, { ...init, signal: AbortSignal.timeout(1e4) });
-  let res;
-  try {
-    res = await requestPatSession(base, profile.pat, withTimeout);
-  } catch (err) {
-    const timedOut = err instanceof Error && err.name === "TimeoutError";
-    return { ok: false, message: timedOut ? `No answer from ${base} within 10 seconds.` : `Cannot reach ${base}.` };
-  }
-  if (res.ok) {
-    const body = await res.json().catch(() => ({}));
-    const workspaceSlug = body.organizationSlug ?? body.organizationName ?? void 0;
-    return { ok: true, workspaceSlug, message: workspaceSlug ? `Token accepted \u2014 workspace ${workspaceSlug}.` : "Token accepted." };
-  }
-  if (res.status === 401 || res.status === 403)
-    return { ok: false, message: "Token rejected. It may be expired, revoked, or copied incompletely." };
-  if (res.status === 404)
-    return { ok: false, message: `${base} has no access-token login. It may be an older ToolJet, or not the API address.` };
-  return { ok: false, message: `${base} answered HTTP ${res.status}.` };
-}
 var CliError = class extends Error {
 };
 var tick = () => good("\u2713");
@@ -1621,38 +1572,27 @@ var FLAGS = {
   version: { type: "boolean" }
 };
 var parseFlags = (args) => parseArgs({ args, options: FLAGS, allowPositionals: true, strict: true });
-async function settleUrl(raw, pat) {
-  let last = { profile: { url: normalizeUrl(raw), pat }, message: "", ok: false };
-  for (const url of urlCandidates(raw)) {
-    const profile = { url, pat };
-    const check = await checkLogin(profile);
-    last = { profile, message: check.message, ok: check.ok };
-    if (check.ok)
-      return last;
-  }
-  return last;
-}
 async function authAdd(args, flags = {}) {
   const url = flags.url;
   const fromStdin = Boolean(flags["pat-stdin"]);
   if (flags.pat !== void 0 || flags.token !== void 0) {
-    throw new CliError("Tokens are never accepted as a command-line argument. Use --pat-stdin, or run `tj auth add` and paste it at the prompt.");
+    throw new CliError("Tokens are never accepted as a command-line argument. Use --pat-stdin, or run `tj auth add`, which reads it from your clipboard.");
   }
   let name = args[0];
-  if (url && fromStdin) {
+  if (fromStdin) {
     if (!name)
-      throw new CliError("Usage: tj auth add <name> --url <URL> --pat-stdin   (token on standard input)");
+      throw new CliError("Usage: tj auth add <name> [--url <URL>] --pat-stdin   (token on standard input; no --url means ToolJet Cloud)");
     assertProfileName(name);
     const pat = await readStdin();
     if (!pat)
       throw new CliError("No token arrived on standard input.");
-    const settled = await settleUrl(url, pat);
+    const settled = await settleUrl(url ?? CLOUD_URL, pat);
     saveProfile(name, settled.profile);
     console.log(`${settled.ok ? tick() : warn("!")} saved '${name}' \u2192 ${settled.profile.url}${settled.ok ? "" : `  (${settled.message})`}`);
     return;
   }
   if (!interactive())
-    throw new CliError("Not a terminal. Use: tj auth add <name> --url <URL> --pat-stdin");
+    throw new CliError("Not a terminal. Use: tj auth add <name> [--url <URL>] --pat-stdin");
   intro2("add a ToolJet server");
   await addWizard(name, url);
   outro2(dim("Done."));
@@ -1686,13 +1626,15 @@ async function addWizard(presetName, presetUrl) {
     if (isCancel2(replace) || !replace)
       return void 0;
   }
-  const urlAnswer = presetUrl ?? await textSuggest({
+  const cloud = presetUrl ? normalizeUrl(presetUrl) === CLOUD_URL : await confirm({ message: "Is this ToolJet Cloud (app.tooljet.ai)?", initialValue: true });
+  if (isCancel2(cloud))
+    return void 0;
+  const urlAnswer = presetUrl ?? (cloud ? CLOUD_URL : await text({
     message: "ToolJet URL",
-    suggestion: "https://app.tooljet.ai/",
-    comment: "// press Tab for ToolJet cloud",
+    placeholder: "e.g. https://tooljet.your-company.com",
     validate: (v) => {
       if (!v?.trim())
-        return "Type a URL, or press Tab for ToolJet cloud.";
+        return "Type the address of your ToolJet.";
       try {
         normalizeUrl(v);
         return void 0;
@@ -1700,11 +1642,11 @@ async function addWizard(presetName, presetUrl) {
         return e.message;
       }
     }
-  });
+  }));
   if (isCancel2(urlAnswer))
     return void 0;
   let uiUrl = "";
-  if (!isCloudUrl(String(urlAnswer))) {
+  if (!cloud) {
     const answer = await text({
       message: "UI address, if different (optional)",
       placeholder: "press enter to skip   e.g. https://ui.your-company.com",
@@ -1723,13 +1665,28 @@ async function addWizard(presetName, presetUrl) {
       return void 0;
     uiUrl = String(answer ?? "").trim();
   }
-  log2.message(dim("Create a token in ToolJet: Settings \u2192 Access tokens, in the workspace you want to work in."));
-  const pat = await secret("Personal access token");
-  if (isCancel2(pat) || !pat)
+  if (readClipboard() === void 0) {
+    const url = cloud ? "" : ` --url ${normalizeUrl(String(urlAnswer))}`;
+    result(false, "No clipboard here (an SSH session, or no clipboard tool).", [
+      `Pipe the token in instead:  \u2026 | ${selfCommand()} auth add ${name}${url} --pat-stdin`
+    ]);
+    return void 0;
+  }
+  let pat = "";
+  const copied = await pressEnter({
+    message: "Copy your token in ToolJet (Settings \u2192 Access tokens), then press Enter",
+    hint: "esc to cancel",
+    validate: () => {
+      pat = tokenOnClipboard() ?? "";
+      return pat ? void 0 : "No ToolJet token on your clipboard. Copy it and press Enter again.";
+    }
+  });
+  if (isCancel2(copied))
     return void 0;
   const spin = spinner2();
   spin.start("Checking the token");
-  const settled = await settleUrl(String(urlAnswer), String(pat).trim());
+  const settled = await settleUrl(String(urlAnswer), pat);
+  clearClipboard(pat);
   if (settled.ok)
     spin.stop(`${settled.message}`);
   else
@@ -1744,15 +1701,6 @@ async function addWizard(presetName, presetUrl) {
   const becameActive = saveProfile(name, profile);
   log2.success(`Saved '${name}' \u2192 ${profile.url}${becameActive ? dim("  \xB7 now the default for new chats") : ""}`);
   return name;
-}
-function saveProfile(name, profile) {
-  const store = loadStore();
-  store.profiles[name] = profile;
-  const becameActive = !store.active;
-  if (becameActive)
-    store.active = name;
-  saveStore(store);
-  return becameActive;
 }
 function noProfiles() {
   console.log(`No ToolJet servers saved yet. Add one with: ${bold(`${selfCommand()} auth add`)}`);
@@ -2306,8 +2254,8 @@ var HELP = `${bold("tj")} \u2014 manage the ToolJet servers your coding agents w
 
   tj                                   guided menu
 
-  tj auth add                          add a server (asks for URL and token)
-  tj auth add <name> --url <URL> --pat-stdin     same, for scripts; token on standard input
+  tj auth add                          add a server: ToolJet Cloud or your URL; the token comes from your clipboard
+  tj auth add <name> [--url <URL>] --pat-stdin   same, for scripts: token on standard input, no --url for Cloud
   tj auth list                         saved servers
   tj auth status [name] [--offline]    check that each token still works
   tj auth switch [name]                choose what NEW chats start on
@@ -2378,6 +2326,6 @@ async function runCli(argv) {
   }
 }
 export {
-  ec as CLI_WORDS,
+  ed as CLI_WORDS,
   runCli
 };

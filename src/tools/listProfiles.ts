@@ -11,8 +11,8 @@ export function listProfilesTool(session: ProfileSession): ToolDef {
     description:
       'List the ToolJet servers saved on this machine: [{ name, host, active_on_disk, used_by_this_chat }]. ' +
       '`used_by_this_chat` is what every other tool in this conversation acts on; `active_on_disk` is only what a NEW ' +
-      'conversation would start on, and may differ. Tokens are never returned. Profiles are created by the person in a ' +
-      'terminal, never through chat — if none exist, tell them to run the command in `setup_command`.',
+      'conversation would start on, and may differ. Tokens are never returned. If none exist, offer add_profile (the ' +
+      'person answers in forms and the token comes from their clipboard), or the terminal command in `setup_command`.',
     inputSchema: {},
     async handler() {
       try {

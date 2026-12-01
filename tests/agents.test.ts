@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir, userInfo } from 'node:os';
 import { join } from 'node:path';
 import { credentialFromEnv, editJson, entryHoldsToken, jsonFileAdapter } from '../src/cli/agents/shared.js';
@@ -35,6 +35,14 @@ describe('editing another program\'s JSON config', () => {
     const file = join(dir, 'nested', 'mcp.json');
     await jsonFileAdapter({ id: 't', name: 'T', detect: () => true, file: () => file, reload: '' }).connect(launch);
     expect(JSON.parse(readFileSync(file, 'utf8')).mcpServers.tooljet.command).toBe(launch.command);
+  });
+
+  it.skipIf(process.platform === 'win32')('keeps a private config private when it rewrites it', () => {
+    const file = join(dir, 'mcp.json');
+    writeFileSync(file, '{}');
+    chmodSync(file, 0o600);
+    editJson(file, (d) => { d.a = 1; });
+    expect(statSync(file).mode & 0o777).toBe(0o600);
   });
 
   it('refuses a file with comments rather than deleting them', () => {

@@ -1,4 +1,4 @@
-import { ConfirmPrompt, PasswordPrompt, SelectPrompt, TextPrompt } from '@clack/core';
+import { ConfirmPrompt, Prompt, SelectPrompt, TextPrompt } from '@clack/core';
 import * as clack from '@clack/prompts';
 import { homedir } from 'node:os';
 import pc from 'picocolors';
@@ -133,17 +133,16 @@ export async function confirm(opts: { message: string; initialValue?: boolean })
   return (await prompt.prompt()) as boolean | symbol;
 }
 
-/** Masked input, marked with a key. The only way a token ever enters this tool. */
-export async function secret(message: string): Promise<string | symbol> {
-  const title = `${message} ${sym('🔑', '')}`.trimEnd();
-  const prompt = new PasswordPrompt({
-    mask: sym('•', '*'),
+/** Waits for Enter (Esc cancels) after a step done elsewhere, like copying a token; `validate` keeps it open. */
+export async function pressEnter(opts: { message: string; hint: string; validate: () => string | undefined }): Promise<unknown> {
+  const prompt = new Prompt({
+    validate: opts.validate,
     render() {
-      const kept = this.state === 'submit' || this.state === 'cancel' ? dim(this.masked) : this.userInputWithCursor;
-      return fieldFrame(this.state, title, kept, this.error);
+      const done = this.state === 'submit' || this.state === 'cancel';
+      return fieldFrame(this.state, opts.message, dim(done ? (this.state === 'submit' ? 'done' : 'cancelled') : opts.hint), this.error);
     },
-  });
-  return (await prompt.prompt()) as string | symbol;
+  }, false);
+  return prompt.prompt();
 }
 
 export interface Choice<T> {

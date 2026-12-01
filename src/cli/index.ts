@@ -9,8 +9,8 @@ const HELP = `${ui.bold('tj')} — manage the ToolJet servers your coding agents
 
   tj                                   guided menu
 
-  tj auth add                          add a server (asks for URL and token)
-  tj auth add <name> --url <URL> --pat-stdin     same, for scripts; token on standard input
+  tj auth add                          add a server: ToolJet Cloud or your URL; the token comes from your clipboard
+  tj auth add <name> [--url <URL>] --pat-stdin   same, for scripts: token on standard input, no --url for Cloud
   tj auth list                         saved servers
   tj auth status [name] [--offline]    check that each token still works
   tj auth switch [name]                choose what NEW chats start on

@@ -1,8 +1,13 @@
-import { chmodSync, existsSync, lstatSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
-import { dirname } from 'node:path';
+import { createHash } from 'node:crypto';
+import { chmodSync, existsSync, lstatSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { homeDir, profilesPath } from './paths.js';
 import { newerVersion } from './version.js';
 import { TOOLJET_MCP_VERSION } from '../runtimeFreshness.js';
+import { startupWritesAllowed } from '../setup.js';
+
+/** ToolJet Cloud. A profile saved without a url points here, so a new cloud address is a one-line change. */
+export const CLOUD_URL = 'https://app.tooljet.ai';
 
 /** A saved ToolJet server. Token-only: the server cannot log in with a password. */
 export interface Profile {
@@ -10,7 +15,10 @@ export interface Profile {
   url: string;
   /** Only when the API is on a different origin. */
   apiUrl?: string;
+  /** Held in memory only: on disk it is its own file, tokens/<token>. Empty when that file cannot be read. */
   pat: string;
+  /** Name of the token file. */
+  token?: string;
   /** Fields from a newer version are kept on save. */
   [extra: string]: unknown;
 }
@@ -83,6 +91,61 @@ function assertPrivate(path: string): void {
   }
 }
 
+const TOKEN_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+export const tokenPath = (id: string): string => join(homeDir(), 'tokens', id);
+
+/** UUID-shaped and made from the token, so two processes saving the same token write the same file. */
+function tokenId(pat: string): string {
+  const hash = createHash('sha256').update(pat).digest('hex');
+  return `${hash.slice(0, 8)}-${hash.slice(8, 12)}-${hash.slice(12, 16)}-${hash.slice(16, 20)}-${hash.slice(20, 32)}`;
+}
+
+/** Write atomically (temp file + rename) at 0600 inside a 0700 directory. */
+function writePrivate(path: string, text: string): void {
+  mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
+  if (isPosix()) chmodSync(dirname(path), 0o700);
+  const tmp = `${path}.${process.pid}.tmp`;
+  writeFileSync(tmp, text, { mode: 0o600 });
+  if (isPosix()) chmodSync(tmp, 0o600);
+  renameSync(tmp, path);
+}
+
+/** A token file, refused like profiles.json when another user could read it. */
+function readToken(id: string): string {
+  assertPrivate(tokenPath(id));
+  return readFileSync(tokenPath(id), 'utf8').trim();
+}
+
+/** Save a token in its own file and return the file's id, read back before profiles.json may point at it. */
+function writeToken(raw: string): string {
+  const pat = raw.trim();
+  const id = tokenId(pat);
+  if (existsSync(tokenPath(id)) && readToken(id) === pat) return id;
+  writePrivate(tokenPath(id), pat);
+  if (readToken(id) !== pat) throw new Error(`Could not save a token to ${tokenPath(id)}.`);
+  return id;
+}
+
+/** '' when the file is missing or unsafe, so the profile is kept and says how to fix it when used. */
+function tokenOrEmpty(id: string): string {
+  try {
+    return readToken(id);
+  } catch {
+    return '';
+  }
+}
+
+/** Token files the profiles.json on disk points at right now. */
+function savedTokenIds(path: string): string[] {
+  try {
+    const raw = JSON.parse(readFileSync(path, 'utf8')) as { profiles?: Record<string, { token?: unknown } | null> };
+    return Object.values(raw.profiles ?? {}).map((p) => p?.token).filter((t): t is string => typeof t === 'string' && TOKEN_ID.test(t));
+  } catch {
+    return [];
+  }
+}
+
 function emptyStore(): ProfileStore {
   return { version: TOOLJET_MCP_VERSION, active: '', agentDefaults: {}, profiles: {} };
 }
@@ -98,9 +161,15 @@ function sanitize(input: unknown): ProfileStore {
     for (const [name, value] of Object.entries(raw.profiles as Record<string, unknown>)) {
       if (!NAME_PATTERN.test(name) || !value || typeof value !== 'object') continue;
       const p = value as Record<string, unknown>;
-      if (typeof p.url !== 'string' || typeof p.pat !== 'string' || !p.pat) continue;
+      // A token file is named by an id of our own shape only, never a path.
+      const token = typeof p.token === 'string' && TOKEN_ID.test(p.token) ? p.token : undefined;
+      const inline = typeof p.pat === 'string' && p.pat ? p.pat : undefined;
+      if (!inline && !token) continue;
       try {
-        const profile: Profile = { ...p, url: normalizeUrl(p.url), pat: p.pat };
+        // No url means ToolJet Cloud.
+        const url = typeof p.url === 'string' && p.url.trim() ? normalizeUrl(p.url) : CLOUD_URL;
+        const profile: Profile = { ...p, url, pat: inline ?? tokenOrEmpty(token!) };
+        if (!token) delete profile.token;
         if (typeof p.apiUrl === 'string' && p.apiUrl.trim()) profile.apiUrl = normalizeUrl(p.apiUrl);
         else delete profile.apiUrl;
         store.profiles[name] = profile;
@@ -138,8 +207,10 @@ export function loadStore(): ProfileStore {
     throw new Error(`${path} is not valid JSON. Fix or delete it, then run: tj`);
   }
   const store = sanitize(parsed);
-  // Stamp the file once when this version is newer than the one that last wrote it.
-  if (newerVersion(TOOLJET_MCP_VERSION, (parsed as { version?: unknown } | null)?.version)) {
+  // A file from before token files holds tokens inline: move them out once, where this process may write.
+  const profiles = (parsed as { profiles?: unknown } | null)?.profiles;
+  const inline = Boolean(profiles && typeof profiles === 'object' && Object.values(profiles).some((p) => typeof p?.pat === 'string'));
+  if (inline && startupWritesAllowed()) {
     try {
       saveStore(store);
     } catch {
@@ -149,29 +220,24 @@ export function loadStore(): ProfileStore {
   return store;
 }
 
-/** Write atomically (temp file + rename) at 0600 inside a 0700 directory. */
+/** Token files first, then profiles.json, then the token files it no longer names, so every reference stays valid. */
+// shortcut: two writers in the same instant can lose one change; add a lock if that shows up.
 export function saveStore(store: ProfileStore): void {
   const path = profilesPath();
-  mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
-  if (isPosix()) chmodSync(homeDir(), 0o700);
-  const tmp = `${path}.${process.pid}.tmp`;
-  // Known keys first, in a fixed order; anything from a newer version follows.
+  const before = savedTokenIds(path);
   const { version, active, agentDefaults, profiles, ...extra } = store;
-  const ordered = { version, active, agentDefaults, profiles, ...extra };
-  writeFileSync(tmp, `${JSON.stringify(ordered, null, 2)}\n`, { mode: 0o600 });
-  if (isPosix()) chmodSync(tmp, 0o600);
-  renameSync(tmp, path);
+  const saved: Record<string, Record<string, unknown>> = {};
+  for (const [name, { url, pat, token, ...rest }] of Object.entries(profiles)) {
+    saved[name] = { ...(url === CLOUD_URL && !rest.apiUrl ? {} : { url }), ...rest, token: pat ? writeToken(pat) : token };
+  }
+  // Known keys first, in a fixed order; anything from a newer version follows.
+  writePrivate(path, `${JSON.stringify({ version, active, agentDefaults, profiles: saved, ...extra }, null, 2)}\n`);
+  // Another profile may share a token file: delete only what nothing names any more.
+  const kept = new Set(Object.values(saved).map((p) => p.token));
+  for (const id of before) if (!kept.has(id)) rmSync(tokenPath(id), { force: true });
 }
 
 const CLOUD_HOST = /^app\.tooljet\.(ai|com)$/;
-
-export function isCloudUrl(rawUrl: string): boolean {
-  try {
-    return CLOUD_HOST.test(new URL(normalizeUrl(rawUrl)).hostname);
-  } catch {
-    return false;
-  }
-}
 
 /** Name a profile after its server: cloud, local, or the first host label. On a clash, add the workspace, else a number. */
 export function suggestName(rawUrl: string, taken: string[], workspaceSlug?: string): string {

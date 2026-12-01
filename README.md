@@ -63,7 +63,7 @@ The default MCP profile keeps tool selection compact by exposing batch create to
 
 ## Connect to ToolJet (profiles)
 
-Your ToolJet servers are saved in one private file, `~/.tooljet-mcp/profiles.json`, which the server reads itself. An agent's config then needs no token, so an agent is set up once.
+Your ToolJet servers are saved in `~/.tooljet-mcp/profiles.json`, with each token in its own private file beside it; the server reads them itself. An agent's config then needs no token, so an agent is set up once.
 
 The first time any agent starts the server, it installs a short `tj` command for you (`~/.local/bin/tj`). Then:
 
@@ -76,7 +76,7 @@ If your terminal cannot find `tj`, add `~/.local/bin` to your PATH, or run `node
 | Command | What it does |
 |---|---|
 | `tj` | guided menu |
-| `tj auth add` | add a server (URL + personal access token, typed at a masked prompt) |
+| `tj auth add` | add a server: ToolJet Cloud, or your URL; then copy a token in ToolJet and press Enter |
 | `tj auth status` | check that every saved token still works |
 | `tj auth switch [name]` | choose what **new** chats start on |
 | `tj auth switch [name] --agent codex` | …for one agent only, so each agent can have its own default |
@@ -91,9 +91,9 @@ If your terminal cannot find `tj`, add `~/.local/bin` to your PATH, or run `node
 
 **Already set up with environment variables?** Nothing breaks: that server keeps working, and after its first successful login it is saved as a profile named after it (`cloud`, `local`, `staging`…). Connecting an agent moves its stored token into a profile and keeps the agent on that server.
 
-**Credential order at start:** `TOOLJET_PAT` in the environment → `TOOLJET_PROFILE=<name>` (pins one server, no switching) → the saved default. With none, the server still starts and tells the chat what to run.
+**Credential order at start:** `TOOLJET_PAT` in the environment → `TOOLJET_PROFILE=<name>` (pins one server, no switching) → the saved default → your `tooljet auth login` sign-in. With none, the server still starts and tells the chat what to run.
 
-**From a chat:** the bundled `use-tj` skill lets the agent check the setup, install `tj` if it is missing, and run the safe commands for you. It never handles a token; adding a server stays in your terminal.
+**From a chat:** the bundled `use-tj` skill lets the agent check the setup, install `tj` if it is missing, and run the safe commands for you. It never handles a token. To add a server from a chat, ask for it: your app shows a short form, then you copy a token in ToolJet and accept, and the token goes from your clipboard to the server without passing through the chat. In apps without forms, add it in your terminal.
 
 Details: [docs/profiles.md](docs/profiles.md).
 

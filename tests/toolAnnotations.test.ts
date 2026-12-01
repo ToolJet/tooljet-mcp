@@ -68,6 +68,8 @@ const MUST_BE_DESTRUCTIVE = [
   'update_workspace_group_permissions', 'update_workspace_group_access', 'delete_workspace_group_access',
   // Moves every later write to another server.
   'use_profile',
+  // Saves a token on this machine.
+  'add_profile',
 ];
 
 const MUST_BE_READ_ONLY = [

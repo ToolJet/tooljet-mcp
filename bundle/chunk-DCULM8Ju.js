@@ -1,18 +1,20 @@
 import { createRequire } from "node:module";
-import { aC as external_exports, aK as fail, aL as resolveRef, aM as ok, ax as getComponentSchema, aN as exposeActions, aG as getCatalog, aD as internalComponentTypeNote, aH as getLegacyComponentReplacement } from "./chunk-BY4lOJfM.js";
-import { d as decodeComponentParent, c as componentSlotSchema, r as resolveParentRef, a as applyResolvedParent, i as isPackContainerType, b as resolvePackSlot, e as encodeComponentParent, f as introducedLintFindings, l as lintComponentSlots, g as lintComponentSpec, h as lintUnusableTextGeometry, j as lintNestedContainerWidths, k as lintStandardSingleLineInputHeight, m as lintTextGeometry, n as lintRenderedGeometry, o as isMisplacedStyleKey, P as PROPERTY_KEY_ALIASES, S as STYLE_KEYS_IN_PROPERTIES, p as nearestCatalogKey, q as componentNameSchema, s as componentNameError, t as slotFindingKey, u as lintKanbanInteractions, v as lintShadKanbanCards, w as lintShadScheduleScale } from "./chunk-DMeY72ox.js";
-import { AsyncLocalStorage } from "node:async_hooks";
-import { readFileSync, statSync, existsSync, mkdirSync, writeFileSync, chmodSync, rmSync, renameSync, realpathSync, readdirSync, cpSync, lstatSync } from "node:fs";
-import { homedir } from "node:os";
-import { join, basename, dirname, resolve, extname, delimiter } from "node:path";
-import { createHash, randomUUID } from "node:crypto";
+import { e9 as resolveRef } from "./chunk-B8edtIPT.js";
+import { ax as external_exports, ay as fail, az as ok, aA as exposeActions } from "./chunk-dOSPcllf.js";
+import { d as decodeComponentParent, c as componentSlotSchema, r as resolveParentRef, a as applyResolvedParent, i as isPackContainerType, e as encodeComponentParent, b as introducedLintFindings, l as lintComponentSlots, f as lintComponentSpec, g as lintUnusableTextGeometry, h as lintNestedContainerWidths, j as lintStandardSingleLineInputHeight, k as lintTextGeometry, m as lintRenderedGeometry, n as isMisplacedStyleKey, P as PROPERTY_KEY_ALIASES, S as STYLE_KEYS_IN_PROPERTIES, o as nearestCatalogKey, p as componentNameSchema, q as componentNameError, s as slotFindingKey, t as lintKanbanInteractions, u as lintShadKanbanCards, v as lintShadScheduleScale } from "./chunk-ivyd174-.js";
+import { m as resolvePackSlot, I as activePackSet, J as registerComponentSchemas, K as registerLibraryPacks, L as packSlotsFromManifest, M as describePackSlots, o as getComponentSchema, w as retiredUi2Name, N as suggestedHtmlHeight, O as componentLibraryChoices, q as getCatalog, i as internalComponentTypeNote, v as getLegacyComponentReplacement } from "./chunk-CFLZ7To3.js";
+import { readFileSync, statSync, existsSync, mkdirSync, writeFileSync, chmodSync, rmSync, realpathSync, readdirSync, cpSync, lstatSync, renameSync } from "node:fs";
+import { resolve, dirname, join, basename, extname, delimiter } from "node:path";
 import { fileURLToPath } from "node:url";
+import { AsyncLocalStorage } from "node:async_hooks";
+import { homedir } from "node:os";
+import { createHash, randomUUID } from "node:crypto";
 import { mkdir, appendFile } from "node:fs/promises";
+import { execFileSync } from "node:child_process";
 import { Script } from "node:vm";
-import { n as normalizeQueryOptions, v as validateQueryOptions, i as issueMessages } from "./chunk-GJRpyQfK.js";
+import { n as normalizeQueryOptions, v as validateQueryOptions, i as issueMessages } from "./chunk-B_-m7Jug.js";
 import { isDeepStrictEqual } from "node:util";
-import { g as getDatasourceQuerySchema, s as singleSpecRef, b as SPEC_DISCOVERY_METHODS, c as hubspotSpecs, e as extractSpec, l as loadKindSpec, d as listEndpoints, f as specHost, r as rankEndpoints, i as endpointTagCounts, j as endpointParameters } from "./chunk-VNhr5hC6.js";
-import { r as retiredUi2Name, t as suggestedHtmlHeight, u as componentLibraryChoices } from "./chunk-U0oPPe2P.js";
+import { g as getDatasourceQuerySchema, s as singleSpecRef, b as SPEC_DISCOVERY_METHODS, c as hubspotSpecs, e as extractSpec, l as loadKindSpec, d as listEndpoints, f as specHost, r as rankEndpoints, i as endpointTagCounts, j as endpointParameters } from "./chunk-DkAxlPC4.js";
 createRequire(import.meta.url);
 function strictEntry(shape, describeUnknown) {
   return external_exports.strictObject(shape, {
@@ -338,6 +340,276 @@ function updateLayoutTool(client) {
   };
 }
 createRequire(import.meta.url);
+var cached;
+var SAMPLE_BLANKS = {
+  ShadHero: { eyebrow: "", subtitle: "", meta: "{{[]}}", actionLabel: "" },
+  ShadCardGrid: { badgeField: "", descriptionField: "", metaFields: "" },
+  ShadRecordList: { metaFields: "", valueField: "", valueFormat: "auto" },
+  // The sample's budget fields (spent, budget, note, status) are not a build's data: the config's own names stand.
+  ShadProgressList: {
+    labelField: "label",
+    valueField: "value",
+    targetField: "target",
+    captionField: "",
+    statusField: "",
+    valueFormat: "auto"
+  },
+  ShadSchedule: { resourceField: "resource", resourceTitle: "" },
+  // The sample's delivery stops (customer, address, eta, driver) are not a build's data: no rows, generic fields.
+  ShadMap: { data: "{{[]}}", titleField: "name", subtitleField: "", popupFields: "" },
+  // 'auto' reads money from a figure's label; the 'currency' default showed counts of rooms as dollars.
+  ShadSummaryStrip: { valueFormat: "auto" },
+  ShadTags: { tags: "{{[]}}", tagColors: "{{{}}}" },
+  ShadAvatar: { names: "" },
+  ShadLink: { linkTarget: "" },
+  ShadCombobox: { searchPlaceholder: "Search..." },
+  ShadMultiselect: { searchPlaceholder: "Search..." },
+  ShadTagsInput: { suggestions: "{{[]}}" },
+  // The sample greeting talks about orders, invoices and deliveries; a build's chat starts from its own history.
+  ShadChat: { initialChat: "{{[]}}" },
+  // The sample's 'set up your workspace' line is not a build's; completeTitle alone reads fine.
+  ShadQuestionnaire: { completeText: "" }
+};
+var PACK_SAMPLE_TEXT = ["label", "title", "resourceTitle", "subTitle", "message"];
+function registerPackDefinitions(extra) {
+  packDefaultDefinition("");
+  const defs = extra;
+  for (const def of Object.values(defs)) {
+    for (const key of PACK_SAMPLE_TEXT) {
+      const entry = def?.properties?.[key];
+      if (entry && typeof entry.value === "string" && entry.value && !entry.value.trim().startsWith("{{"))
+        def.properties[key] = { ...entry, value: "" };
+    }
+  }
+  Object.assign(activePackSet().definitions, defs);
+}
+function packDefaultDefinition(type) {
+  if (!cached) {
+    try {
+      const path = resolve(dirname(fileURLToPath(import.meta.url)), "../data/pack-default-definitions.json");
+      cached = JSON.parse(readFileSync(path, "utf8")).definitions ?? {};
+      for (const [type2, blanks] of Object.entries(SAMPLE_BLANKS)) {
+        const def = cached[type2];
+        if (!def?.properties)
+          continue;
+        for (const [key, value] of Object.entries(blanks)) {
+          if (key in def.properties)
+            def.properties[key] = { ...def.properties[key], value };
+        }
+      }
+    } catch {
+      cached = {};
+    }
+  }
+  return activePackSet().definitions[type] ?? cached[type];
+}
+createRequire(import.meta.url);
+var words = (s) => s.replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/^./, (c) => c.toUpperCase());
+var eventLabel = (s) => words(s).replace(/ (\w)/g, (_, c) => ` ${c.toLowerCase()}`);
+var VALUE_TYPE = { string: "string", number: "number", boolean: "boolean", array: "array", object: "object", enumeration: "string" };
+var stamp = (p) => {
+  if (p.default === void 0)
+    return p.type === "boolean" ? "{{false}}" : "";
+  if (p.type === "boolean")
+    return `{{${p.default}}}`;
+  if (p.type === "enumeration" || p.type === "string")
+    return String(p.default);
+  return `{{${JSON.stringify(p.default)}}}`;
+};
+var SAMPLE_TEXT = /^(eyebrow|subtitle|description|meta|actionLabel|secondaryActionLabel|asideValue|asideLabel|changeLabel|change)$/;
+var SAMPLE_LABELS = /* @__PURE__ */ new Set(["label", "title", "resourceTitle", "subTitle", "message"]);
+var NEUTRAL_TEXT = /* @__PURE__ */ new Set(["Empty.description", "ListView.actionLabel"]);
+var sampleBlank = (component, p) => {
+  if (p.type === "boolean" || NEUTRAL_TEXT.has(`${component}.${p.name}`))
+    return void 0;
+  if (SAMPLE_TEXT.test(p.name))
+    return p.type === "array" ? "{{[]}}" : "";
+  const literal = typeof p.default === "string" && p.default !== "" && !p.default.trim().startsWith("{{");
+  return SAMPLE_LABELS.has(p.name) && literal ? "" : void 0;
+};
+function legacyPackId(lib) {
+  const name2 = lib.manifest?.manifestVersion === 2 ? lib.manifest.pack || lib.name : "";
+  return typeof name2 === "string" ? name2.toLowerCase().replace(/[^a-z0-9]+/g, "") : "";
+}
+function packFromLibrary(lib, occupied = /* @__PURE__ */ new Set()) {
+  const manifest = lib.manifest;
+  if (lib.codeMode || !lib.revisions?.[0]?.version || !manifest?.components || !Object.keys(manifest.components).length)
+    return null;
+  if (manifest.manifestVersion !== void 0 && manifest.manifestVersion !== 2)
+    return null;
+  const legacy = legacyPackId(lib);
+  const packId = legacy && !occupied.has(legacy) ? legacy : `lib${lib.id.replace(/-/g, "")}`;
+  return packFromManifest(packId, lib.name, lib.revisions[0].version, manifest, {
+    kind: "library",
+    libraryId: lib.id,
+    correlationId: lib.correlationId
+  });
+}
+function packFromBuiltin(info, manifest) {
+  if (!manifest?.components)
+    return null;
+  const packId = info.pack.toLowerCase().replace(/[^a-z0-9]+/g, "");
+  return packFromManifest(packId, info.displayName || info.pack, info.version ?? "", manifest, {
+    kind: "builtin",
+    libraryId: "",
+    correlationId: "",
+    serverPack: info.pack
+  });
+}
+function packFromManifest(packId, libraryName, version, manifest, identity) {
+  const { serverPack, ...packIdentity } = identity;
+  if (!manifest.components)
+    return null;
+  const lib = { name: libraryName };
+  const prefix = `Lib_${packId}_`;
+  const schemas = {};
+  const definitions = {};
+  const components = {};
+  const manifestListsSlots = Object.values(manifest.components).some((entry) => entry.slots !== void 0);
+  for (const [name2, entry] of Object.entries(manifest.components)) {
+    const type = `${prefix}${name2}`;
+    const allProps = entry.props ?? [];
+    const runtimeValue = (p) => p.name === "value" && p.inspector === "hidden" && allProps.some((q) => q.name === "defaultValue");
+    const props = allProps.filter((p) => !runtimeValue(p));
+    const fits = entry.fit === true;
+    const slotInfo = packSlotsFromManifest(entry.slots ?? (manifestListsSlots ? [] : void 0), allProps);
+    components[name2] = {
+      type,
+      props: props.map((p) => p.name),
+      events: (entry.events ?? []).map((e) => e.name),
+      styles: (entry.styles ?? []).map((s) => s.name),
+      actions: (entry.actions ?? []).map((a) => a.name),
+      fit: fits,
+      ...entry.role ? { role: entry.role } : {},
+      ...entry.roleProps ? { roleProps: entry.roleProps } : {},
+      ...entry.roleEvents ? { roleEvents: entry.roleEvents } : {},
+      ...entry.roleActions ? { roleActions: entry.roleActions } : {},
+      // Preserve whether this manifest supplies slot metadata, including explicit empty lists.
+      slotsKnown: manifestListsSlots,
+      // The canvases a child may go on (lint.ts lintPackItemSlots), as the offline catalog lists them.
+      ...entry.slots?.length ? { slots: entry.slots } : {}
+    };
+    schemas[type] = {
+      type,
+      name: type,
+      // Read by the AI compiler, which plans in roles and resolves a role to this pack's component (libSwap.ts).
+      pack: {
+        id: packId,
+        component: name2,
+        ...entry.role ? { role: entry.role } : {},
+        ...entry.roleProps ? { roleProps: entry.roleProps } : {},
+        ...entry.roleEvents ? { roleEvents: entry.roleEvents } : {},
+        ...entry.roleActions ? { roleActions: entry.roleActions } : {},
+        ...entry.roleValues ? { roleValues: entry.roleValues } : {},
+        ...entry.labelCase ? { labelCase: entry.labelCase } : {},
+        slots: entry.slots ?? [],
+        ...slotInfo ? { slotInfo } : {},
+        ...manifest.surface ? { surface: manifest.surface } : {},
+        ...manifest.themeMode ? { themeMode: manifest.themeMode } : {}
+      },
+      description: [
+        `${entry.displayName ?? words(name2)} from the ${lib.name} pack.`,
+        entry.usage,
+        describePackSlots(slotInfo),
+        fits ? "Sizes to its content in the app (Dynamic height on)." : "Drawn at the height you give it."
+      ].filter(Boolean).join(" "),
+      defaultSize: { width: entry.defaultWidth ?? 6, height: (entry.defaultHeight ?? 4) * 10 },
+      properties: [
+        ...props.map((p) => ({
+          key: p.name,
+          label: p.label ?? words(p.name),
+          valueType: VALUE_TYPE[p.type] ?? "string",
+          ...p.default !== void 0 ? { default: stamp(p) } : {},
+          ...p.enumValues ? { allowedValues: p.enumValues } : {},
+          ...p.description ? { description: p.description } : {}
+        })),
+        { key: "visibility", label: "Visibility", valueType: "boolean", default: "{{true}}" },
+        // ToolJet's PackComponent saves it on every pack component; the host frees a hidden one's space with it.
+        { key: "collapseWhenHidden", label: "Collapse when hidden", valueType: "boolean", default: "{{false}}" },
+        { key: "loadingState", label: "Loading state", valueType: "boolean", default: "{{false}}" },
+        { key: "disabledState", label: "Disable", valueType: "boolean", default: "{{false}}" },
+        { key: "dynamicHeight", label: "Dynamic height", valueType: "boolean", default: fits ? "{{true}}" : "{{false}}" }
+      ],
+      styles: [
+        ...(entry.styles ?? []).map((s) => ({ key: s.name, label: s.label ?? words(s.name), valueType: VALUE_TYPE[s.type] ?? "string" })),
+        { key: "boxShadow", label: "Box shadow", valueType: "string" }
+      ],
+      events: (entry.events ?? []).map((e) => ({ id: e.name, label: e.displayName ?? eventLabel(e.name) })),
+      actions: [
+        ...(entry.actions ?? []).map((a) => ({
+          handle: a.name,
+          displayName: a.displayName ?? words(a.name),
+          ...a.params?.length ? { params: a.params.map((p) => ({ handle: p.handle, displayName: p.displayName ?? words(p.handle) })) } : {}
+        })),
+        { handle: "setVisibility", displayName: "Set visibility", params: [{ handle: "visibility", displayName: "Value", defaultValue: "{{false}}" }] },
+        { handle: "setLoading", displayName: "Set loading", params: [{ handle: "loading", displayName: "Value", defaultValue: "{{false}}" }] },
+        { handle: "setDisable", displayName: "Set disable", params: [{ handle: "disable", displayName: "Value", defaultValue: "{{false}}" }] }
+      ],
+      exposedVariables: [
+        // The default an agent-built component starts with: a blanked sample is advertised blank, as it is saved.
+        ...allProps.map((p) => {
+          const blank = p.default !== void 0 ? sampleBlank(name2, p) : void 0;
+          const advertised = blank === void 0 ? p.default : blank === "{{[]}}" ? [] : "";
+          return { name: p.name, ...advertised !== void 0 ? { default: advertised } : {} };
+        }),
+        { name: "isVisible", default: true },
+        { name: "isLoading", default: false },
+        { name: "isDisabled", default: false },
+        ...entry.validation ? [{ name: "isValid", default: true }, { name: "isMandatory", default: false }] : []
+      ]
+    };
+    definitions[type] = {
+      properties: {
+        ...Object.fromEntries(props.map((p) => [p.name, { value: sampleBlank(name2, p) ?? stamp(p) }])),
+        visibility: { value: "{{true}}" },
+        collapseWhenHidden: { value: "{{false}}" },
+        loadingState: { value: "{{false}}" },
+        disabledState: { value: "{{false}}" },
+        dynamicHeight: { value: fits ? "{{true}}" : "{{false}}" }
+      },
+      styles: { boxShadow: { value: "0px 0px 0px 0px #00000040" } },
+      others: { showOnDesktop: { value: "{{true}}" }, showOnMobile: { value: "{{false}}" } }
+    };
+  }
+  return {
+    pack: { pack: serverPack ?? packId, prefix, ...packIdentity, libraryName, version, components },
+    schemas,
+    definitions
+  };
+}
+async function loadInstalledPacks(listLibraries, listBuiltin) {
+  const builtin = await listBuiltin?.().catch(() => null);
+  const libraries = await listLibraries().catch(() => []);
+  const packs = (builtin ?? []).map((b) => packFromBuiltin(b.info, b.manifest)).filter((p) => !!p);
+  const occupied = new Set(packs.map((p) => p.pack.prefix.slice(4, -1)));
+  const nameCounts = /* @__PURE__ */ new Map();
+  for (const lib of libraries) {
+    occupied.add(`lib${lib.id.replace(/-/g, "")}`);
+    if (lib.codeMode || !lib.revisions?.[0]?.version)
+      continue;
+    const name2 = legacyPackId(lib);
+    nameCounts.set(name2, (nameCounts.get(name2) ?? 0) + 1);
+  }
+  for (const [name2, count] of nameCounts)
+    if (count > 1)
+      occupied.add(name2);
+  for (const lib of libraries) {
+    try {
+      const built = packFromLibrary(lib, occupied);
+      if (built)
+        packs.push(built);
+    } catch {
+      console.error(`tooljet-mcp: skipped invalid component manifest for library ${lib.id}`);
+    }
+  }
+  if (!packs.length)
+    return [];
+  registerComponentSchemas(Object.assign({}, ...packs.map((p) => p.schemas)));
+  registerPackDefinitions(Object.assign({}, ...packs.map((p) => p.definitions)));
+  registerLibraryPacks(packs.map((p) => p.pack));
+  return packs.map((p) => `${p.pack.libraryName} ${p.pack.version}`);
+}
+createRequire(import.meta.url);
 var branchContext = new AsyncLocalStorage();
 var withBranchContext = (branchId, fn) => branchContext.run(branchId, fn);
 var currentBranchId = () => branchContext.getStore();
@@ -430,9 +702,9 @@ var gatewayOriginCache = /* @__PURE__ */ new Map();
 var GATEWAY_CACHE_TTL_MS = 6e4;
 async function checkOriginWithGateway(customerId, origin) {
   const cacheKey = `${customerId} ${origin}`;
-  const cached = gatewayOriginCache.get(cacheKey);
-  if (cached && cached.expiresAt > Date.now())
-    return cached.allowed;
+  const cached2 = gatewayOriginCache.get(cacheKey);
+  if (cached2 && cached2.expiresAt > Date.now())
+    return cached2.allowed;
   const gatewayUrl = env(GATEWAY_URL_VAR);
   const gatewayToken = env(GATEWAY_TOKEN_VAR);
   if (!gatewayUrl || !gatewayToken)
@@ -457,9 +729,9 @@ async function checkOriginWithGateway(customerId, origin) {
 }
 var gatewayResolveCache = /* @__PURE__ */ new Map();
 async function resolveApiUrlFromGateway(customerId) {
-  const cached = gatewayResolveCache.get(customerId);
-  if (cached && cached.expiresAt > Date.now())
-    return cached.result;
+  const cached2 = gatewayResolveCache.get(customerId);
+  if (cached2 && cached2.expiresAt > Date.now())
+    return cached2.result;
   const gatewayUrl = env(GATEWAY_URL_VAR);
   const gatewayToken = env(GATEWAY_TOKEN_VAR);
   let result = { url: void 0, verified: false };
@@ -909,9 +1181,9 @@ function createAuth(config, fetchImpl = fetch, onPatLogin) {
       throw new Error("The render check could not get its own read-only session.");
     }
     if (appId && config.pat && !config.sessionToken) {
-      const cached = pinnedSessions.get(appId);
-      if (cached)
-        return cached;
+      const cached2 = pinnedSessions.get(appId);
+      if (cached2)
+        return cached2;
       const res = await fetchImpl(`${config.apiUrl}/api/personal-access-tokens/session`, {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${config.pat}` },
@@ -1071,6 +1343,7 @@ function autoSetup() {
   } catch {
   }
 }
+var CLOUD_URL = "https://app.tooljet.ai";
 var NAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
 function assertProfileName(name2) {
   if (!NAME_PATTERN.test(name2)) {
@@ -1117,6 +1390,51 @@ function assertPrivate(path) {
     throw new Error(`${path} is readable by other users (mode ${mode.toString(8)}). Run: chmod 600 "${path}" \u2014 then try again.`);
   }
 }
+var TOKEN_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+var tokenPath = (id) => join(homeDir(), "tokens", id);
+function tokenId(pat) {
+  const hash = createHash("sha256").update(pat).digest("hex");
+  return `${hash.slice(0, 8)}-${hash.slice(8, 12)}-${hash.slice(12, 16)}-${hash.slice(16, 20)}-${hash.slice(20, 32)}`;
+}
+function writePrivate(path, text) {
+  mkdirSync(dirname(path), { recursive: true, mode: 448 });
+  if (isPosix())
+    chmodSync(dirname(path), 448);
+  const tmp = `${path}.${process.pid}.tmp`;
+  writeFileSync(tmp, text, { mode: 384 });
+  if (isPosix())
+    chmodSync(tmp, 384);
+  renameSync(tmp, path);
+}
+function readToken(id) {
+  assertPrivate(tokenPath(id));
+  return readFileSync(tokenPath(id), "utf8").trim();
+}
+function writeToken(raw) {
+  const pat = raw.trim();
+  const id = tokenId(pat);
+  if (existsSync(tokenPath(id)) && readToken(id) === pat)
+    return id;
+  writePrivate(tokenPath(id), pat);
+  if (readToken(id) !== pat)
+    throw new Error(`Could not save a token to ${tokenPath(id)}.`);
+  return id;
+}
+function tokenOrEmpty(id) {
+  try {
+    return readToken(id);
+  } catch {
+    return "";
+  }
+}
+function savedTokenIds(path) {
+  try {
+    const raw = JSON.parse(readFileSync(path, "utf8"));
+    return Object.values(raw.profiles ?? {}).map((p) => p?.token).filter((t) => typeof t === "string" && TOKEN_ID.test(t));
+  } catch {
+    return [];
+  }
+}
 function emptyStore() {
   return { version: TOOLJET_MCP_VERSION, active: "", agentDefaults: {}, profiles: {} };
 }
@@ -1132,10 +1450,15 @@ function sanitize(input) {
       if (!NAME_PATTERN.test(name2) || !value || typeof value !== "object")
         continue;
       const p = value;
-      if (typeof p.url !== "string" || typeof p.pat !== "string" || !p.pat)
+      const token = typeof p.token === "string" && TOKEN_ID.test(p.token) ? p.token : void 0;
+      const inline = typeof p.pat === "string" && p.pat ? p.pat : void 0;
+      if (!inline && !token)
         continue;
       try {
-        const profile = { ...p, url: normalizeUrl(p.url), pat: p.pat };
+        const url = typeof p.url === "string" && p.url.trim() ? normalizeUrl(p.url) : CLOUD_URL;
+        const profile = { ...p, url, pat: inline ?? tokenOrEmpty(token) };
+        if (!token)
+          delete profile.token;
         if (typeof p.apiUrl === "string" && p.apiUrl.trim())
           profile.apiUrl = normalizeUrl(p.apiUrl);
         else
@@ -1173,7 +1496,9 @@ function loadStore() {
     throw new Error(`${path} is not valid JSON. Fix or delete it, then run: tj`);
   }
   const store = sanitize(parsed);
-  if (newerVersion(TOOLJET_MCP_VERSION, parsed?.version)) {
+  const profiles = parsed?.profiles;
+  const inline = Boolean(profiles && typeof profiles === "object" && Object.values(profiles).some((p) => typeof p?.pat === "string"));
+  if (inline && startupWritesAllowed()) {
     try {
       saveStore(store);
     } catch {
@@ -1183,26 +1508,20 @@ function loadStore() {
 }
 function saveStore(store) {
   const path = profilesPath();
-  mkdirSync(dirname(path), { recursive: true, mode: 448 });
-  if (isPosix())
-    chmodSync(homeDir(), 448);
-  const tmp = `${path}.${process.pid}.tmp`;
+  const before = savedTokenIds(path);
   const { version, active, agentDefaults, profiles, ...extra } = store;
-  const ordered = { version, active, agentDefaults, profiles, ...extra };
-  writeFileSync(tmp, `${JSON.stringify(ordered, null, 2)}
-`, { mode: 384 });
-  if (isPosix())
-    chmodSync(tmp, 384);
-  renameSync(tmp, path);
+  const saved = {};
+  for (const [name2, { url, pat, token, ...rest }] of Object.entries(profiles)) {
+    saved[name2] = { ...url === CLOUD_URL && !rest.apiUrl ? {} : { url }, ...rest, token: pat ? writeToken(pat) : token };
+  }
+  writePrivate(path, `${JSON.stringify({ version, active, agentDefaults, profiles: saved, ...extra }, null, 2)}
+`);
+  const kept = new Set(Object.values(saved).map((p) => p.token));
+  for (const id of before)
+    if (!kept.has(id))
+      rmSync(tokenPath(id), { force: true });
 }
 var CLOUD_HOST = /^app\.tooljet\.(ai|com)$/;
-function isCloudUrl(rawUrl) {
-  try {
-    return CLOUD_HOST.test(new URL(normalizeUrl(rawUrl)).hostname);
-  } catch {
-    return false;
-  }
-}
 function suggestName(rawUrl, taken, workspaceSlug) {
   let base2 = "tooljet";
   try {
@@ -1264,6 +1583,91 @@ function identifyAgent(clientName) {
   if (label)
     return label;
   return clientName ? CLIENT_PATTERNS.find(([, pattern]) => pattern.test(clientName))?.[0] : void 0;
+}
+async function checkLogin(profile, fetchImpl = fetch) {
+  const base2 = profile.apiUrl ?? profile.url;
+  if (!profile.pat)
+    return { ok: false, message: "Its token file is missing or unreadable. Remove this server and add it again." };
+  const withTimeout = (input, init) => fetchImpl(input, { ...init, signal: AbortSignal.timeout(1e4) });
+  let res;
+  try {
+    res = await requestPatSession(base2, profile.pat, withTimeout);
+  } catch (err) {
+    const timedOut = err instanceof Error && err.name === "TimeoutError";
+    return { ok: false, message: timedOut ? `No answer from ${base2} within 10 seconds.` : `Cannot reach ${base2}.` };
+  }
+  if (res.ok) {
+    const body = await res.json().catch(() => ({}));
+    const workspaceSlug = body.organizationSlug ?? body.organizationName ?? void 0;
+    return { ok: true, workspaceSlug, message: workspaceSlug ? `Token accepted \u2014 workspace ${workspaceSlug}.` : "Token accepted." };
+  }
+  if (res.status === 401 || res.status === 403)
+    return { ok: false, message: "Token rejected. It may be expired, revoked, or copied incompletely." };
+  if (res.status === 404)
+    return { ok: false, message: `${base2} has no access-token login. It may be an older ToolJet, or not the API address.` };
+  return { ok: false, message: `${base2} answered HTTP ${res.status}.` };
+}
+async function settleUrl(raw, pat) {
+  let last = { profile: { url: normalizeUrl(raw), pat }, message: "", ok: false };
+  for (const url of urlCandidates(raw)) {
+    const profile = { url, pat };
+    last = { profile, ...await checkLogin(profile) };
+    if (last.ok)
+      return last;
+  }
+  return last;
+}
+function saveProfile(name2, profile) {
+  const store = loadStore();
+  store.profiles[name2] = profile;
+  const becameActive = !store.active;
+  if (becameActive)
+    store.active = name2;
+  saveStore(store);
+  return becameActive;
+}
+var TOKEN_SHAPE = /^tj_pat_\S+$/;
+function tools() {
+  if (process.env.SSH_CONNECTION || process.env.SSH_TTY)
+    return [];
+  if (process.platform === "darwin")
+    return [{ read: ["pbpaste", []], clear: ["pbcopy", []] }];
+  if (process.platform === "win32") {
+    const ps = (script) => ["powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script]];
+    return [{ read: ps("Get-Clipboard -Raw"), clear: ps("Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.Clipboard]::Clear()") }];
+  }
+  const found = [];
+  if (process.env.WAYLAND_DISPLAY)
+    found.push({ read: ["wl-paste", ["--no-newline"]], clear: ["wl-copy", ["--clear"]] });
+  if (process.env.DISPLAY) {
+    found.push({ read: ["xclip", ["-selection", "clipboard", "-o"]], clear: ["xclip", ["-selection", "clipboard", "-i", "/dev/null"]] });
+    found.push({ read: ["xsel", ["--clipboard", "--output"]], clear: ["xsel", ["--clipboard", "--clear"]] });
+  }
+  return found;
+}
+function readClipboard() {
+  for (const { read: [file, args] } of tools()) {
+    try {
+      return execFileSync(file, args, { encoding: "utf8", timeout: 3e3, stdio: ["ignore", "pipe", "ignore"] });
+    } catch {
+    }
+  }
+  return void 0;
+}
+function tokenOnClipboard() {
+  const text = readClipboard()?.trim();
+  return text && TOKEN_SHAPE.test(text) ? text : void 0;
+}
+function clearClipboard(token) {
+  if (readClipboard()?.trim() !== token)
+    return;
+  for (const { clear: [file, args] } of tools()) {
+    try {
+      execFileSync(file, args, { timeout: 3e3, input: "", stdio: ["pipe", "ignore", "ignore"] });
+      return;
+    } catch {
+    }
+  }
 }
 createRequire(import.meta.url);
 var workflowName = external_exports.string().min(1).refine((value) => value.trim().length > 0, "Name must not be blank.");
@@ -2262,6 +2666,208 @@ return { id: snapshot.id, patch, changed: Object.keys(patch).length > 0 };`;
   };
 }
 createRequire(import.meta.url);
+var userRole = external_exports.enum(["admin", "builder", "end-user"]);
+var userStatus = external_exports.enum(["active", "archived", "invited"]);
+var listWorkspaceAppsInput = external_exports.object({
+  page: external_exports.number().int().positive().optional(),
+  search_text: external_exports.string().trim().max(100).describe("Filter by app name.").optional(),
+  folder_id: external_exports.string().uuid().describe("Folder ID returned by list_workspace_folders.").optional()
+}).strict();
+var listWorkspaceFoldersInput = external_exports.object({
+  search_text: external_exports.string().trim().max(100).describe("Case-insensitive folder-name search.").optional()
+}).strict();
+function listWorkspaceAppsTool(client) {
+  return {
+    name: "list_workspace_apps",
+    title: "List Workspace Apps",
+    strictInput: true,
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      openWorldHint: false
+    },
+    description: "List front-end apps in the workspace pinned to the current ToolJet connection, with pagination, app-name search, and optional folder_id filtering. Discover folder IDs with list_workspace_folders. Each app includes folders: [{id,name}] (empty when unfiled). The top-level folder describes the selected folder, or is null. meta.workspace_folder_count counts visible app folders; meta.folder_app_count counts matching apps in the selected folder (null without a folder filter). meta.total_count remains the workspace-wide count of matching apps even with folder_id; use meta.folder_app_count for the folder. This cannot inspect or switch to another workspace.",
+    inputSchema: listWorkspaceAppsInput.shape,
+    async handler(input) {
+      try {
+        const args = listWorkspaceAppsInput.parse(input);
+        return ok(await client.listWorkspaceApps({ page: args.page, searchText: args.search_text, folderId: args.folder_id }));
+      } catch (error) {
+        return fail(error);
+      }
+    }
+  };
+}
+function listWorkspaceFoldersTool(client) {
+  return {
+    name: "list_workspace_folders",
+    title: "List Workspace Folders",
+    strictInput: true,
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      openWorldHint: false
+    },
+    description: "List visible front-end app folders in the workspace pinned to the current ToolJet connection. Returns folders: [{id,name,app_count}] and meta.total_count (matching folders). app_count counts apps visible to you. search_text filters folder names, not app names. Includes empty folders when ToolJet permits you to see them. Pass a returned id as folder_id to list_workspace_apps to read that folder\u2019s apps with pagination and app-name search. OAuth connections require the apps scope; existing ToolJet permissions still apply.",
+    inputSchema: listWorkspaceFoldersInput.shape,
+    async handler(input) {
+      try {
+        const args = listWorkspaceFoldersInput.parse(input);
+        return ok(await client.listWorkspaceFolders({ searchText: args.search_text }));
+      } catch (error) {
+        return fail(error);
+      }
+    }
+  };
+}
+function listWorkspaceUsersTool(client) {
+  return {
+    name: "list_workspace_users",
+    title: "List Workspace Users",
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      openWorldHint: false
+    },
+    description: "List users in the workspace pinned to the current ToolJet connection. Supports pagination, search, and status filtering. OAuth connections require the workspace_users scope.",
+    inputSchema: {
+      page: external_exports.number().int().positive().optional(),
+      search_text: external_exports.string().trim().max(100).optional(),
+      filter_status: userStatus.optional()
+    },
+    async handler(args) {
+      try {
+        return ok(await client.listWorkspaceUsers({
+          page: args.page,
+          searchText: args.search_text,
+          status: args.filter_status
+        }));
+      } catch (error) {
+        return fail(error);
+      }
+    }
+  };
+}
+function required(value, label) {
+  if (!value)
+    throw new Error(`${label} is required for this action.`);
+  return value;
+}
+var manageWorkspaceUsersInput = external_exports.object({
+  action: external_exports.enum(["invite", "update", "archive", "unarchive"]),
+  organization_user_id: external_exports.string().uuid().optional(),
+  email: external_exports.string().email().optional(),
+  first_name: external_exports.string().trim().max(99).optional(),
+  last_name: external_exports.string().trim().max(99).optional(),
+  role: userRole.optional(),
+  group_ids: external_exports.array(external_exports.string().uuid()).max(100).optional(),
+  user_metadata: external_exports.record(external_exports.string(), external_exports.unknown()).optional(),
+  confirm: external_exports.boolean().optional()
+}).strict();
+function manageWorkspaceUsersTool(client) {
+  return {
+    name: "manage_workspace_users",
+    title: "Manage Workspace Users",
+    strictInput: true,
+    // invite is additive, but update overwrites a member's role and archive revokes their access to
+    // the workspace, so the hint covers its widest action.
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: true,
+      openWorldHint: true
+    },
+    description: "Manage users only in the workspace pinned to the current ToolJet connection. OAuth connections require the workspace_users scope. Invite, update, archive, and unarchive require confirm:true. Updates can change role, add existing custom group_ids while preserving all other memberships, and merge supplied user_metadata keys while preserving other keys. Empty group_ids never removes groups. first_name/last_name are only supported for invitations: editing an existing name requires a Super Admin in ToolJet and is refused by this workspace-scoped tool before any mutation. Updates are read back before success is reported. Use manage_workspace_groups remove_member for explicit membership removal. Updates cannot change email or passwords. Changing a role to end-user also transfers any apps owned by that user to the acting admin under ToolJet's existing behavior; disclose this before confirmation. Invite accepts email, optional names/role/group_ids; archive/unarchive accepts only organization_user_id. Never substitute role or membership changes for a rejected name edit, or bypass the connection owner's ToolJet permissions.",
+    inputSchema: manageWorkspaceUsersInput.shape,
+    async handler(input) {
+      try {
+        const args = manageWorkspaceUsersInput.parse(input);
+        const allowed = args.action === "invite" ? ["email", "first_name", "last_name", "role", "group_ids"] : args.action === "update" ? ["organization_user_id", "first_name", "last_name", "role", "group_ids", "user_metadata"] : ["organization_user_id"];
+        for (const key of Object.keys(args)) {
+          if (!["action", "confirm", ...allowed].includes(key))
+            throw new Error(`${key} is not supported for ${args.action}; no changes were made.`);
+        }
+        if (args.action === "update" && (args.first_name !== void 0 || args.last_name !== void 0)) {
+          throw new Error("Name changes require a Super Admin and are not supported by this workspace-scoped tool. No changes were made. Ask a Super Admin to edit the name in ToolJet.");
+        }
+        if (args.confirm !== true) {
+          throw new Error(`${args.action} requires confirm:true after checking the exact workspace user.`);
+        }
+        if (args.action === "invite") {
+          await client.inviteWorkspaceUser({
+            email: required(args.email, "email"),
+            role: args.role ?? "end-user",
+            firstName: args.first_name,
+            lastName: args.last_name,
+            groupIds: args.group_ids
+          });
+          return ok({ invited: true, email: args.email });
+        }
+        const organizationUserId = required(args.organization_user_id, "organization_user_id");
+        if (args.action === "archive" || args.action === "unarchive") {
+          await client.setWorkspaceUserArchived(organizationUserId, args.action === "archive");
+          return ok({ organization_user_id: organizationUserId, status: args.action === "archive" ? "archived" : "active" });
+        }
+        if (args.first_name === void 0 && args.last_name === void 0 && args.role === void 0 && !args.group_ids?.length && args.user_metadata === void 0) {
+          throw new Error("update requires at least one changed field.");
+        }
+        const result = await client.updateWorkspaceUser(organizationUserId, {
+          firstName: args.first_name,
+          lastName: args.last_name,
+          role: args.role,
+          addGroupIds: args.group_ids,
+          userMetadata: args.user_metadata
+        });
+        return ok({
+          organization_user_id: organizationUserId,
+          ...result,
+          ...!result.updated ? { already_satisfied: true } : {}
+        });
+      } catch (error) {
+        return fail(error);
+      }
+    }
+  };
+}
+var workspaceUsers = [
+  {
+    action: "invite",
+    name: "invite_workspace_user",
+    title: "Invite Workspace User",
+    description: "Send an email invitation to the pinned workspace. Requires confirm:true for the exact recipient and access. Role defaults to end-user; optional group_ids add existing custom groups. Requires workspace_users OAuth scope and ToolJet permissions. Do not automatically retry an uncertain send.",
+    required: ["email", "confirm"],
+    optional: ["first_name", "last_name", "role", "group_ids"],
+    annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: true }
+  },
+  {
+    action: "update",
+    name: "update_workspace_user",
+    title: "Update Workspace User",
+    description: "Change a workspace member role, add custom group memberships, or merge supplied metadata keys. Preserves other memberships and metadata; empty group_ids removes nothing. Changing role to end-user transfers owned apps to the acting admin: disclose before confirm:true. Cannot change names, email, or passwords. Requires workspace_users scope and ToolJet permissions; reads back updates.",
+    required: ["organization_user_id", "confirm"],
+    optional: ["role", "group_ids", "user_metadata"],
+    annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false }
+  },
+  {
+    action: "archive",
+    name: "archive_workspace_user",
+    title: "Archive Workspace User",
+    description: "Archive the exact member of the pinned workspace and revoke their workspace access. Requires confirm:true, workspace_users OAuth scope, and ToolJet permissions.",
+    required: ["organization_user_id", "confirm"],
+    annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false }
+  },
+  {
+    action: "unarchive",
+    name: "unarchive_workspace_user",
+    title: "Unarchive Workspace User",
+    description: "Restore an archived member to active status in the pinned workspace. Requires confirm:true, workspace_users OAuth scope, and ToolJet permissions.",
+    required: ["organization_user_id", "confirm"],
+    annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false }
+  }
+];
+function workspaceUserActionTools(source) {
+  return exposeActions(source, workspaceUsers);
+}
+createRequire(import.meta.url);
 var requestSchema = external_exports.object({
   method: external_exports.string().min(1),
   schema: external_exports.string().optional(),
@@ -2933,18 +3539,18 @@ function normalizeComponentSpec(component, options = {}) {
         }
         if (shadcnLook && column && typeof column === "object" && !Array.isArray(column)) {
           const entry = column;
-          const words = `${String(entry.key ?? "")} ${String(entry.name ?? "")}`.replace(/[_-]+/g, " ");
+          const words2 = `${String(entry.key ?? "")} ${String(entry.name ?? "")}`.replace(/[_-]+/g, " ");
           const next = { ...entry };
-          if (entry.columnType === "number" && entry.decimalPlaces === void 0 && MONEY_WORDS.test(words) && !UNIT_WORDS.test(words)) {
+          if (entry.columnType === "number" && entry.decimalPlaces === void 0 && MONEY_WORDS.test(words2) && !UNIT_WORDS.test(words2)) {
             next.decimalPlaces = 2;
           }
-          if (["string", void 0].includes(entry.columnType) && entry.displayAsChip === void 0 && !isTruthy(entry.isEditable) && STATE_WORDS.test(words)) {
+          if (["string", void 0].includes(entry.columnType) && entry.displayAsChip === void 0 && !isTruthy(entry.isEditable) && STATE_WORDS.test(words2)) {
             next.displayAsChip = true;
           }
           const size = Number(entry.columnSize);
           const label = String(entry.name ?? entry.key ?? "");
           if (Number.isFinite(size) && size > 0 && label) {
-            const email = /\be ?mail\b/i.test(words) ? 240 : 0;
+            const email = /\be ?mail\b/i.test(words2) ? 240 : 0;
             const chip = next.displayAsChip === true || entry.displayAsChip === true ? 140 : 0;
             const needed = Math.max(email, chip, Math.ceil(label.length * 7.5) + 32 + (isTruthy(entry.isEditable) ? 18 : 0));
             if (size < needed)
@@ -2991,8 +3597,8 @@ function normalizeComponentSpec(component, options = {}) {
           if (!c || typeof c !== "object" || Array.isArray(c))
             return false;
           const entry2 = c;
-          const words = `${String(entry2.key ?? "")} ${String(entry2.name ?? "")}`.replace(/[_-]+/g, " ");
-          return entry2.columnVisibility !== false && ["string", void 0].includes(entry2.columnType) && PERSON_WORDS.test(words) && !/\b(e ?mail|id|phone|count|type|notes?)\b/i.test(words);
+          const words2 = `${String(entry2.key ?? "")} ${String(entry2.name ?? "")}`.replace(/[_-]+/g, " ");
+          return entry2.columnVisibility !== false && ["string", void 0].includes(entry2.columnType) && PERSON_WORDS.test(words2) && !/\b(e ?mail|id|phone|count|type|notes?)\b/i.test(words2);
         });
         const entry = index >= 0 ? repairedColumns[index] : void 0;
         if (entry && entry.displayAvatar === void 0 && entry.displayAsChip === void 0 && !isTruthy(entry.isEditable)) {
@@ -3519,8 +4125,8 @@ function packSuggestions(requestedType) {
   return [...new Set(PACK_CONCEPTS.filter(([pattern]) => pattern.test(rest)).flatMap(([, types]) => types))];
 }
 function nearbyTypes(requestedType) {
-  const words = requestedType.split(/(?=[A-Z])|[\s_-]+/).map((word) => word.toLowerCase()).filter((word) => word.length >= 4);
-  return getCatalog().map((entry) => entry.type).filter((type) => words.some((word) => type.toLowerCase().includes(word))).slice(0, 6);
+  const words2 = requestedType.split(/(?=[A-Z])|[\s_-]+/).map((word) => word.toLowerCase()).filter((word) => word.length >= 4);
+  return getCatalog().map((entry) => entry.type).filter((type) => words2.some((word) => type.toLowerCase().includes(word))).slice(0, 6);
 }
 function selectEntries(entries, keys, detail) {
   const selected = keys?.length ? entries.filter((entry) => keys.includes(entry.key)) : entries;
@@ -3710,88 +4316,99 @@ function getComponentCatalogTool(client) {
   };
 }
 export {
-  withRuntimeStatus as $,
-  inspectDatasourceSchemaTool as A,
-  getComponentCatalogTool as B,
+  deleteNode as $,
+  hostOf as A,
+  listWorkspaceAppsTool as B,
   COMPONENT_FX_GUIDANCE as C,
-  updateComponentsTool as D,
-  updateLayoutTool as E,
+  listWorkspaceFoldersTool as D,
+  listWorkspaceUsersTool as E,
   FLEX_MIN_WIDTH_PX_DESCRIPTION as F,
-  datasourceMetadataTools as G,
-  withToolTelemetry as H,
-  loadConfig as I,
-  hasEnvCredential as J,
-  hostOfUrl as K,
-  env as L,
-  startupWritesAllowed as M,
-  hasServer as N,
-  importCredential as O,
-  configFromProfile as P,
-  nodeCatalog as Q,
-  capabilityRequestSchema as R,
-  getWorkflowCapabilities as S,
+  manageWorkspaceUsersTool as G,
+  inspectDatasourceSchemaTool as H,
+  getComponentCatalogTool as I,
+  updateComponentsTool as J,
+  updateLayoutTool as K,
+  datasourceMetadataTools as L,
+  withToolTelemetry as M,
+  loadConfig as N,
+  hasEnvCredential as O,
+  hostOfUrl as P,
+  env as Q,
+  startupWritesAllowed as R,
+  hasServer as S,
   TOOLJET_MCP_VERSION as T,
-  lint as U,
-  apply as V,
-  deleteNode as W,
-  validateGraph as X,
-  editContractSchema as Y,
-  generateEditContract as Z,
-  staleRuntimeResult as _,
+  importCredential as U,
+  configFromProfile as V,
+  nodeCatalog as W,
+  capabilityRequestSchema as X,
+  getWorkflowCapabilities as Y,
+  lint as Z,
+  apply as _,
   bodyParentId as a,
-  withBranchContext as a0,
-  allowedApiOrigins as a1,
-  ALLOWED_API_ORIGINS_VAR as a2,
-  identityFromHeaders as a3,
-  SESSION_TOKEN_HEADER as a4,
-  BASE_URL_HEADER as a5,
-  PAT_HEADER as a6,
-  shimState as a7,
-  shimPath as a8,
-  writeShim as a9,
-  shimOnPath as aa,
-  profilesPath as ab,
-  isInstalled as ac,
-  homeDir as ad,
-  removeShim as ae,
-  removeHome as af,
-  removeInstalled as ag,
-  selfCommand as ah,
-  assertProfileName as ai,
-  saveStore as aj,
-  normalizeUrl as ak,
-  runningBundle as al,
-  installBundle as am,
-  urlCandidates as an,
-  isCloudUrl as ao,
-  requestPatSession as ap,
-  AGENT_LABEL_VAR as aq,
-  launch as ar,
-  isPlaceholder as as,
-  REPO_URL as at,
+  validateGraph as a0,
+  assertProfileName as a1,
+  normalizeUrl as a2,
+  CLOUD_URL as a3,
+  readClipboard as a4,
+  tokenOnClipboard as a5,
+  settleUrl as a6,
+  clearClipboard as a7,
+  saveProfile as a8,
+  editContractSchema as a9,
+  installBundle as aA,
+  AGENT_LABEL_VAR as aB,
+  launch as aC,
+  isPlaceholder as aD,
+  REPO_URL as aE,
+  generateEditContract as aa,
+  workspaceUserActionTools as ab,
+  loadInstalledPacks as ac,
+  staleRuntimeResult as ad,
+  withRuntimeStatus as ae,
+  withBranchContext as af,
+  allowedApiOrigins as ag,
+  ALLOWED_API_ORIGINS_VAR as ah,
+  identityFromHeaders as ai,
+  SESSION_TOKEN_HEADER as aj,
+  BASE_URL_HEADER as ak,
+  PAT_HEADER as al,
+  shimState as am,
+  shimPath as an,
+  writeShim as ao,
+  shimOnPath as ap,
+  profilesPath as aq,
+  isInstalled as ar,
+  homeDir as as,
+  removeShim as at,
+  removeHome as au,
+  removeInstalled as av,
+  selfCommand as aw,
+  checkLogin as ax,
+  saveStore as ay,
+  runningBundle as az,
   branchIdFor as b,
   batchChildOrders as c,
   childOrderProperty as d,
   appendedChildOrders as e,
   definition as f,
-  FLEX_GROW_DESCRIPTION as g,
+  plannedCurrency as g,
   hasNonEmptyDefinition as h,
   isFlexContainerType as i,
-  FLEX_WIDTH_PX_DESCRIPTION as j,
-  FLEX_FILL_WIDTH_DESCRIPTION as k,
-  currentBranchId as l,
+  FLEX_GROW_DESCRIPTION as j,
+  FLEX_WIDTH_PX_DESCRIPTION as k,
+  FLEX_FILL_WIDTH_DESCRIPTION as l,
   mapKeyRefusal as m,
   normalizeComponentSpec as n,
-  specSchema as o,
-  plannedCurrency as p,
-  nodeSchema as q,
-  autoSetup as r,
+  currentBranchId as o,
+  packDefaultDefinition as p,
+  specSchema as q,
+  nodeSchema as r,
   strictEntry as s,
-  runtimeFreshness as t,
-  createAuth as u,
-  installedBundlePath as v,
-  identifyAgent as w,
-  loadStore as x,
-  defaultFor as y,
-  hostOf as z
+  autoSetup as t,
+  runtimeFreshness as u,
+  createAuth as v,
+  installedBundlePath as w,
+  identifyAgent as x,
+  loadStore as y,
+  defaultFor as z
 };

@@ -11,6 +11,7 @@ export interface LoginCheck {
 /** Check a profile with the server's own login call; a ping would pass for a revoked token. */
 export async function checkLogin(profile: Pick<Profile, 'url' | 'apiUrl' | 'pat'>, fetchImpl: typeof fetch = fetch): Promise<LoginCheck> {
   const base = profile.apiUrl ?? profile.url;
+  if (!profile.pat) return { ok: false, message: 'Its token file is missing or unreadable. Remove this server and add it again.' };
   const withTimeout: typeof fetch = (input, init) => fetchImpl(input, { ...init, signal: AbortSignal.timeout(10_000) });
   let res: Response;
   try {

@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { delimiter, dirname, join } from 'node:path';
 import { isPlaceholder } from '../../config.js';
@@ -111,6 +111,7 @@ export function readText(path: string): string {
 /** Edit another program's JSON config: keep a backup, write atomically, and refuse files with comments. */
 export function editJson(path: string, mutate: (doc: Record<string, any>) => void): void {
   let doc: Record<string, any> = {};
+  let mode: number | undefined;
   if (existsSync(path)) {
     const raw = readFileSync(path, 'utf8');
     if (raw.trim()) {
@@ -121,12 +122,14 @@ export function editJson(path: string, mutate: (doc: Record<string, any>) => voi
       }
     }
     copyFileSync(path, `${path}.tj.bak`);
+    // Keep the old permissions: an agent config can hold other servers' keys.
+    mode = statSync(path).mode & 0o777;
   } else {
     mkdirSync(dirname(path), { recursive: true });
   }
   mutate(doc);
   const tmp = `${path}.${process.pid}.tmp`;
-  writeFileSync(tmp, `${JSON.stringify(doc, null, 2)}\n`);
+  writeFileSync(tmp, `${JSON.stringify(doc, null, 2)}\n`, { mode });
   renameSync(tmp, path);
 }
 

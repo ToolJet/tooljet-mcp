@@ -4,8 +4,10 @@ import { ADAPTERS, detectedAgents, manualSetup, manualText, type AgentAdapter } 
 import { REPO_URL, installBundle, isInstalled, launch, removeHome, removeInstalled, removeShim, runningBundle, selfCommand, shimOnPath, shimPath, shimState, writeShim } from '../setup.js';
 import * as ui from './ui.js';
 import { checkLogin } from '../profiles/checkLogin.js';
+import { saveProfile, settleUrl } from '../profiles/add.js';
+import { clearClipboard, readClipboard, tokenOnClipboard } from '../profiles/clipboard.js';
 import { homeDir, installedBundlePath, profilesPath } from '../profiles/paths.js';
-import { assertProfileName, hostOf, importCredential, isCloudUrl, loadStore, normalizeUrl, saveStore, urlCandidates, type Profile } from '../profiles/store.js';
+import { CLOUD_URL, assertProfileName, hostOf, importCredential, loadStore, normalizeUrl, saveStore, type Profile } from '../profiles/store.js';
 import { AGENT_LABEL_VAR } from '../profiles/agentId.js';
 import { TOOLJET_MCP_VERSION } from '../runtimeFreshness.js';
 
@@ -41,18 +43,6 @@ export const FLAGS = {
 export const parseFlags = (args: string[]) => parseArgs({ args, options: FLAGS, allowPositionals: true, strict: true });
 export type Flags = ReturnType<typeof parseFlags>['values'];
 
-/** Try the URL as typed, then its origin. */
-async function settleUrl(raw: string, pat: string): Promise<{ profile: Profile; message: string; ok: boolean }> {
-  let last = { profile: { url: normalizeUrl(raw), pat } as Profile, message: '', ok: false };
-  for (const url of urlCandidates(raw)) {
-    const profile: Profile = { url, pat };
-    const check = await checkLogin(profile);
-    last = { profile, message: check.message, ok: check.ok };
-    if (check.ok) return last;
-  }
-  return last;
-}
-
 // auth
 
 export async function authAdd(args: string[], flags: Flags = {}): Promise<void> {
@@ -60,21 +50,21 @@ export async function authAdd(args: string[], flags: Flags = {}): Promise<void> 
   const fromStdin = Boolean(flags['pat-stdin']);
   if (flags.pat !== undefined || flags.token !== undefined) {
     // argv is visible to other processes and lands in shell history.
-    throw new CliError('Tokens are never accepted as a command-line argument. Use --pat-stdin, or run `tj auth add` and paste it at the prompt.');
+    throw new CliError('Tokens are never accepted as a command-line argument. Use --pat-stdin, or run `tj auth add`, which reads it from your clipboard.');
   }
   let name = args[0];
 
-  if (url && fromStdin) {
-    if (!name) throw new CliError('Usage: tj auth add <name> --url <URL> --pat-stdin   (token on standard input)');
+  if (fromStdin) {
+    if (!name) throw new CliError('Usage: tj auth add <name> [--url <URL>] --pat-stdin   (token on standard input; no --url means ToolJet Cloud)');
     assertProfileName(name);
     const pat = await readStdin();
     if (!pat) throw new CliError('No token arrived on standard input.');
-    const settled = await settleUrl(url, pat);
+    const settled = await settleUrl(url ?? CLOUD_URL, pat);
     saveProfile(name, settled.profile);
     console.log(`${settled.ok ? tick() : ui.warn('!')} saved '${name}' → ${settled.profile.url}${settled.ok ? '' : `  (${settled.message})`}`);
     return;
   }
-  if (!ui.interactive()) throw new CliError('Not a terminal. Use: tj auth add <name> --url <URL> --pat-stdin');
+  if (!ui.interactive()) throw new CliError('Not a terminal. Use: tj auth add <name> [--url <URL>] --pat-stdin');
   ui.intro('add a ToolJet server');
   await addWizard(name, url);
   ui.outro(ui.dim('Done.'));
@@ -102,12 +92,14 @@ export async function addWizard(presetName?: string, presetUrl?: string): Promis
     if (ui.isCancel(replace) || !replace) return undefined;
   }
 
-  const urlAnswer = presetUrl ?? (await ui.textSuggest({
+  // y or Enter: ToolJet Cloud, whose address lives in the code. n: a self-hosted URL.
+  const cloud = presetUrl ? normalizeUrl(presetUrl) === CLOUD_URL : await ui.confirm({ message: 'Is this ToolJet Cloud (app.tooljet.ai)?', initialValue: true });
+  if (ui.isCancel(cloud)) return undefined;
+  const urlAnswer = presetUrl ?? (cloud ? CLOUD_URL : await ui.text({
     message: 'ToolJet URL',
-    suggestion: 'https://app.tooljet.ai/',
-    comment: '// press Tab for ToolJet cloud',
+    placeholder: 'e.g. https://tooljet.your-company.com',
     validate: (v) => {
-      if (!v?.trim()) return 'Type a URL, or press Tab for ToolJet cloud.';
+      if (!v?.trim()) return 'Type the address of your ToolJet.';
       try { normalizeUrl(v); return undefined; } catch (e) { return (e as Error).message; }
     },
   }));
@@ -115,7 +107,7 @@ export async function addWizard(presetName?: string, presetUrl?: string): Promis
 
   // Self-hosted only: the browser can live on another origin. Blank keeps one address for both.
   let uiUrl = '';
-  if (!isCloudUrl(String(urlAnswer))) {
+  if (!cloud) {
     const answer = await ui.text({
       message: 'UI address, if different (optional)',
       placeholder: 'press enter to skip   e.g. https://ui.your-company.com',
@@ -128,13 +120,29 @@ export async function addWizard(presetName?: string, presetUrl?: string): Promis
     uiUrl = String(answer ?? '').trim();
   }
 
-  ui.log.message(ui.dim('Create a token in ToolJet: Settings → Access tokens, in the workspace you want to work in.'));
-  const pat = await ui.secret('Personal access token');
-  if (ui.isCancel(pat) || !pat) return undefined;
+  // The token never passes through a prompt, the screen or shell history: it is read from the clipboard.
+  if (readClipboard() === undefined) {
+    const url = cloud ? '' : ` --url ${normalizeUrl(String(urlAnswer))}`;
+    ui.result(false, 'No clipboard here (an SSH session, or no clipboard tool).', [
+      `Pipe the token in instead:  … | ${selfCommand()} auth add ${name}${url} --pat-stdin`,
+    ]);
+    return undefined;
+  }
+  let pat = '';
+  const copied = await ui.pressEnter({
+    message: 'Copy your token in ToolJet (Settings → Access tokens), then press Enter',
+    hint: 'esc to cancel',
+    validate: () => {
+      pat = tokenOnClipboard() ?? '';
+      return pat ? undefined : 'No ToolJet token on your clipboard. Copy it and press Enter again.';
+    },
+  });
+  if (ui.isCancel(copied)) return undefined;
 
   const spin = ui.spinner();
   spin.start('Checking the token');
-  const settled = await settleUrl(String(urlAnswer), String(pat).trim());
+  const settled = await settleUrl(String(urlAnswer), pat);
+  clearClipboard(pat);
   if (settled.ok) spin.stop(`${settled.message}`);
   else spin.error(settled.message);
 
@@ -150,16 +158,6 @@ export async function addWizard(presetName?: string, presetUrl?: string): Promis
   const becameActive = saveProfile(name, profile);
   ui.log.success(`Saved '${name}' → ${profile.url}${becameActive ? ui.dim('  · now the default for new chats') : ''}`);
   return name;
-}
-
-/** True when it also became the default (the first profile always does). */
-function saveProfile(name: string, profile: Profile): boolean {
-  const store = loadStore();
-  store.profiles[name] = profile;
-  const becameActive = !store.active;
-  if (becameActive) store.active = name;
-  saveStore(store);
-  return becameActive;
 }
 
 function noProfiles(): void {

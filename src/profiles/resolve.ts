@@ -26,6 +26,7 @@ export function resolveProfile(name: string): { config: Config; scope: ActiveSco
         : `No saved ToolJet profile named "${name}" — none are saved yet. Run: tj`
     );
   }
+  if (!profile.pat) throw new Error(`Profile "${name}" lost its token file. Remove it and add it again: tj auth remove ${name}, then tj auth add`);
   return { config: configFromProfile(profile), scope: { name, host: hostOf(profile) } };
 }
 
@@ -48,7 +49,7 @@ export function resolveStartup(): Resolved {
     throw new NoProfileError(
       Object.keys(store.profiles).length
         ? 'No ToolJet profile is active. In a terminal run: tj auth switch — or ask this chat to use one of the saved profiles.'
-        : 'No ToolJet server is set up yet. In a terminal run: tj — it takes about a minute. Then ask this chat to use that profile; no restart is needed.'
+        : 'No ToolJet server is set up yet. Ask this chat to add one, or run tj in a terminal. Then ask it to use that profile; no restart is needed.'
     );
   }
   return { ...resolveProfile(store.active), pinned: false, source: 'default' };
