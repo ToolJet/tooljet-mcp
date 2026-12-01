@@ -6,7 +6,8 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { createHash } from "node:crypto";
 import { mkdtempSync, rmSync, existsSync, mkdirSync, writeFileSync, readFileSync, statSync, readdirSync, renameSync, lstatSync, realpathSync, utimesSync, openSync, closeSync } from "node:fs";
 import { tmpdir, homedir } from "node:os";
-import { join, relative, sep, dirname, resolve, basename, isAbsolute } from "node:path";
+import { resolve, dirname, join, relative, sep, basename, isAbsolute } from "node:path";
+import { fileURLToPath } from "node:url";
 createRequire(import.meta.url);
 var positive = (name, fallback) => {
   const value = Number(process.env[name]);
@@ -67,7 +68,7 @@ async function withBuildSlot(root2, workspaceId, work) {
         rmSync(mine, { force: true });
       if (Date.now() >= deadline)
         throw new BuildCapacityError("Too many builds are running on this server right now. Try again in a minute.");
-      await new Promise((resolve3) => setTimeout(resolve3, POLL_MS));
+      await new Promise((resolve4) => setTimeout(resolve4, POLL_MS));
     }
     return await work();
   } finally {
@@ -308,7 +309,7 @@ async function buildInService(dir, env, fetchImpl = fetch) {
         break;
       if (Date.now() + POLL_MS2 > deadline)
         return unreachable(`build ${id}: ${late()}`);
-      await new Promise((resolve3) => setTimeout(resolve3, POLL_MS2));
+      await new Promise((resolve4) => setTimeout(resolve4, POLL_MS2));
     }
   } catch (error) {
     return unreachable(reason(error));
@@ -367,6 +368,172 @@ function writeDist(frontend, tgz) {
   } finally {
     rmSync(scratch, { recursive: true, force: true });
     rmSync(incoming, { recursive: true, force: true });
+  }
+}
+var RUNTIME_DIR = resolve(dirname(fileURLToPath(import.meta.url)), "..", "app-test-runtime");
+var TEST_FILE = /\.test\.(tsx?|jsx?)$/;
+var appTestTypesPath = () => join(RUNTIME_DIR, "app-test.d.ts");
+var DEFAULT_TIMEOUT_MS = Number(process.env.MCP_APP_TEST_TIMEOUT_MS ?? 5 * 6e4);
+var optional = async (specifier) => {
+  try {
+    return await import(specifier);
+  } catch {
+    return null;
+  }
+};
+function findTestFiles(projectDir2) {
+  const src = join(projectDir2, "frontend", "src");
+  if (!existsSync(src))
+    return [];
+  const out = [];
+  const walk = (dir) => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      if (entry.name === "node_modules" || entry.name.startsWith("."))
+        continue;
+      const full = join(dir, entry.name);
+      if (entry.isDirectory())
+        walk(full);
+      else if (entry.isFile() && TEST_FILE.test(entry.name))
+        out.push(full);
+    }
+  };
+  walk(src);
+  return out.sort();
+}
+var REACT = /^react(-dom)?(\/.*)?$/;
+async function bundle(esbuild, projectDir2, testFile) {
+  const frontend = join(projectDir2, "frontend");
+  const plugin = {
+    name: "tooljet-app-test",
+    setup(build) {
+      build.onResolve({ filter: /^@tooljet\/custom-component-sdk$/ }, () => ({ path: join(RUNTIME_DIR, "sdk-mock.js") }));
+      build.onResolve({ filter: /^@tooljet\/app-test$/ }, () => ({ path: join(RUNTIME_DIR, "app-test.js") }));
+      build.onResolve({ filter: REACT }, async (args) => {
+        if (args.pluginData?.fromProject)
+          return void 0;
+        const found = await build.resolve(args.path, { kind: args.kind, resolveDir: frontend, pluginData: { fromProject: true } });
+        return found.errors.length ? { errors: found.errors } : { path: found.path };
+      });
+    }
+  };
+  try {
+    const result = await esbuild.build({
+      entryPoints: [testFile],
+      bundle: true,
+      write: false,
+      format: "iife",
+      platform: "browser",
+      target: "es2022",
+      jsx: "automatic",
+      sourcemap: false,
+      logLevel: "silent",
+      absWorkingDir: frontend,
+      tsconfig: existsSync(join(frontend, "tsconfig.json")) ? join(frontend, "tsconfig.json") : void 0,
+      nodePaths: [join(frontend, "node_modules")],
+      define: { "process.env.NODE_ENV": '"development"' },
+      banner: { js: 'globalThis.IS_REACT_ACT_ENVIRONMENT = true; globalThis.process = globalThis.process || { env: { NODE_ENV: "development" } };' },
+      loader: { ".css": "empty", ".svg": "dataurl", ".png": "dataurl", ".jpg": "dataurl", ".jpeg": "dataurl", ".gif": "dataurl", ".webp": "dataurl", ".woff": "empty", ".woff2": "empty" },
+      plugins: [plugin]
+    });
+    return { code: result.outputFiles[0].text };
+  } catch (err) {
+    const messages = (err?.errors ?? []).map((e) => `${e.location ? `${e.location.file}:${e.location.line}: ` : ""}${e.text}`);
+    return { error: messages.length ? messages.slice(0, 5).join("\n") : String(err?.message ?? err) };
+  }
+}
+async function launch(pw) {
+  const args = [
+    // No name resolves and every connection goes to a closed port: nothing leaves the machine even if a request
+    // slipped past the route handler (WebSockets, workers).
+    "--host-resolver-rules=MAP * ~NOTFOUND",
+    "--proxy-server=http://127.0.0.1:9",
+    "--proxy-bypass-list=<-loopback>",
+    "--disable-background-networking",
+    "--disable-sync",
+    "--no-pings",
+    "--disable-domain-reliability",
+    "--force-webrtc-ip-handling-policy=disable_non_proxied_udp"
+  ];
+  const options = { headless: true, chromiumSandbox: true, args };
+  const executablePath = process.env.MCP_APP_TEST_CHROME || process.env.MCP_RENDER_AUDIT_CHROME;
+  if (executablePath)
+    options.executablePath = executablePath;
+  else
+    options.channel = process.env.MCP_APP_TEST_CHANNEL || process.env.MCP_RENDER_AUDIT_CHANNEL || "chrome";
+  return pw.chromium.launch(options);
+}
+async function runAppTests(projectDir2, options = {}) {
+  const started = Date.now();
+  const done = (run3) => ({ ...run3, durationMs: Date.now() - started });
+  const files = findTestFiles(projectDir2);
+  if (!files.length)
+    return done({ status: "no_tests", tests: [], blockedRequests: [] });
+  if (!existsSync(join(projectDir2, "frontend", "node_modules", "react"))) {
+    return done({ status: "error", tests: [], blockedRequests: [], error: "The project's dependencies are not installed (frontend/node_modules/react is missing): build the app first." });
+  }
+  const esbuild = await (options.loadEsbuild ?? (() => optional("esbuild")))();
+  const pw = await (options.loadPlaywright ?? (() => optional(process.env.MCP_RENDER_AUDIT_PLAYWRIGHT || "playwright-core")))();
+  if (!esbuild || !pw) {
+    return done({ status: "runner_unavailable", tests: [], blockedRequests: [], error: `${!esbuild ? "esbuild" : "playwright-core"} is not installed on the MCP host; the tests cannot run` });
+  }
+  const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  const tests = [];
+  const blocked = /* @__PURE__ */ new Set();
+  let browser;
+  let timer;
+  const work = async () => {
+    try {
+      browser = await launch(pw);
+    } catch (err) {
+      return { status: "runner_unavailable", tests: [], blockedRequests: [], error: `Chrome could not start on the MCP host: ${String(err?.message ?? err).split("\n")[0]}` };
+    }
+    for (const file of files) {
+      const rel = relative(projectDir2, file).split(sep).join("/");
+      const bundled = await bundle(esbuild, projectDir2, file);
+      if ("error" in bundled) {
+        tests.push({ file: rel, name: "(file did not compile)", status: "failed", durationMs: 0, error: { message: bundled.error } });
+        continue;
+      }
+      const context = await browser.newContext({ serviceWorkers: "block", offline: false });
+      await context.route("**/*", (route) => {
+        blocked.add(route.request().url());
+        return route.abort("blockedbyclient");
+      });
+      const page = await context.newPage();
+      const pageErrors = [];
+      page.on("pageerror", (e) => pageErrors.push(e.message));
+      try {
+        await page.setContent('<!doctype html><html><head><meta charset="utf-8"></head><body></body></html>');
+        await page.addScriptTag({ content: bundled.code });
+        const hasRunner = await page.evaluate(() => typeof window.__tjRunTests === "function");
+        if (!hasRunner) {
+          const why = pageErrors[0] ? `it threw while loading: ${pageErrors[0]}` : "it does not import from '@tooljet/app-test'";
+          tests.push({ file: rel, name: "(file did not load)", status: "failed", durationMs: 0, error: { message: `The test file registered no tests: ${why}` } });
+          continue;
+        }
+        const results = await page.evaluate((filter) => window.__tjRunTests(filter), options.filter);
+        tests.push(...results.map((r) => ({ file: rel, ...r })));
+      } catch (err) {
+        tests.push({ file: rel, name: "(file crashed)", status: "failed", durationMs: 0, error: { message: String(err?.message ?? err).split("\n").slice(0, 4).join("\n") } });
+      } finally {
+        await context.close().catch(() => {
+        });
+      }
+    }
+    const failed = tests.some((t) => t.status === "failed");
+    const ran = tests.some((t) => t.status !== "skipped");
+    return { status: failed ? "failed" : ran ? "passed" : "no_tests", tests, blockedRequests: [...blocked] };
+  };
+  const timeout = new Promise((resolveTimeout) => {
+    timer = setTimeout(() => resolveTimeout({ status: "timeout", tests, blockedRequests: [...blocked], error: `The tests did not finish in ${Math.round(timeoutMs / 1e3)}s` }), timeoutMs);
+  });
+  try {
+    return done(await Promise.race([work(), timeout]));
+  } finally {
+    if (timer)
+      clearTimeout(timer);
+    await browser?.close().catch(() => {
+    });
   }
 }
 var DEFAULT_REGISTRY = "https://registry.npmjs.org/";
@@ -1394,6 +1561,44 @@ function codeAppReadFilesTool(context) {
     })
   };
 }
+function runAppTestsTool(context) {
+  return {
+    name: "run_app_tests",
+    title: "Run App Tests",
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
+    description: "Run a Code mode app's tests (frontend/src/**/*.test.tsx) in a sandboxed browser with no network. Tests import from '@tooljet/app-test': test, describe, expect, render, screen, userEvent, waitFor, and mockQuery(name, { data } | { error } | (params) => data) / queryCalls(name) for queries. Every query a test reaches must be mocked; an unmocked query fails the test. Returns each test with passed/failed and the failure message. When a test fails, fix the app, not the test: change a test only when the user asked for different behavior." + USER_WORDS,
+    inputSchema: {
+      app_id: APP_ID,
+      name: PROJECT_NAME,
+      filter: external_exports.array(external_exports.string()).max(50).optional().describe("Only tests whose name contains one of these")
+    },
+    handler: inScope(context, async (args) => {
+      try {
+        const dir = await locateProject(args, "read");
+        return await onProject(dir, async () => {
+          if (!freshProjects.has(dir))
+            await followDraft(dir);
+          const sync = !freshProjects.has(dir) ? await ensureFresh(dir) : syncedRecently(dir) ? {} : await syncEditorEdits(dir);
+          const run3 = await runAppTests(dir, { filter: args.filter });
+          return ok({ project_dir: dir, ...sync, ...run3 });
+        });
+      } catch (err) {
+        return fail(err);
+      }
+    })
+  };
+}
+function ensureAppTestTypes(dir, written) {
+  if (!written.some((rel2) => TEST_FILE.test(rel2)))
+    return void 0;
+  const rel = "frontend/src/app-test.d.ts";
+  const full = join(dir, rel);
+  if (existsSync(full))
+    return void 0;
+  const content = readFileSync(appTestTypesPath(), "utf8");
+  writeFileSync(full, content);
+  return { rel, content };
+}
 function codeAppWriteFilesTool(context) {
   return {
     name: "code_app_write_files",
@@ -1482,6 +1687,11 @@ function codeAppWriteFilesTool(context) {
             readHashes.set(readKey(dir, rel), sha(content));
             ownWrites.set(readKey(dir, rel), sha(content));
             written.push(rel);
+          }
+          const testTypes = ensureAppTestTypes(dir, written);
+          if (testTypes) {
+            ownWrites.set(readKey(dir, testTypes.rel), sha(testTypes.content));
+            written.push(testTypes.rel);
           }
           const types = await typeCheckAfterWrite(dir, written).catch(() => void 0);
           return ok({ project_dir: dir, ...sync, written, ...notes.length ? { notes } : {}, ...types ? { type_check: types } : {} });
@@ -1883,5 +2093,6 @@ export {
   browserUserBindings as h,
   isCodeModeApp as i,
   browserUserMessage as j,
-  noCodeIdentity as n
+  noCodeIdentity as n,
+  runAppTestsTool as r
 };

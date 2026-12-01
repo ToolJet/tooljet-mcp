@@ -83,10 +83,10 @@ describe('tool annotations', () => {
   const tools = registeredTools();
 
   it.each([
-    { legacy: false, render: false, count: 158 },
-    { legacy: true, render: false, count: 163 },
-    { legacy: false, render: true, count: 159 },
-    { legacy: true, render: true, count: 164 },
+    { legacy: false, render: false, count: 159 },
+    { legacy: true, render: false, count: 164 },
+    { legacy: false, render: true, count: 160 },
+    { legacy: true, render: true, count: 165 },
   ])('publishes complete wire annotations with legacy=$legacy and render=$render', async ({ legacy, render, count }) => {
     const previous = process.env.TOOLJET_INCLUDE_LEGACY_SINGULAR_TOOLS;
     process.env.TOOLJET_INCLUDE_LEGACY_SINGULAR_TOOLS = String(legacy);

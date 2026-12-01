@@ -12,6 +12,7 @@ import { CLI_HOME_PREFIX, cleanOldProjects, touchProject, withBuildSlot } from '
 import { browserUserQueryProblems, isCodeModeApp } from '../serverUserBindings.js';
 import { buildSummary, formatProblems, fromChecked, parseBuildProblems, type CheckedProblem } from '../codeTypeErrors.js';
 import { buildInService, buildServiceUrl } from '../codeBuildService.js';
+import { appTestTypesPath, runAppTests, TEST_FILE } from '../appTestRunner.js';
 import {
   beforePullCopies,
   clearAgentWrites,
@@ -1038,6 +1039,48 @@ export function codeAppReadFilesTool(context: CodeContext): ToolDef {
   };
 }
 
+export function runAppTestsTool(context: CodeContext): ToolDef {
+  return {
+    name: 'run_app_tests',
+    title: 'Run App Tests',
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
+    description:
+      "Run a Code mode app's tests (frontend/src/**/*.test.tsx) in a sandboxed browser with no network. Tests import from '@tooljet/app-test': " +
+      'test, describe, expect, render, screen, userEvent, waitFor, and mockQuery(name, { data } | { error } | (params) => data) / queryCalls(name) for queries. ' +
+      'Every query a test reaches must be mocked; an unmocked query fails the test. Returns each test with passed/failed and the failure message. ' +
+      'When a test fails, fix the app, not the test: change a test only when the user asked for different behavior.' + USER_WORDS,
+    inputSchema: {
+      app_id: APP_ID,
+      name: PROJECT_NAME,
+      filter: z.array(z.string()).max(50).optional().describe('Only tests whose name contains one of these'),
+    },
+    handler: inScope(context, async (args: { app_id?: string; name?: string; filter?: string[] }) => {
+      try {
+        const dir = await locateProject(args, 'read');
+        return await onProject(dir, async () => {
+          if (!freshProjects.has(dir)) await followDraft(dir);
+          const sync = !freshProjects.has(dir) ? await ensureFresh(dir) : syncedRecently(dir) ? {} : await syncEditorEdits(dir);
+          const run = await runAppTests(dir, { filter: args.filter });
+          return ok({ project_dir: dir, ...sync, ...run });
+        });
+      } catch (err) {
+        return fail(err);
+      }
+    }),
+  };
+}
+
+/** A project that gets its first test file also gets the types of '@tooljet/app-test', so its type check passes. */
+function ensureAppTestTypes(dir: string, written: string[]): { rel: string; content: string } | undefined {
+  if (!written.some((rel) => TEST_FILE.test(rel))) return undefined;
+  const rel = 'frontend/src/app-test.d.ts';
+  const full = join(dir, rel);
+  if (existsSync(full)) return undefined;
+  const content = readFileSync(appTestTypesPath(), 'utf8');
+  writeFileSync(full, content);
+  return { rel, content };
+}
+
 export function codeAppWriteFilesTool(context: CodeContext): ToolDef {
   return {
     name: 'code_app_write_files',
@@ -1127,6 +1170,11 @@ export function codeAppWriteFilesTool(context: CodeContext): ToolDef {
             readHashes.set(readKey(dir, rel), sha(content)); // the agent knows what it just wrote
             ownWrites.set(readKey(dir, rel), sha(content));
             written.push(rel);
+          }
+          const testTypes = ensureAppTestTypes(dir, written);
+          if (testTypes) {
+            ownWrites.set(readKey(dir, testTypes.rel), sha(testTypes.content));
+            written.push(testTypes.rel);
           }
           const types = await typeCheckAfterWrite(dir, written).catch(() => undefined);
           return ok({ project_dir: dir, ...sync, written, ...(notes.length ? { notes } : {}), ...(types ? { type_check: types } : {}) });
