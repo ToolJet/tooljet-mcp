@@ -4,6 +4,7 @@ import { renderAuditAvailable } from '../src/renderAuditAvailability.js';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { ToolAnnotations } from '@modelcontextprotocol/sdk/types.js';
 import type { ToolJetClient } from '../src/tooljetClient.js';
+import type { ProfileSession } from '../src/profiles/session.js';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { getDatasourceQuerySchemaTool } from '../src/tools/getDatasourceQuerySchema.js';
@@ -37,7 +38,8 @@ function registeredTools(): Registered[] {
         captured.push({ name, ...config });
       },
     } as unknown as McpServer;
-    registerTools(server, {} as ToolJetClient);
+    // Pass a session so the profile tools are checked too.
+    registerTools(server, {} as ToolJetClient, undefined, undefined, {} as ProfileSession);
     return captured;
   } finally {
     if (previous === undefined) delete process.env.TOOLJET_INCLUDE_LEGACY_SINGULAR_TOOLS;
@@ -64,6 +66,9 @@ const MUST_BE_DESTRUCTIVE = [
   'set_app_resource_permission', 'clear_app_resource_permission', 'create_workspace_theme',
   'delete_workspace_theme', 'delete_workspace_group', 'remove_workspace_group_member',
   'update_workspace_group_permissions', 'update_workspace_group_access', 'delete_workspace_group_access',
+  'use_profile',
+  'add_profile',
+  'edit_profile',
 ];
 
 const MUST_BE_READ_ONLY = [
@@ -71,7 +76,7 @@ const MUST_BE_READ_ONLY = [
   'generate_form_schema', 'get_app', 'get_app_settings', 'get_app_summary', 'get_component',
   'get_component_catalog', 'get_datasource_query_schema', 'get_runtime_info', 'get_table_schema',
   'inspect_datasource_schema', 'lint_app_spec', 'list_app_themes', 'list_datasources',
-  'list_events', 'list_tables', 'list_workspaces', 'list_workspace_branches', 'list_workspace_groups', 'prepare_sql_discovery_queries',
+  'list_events', 'list_profiles', 'list_tables', 'list_workspaces', 'list_workspace_branches', 'list_workspace_groups', 'prepare_sql_discovery_queries',
   'test_datasource_connection', 'use_workspace', 'validate_app', 'verify_page_render',
   'get_workflow', 'get_workflow_execution', 'get_workflow_node_catalog',
   'get_workflow_capabilities', 'list_workflows', 'lint_workflow_spec', 'validate_workflow',

@@ -35,15 +35,20 @@
   "description": "MCP server and app-builder skill for ToolJet: build and modify ToolJet apps end to end through governed tools.",
   "dependencies": {
     "@babel/parser": "7.29.8",
+    "@clack/core": "^1.5.1",
+    "@clack/prompts": "^1.8.1",
     "@lezer/python": "1.1.18",
     "@modelcontextprotocol/sdk": "^1.30.0",
     "axe-core": "4.10.2",
+    "cross-spawn": "^7.0.6",
     "json5": "^2.2.3",
     "moment": "^2.31.0",
+    "picocolors": "^1.1.1",
     "yaml": "^2.9.0",
     "zod": "^4.4.3"
   },
   "devDependencies": {
+    "@types/cross-spawn": "^6.0.6",
     "@types/node": "^26.2.0",
     "charcodes": "0.2.0",
     "esbuild": "^0.28.2",

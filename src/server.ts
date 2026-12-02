@@ -2,11 +2,15 @@ import { loadInstalledPacks } from './packCatalog.js';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { loadConfig, type Config, type RequestIdentity } from './config.js';
 import { createAuth } from './auth.js';
-import { createClient } from './tooljetClient.js';
+import { createClient, type ToolJetClient } from './tooljetClient.js';
 import { registerTools } from './tools/index.js';
 import { refreshCatalogResources, registerCatalogResources } from './catalogResources.js';
-import { TOOLJET_MCP_VERSION } from './runtimeFreshness.js';
 import { inPackSet, newPackSet, type PackSet } from './packScope.js';
+import { SERVER_INFO } from './brand.js';
+import { createProfileSession } from './profiles/session.js';
+import { autoSetup } from './setup.js';
+import { noCodeIdentity, resetCodeSession } from './tools/codeApp.js';
+import { clearAppPlans } from './appPlanStore.js';
 
 /**
  * One MCP server instance.
@@ -25,13 +29,10 @@ const PACKS_WAIT_MS = 8000;
  * Every tool and resource handler of this server runs inside its own pack set (packScope.ts), after its workspace's
  * packs are read (bounded), so a request sees its own workspace's packs and never another's.
  */
-function scopeHandlers(server: McpServer, packs: PackSet, ready: Promise<unknown>): void {
-  let done = false;
-  void ready.finally(() => (done = true));
+function scopeHandlers(server: McpServer, packs: PackSet, ready: () => Promise<unknown>): void {
   const settled = async (): Promise<void> => {
-    if (done) return;
     let timer: NodeJS.Timeout | undefined;
-    await Promise.race([ready, new Promise((resolve) => (timer = setTimeout(resolve, PACKS_WAIT_MS)))]);
+    await Promise.race([ready(), new Promise((resolve) => (timer = setTimeout(resolve, PACKS_WAIT_MS)))]);
     clearTimeout(timer);
   };
   const registerTool = server.registerTool.bind(server) as (...args: unknown[]) => unknown;
@@ -48,6 +49,24 @@ function scopeHandlers(server: McpServer, packs: PackSet, ready: Promise<unknown
       return inPackSet(packs, () => callback(...a));
     });
   };
+}
+
+/** Never rejects; a failed read yields no packs. */
+function readPacks(packSet: PackSet, client: ToolJetClient): Promise<string[]> {
+  return inPackSet(packSet, () =>
+    loadInstalledPacks(() => client.listComponentLibraries(), () => client.listBuiltinPacks())
+      .then((packs) => {
+        if (packs.length) {
+          refreshCatalogResources();
+          console.error(`tooljet-mcp: component packs: ${packs.join(', ')}`);
+        }
+        return packs;
+      })
+      .catch((err) => {
+        console.error(`tooljet-mcp: component packs not read: ${err instanceof Error ? err.message : String(err)}`);
+        return [] as string[];
+      })
+  );
 }
 
 /**
@@ -77,24 +96,11 @@ function createConfiguredServer(config: Config, credential: { sessionToken?: str
   // The workspace's component packs join this server's catalogue once read (packCatalog.ts, packScope.ts); index.ts
   // waits for it on stdio, and each tool call waits for it (bounded) on HTTP.
   const packSet = newPackSet();
-  const ready = inPackSet(packSet, () =>
-    loadInstalledPacks(() => client.listComponentLibraries(), () => client.listBuiltinPacks())
-      .then((packs) => {
-        if (packs.length) {
-          refreshCatalogResources();
-          console.error(`tooljet-mcp: component packs: ${packs.join(', ')}`);
-        }
-        return packs;
-      })
-      .catch((err) => {
-        console.error(`tooljet-mcp: component packs not read: ${err instanceof Error ? err.message : String(err)}`);
-        return [] as string[];
-      })
-  );
+  const ready = readPacks(packSet, client);
   packsReady = ready;
 
-  const server = new McpServer({ name: 'tooljet-mcp', version: TOOLJET_MCP_VERSION });
-  scopeHandlers(server, packSet, ready);
+  const server = new McpServer(SERVER_INFO);
+  scopeHandlers(server, packSet, () => ready);
 
   registerTools(server, client, undefined, {
     client,
@@ -105,6 +111,43 @@ function createConfiguredServer(config: Config, credential: { sessionToken?: str
   });
   inPackSet(packSet, () => registerCatalogResources(server));
 
+  return server;
+}
+
+/** Never throws for a missing credential, so use_profile can bring it up without a restart. */
+export function buildStdioServer(): McpServer {
+  autoSetup();
+  const packSet = newPackSet();
+  let ready: Promise<string[]> = Promise.resolve([]);
+  let logins = 0;
+  // Tools close over this one client; every login refills it in place (createClient returns a fixed shape).
+  const client = {} as ToolJetClient;
+  const code = noCodeIdentity(client);
+  const session = createProfileSession(({ config, auth, client: next }) => {
+    Object.assign(client, next);
+    Object.assign(code, {
+      credential: { sessionToken: config.sessionToken, pat: config.pat },
+      apiUrl: config.apiUrl,
+      appUrl: config.appUrl,
+      workspaceId: () => auth.getOrganizationId(),
+    });
+    resetCodeSession(code);
+    clearAppPlans();
+    const login = ++logins;
+    inPackSet(Object.assign(packSet, newPackSet()), refreshCatalogResources);
+    const fresh = newPackSet();
+    ready = packsReady = readPacks(fresh, next).then((packs) => {
+      // A slower read for an earlier login must not overwrite this one's packs.
+      if (login === logins) inPackSet(Object.assign(packSet, fresh), refreshCatalogResources);
+      return packs;
+    });
+  });
+  const server = new McpServer(SERVER_INFO);
+  scopeHandlers(server, packSet, () => ready);
+  registerTools(server, client, undefined, code, session);
+  inPackSet(packSet, () => registerCatalogResources(server));
+  // The client names itself in the handshake, before any tool call.
+  server.server.oninitialized = () => session.onClient(server.server.getClientVersion()?.name);
   return server;
 }
 
@@ -120,7 +163,7 @@ function createConfiguredServer(config: Config, credential: { sessionToken?: str
 export function buildUnconfiguredServer(reason: string): McpServer {
   const message = `tooljet-mcp cannot reach ToolJet: ${reason}`;
   const server = new McpServer(
-    { name: 'tooljet-mcp', version: TOOLJET_MCP_VERSION },
+    SERVER_INFO,
     { instructions: `${message}\n\nFix the configuration and restart this server; no tools will work until then.` }
   );
   server.registerTool(

@@ -1,0 +1,519 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { chmodSync, mkdtempSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync, mkdirSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { env, hasEnvCredential } from '../src/config.js';
+import { CLOUD_URL, loadStore, normalizeUrl, tokensPath, updateStore, urlCandidates, assertProfileName, importCredential, suggestName, type ProfileStore } from '../src/profiles/store.js';
+import { profilesPath } from '../src/profiles/paths.js';
+import { resolveProfile, resolveStartup } from '../src/profiles/resolve.js';
+import { createProfileSession } from '../src/profiles/session.js';
+import { checkLogin } from '../src/profiles/checkLogin.js';
+import { identifyAgent } from '../src/profiles/agentId.js';
+import type { ToolJetClient } from '../src/tooljetClient.js';
+import { connectOne, uninstall } from '../src/cli/commands.js';
+import { shimPath, writeShim } from '../src/setup.js';
+import { homeDir } from '../src/profiles/paths.js';
+import { existsSync } from 'node:fs';
+import type { AgentAdapter, Connection } from '../src/cli/agents/shared.js';
+
+const ENV_KEYS = ['TOOLJET_MCP_HOME', 'TOOLJET_MCP_BIN_DIR', 'TOOLJET_PAT', 'TOOLJET_URL', 'TOOLJET_DEPLOYMENT_URL', 'TOOLJET_APP_URL',
+  'TOOLJET_SESSION_TOKEN', 'TOOLJET_WORKSPACE_ID', 'TOOLJET_PROFILE', 'TOOLJET_AGENT', 'TOOLJET_MCP_NO_AUTO_SETUP',
+  'TOOLJET_CREDENTIALS_FILE', 'TOOLJET_BRANCH_ID'];
+let dir: string;
+
+beforeEach(() => {
+  for (const k of ENV_KEYS) delete process.env[k];
+  dir = mkdtempSync(join(tmpdir(), 'tj-profiles-'));
+  process.env.TOOLJET_MCP_HOME = join(dir, 'home');
+  // Never this machine's real `tooljet auth login` sign-in.
+  process.env.TOOLJET_CREDENTIALS_FILE = join(dir, 'tooljet-login.json');
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+  rmSync(dir, { recursive: true, force: true });
+  for (const k of ENV_KEYS) delete process.env[k];
+});
+
+const seed = (store: Partial<ProfileStore>) => updateStore((s) => void Object.assign(s, store));
+const two = (agentDefaults: Record<string, string> = {}) => seed({
+  agentDefaults,
+  active: 'alpha',
+  profiles: { alpha: { url: 'https://alpha.example.com', pat: 'tj_pat_a' }, beta: { url: 'https://beta.example.com', pat: 'tj_pat_b' } },
+});
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const onDisk = () => JSON.parse(readFileSync(profilesPath(), 'utf8'));
+const tokens = () => JSON.parse(readFileSync(tokensPath(), 'utf8'));
+
+describe('env()', () => {
+  it('treats an unexpanded ${PLACEHOLDER} as unset', () => {
+    process.env.TOOLJET_PAT = '${TOOLJET_PAT}';
+    expect(env('TOOLJET_PAT')).toBeUndefined();
+    expect(hasEnvCredential()).toBe(false);
+  });
+
+  it('keeps a real value, and treats blank as unset', () => {
+    process.env.TOOLJET_PAT = ' tj_pat_x ';
+    expect(env('TOOLJET_PAT')).toBe('tj_pat_x');
+    process.env.TOOLJET_PAT = '   ';
+    expect(env('TOOLJET_PAT')).toBeUndefined();
+  });
+});
+
+describe('profile store', () => {
+  it('starts empty when nothing is saved', () => {
+    expect(loadStore()).toEqual({ active: '', agentDefaults: {}, profiles: {} });
+  });
+
+  it('treats an emptied file as no profiles, and can build it again', () => {
+    mkdirSync(process.env.TOOLJET_MCP_HOME!, { recursive: true, mode: 0o700 });
+    writeFileSync(profilesPath(), '', { mode: 0o600 });
+    expect(loadStore().profiles).toEqual({});
+    expect(importCredential({ url: 'https://app.tooljet.ai', pat: 't' })).toBe('cloud');
+    expect(loadStore()).toMatchObject({ active: 'cloud', profiles: { cloud: { pat: 't' } } });
+  });
+
+  it('round-trips, privately', () => {
+    two();
+    expect(loadStore().profiles.beta).toMatchObject({ url: 'https://beta.example.com', pat: 'tj_pat_b' });
+    if (process.platform !== 'win32') {
+      expect(statSync(profilesPath()).mode & 0o777).toBe(0o600);
+      expect(statSync(process.env.TOOLJET_MCP_HOME!).mode & 0o777).toBe(0o700);
+    }
+  });
+
+  it('keeps the tokens in one private file, and only their ids in profiles.json', () => {
+    two();
+    expect(JSON.stringify(onDisk())).not.toContain('tj_pat');
+    const { alpha, beta } = onDisk().profiles;
+    expect(alpha.token).toMatch(UUID);
+    expect(tokens()).toEqual({ [alpha.token]: 'tj_pat_a', [beta.token]: 'tj_pat_b' });
+    if (process.platform !== 'win32') expect(statSync(tokensPath()).mode & 0o777).toBe(0o600);
+  });
+
+  it('saves one at a time, and takes over a lock a crashed save left behind', () => {
+    two();
+    const lock = `${profilesPath()}.lock`;
+    expect(existsSync(lock)).toBe(false);
+    writeFileSync(lock, '');
+    utimesSync(lock, new Date(Date.now() - 60_000), new Date(Date.now() - 60_000));
+    updateStore((s) => { s.active = 'beta'; });
+    expect(onDisk().active).toBe('beta');
+    expect(existsSync(lock)).toBe(false);
+  });
+
+  it('saves ToolJet Cloud with no url, and reads it back as Cloud', () => {
+    seed({ active: 'c', profiles: { c: { url: CLOUD_URL, pat: 'tj_pat_c' }, s: { url: 'https://tooljet.acme.com', pat: 'tj_pat_s' } } });
+    expect(onDisk().profiles.c).toEqual({ token: expect.stringMatching(UUID) });
+    expect(onDisk().profiles.s.url).toBe('https://tooljet.acme.com');
+    expect(loadStore().profiles.c).toMatchObject({ url: CLOUD_URL, pat: 'tj_pat_c' });
+  });
+
+  it('drops a token with the last profile that names it, and the old one when a token is replaced', () => {
+    seed({ active: 'a', profiles: { a: { url: 'https://a.example.com', pat: 'tj_pat_same' }, b: { url: 'https://b.example.com', pat: 'tj_pat_same' } } });
+    const shared = onDisk().profiles.a.token;
+    updateStore((s) => { delete s.profiles.a; });
+    expect(tokens()[shared]).toBe('tj_pat_same');
+    updateStore((s) => { s.profiles.b.pat = 'tj_pat_new'; });
+    expect(tokens()).toEqual({ [onDisk().profiles.b.token]: 'tj_pat_new' });
+  });
+
+  it('keeps a profile whose token is gone, says how to fix it, and keeps its reference', async () => {
+    two();
+    const id = onDisk().profiles.alpha.token;
+    const left = tokens();
+    delete left[id];
+    writeFileSync(tokensPath(), JSON.stringify(left));
+    expect(loadStore().profiles.alpha).toMatchObject({ url: 'https://alpha.example.com', pat: '' });
+    expect(() => resolveProfile('alpha')).toThrow(/lost its saved token/);
+    expect(await checkLogin(loadStore().profiles.alpha)).toMatchObject({ ok: false, message: expect.stringMatching(/saved token/) });
+    updateStore(() => {});
+    expect(onDisk().profiles.alpha.token).toBe(id);
+  });
+
+  it.skipIf(process.platform === 'win32')('refuses a tokens file other users can read', () => {
+    two();
+    chmodSync(tokensPath(), 0o644);
+    expect(() => loadStore()).toThrow(/readable by other users/);
+  });
+
+  it('never follows a token reference that is not an id', () => {
+    mkdirSync(process.env.TOOLJET_MCP_HOME!, { recursive: true, mode: 0o700 });
+    writeFileSync(profilesPath(), JSON.stringify({ active: 'x', profiles: { x: { url: 'https://x.example.com', token: '../../.ssh/id_rsa' } } }), { mode: 0o600 });
+    expect(loadStore().profiles).toEqual({});
+  });
+
+  it.skipIf(process.platform === 'win32')('refuses a store other users can read', () => {
+    two();
+    chmodSync(profilesPath(), 0o644);
+    expect(() => loadStore()).toThrow(/readable by other users/);
+  });
+
+  it('drops an active pointer that names nothing, and entries without a token', () => {
+    two();
+    writeFileSync(profilesPath(), JSON.stringify({ active: 'ghost', profiles: { ok: onDisk().profiles.alpha, bad: { url: 'https://y.example', pat: 't' } } }));
+    const store = loadStore();
+    expect(store.active).toBe('');
+    expect(Object.keys(store.profiles)).toEqual(['ok']);
+  });
+
+  it('normalizes URLs and rejects ones that could redirect a token', () => {
+    expect(normalizeUrl('tooljet.example.com/')).toBe('https://tooljet.example.com');
+    expect(normalizeUrl('http://localhost:3000')).toBe('http://localhost:3000');
+    expect(() => normalizeUrl('https://user:pw@x.example')).toThrow(/credentials/);
+    expect(() => normalizeUrl('https://x.example/?a=1')).toThrow(/query/);
+    expect(urlCandidates('https://x.example/my-workspace')).toEqual(['https://x.example/my-workspace', 'https://x.example']);
+    expect(() => assertProfileName('has space')).toThrow();
+  });
+});
+
+describe('forward compatibility', () => {
+  it('keeps fields it does not know, so an older version never deletes a newer one\'s data', () => {
+    two();
+    const disk = onDisk();
+    writeFileSync(profilesPath(), JSON.stringify({ ...disk, futureTopLevel: { x: 1 }, profiles: { alpha: { ...disk.profiles.alpha, futureField: 'keep me' } } }));
+    updateStore(() => {});
+    expect(onDisk()).toMatchObject({ futureTopLevel: { x: 1 }, profiles: { alpha: { futureField: 'keep me' } } });
+  });
+
+  it('drops an agent default that names a removed profile', () => {
+    two({ codex: 'beta', cursor: 'ghost' });
+    expect(loadStore().agentDefaults).toEqual({ codex: 'beta' });
+  });
+});
+
+describe('per-agent defaults', () => {
+  it('moves a chat to its agent\'s own default once the client introduces itself', () => {
+    two({ codex: 'beta' });
+    const session = createProfileSession();
+    expect(session.current()?.name).toBe('alpha');
+    session.onClient('codex-mcp-client');
+    expect(session.current()?.name).toBe('beta');
+    expect(session.list().find((p) => p.name === 'beta')).toMatchObject({ active_on_disk: true, used_by_this_chat: true });
+  });
+
+  it('leaves other agents on the shared default', () => {
+    two({ codex: 'beta' });
+    const session = createProfileSession();
+    session.onClient('claude-code');
+    expect(session.current()?.name).toBe('alpha');
+  });
+
+  it('never overrides an environment token or a pin', () => {
+    two({ codex: 'beta' });
+    process.env.TOOLJET_PROFILE = 'alpha';
+    const pinned = createProfileSession();
+    pinned.onClient('codex-mcp-client');
+    expect(pinned.current()?.name).toBe('alpha');
+  });
+
+  it('prefers the label tj wrote over the client name', () => {
+    process.env.TOOLJET_AGENT = 'cursor';
+    expect(identifyAgent('claude-code')).toBe('cursor');
+    delete process.env.TOOLJET_AGENT;
+    expect(identifyAgent('claude-code')).toBe('claude-code');
+    expect(identifyAgent('claude-ai')).toBe('claude-desktop');
+    expect(identifyAgent('Visual Studio Code')).toBe('vscode');
+    expect(identifyAgent('something-new')).toBeUndefined();
+  });
+});
+
+describe('importCredential()', () => {
+  const cloud = 'https://app.tooljet.ai';
+
+  it('saves only a server address and a token, named after the server', () => {
+    expect(importCredential({ url: `${cloud}/`, pat: 'a', workspaceSlug: 'devrel' })).toBe('cloud');
+    expect(loadStore()).toMatchObject({ active: 'cloud', profiles: { cloud: { url: cloud, pat: 'a' } } });
+    expect(JSON.parse(readFileSync(profilesPath(), 'utf8')).profiles.cloud).toEqual({ token: expect.any(String) });
+    expect(suggestName('http://localhost:3000', [])).toBe('local');
+    expect(suggestName('https://staging.acme.com', [])).toBe('staging');
+  });
+
+  it('reuses an identical credential', () => {
+    importCredential({ url: cloud, pat: 'a' });
+    expect(importCredential({ url: cloud, pat: 'a' })).toBe('cloud');
+    expect(Object.keys(loadStore().profiles)).toEqual(['cloud']);
+  });
+
+  it('names a second token for the same server after its workspace, never cloud-2', () => {
+    importCredential({ url: cloud, pat: 'a' });
+    expect(importCredential({ url: cloud, pat: 'b', workspaceSlug: 'templates' })).toBe('cloud-templates');
+    expect(loadStore().active).toBe('cloud');
+  });
+
+  it('falls back to a number only when the workspace is unknown', () => {
+    importCredential({ url: cloud, pat: 'a' });
+    expect(importCredential({ url: cloud, pat: 'b' })).toBe('cloud-2');
+  });
+});
+
+describe('resolveStartup()', () => {
+  it('prefers an environment token, so existing installs are untouched — and writes nothing', () => {
+    two();
+    const before = readFileSync(profilesPath(), 'utf8');
+    process.env.TOOLJET_PAT = 'tj_pat_env';
+    process.env.TOOLJET_DEPLOYMENT_URL = 'https://env.example.com';
+    const r = resolveStartup();
+    expect(r.config.pat).toBe('tj_pat_env');
+    expect(r.scope).toEqual({ name: 'environment', host: 'env.example.com' });
+    expect(readFileSync(profilesPath(), 'utf8')).toBe(before);
+  });
+
+  it('then a pinned profile, then the active one', () => {
+    two();
+    expect(resolveStartup()).toMatchObject({ scope: { name: 'alpha' }, config: { apiUrl: 'https://alpha.example.com', pat: 'tj_pat_a' } });
+    expect(resolveStartup('beta').scope.name).toBe('beta');
+  });
+
+  it('says what to do when nothing is saved, or nothing is the default', () => {
+    expect(() => resolveStartup()).toThrow(/No ToolJet server is set up yet/);
+    seed({ profiles: { alpha: { url: 'https://alpha.example.com', pat: 'tj_pat_a' } } });
+    expect(() => resolveStartup()).toThrow(/No ToolJet server is the default yet/);
+  });
+
+  it('falls back to the `tooljet auth login` sign-in last, and never saves it as a profile', () => {
+    writeFileSync(process.env.TOOLJET_CREDENTIALS_FILE!, JSON.stringify({ default: 'w', workspaces: { w: { url: 'https://login.example.com', apiToken: 'tj_pat_cli' } } }));
+    expect(resolveStartup()).toMatchObject({ scope: { name: 'tooljet-login', host: 'login.example.com' }, config: { pat: 'tj_pat_cli' } });
+    two();
+    expect(resolveStartup().scope.name).toBe('alpha');
+    expect(Object.keys(loadStore().profiles)).toEqual(['alpha', 'beta']);
+  });
+
+  it('gives a saved profile the TOOLJET_BRANCH_ID branch, as main does for an env token', () => {
+    two();
+    process.env.TOOLJET_BRANCH_ID = '11111111-1111-4111-8111-111111111111';
+    expect(resolveStartup().config.branchId).toBe('11111111-1111-4111-8111-111111111111');
+  });
+});
+
+describe('profile session (one chat)', () => {
+  it('does not follow a change on disk, and switches only when asked', () => {
+    two();
+    const session = createProfileSession();
+    expect(session.current()?.name).toBe('alpha');
+    updateStore((s) => { s.active = 'beta'; });
+    expect(session.current()?.name).toBe('alpha');
+    expect(session.list()).toEqual([
+      { name: 'alpha', host: 'alpha.example.com', active_on_disk: false, used_by_this_chat: true },
+      { name: 'beta', host: 'beta.example.com', active_on_disk: true, used_by_this_chat: false },
+    ]);
+    expect(session.use('beta')).toEqual({ name: 'beta', host: 'beta.example.com' });
+    session.use('alpha');
+    expect(onDisk().active).toBe('beta'); // use() never writes the file
+  });
+
+  it('never returns a token from list()', () => {
+    two();
+    expect(JSON.stringify(createProfileSession().list())).not.toContain('tj_pat');
+  });
+
+  it('refuses to leave a pinned profile', () => {
+    two();
+    process.env.TOOLJET_PROFILE = 'alpha';
+    expect(() => createProfileSession().use('beta')).toThrow(/pinned/);
+  });
+
+  it('lets a chat started from an environment token switch to a saved server', () => {
+    two();
+    process.env.TOOLJET_PAT = 'tj_pat_env';
+    process.env.TOOLJET_DEPLOYMENT_URL = 'https://env.example.com';
+    const session = createProfileSession();
+    expect(session.current()?.name).toBe('environment');
+    expect(session.use('beta').name).toBe('beta');
+  });
+
+  it('keeps a broken pin: says why, and never falls back to another server', () => {
+    two({ codex: 'beta' });
+    process.env.TOOLJET_PROFILE = 'ghost';
+    const session = createProfileSession();
+    session.onClient('codex-mcp-client');
+    expect(session.current()).toBeUndefined();
+    expect(session.reason()).toMatch(/No saved ToolJet profile named "ghost"/);
+  });
+
+  it("hands every login to the server: start-up, the agent's own default, and use()", () => {
+    two({ codex: 'beta' });
+    const logins: string[] = [];
+    const session = createProfileSession(({ config }) => logins.push(config.apiUrl));
+    session.onClient('codex-mcp-client');
+    session.use('alpha');
+    expect(logins).toEqual(['https://alpha.example.com', 'https://beta.example.com', 'https://alpha.example.com']);
+  });
+
+  it('starts without any profile and comes alive on use()', () => {
+    const session = createProfileSession();
+    expect(session.current()).toBeUndefined();
+    expect(session.reason()).toMatch(/No ToolJet server is set up/);
+    two();
+    expect(session.use('alpha').name).toBe('alpha');
+    expect(session.current()?.name).toBe('alpha');
+  });
+});
+
+describe('an old env-var setup is kept as a profile', () => {
+  const cloud = 'https://app.tooljet.ai';
+  const answers = (status: number, body: unknown = {}) =>
+    vi.fn().mockResolvedValue({ ok: status < 300, status, json: async () => body, text: async () => '' });
+  const startWith = (pat: string, fetchImpl: ReturnType<typeof vi.fn>) => {
+    process.env.TOOLJET_PAT = pat;
+    process.env.TOOLJET_DEPLOYMENT_URL = cloud;
+    vi.stubGlobal('fetch', fetchImpl);
+    let client!: ToolJetClient;
+    const session = createProfileSession((login) => { client = login.client; });
+    return { session, client };
+  };
+  const loggedIn = () => answers(201, { authToken: 'jwt', organizationId: 'ws-1', organizationSlug: 'devrel' });
+
+  it('only once the token has logged in — start-up itself writes nothing', async () => {
+    const { session, client } = startWith('tj_pat_1', loggedIn());
+    expect(loadStore().profiles).toEqual({});
+    await client.listWorkspaces();
+    expect(loadStore()).toMatchObject({ active: 'cloud', profiles: { cloud: { url: cloud, pat: 'tj_pat_1' } } });
+    expect(session.list()).toEqual([{ name: 'cloud', host: 'app.tooljet.ai', active_on_disk: true, used_by_this_chat: true }]);
+  });
+
+  it('leaves the profiles alone once that server is saved, so a renewed token never adds cloud-2', async () => {
+    await startWith('tj_pat_old', loggedIn()).client.listWorkspaces();
+    await startWith('tj_pat_new', loggedIn()).client.listWorkspaces();
+    expect(Object.keys(loadStore().profiles)).toEqual(['cloud']);
+    expect(loadStore().profiles.cloud).toMatchObject({ url: cloud, pat: 'tj_pat_old' });
+  });
+
+  it('never saves a token the server rejected', async () => {
+    const { client } = startWith('tj_pat_dead', answers(401));
+    await expect(client.listWorkspaces()).rejects.toThrow();
+    expect(loadStore().profiles).toEqual({});
+  });
+
+  it('is switched off by the same variable as the rest of the start-up writes', async () => {
+    process.env.TOOLJET_MCP_NO_AUTO_SETUP = '1';
+    await startWith('tj_pat_1', loggedIn()).client.listWorkspaces();
+    expect(loadStore().profiles).toEqual({});
+  });
+});
+
+describe('checkLogin()', () => {
+  const profile = { url: 'https://x.example.com', pat: 'tj_pat_secret' };
+  const res = (status: number, body: unknown = {}) => ({ ok: status < 300, status, json: async () => body }) as Response;
+
+  it('exchanges the token exactly as the server does', async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(res(201, { organizationSlug: 'acme' }));
+    expect(await checkLogin(profile, fetchImpl)).toMatchObject({ ok: true, workspaceSlug: 'acme' });
+    const [url, init] = fetchImpl.mock.calls[0];
+    expect(url).toBe('https://x.example.com/api/personal-access-tokens/session');
+    expect(init.headers.Authorization).toBe('Bearer tj_pat_secret');
+  });
+
+  it('explains a rejection without ever echoing the token', async () => {
+    for (const status of [401, 404, 500]) {
+      const out = await checkLogin(profile, vi.fn().mockResolvedValue(res(status)));
+      expect(out.ok).toBe(false);
+      expect(out.message).not.toContain('tj_pat_secret');
+    }
+    const down = await checkLogin(profile, vi.fn().mockRejectedValue(new Error('ECONNREFUSED')));
+    expect(down).toMatchObject({ ok: false, message: 'Cannot reach https://x.example.com.' });
+  });
+});
+
+describe('tj uninstall', () => {
+  // Without the bin-dir override, shimPath() is the REAL ~/.local/bin/tj.
+  beforeEach(() => { process.env.TOOLJET_MCP_BIN_DIR = join(dir, 'bin'); });
+
+  const fakeInstall = () => {
+    mkdirSync(join(homeDir(), 'bundle'), { recursive: true });
+    writeFileSync(join(homeDir(), 'bundle', 'index.js'), '// server');
+    writeFileSync(join(homeDir(), 'bundle', 'chunk-cli.js'), '// cli');
+    mkdirSync(join(homeDir(), 'data'), { recursive: true });
+    writeFileSync(join(homeDir(), 'data', 'x.json'), '{}');
+    writeFileSync(join(homeDir(), 'package.json'), '{ "type": "module" }\n');
+    writeShim();
+  };
+  const quiet = () => vi.spyOn(console, 'log').mockImplementation(() => {});
+  const agent = (id: string, connected: Connection, disconnect = vi.fn(async () => '/tmp/fake.json')): AgentAdapter => ({
+    id, name: id, reload: 'restart it', detect: () => true,
+    status: () => ({ connected, storedToken: false }),
+    connect: async () => '', disconnect,
+  });
+
+  it('refuses outside a terminal without --yes', async () => {
+    await expect(uninstall({}, [])).rejects.toThrow(/--yes/);
+  });
+
+  it('removes the command and the copy but keeps the saved servers', async () => {
+    two();
+    fakeInstall();
+    const log = quiet();
+    await uninstall({ yes: true }, []);
+    expect(existsSync(join(homeDir(), 'bundle'))).toBe(false);
+    expect(existsSync(join(homeDir(), 'data'))).toBe(false);
+    expect(existsSync(join(homeDir(), 'package.json'))).toBe(false);
+    expect(existsSync(shimPath())).toBe(false);
+    expect(Object.keys(loadStore().profiles)).toEqual(['alpha', 'beta']);
+    expect(log.mock.calls.flat().join('\n')).toContain('kept');
+  });
+
+  it('--profiles deletes the whole home folder', async () => {
+    two();
+    fakeInstall();
+    quiet();
+    await uninstall({ yes: true, profiles: true }, []);
+    expect(existsSync(homeDir())).toBe(false);
+    expect(existsSync(shimPath())).toBe(false);
+  });
+
+  it('with nothing saved the whole folder goes without --profiles', async () => {
+    fakeInstall();
+    quiet();
+    await uninstall({ yes: true }, []);
+    expect(existsSync(homeDir())).toBe(false);
+  });
+
+  it('never deletes a different program called tj', async () => {
+    two();
+    fakeInstall();
+    writeFileSync(shimPath(), '#!/bin/sh\necho other tool\n');
+    const log = quiet();
+    await uninstall({ yes: true }, []);
+    expect(readFileSync(shimPath(), 'utf8')).toContain('other tool');
+    expect(log.mock.calls.flat().join('\n')).toContain('different program');
+  });
+
+  it('disconnects connected agents and warns about plugin-connected ones', async () => {
+    two();
+    fakeInstall();
+    const disconnect = vi.fn(async () => '/tmp/fake.json');
+    const log = quiet();
+    await uninstall({ yes: true }, [agent('one', 'yes', disconnect), agent('two', 'plugin')]);
+    expect(disconnect).toHaveBeenCalledTimes(1);
+    const out = log.mock.calls.flat().join('\n');
+    expect(out).toContain('entry removed from one');
+    expect(out).toContain('plugin is still installed in two');
+  });
+
+  it('says so when there is nothing to remove', async () => {
+    const log = quiet();
+    await uninstall({ yes: true }, []);
+    expect(log.mock.calls.flat().join('\n')).toContain('Nothing to remove');
+  });
+});
+
+describe('tj agents connect', () => {
+  it("keeps the server an agent already used as that agent's own default, and writes no token to its config", async () => {
+    two();
+    mkdirSync(join(homeDir(), 'bundle'), { recursive: true });
+    writeFileSync(join(homeDir(), 'bundle', 'index.js'), '// server');
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, status: 201, json: async () => ({ organizationSlug: 'ws' }) }));
+    const connect = vi.fn(async () => join(dir, 'agent.json'));
+    const result = await connectOne({
+      id: 'codex', name: 'Codex', reload: 'restart it', detect: () => true,
+      status: () => ({ connected: 'no', storedToken: false }),
+      storedCredential: () => ({ url: 'https://old.example.com', pat: 'tj_pat_old' }),
+      connect, disconnect: async () => '',
+    });
+    expect(result).toMatchObject({ ok: true, title: 'Codex connected' });
+    expect(loadStore()).toMatchObject({ active: 'alpha', agentDefaults: { codex: 'old' }, profiles: { old: { url: 'https://old.example.com', pat: 'tj_pat_old' } } });
+    expect(JSON.stringify(connect.mock.calls)).not.toContain('tj_pat');
+  });
+});

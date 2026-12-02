@@ -1,5 +1,6 @@
 // Exercise the actual release artifact outside the repo, with no node_modules or credentials.
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -15,20 +16,23 @@ const directory = mkdtempSync(join(tmpdir(), 'tooljet-plugin-smoke-'));
 const client = new Client({ name: 'packaging-smoke', version: '1' });
 try {
   cpSync(resolve(root, PLUGIN_PACKAGE), directory, { recursive: true });
+  // The server installs its fixed copy and `tj` on start: keep both in this folder, never the real home.
+  const home = join(directory, '.tooljet-mcp');
+  const env = {
+    PATH: process.env.PATH ?? '', MCP_TRANSPORT: 'stdio',
+    // Synthetic identity only: catalog tools never contact a ToolJet instance.
+    TOOLJET_PAT: 'tj_pat_packaging_fixture', TOOLJET_URL: 'http://127.0.0.1:1',
+    TOOLJET_MCP_HOME: home, TOOLJET_MCP_BIN_DIR: join(directory, '.bin'),
+  };
   const transport = new StdioClientTransport({
-    command: process.execPath, args: [join(directory, 'bundle/index.js')], cwd: directory,
-    env: {
-      PATH: process.env.PATH ?? '', MCP_TRANSPORT: 'stdio',
-      // Synthetic identity only: catalog tools never contact a ToolJet instance.
-      TOOLJET_PAT: 'tj_pat_packaging_fixture', TOOLJET_URL: 'http://127.0.0.1:1',
-    },
-    stderr: 'pipe',
+    command: process.execPath, args: [join(directory, 'bundle/index.js')], cwd: directory, env, stderr: 'pipe',
   });
   let stderr = '';
   await client.connect(transport);
   transport.stderr?.on('data', (chunk) => { stderr += chunk; });
   const version = JSON.parse(readFileSync(resolve(root, 'package.json'), 'utf8')).version;
   assert.equal(client.getServerVersion().version, version);
+  assert(client.getServerVersion().icons?.length, 'serverInfo has no icon');
   const { tools } = await client.listTools();
   assert(tools.some((tool) => tool.name === 'lint_app_spec'));
   for (const tool of tools) {
@@ -106,6 +110,16 @@ try {
     assert.equal(plan.errors.some((error) => error.includes('JavaScript does not parse')), !parses);
     assert.equal(response._meta.tooljet_metrics.http_requests, 0);
   }
+  // tj and connected agents run that installed copy: it must start from there with every chunk it needs.
+  const copy = new Client({ name: 'packaging-smoke-copy', version: '1' });
+  try {
+    await copy.connect(new StdioClientTransport({ command: process.execPath, args: [join(home, 'bundle/index.js')], env }));
+    assert.equal(copy.getServerVersion().version, version);
+  } finally {
+    await copy.close();
+  }
+  const cli = spawnSync(process.execPath, [join(home, 'bundle/index.js'), 'cli', 'version'], { encoding: 'utf8', env });
+  assert(cli.status === 0 && cli.stdout.startsWith(version), `tj version: ${cli.stdout}${cli.stderr}`);
   // Changing the entry after startup must block use of an old module graph.
   const entry = join(directory, 'bundle/index.js');
   writeFileSync(entry, readFileSync(entry, 'utf8') + '\n// replacement build\n');

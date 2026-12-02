@@ -1,43 +1,43 @@
 #!/usr/bin/env node
 import { createRequire } from "node:module";
-import { b as buildServer, a as buildUnconfiguredServer, p as packsReady, o as oauthHttpOptionsFromEnv, c as createOAuthHttpServer, S as StreamableHTTPServerTransport } from "./chunk-C0E4Bvby.js";
-import "./chunk-B_QQ_yEu.js";
-import { x as allowedApiOrigins, A as ALLOWED_API_ORIGINS_VAR, y as identityFromHeaders, S as SESSION_TOKEN_HEADER, B as BASE_URL_HEADER, z as PAT_HEADER } from "./chunk-DPANHZWM.js";
-import { Z as JSONRPCMessageSchema } from "./chunk-Brb1f9hL.js";
-import "./chunk-CroQHJzZ.js";
-import "./chunk-sRNmXtKg.js";
-import "./chunk-DA8h0Rj0.js";
-import "./chunk-BSIUjP8l.js";
-import "./chunk-BjPiAByC.js";
-import "./chunk-Dua2ikp9.js";
-import "./chunk-BZ8y4gyV.js";
-import "./chunk-V8vqlkBZ.js";
-import "./chunk-D82B7yRZ.js";
-import "./chunk-DoFIUO2V.js";
-import "./chunk-oJ9NoDkD.js";
-import "./chunk-CsK43dbw.js";
-import "./chunk-ZM2Fbxze.js";
-import "./chunk-tj2BrYhx.js";
-import "./chunk-eKcwgb7t.js";
+import { b as buildServer, a as buildStdioServer, c as buildUnconfiguredServer, p as packsReady, o as oauthHttpOptionsFromEnv, d as createOAuthHttpServer, S as StreamableHTTPServerTransport } from "./chunk-Czg-0YU8.js";
+import { ej as env, eG as allowedApiOrigins, eH as ALLOWED_API_ORIGINS_VAR, eI as identityFromHeaders, eJ as SESSION_TOKEN_HEADER, eK as BASE_URL_HEADER, eL as PAT_HEADER } from "./chunk-Bl-zynnH.js";
+import "./chunk-Cu0IcNBT.js";
+import "./chunk-BAZWiCN2.js";
+import "./chunk-z9tti_dE.js";
+import { Y as JSONRPCMessageSchema } from "./chunk-Dp8-6HOk.js";
+import "./chunk-BkEIfNBI.js";
+import "./chunk-COjL_L6D.js";
+import "./chunk-BxbzbYsQ.js";
+import "./chunk-Bbdlgdcv.js";
+import "./chunk-Djzhm0n3.js";
+import "./chunk-DVYIp-5D.js";
+import "./chunk-GmVh3-Fy.js";
+import "./chunk-Bzf9oWun.js";
+import "./chunk-B7d5eLCj.js";
+import "./chunk-BncoErtG.js";
+import "./chunk-Duwx6QrL.js";
+import "./chunk-CntT3ssu.js";
+import "./chunk-D4PWVZ9I.js";
 import "./chunk-Biq-LW6M.js";
-import "./chunk-B11zJEPj.js";
-import "./chunk-wVI1jKuU.js";
-import "./chunk-C4jf7TGF.js";
+import "./chunk-D7Ta15Wm.js";
+import "./chunk-VEn4il8K.js";
+import "./chunk-BKmQe-zr.js";
 import { createServer } from "node:http";
 import { realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import process2 from "node:process";
+import process$1 from "node:process";
 import { timingSafeEqual, randomBytes } from "node:crypto";
 import "node:net";
-import "node:async_hooks";
-import "node:fs/promises";
 import "node:path";
+import "node:async_hooks";
+import "node:os";
+import "node:fs/promises";
+import "node:child_process";
 import "node:vm";
 import "node:util";
-import "node:os";
 import "node:http2";
 import "node:stream";
-import "node:child_process";
 import "node:dns/promises";
 createRequire(import.meta.url);
 var STDIO_DEFAULT_MAX_BUFFER_SIZE = 10 * 1024 * 1024;
@@ -76,7 +76,7 @@ function serializeMessage(message) {
   return JSON.stringify(message) + "\n";
 }
 var StdioServerTransport = class {
-  constructor(_stdin = process2.stdin, _stdout = process2.stdout, options) {
+  constructor(_stdin = process$1.stdin, _stdout = process$1.stdout, options) {
     this._stdin = _stdin;
     this._stdout = _stdout;
     this._started = false;
@@ -140,6 +140,8 @@ var StdioServerTransport = class {
     });
   }
 };
+var CLI_WORDS = /* @__PURE__ */ new Set(["cli", "auth", "agents", "install", "uninstall", "doctor", "help", "--help", "-h", "version", "--version"]);
+var CLI_MIN_NODE = [20, 12];
 function checkBearerToken(authHeader, expectedToken) {
   if (!authHeader)
     return false;
@@ -200,8 +202,8 @@ function revokeBuildToken(token) {
     return false;
   return store.delete(token);
 }
-function mintSecret(env = process.env) {
-  const secret = env.MCP_BUILD_TOKEN_SECRET?.trim() || env.TOOLJET_MCP_TOKEN?.trim();
+function mintSecret(env2 = process.env) {
+  const secret = env2.MCP_BUILD_TOKEN_SECRET?.trim() || env2.TOOLJET_MCP_TOKEN?.trim();
   return secret || void 0;
 }
 function mintAuthorized(authHeader, secret) {
@@ -228,8 +230,8 @@ function isLoopbackName(name) {
   return host === "localhost" || host.endsWith(".localhost") || host === "::1" || /^127(\.\d{1,3}){3}$/.test(host) || /^::ffff:127(\.\d{1,3}){3}$/.test(host);
 }
 var isWildcard = (bind) => ["0.0.0.0", "::", "[::]", ""].includes(bare(bind));
-function foreignRequest(req, { bindHost, env = process.env }) {
-  const allowedHosts = list(env.MCP_ALLOWED_HOSTS).map((entry) => hostName(entry));
+function foreignRequest(req, { bindHost, env: env2 = process.env }) {
+  const allowedHosts = list(env2.MCP_ALLOWED_HOSTS).map((entry) => hostName(entry));
   const ownHost = isWildcard(bindHost) ? void 0 : bare(bindHost);
   const known = (name) => isLoopbackName(name) || name === ownHost || allowedHosts.includes(name);
   const hostHeader = req.headers.host;
@@ -240,7 +242,7 @@ function foreignRequest(req, { bindHost, env = process.env }) {
   }
   const origin = req.headers.origin;
   if (origin !== void 0) {
-    if (list(env.MCP_ALLOWED_ORIGINS).includes(origin.trim().toLowerCase()))
+    if (list(env2.MCP_ALLOWED_ORIGINS).includes(origin.trim().toLowerCase()))
       return void 0;
     let parsed;
     try {
@@ -448,13 +450,24 @@ async function serveHttp() {
   console.error(`tooljet-mcp: listening on http://${host}:${port} (${process.env.MCP_OAUTH_ENABLED === "true" ? "OAuth" : gatewayMode ? "gateway" : "direct"} mode)`);
 }
 async function main() {
+  if (CLI_WORDS.has(process.argv[2] ?? "")) {
+    const [major, minor] = process.versions.node.split(".").map(Number);
+    const [needMajor, needMinor] = CLI_MIN_NODE;
+    if (major < needMajor || major === needMajor && minor < needMinor) {
+      console.error(`tj needs Node.js ${needMajor}.${needMinor} or newer; this is ${process.version}. The ToolJet MCP server itself still runs on it.`);
+      process.exit(1);
+    }
+    const { runCli } = await import("./chunk-BVVKJ7QM.js");
+    await runCli(process.argv.slice(2));
+    return;
+  }
   if (process.env.MCP_TRANSPORT === "http") {
     await serveHttp();
     return;
   }
   let server;
   try {
-    server = buildServer();
+    server = env("TOOLJET_SESSION_TOKEN") ? buildServer() : buildStdioServer();
   } catch (err) {
     const reason = err instanceof Error ? err.message : String(err);
     console.error(`tooljet-mcp: ${reason}`);

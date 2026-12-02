@@ -17,7 +17,6 @@ for (const file of modules) writeFileSync(resolve(output, 'bundle', file.name), 
 for (const [from, to] of [
   ['integrations/claude/plugin.json', '.claude-plugin/plugin.json'],
   ['integrations/claude/README.md', 'README.md'],
-  ['integrations/claude/assets', 'assets'],
   ['LICENSE', 'LICENSE'],
   ['data', 'data'],
   ['skills/tooljet-app-builder', 'skills/tooljet-app-builder'],

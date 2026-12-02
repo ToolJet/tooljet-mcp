@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { withBranchContext } from '../config.js';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { ToolJetClient } from '../tooljetClient.js';
-import type { ToolDef } from './types.js';
+import { fail, type ToolDef } from './types.js';
 import { listWorkspacesTool, listWorkspaceBranchesTool } from './listWorkspaces.js';
 import { useWorkspaceTool } from './useWorkspace.js';
 import { createAppTool } from './createApp.js';
@@ -71,6 +71,11 @@ import {
   type RuntimeFreshnessMonitor,
 } from '../runtimeFreshness.js';
 import { getRuntimeInfoTool } from './getRuntimeInfo.js';
+import { listProfilesTool } from './listProfiles.js';
+import { useProfileTool } from './useProfile.js';
+import { addProfileTool } from './addProfile.js';
+import { editProfileTool } from './editProfile.js';
+import type { ProfileSession } from '../profiles/session.js';
 import { manageThemeTool, themeActionTools } from './manageTheme.js';
 import { manageAppPermissionsTool, appPermissionActionTools } from './manageAppPermissions.js';
 import {
@@ -125,9 +130,11 @@ export function registerTools(
   server: McpServer,
   client: ToolJetClient,
   runtime: RuntimeFreshnessMonitor = runtimeFreshness,
-  code: CodeContext = noCodeIdentity(client)
+  code: CodeContext = noCodeIdentity(client),
+  /** stdio only; HTTP acts per request. */
+  session?: ProfileSession
 ): void {
-  const viewerBase = () => process.env.TOOLJET_APP_URL || process.env.TOOLJET_DEPLOYMENT_URL || 'http://localhost:8082';
+  const viewerBase = () => (session && code.appUrl) || process.env.TOOLJET_APP_URL || process.env.TOOLJET_DEPLOYMENT_URL || 'http://localhost:8082';
   const verifyPageRender = verifyPageRenderTool(client, viewerBase);
   const canRender = renderAuditAvailable();
   const tools: ToolDef[] = [
@@ -151,6 +158,7 @@ export function registerTools(
     codeAppInstallTool(code, canRender ? { render: verifyPageRender.handler, renderConcurrency: client.renderAuditGrant ? 1 : 2 } : {}),
     codeAppAddDependencyTool(code),
     codeAppDataTool(client),
+    ...(session ? [listProfilesTool(session), useProfileTool(session), addProfileTool(), editProfileTool(session)] : []),
     listWorkspacesTool(client),
     listWorkspaceBranchesTool(client),
     useWorkspaceTool(client),
@@ -243,6 +251,7 @@ export function registerTools(
         if (status.restart_required && name !== 'get_runtime_info') {
           return staleRuntimeResult(status);
         }
+        if (session && !session.current() && !name.endsWith('_profile') && name !== 'list_profiles' && name !== 'get_runtime_info') return fail(new Error(session.reason()));
         const { branch_id, ...input } = args;
         return withRuntimeStatus(await withBranchContext(branch_id ?? client.branchId, () => handler(input)), status);
       }) as any

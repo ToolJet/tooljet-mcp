@@ -10,7 +10,7 @@
 // The bundle is built from the tsc output (dist/), NOT src/, so the NodeNext `.js` import
 // specifiers resolve to real files (esbuild can't map `./foo.js` → `foo.ts` on its own).
 import { execSync } from 'node:child_process';
-import { mkdirSync, existsSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { reviewableBundle } from './reviewable-bundle.mjs';
 import { packagePlugin } from './plugin-package.mjs';
 import { resolve, dirname } from 'node:path';
@@ -26,6 +26,21 @@ const modules = await reviewableBundle();
 rmSync(resolve(root, 'bundle'), { recursive: true, force: true });
 mkdirSync(resolve(root, 'bundle'), { recursive: true });
 for (const file of modules) writeFileSync(resolve(root, 'bundle', file.name), file.code);
+
+// styleText needs Node 20.12 but the server must start on any Node 20, so only the lazily imported CLI may use it.
+{
+  const seen = new Set();
+  const visit = (file) => {
+    if (seen.has(file)) return;
+    seen.add(file);
+    const code = readFileSync(resolve(root, 'bundle', file), 'utf8');
+    if (/import\s*\{[^}]*\bstyleText\b[^}]*\}\s*from\s*['"](?:node:)?util['"]/.test(code)) {
+      throw new Error(`build-plugin: bundle/${file} loads at server start but imports styleText; keep CLI code behind its lazy import.`);
+    }
+    for (const [, next] of code.matchAll(/^\s*(?:import|export)[\s{*][^;'"]*?['"]\.\/([^'"]+)['"]/gm)) visit(next);
+  };
+  visit('index.js');
+}
 
 // 2. Runtime catalogs and compatibility metadata live at `../data/*.json`. Assert they ship.
 for (const f of ['component-schemas.json', 'component-compatibility.json', 'component-default-definitions.json', 'datasource-schemas.json', 'default-theme.json', 'page-icons.json']) {

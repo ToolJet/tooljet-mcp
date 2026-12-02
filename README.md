@@ -39,7 +39,7 @@ is prepared separately. Neither build publishes a marketplace or registry listin
 
 - A ToolJet instance with personal access token support.
 - A personal access token for the target ToolJet workspace.
-- Node.js 20 or newer.
+- Node.js 20 or newer (the `tj` command needs 20.12 or newer).
 
 ## Setup
 
@@ -61,6 +61,42 @@ TOOLJET_PAT=tj_pat_...                   # Settings -> Access tokens, in the tar
 
 The default MCP profile keeps tool selection compact by exposing batch create tools only; every batch accepts a single item. Older clients can restore the redundant singular aliases with `TOOLJET_INCLUDE_LEGACY_SINGULAR_TOOLS=true`.
 
+## Connect to ToolJet (profiles)
+
+Saved servers live in `~/.tooljet-mcp/profiles.json`, their tokens in the private `tokens.json` beside it. The server reads both itself, so an agent's config holds no token and is set up once.
+
+The first time an agent starts the server, it installs the `tj` command (`~/.local/bin/tj`). Then run:
+
+```bash
+tj        # guided setup: add a server, connect your coding agents
+```
+
+If your terminal cannot find `tj`, add `~/.local/bin` to your PATH, or run `node ~/.tooljet-mcp/bundle/index.js cli`.
+
+| Command | What it does |
+|---|---|
+| `tj` | guided menu |
+| `tj auth add` | add a server: ToolJet Cloud or your URL, then copy its token in ToolJet and press Enter |
+| `tj auth status` | check that every saved token still works |
+| `tj auth switch [name]` | choose what **new** chats start on |
+| `tj auth switch [name] --agent codex` | …for one agent only |
+| `tj agents connect --all` | connect the coding agents found on this machine |
+| `tj agents snippet` | setup for any other agent: clone this repo, then add one entry to its MCP settings |
+| `tj doctor` | check the whole setup |
+| `tj uninstall` | remove `tj`, the server copy and the agents' ToolJet entries; `--profiles` also deletes the saved servers, for **all** coding agents |
+
+**Switch inside a chat:** ask *"switch to staging"*. Only that chat moves; your app may ask you to confirm first.
+
+**Agents connected for you:** Claude Code, Codex, Antigravity, Cursor, VS Code (Copilot), Claude Desktop, Gemini CLI, Windsurf, Kiro.
+
+**Already set up with environment variables?** That server keeps working; after its first successful login it is also saved as a profile named after it (`cloud`, `local`, `staging`…). Connecting an agent moves its stored token into a profile and keeps the agent on that server.
+
+**Credential order at start:** `TOOLJET_PAT` in the environment → `TOOLJET_PROFILE=<name>` (pins one server, no switching) → the agent's own default → the shared default → your `tooljet auth login` sign-in. With none, the server still starts and tells the chat what to run.
+
+**From a chat:** the bundled `use-tj` skill lets the agent check the setup, install `tj` and run its commands, confirming changes first; it never handles a token. To add or edit a profile, ask the agent: a short form opens in your browser, you paste the token there, and it goes straight to the server, never through the chat. With no browser on that computer (SSH): run `tj auth add` in a terminal.
+
+Details: [docs/profiles.md](docs/profiles.md).
+
 ## Install as a Codex plugin
 
 This repo is a self-contained **Codex plugin** that registers the bundled MCP server and the
@@ -77,7 +113,7 @@ codex plugin add tooljet-app-builder@tooljet
 On Codex desktop, run the marketplace command, restart the app, open Plugins, select the ToolJet
 source and install **ToolJet App Builder**. In Codex CLI you can also install it from `/plugins`.
 
-Before launching Codex, provide the same credentials used by the standalone MCP server:
+Then start one Codex session (its first server start installs `tj`) and run `tj` (see [Connect to ToolJet](#connect-to-tooljet-profiles)). Environment variables still work, for CI and containers:
 
 ```bash
 export TOOLJET_DEPLOYMENT_URL="https://your-instance.tooljet.com"
@@ -282,6 +318,7 @@ Codex should: `list_datasources` → `create_app` → `lint_app_spec` → `apply
 
 | Tool | Purpose |
 |---|---|
+| `list_profiles()` / `use_profile(name)` / `add_profile()` / `edit_profile(name)` | List saved servers (names and hosts, never tokens), switch THIS chat to one, or add or edit one through a one-time form in the browser; stdio only; `use_profile` is refused when `TOOLJET_PROFILE` pins the process |
 | `list_workspaces()` / `use_workspace(workspace_id)` | Inspect or switch the active ToolJet workspace; results include its manual datasource-settings URL |
 | `manage_app_permissions(...)` | List eligible users/groups and inspect, restrict, or clear page/query/component access; mutations are confirmed and license-gated |
 | `list_workspace_folders(search_text?)` | List visible app folders with IDs, names, and accessible app counts; search folder names |

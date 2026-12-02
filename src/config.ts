@@ -96,7 +96,6 @@ export const ALLOWED_API_ORIGINS_VAR = 'MCP_ALLOWED_API_ORIGINS';
 const GATEWAY_URL_VAR = 'MCP_GATEWAY_URL';
 const GATEWAY_TOKEN_VAR = 'MCP_GATEWAY_TOKEN';
 
-/** An environment variable, or undefined when unset OR blank. */
 /**
  * The login `tooljet auth login` stored (~/.tooljet/credentials.json, or TOOLJET_CREDENTIALS_FILE): its default
  * workspace's instance and token. Lets an editor's MCP config name only the server, with no token in it. Ignored
@@ -128,9 +127,24 @@ export function storedCliLogin(explicitApiUrl?: string): { apiUrl: string; pat: 
   return { apiUrl: origin, pat: entry.apiToken };
 }
 
-function env(name: string): string | undefined {
+/** An environment variable, or undefined when unset, blank or an unexpanded `${VAR}`. */
+export function env(name: string): string | undefined {
   const value = process.env[name]?.trim();
-  return value ? value : undefined;
+  return value && !isPlaceholder(value) ? value : undefined;
+}
+
+/** True for an unexpanded `${VAR}` that a plugin host passed through as literal text. */
+export function isPlaceholder(value: string): boolean {
+  return /^\$\{[^}]*\}$/.test(value.trim());
+}
+
+export function hasEnvCredential(): boolean {
+  return Boolean(env('TOOLJET_PAT') || env('TOOLJET_SESSION_TOKEN'));
+}
+
+export function configFromProfile(profile: { url: string; apiUrl?: string; pat: string }): Config {
+  return { apiUrl: profile.apiUrl ?? profile.url, appUrl: profile.url, pat: profile.pat,
+    ...(env('TOOLJET_BRANCH_ID') ? { branchId: env('TOOLJET_BRANCH_ID') } : {}) };
 }
 
 /**

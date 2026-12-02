@@ -26,6 +26,10 @@
     "longDescription": "Build data-connected dashboards, internal tools and back-office apps in ToolJet, then refine them visually. Requires a ToolJet connection. Create forms, tables and charts from connected data, validate the result, and continue editing in ToolJet. Local setup requires Node.js and a workspace credential.",
     "developerName": "ToolJet",
     "category": "Productivity",
+    "websiteURL": "https://tooljet.com",
+    "brandColor": "#4D72FA",
+    "composerIcon": "./data/icon.png",
+    "logo": "./data/icon.png",
     "capabilities": [
       "Interactive",
       "Write"

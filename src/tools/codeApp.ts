@@ -374,9 +374,10 @@ const operatorEnv = (): string[] =>
 
 // A home per process: nothing the CLI or npm keeps there (a stored login, an npm auth line) reaches another build.
 let cliHome: string | undefined;
+const oldHomes: string[] = [];
 const buildHome = (): string => (cliHome ??= mkdtempSync(join(tmpdir(), CLI_HOME_PREFIX)));
 process.once('exit', () => {
-  if (cliHome) rmSync(cliHome, { recursive: true, force: true });
+  for (const home of [cliHome, ...oldHomes]) if (home) rmSync(home, { recursive: true, force: true });
 });
 
 export const cliEnv = (): NodeJS.ProcessEnv => {
@@ -880,6 +881,15 @@ async function fullScan(dir: string): Promise<{ code: number; output: string; re
 /** Tests: wait for the scan a build started in the background. */
 export async function prefetchedScanForTests(dir: string): Promise<unknown> {
   return prefetchedScans.get(dir)?.result;
+}
+
+/** After a login switch, start over as a new process would. */
+export function resetCodeSession(context: CodeContext): void {
+  resetCodeSessionForTests();
+  authorizations.delete(context);
+  // A build may still be running in the old home; it is removed at exit.
+  if (cliHome) oldHomes.push(cliHome);
+  cliHome = undefined;
 }
 
 /** Tests: a new build (a new MCP process) starts with nothing pulled or read. */
