@@ -610,3 +610,17 @@ it('previously verified tokens survive a shared-IP junk budget but still recheck
   expect((await send()).status).toBe(429);
   expect(exchange).toHaveBeenCalledTimes(5);
 });
+
+it('routes a broker-issued delegation to the installation authenticated by the broker', async () => {
+  const target = 'https://yard.synthetic.example/portal';
+  const exchange = vi.fn(async () => Response.json({ access_token:'synthetic-delegation',grant_id:'yard-grant',
+    organization_id:'yard-workspace',hosted_instance_url:target }));
+  const factory = vi.fn(() => new McpServer({name:'synthetic',version:'1'}));
+  const base = await listen(createOAuthHttpServer({...options,fetchImpl:exchange,serverFactory:factory}));
+  const path = '/mcp/instances/yard';
+  const metadata = await (await fetch(base+'/.well-known/oauth-protected-resource'+path)).json();
+  expect(metadata).toMatchObject({resource:resourceBase+'/instances/yard',authorization_servers:[options.issuer]});
+  const response = await fetch(base+path,{method:'POST',headers:{...headers,authorization:'Bearer tj_oauth_at_hosted1_synthetic'},body:JSON.stringify(initialize)});
+  expect(response.status).toBe(200);
+  expect(factory).toHaveBeenCalledWith(expect.objectContaining({apiUrl:target,appUrl:target,viewerUrl:target,workspaceId:'yard-workspace'}));
+});

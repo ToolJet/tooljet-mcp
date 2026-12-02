@@ -4591,7 +4591,8 @@ function createOAuthHttpServer(options2) {
       const prefix = metadata ? metadataPrefix : pathPrefix;
       const shared = url.pathname === prefix.slice(0, -1);
       const workspace = url.pathname.startsWith(prefix) ? url.pathname.slice(prefix.length) : "";
-      if (!shared && !/^[A-Za-z0-9_-]{1,128}$/.test(workspace)) {
+      const team = /^instances\/[a-z0-9][a-z0-9-]{0,62}(?:\/[A-Za-z0-9_-]{1,128})?$/.test(workspace);
+      if (!shared && !team && !/^[A-Za-z0-9_-]{1,128}$/.test(workspace)) {
         sendOAuthJson(res, 404, { error: "not_found" });
         return;
       }
@@ -4693,7 +4694,11 @@ function createOAuthHttpServer(options2) {
       if (!credentials || typeof credentials.access_token !== "string" || typeof credentials.organization_id !== "string" || typeof credentials.grant_id !== "string" || !credentials.grant_id) {
         throw new Error("Invalid delegation response");
       }
-      const browserUrl = typeof credentials.browser_url === "string" ? checkedUrl(credentials.browser_url, "browser_url") : appUrl;
+      const brokered = token.startsWith("tj_oauth_at_hosted1_");
+      if (brokered !== (typeof credentials.hosted_instance_url === "string") || team && !brokered)
+        throw new Error("Invalid hosted instance binding");
+      const targetUrl = brokered ? checkedUrl(credentials.hosted_instance_url, "hosted_instance_url") : apiUrl;
+      const browserUrl = brokered ? targetUrl : typeof credentials.browser_url === "string" ? checkedUrl(credentials.browser_url, "browser_url") : appUrl;
       verifiedExchanges.remember(token, canonicalResource);
       exchangeFailure = void 0;
       let requestBody;
@@ -4713,9 +4718,9 @@ function createOAuthHttpServer(options2) {
         oauthGrantId: credentials.grant_id,
         workspaceId: credentials.organization_id,
         workspaceSlug: typeof credentials.organization_slug === "string" ? credentials.organization_slug : void 0,
-        apiUrl,
+        apiUrl: targetUrl,
         appUrl: browserUrl,
-        viewerUrl: appUrl
+        viewerUrl: brokered ? targetUrl : appUrl
       });
       const transport = new StreamableHTTPServerTransport({
         sessionIdGenerator: void 0,
