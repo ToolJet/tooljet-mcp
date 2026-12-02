@@ -4,10 +4,10 @@ import { ADAPTERS, detectedAgents, manualSetup, manualText, type AgentAdapter } 
 import { REPO_URL, installBundle, isInstalled, launch, removeHome, removeInstalled, removeShim, runningBundle, selfCommand, shimOnPath, shimPath, shimState, writeShim } from '../setup.js';
 import * as ui from './ui.js';
 import { checkLogin } from '../profiles/checkLogin.js';
-import { saveProfile, settleUrl } from '../profiles/add.js';
+import { saveProfile, settleUrl, withUiAddress } from '../profiles/add.js';
 import { clearClipboard, readClipboard, tokenOnClipboard } from '../profiles/clipboard.js';
 import { homeDir, installedBundlePath, profilesPath } from '../profiles/paths.js';
-import { CLOUD_URL, assertProfileName, hostOf, importCredential, loadStore, nextName, normalizeUrl, updateStore, type Profile } from '../profiles/store.js';
+import { CLOUD_URL, assertProfileName, hostOf, importCredential, loadStore, nextName, normalizeUrl, updateStore } from '../profiles/store.js';
 import { AGENT_LABEL_VAR } from '../profiles/agentId.js';
 import { TOOLJET_MCP_VERSION } from '../runtimeFreshness.js';
 
@@ -144,11 +144,7 @@ export async function addWizard(presetName?: string, presetUrl?: string): Promis
     const keep = await ui.confirm({ message: 'Save it anyway?', initialValue: false });
     if (ui.isCancel(keep) || !keep) return undefined;
   }
-  // The optional UI address becomes the profile's url; the address the token was checked at stays as the API.
-  const browser = uiUrl ? normalizeUrl(uiUrl) : '';
-  const profile: Profile = browser && browser !== settled.profile.url
-    ? { url: browser, apiUrl: settled.profile.url, pat: settled.profile.pat }
-    : settled.profile;
+  const profile = withUiAddress(settled.profile, uiUrl ? normalizeUrl(uiUrl) : '');
   const becameActive = saveProfile(name, profile);
   ui.log.success(`Saved '${name}' → ${profile.url}${becameActive ? ui.dim('  · now the default for new chats') : ''}`);
   return name;

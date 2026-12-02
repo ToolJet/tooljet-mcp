@@ -1,20 +1,18 @@
 import { createRequire } from "node:module";
-import { e9 as resolveRef } from "./chunk-BSIUjP8l.js";
-import { ax as external_exports, ay as fail, az as ok, aA as exposeActions } from "./chunk-BjPiAByC.js";
-import { d as decodeComponentParent, c as componentSlotSchema, r as resolveParentRef, a as applyResolvedParent, i as isPackContainerType, e as encodeComponentParent, b as introducedLintFindings, l as lintComponentSlots, f as lintComponentSpec, g as lintUnusableTextGeometry, h as lintNestedContainerWidths, j as lintStandardSingleLineInputHeight, k as lintTextGeometry, m as lintRenderedGeometry, n as isMisplacedStyleKey, P as PROPERTY_KEY_ALIASES, S as STYLE_KEYS_IN_PROPERTIES, o as nearestCatalogKey, p as componentNameSchema, q as componentNameError, s as slotFindingKey, t as lintKanbanInteractions, u as lintShadKanbanCards, v as lintShadScheduleScale } from "./chunk-COimrJ3V.js";
-import { m as resolvePackSlot, I as activePackSet, J as registerComponentSchemas, K as registerLibraryPacks, L as packSlotsFromManifest, M as describePackSlots, o as getComponentSchema, w as retiredUi2Name, N as suggestedHtmlHeight, O as componentLibraryChoices, q as getCatalog, i as internalComponentTypeNote, v as getLegacyComponentReplacement } from "./chunk-D3u5m83y.js";
-import { readFileSync, statSync, existsSync, mkdirSync, writeFileSync, chmodSync, rmSync, realpathSync, readdirSync, cpSync, lstatSync, closeSync, openSync, renameSync } from "node:fs";
-import { resolve, dirname, join, basename, extname, delimiter } from "node:path";
+import { ax as external_exports, ay as fail, az as resolveRef, aA as ok, aB as exposeActions } from "./chunk-Cu0IcNBT.js";
+import { d as decodeComponentParent, c as componentSlotSchema, r as resolveParentRef, a as applyResolvedParent, i as isPackContainerType, e as encodeComponentParent, b as introducedLintFindings, l as lintComponentSlots, f as lintComponentSpec, g as lintUnusableTextGeometry, h as lintNestedContainerWidths, j as lintStandardSingleLineInputHeight, k as lintTextGeometry, m as lintRenderedGeometry, n as isMisplacedStyleKey, P as PROPERTY_KEY_ALIASES, S as STYLE_KEYS_IN_PROPERTIES, o as nearestCatalogKey, p as componentNameSchema, q as componentNameError, s as slotFindingKey, t as lintKanbanInteractions, u as lintShadKanbanCards, v as lintShadScheduleScale } from "./chunk-GmVh3-Fy.js";
+import { m as resolvePackSlot, I as activePackSet, J as registerComponentSchemas, K as registerLibraryPacks, L as packSlotsFromManifest, M as describePackSlots, o as getComponentSchema, w as retiredUi2Name, N as suggestedHtmlHeight, O as componentLibraryChoices, q as getCatalog, i as internalComponentTypeNote, v as getLegacyComponentReplacement } from "./chunk-Bzf9oWun.js";
+import { readFileSync } from "node:fs";
+import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { AsyncLocalStorage } from "node:async_hooks";
-import { homedir } from "node:os";
-import { createHash, randomUUID } from "node:crypto";
-import { mkdir, appendFile } from "node:fs/promises";
-import { execFileSync } from "node:child_process";
 import { Script } from "node:vm";
-import { n as normalizeQueryOptions, v as validateQueryOptions, i as issueMessages } from "./chunk-BoOkYZC1.js";
+import { randomUUID, randomBytes } from "node:crypto";
+import { n as normalizeQueryOptions, v as validateQueryOptions, i as issueMessages } from "./chunk-B7d5eLCj.js";
 import { isDeepStrictEqual } from "node:util";
-import { g as getDatasourceQuerySchema, s as singleSpecRef, b as SPEC_DISCOVERY_METHODS, c as hubspotSpecs, e as extractSpec, l as loadKindSpec, d as listEndpoints, f as specHost, r as rankEndpoints, i as endpointTagCounts, j as endpointParameters } from "./chunk-DPT0qN3i.js";
+import { g as getDatasourceQuerySchema, s as singleSpecRef, b as SPEC_DISCOVERY_METHODS, c as hubspotSpecs, e as extractSpec, l as loadKindSpec, d as listEndpoints, f as specHost, r as rankEndpoints, i as endpointTagCounts, j as endpointParameters } from "./chunk-D4PWVZ9I.js";
+import { e9 as TOOLJET_MCP_VERSION } from "./chunk-Bl-zynnH.js";
+import { spawn } from "node:child_process";
+import { createServer } from "node:http";
 createRequire(import.meta.url);
 function strictEntry(shape, describeUnknown) {
   return external_exports.strictObject(shape, {
@@ -64,8 +62,8 @@ function bodyParentId(parent) {
   const decoded = decodeComponentParent(parent);
   return decoded.slotName === "body" ? decoded.parentId : void 0;
 }
-function currentChildOrder(container, page) {
-  const children = page.filter((component) => bodyParentId(component.parent) === container.id);
+function currentChildOrder(container, page2) {
+  const children = page2.filter((component) => bodyParentId(component.parent) === container.id);
   const stored = storedChildOrder(container.properties);
   const storedSet = new Set(stored);
   const unordered = children.filter((child) => !storedSet.has(child.id)).sort((a, b) => {
@@ -74,8 +72,8 @@ function currentChildOrder(container, page) {
   }).map((child) => child.id);
   return normalizeChildOrder(stored, [...children.map((child) => child.id).filter((id) => storedSet.has(id)), ...unordered]);
 }
-function appendedChildOrders(page, additions) {
-  const byId = new Map(page.map((component) => [component.id, component]));
+function appendedChildOrders(page2, additions) {
+  const byId = new Map(page2.map((component) => [component.id, component]));
   const added = /* @__PURE__ */ new Map();
   for (const { parentId, childId } of additions) {
     const container = byId.get(parentId);
@@ -90,7 +88,7 @@ function appendedChildOrders(page, additions) {
   for (const [parentId, newIds] of added) {
     const container = byId.get(parentId);
     const newSet = new Set(newIds);
-    const existing = currentChildOrder(container, page.filter((component) => !newSet.has(component.id)));
+    const existing = currentChildOrder(container, page2.filter((component) => !newSet.has(component.id)));
     const stored = storedChildOrder(container.properties);
     const next = normalizeChildOrder(stored, [...existing, ...newIds]);
     if (next.length !== stored.length || next.some((id, index) => stored[index] !== id))
@@ -112,8 +110,8 @@ function batchChildOrders(entries, explicit = /* @__PURE__ */ new Map(), resolve
 function childOrderProperty(order) {
   return { value: order };
 }
-function reparentAdditions(page, moves) {
-  const byId = new Map(page.map((component) => [component.id, component]));
+function reparentAdditions(page2, moves) {
+  const byId = new Map(page2.map((component) => [component.id, component]));
   return moves.flatMap(({ componentId, parent }) => {
     if (parent === void 0)
       return [];
@@ -123,8 +121,8 @@ function reparentAdditions(page, moves) {
     return [{ parentId: nextParent, childId: componentId }];
   });
 }
-function resolveAuthoredChildOrder(container, page, authored) {
-  const children = page.filter((component) => bodyParentId(component.parent) === container.id);
+function resolveAuthoredChildOrder(container, page2, authored) {
+  const children = page2.filter((component) => bodyParentId(component.parent) === container.id);
   const unknown = [];
   const ids = authored.flatMap((item) => {
     const ref2 = typeof item === "string" ? item : String(item);
@@ -135,7 +133,7 @@ function resolveAuthoredChildOrder(container, page, authored) {
     }
     return [child.id];
   });
-  return { order: normalizeChildOrder(ids, [...ids, ...currentChildOrder(container, page)]), unknown };
+  return { order: normalizeChildOrder(ids, [...ids, ...currentChildOrder(container, page2)]), unknown };
 }
 createRequire(import.meta.url);
 var rect = external_exports.object({
@@ -186,10 +184,10 @@ function updateLayoutTool(client) {
     async handler(args) {
       try {
         const summary = await client.getAppSummary(args.app_id);
-        const page = summary.pages.find((candidate) => candidate.id === args.page_id);
-        if (!page)
+        const page2 = summary.pages.find((candidate) => candidate.id === args.page_id);
+        if (!page2)
           return fail(new Error(`Page "${args.page_id}" does not exist in app "${args.app_id}".`));
-        const components = new Map(page.components.map((component) => [component.id, component]));
+        const components = new Map(page2.components.map((component) => [component.id, component]));
         const layoutWarnings = [];
         const resolveErrors = [];
         const resolvedIds = /* @__PURE__ */ new Map();
@@ -200,7 +198,7 @@ function updateLayoutTool(client) {
           }
           if (resolvedIds.has(layout.component_id))
             continue;
-          const resolution = resolveRef(page.components, layout.component_id, "Component", `on page "${args.page_id}"`);
+          const resolution = resolveRef(page2.components, layout.component_id, "Component", `on page "${args.page_id}"`);
           if (!resolution.ok) {
             resolveErrors.push(resolution.error);
             continue;
@@ -226,7 +224,7 @@ function updateLayoutTool(client) {
           let slot_name = layout.slot_name;
           let parentType;
           if (typeof parent === "string" && parent) {
-            const resolvedParent = resolveParentRef(page.components, parent);
+            const resolvedParent = resolveParentRef(page2.components, parent);
             const entry = { parent, slot_name };
             const parentError = resolvedParent.ok ? applyResolvedParent(entry, resolvedParent) : resolvedParent.error;
             if (parentError) {
@@ -268,7 +266,7 @@ function updateLayoutTool(client) {
           return fail(new Error(`${parentErrors.join(" ")} (Nothing was saved: refused before any write.)`));
         }
         const changes = new Map(resolvedLayouts.map((layout) => [layout.component_id, layout]));
-        const projected = page.components.map((component) => {
+        const projected = page2.components.map((component) => {
           const change = changes.get(component.id);
           if (!change)
             return component;
@@ -288,7 +286,7 @@ function updateLayoutTool(client) {
         const changed = projected.filter((component) => component.id && changedIds.has(component.id));
         const introducedForChanged = (lint2) => changed.flatMap((component) => introducedLintFindings(lint2([components.get(component.id)]), lint2([component])));
         const errors = [
-          ...introducedLintFindings(lintComponentSlots(page.components), lintComponentSlots(projected)),
+          ...introducedLintFindings(lintComponentSlots(page2.components), lintComponentSlots(projected)),
           ...introducedForChanged((items) => items.flatMap((component) => lintComponentSpec(component).errors)),
           ...introducedForChanged(lintUnusableTextGeometry)
         ];
@@ -302,7 +300,7 @@ function updateLayoutTool(client) {
           ...introducedForChanged((items) => items.flatMap(lintStandardSingleLineInputHeight)),
           ...introducedForChanged(lintTextGeometry),
           ...lintRenderedGeometry(projected).filter((warning) => !nestedWidths.has(warning)),
-          ...introducedLintFindings(lintNestedContainerWidths(page.components), [...nestedWidths])
+          ...introducedLintFindings(lintNestedContainerWidths(page2.components), [...nestedWidths])
         ])];
         const result = await client.updateLayouts({
           appId: args.app_id,
@@ -317,7 +315,7 @@ function updateLayoutTool(client) {
             parentType: l.parentType
           }))
         });
-        const appended = appendedChildOrders(page.components, reparentAdditions(page.components, resolvedLayouts.map((layout) => ({
+        const appended = appendedChildOrders(page2.components, reparentAdditions(page2.components, resolvedLayouts.map((layout) => ({
           componentId: layout.component_id,
           parent: layout.parent !== void 0 ? encodeComponentParent(layout.parent, layout.slot_name, layout.parentType) : void 0
         }))));
@@ -608,1075 +606,6 @@ async function loadInstalledPacks(listLibraries, listBuiltin) {
   registerPackDefinitions(Object.assign({}, ...packs.map((p) => p.definitions)));
   registerLibraryPacks(packs.map((p) => p.pack));
   return packs.map((p) => `${p.pack.libraryName} ${p.pack.version}`);
-}
-createRequire(import.meta.url);
-var branchContext = new AsyncLocalStorage();
-var withBranchContext = (branchId, fn) => branchContext.run(branchId, fn);
-var currentBranchId = () => branchContext.getStore();
-function branchIdFor(config) {
-  const requested = branchContext.getStore();
-  if (config.branchId && requested && config.branchId !== requested) {
-    throw new Error("This build is pinned to another branch. Start a build from the intended branch.");
-  }
-  return config.branchId ?? requested;
-}
-var SESSION_TOKEN_HEADER = "x-tooljet-session";
-var WORKSPACE_ID_HEADER = "x-tooljet-workspace-id";
-var WORKSPACE_SLUG_HEADER = "x-tooljet-workspace-slug";
-var BRANCH_ID_HEADER = "x-tooljet-branch-id";
-var PAT_HEADER = "x-tooljet-pat";
-var BASE_URL_HEADER = "x-tooljet-url";
-var CUSTOMER_ID_HEADER = "x-tooljet-customer-id";
-var ALLOWED_API_ORIGINS_VAR = "MCP_ALLOWED_API_ORIGINS";
-var GATEWAY_URL_VAR = "MCP_GATEWAY_URL";
-var GATEWAY_TOKEN_VAR = "MCP_GATEWAY_TOKEN";
-function storedCliLogin(explicitApiUrl) {
-  const file = env("TOOLJET_CREDENTIALS_FILE") ?? join(homedir(), ".tooljet", "credentials.json");
-  let store;
-  try {
-    store = JSON.parse(readFileSync(file, "utf8"));
-  } catch {
-    return void 0;
-  }
-  const entry = store?.default ? store.workspaces?.[store.default] : void 0;
-  if (!entry?.url || !entry.apiToken)
-    return void 0;
-  let origin;
-  try {
-    origin = new URL(entry.url).origin;
-  } catch {
-    return void 0;
-  }
-  if (explicitApiUrl) {
-    try {
-      if (new URL(explicitApiUrl).origin !== origin)
-        return void 0;
-    } catch {
-      return void 0;
-    }
-  }
-  return { apiUrl: origin, pat: entry.apiToken };
-}
-function env(name2) {
-  const value = process.env[name2]?.trim();
-  return value && !isPlaceholder(value) ? value : void 0;
-}
-function isPlaceholder(value) {
-  return /^\$\{[^}]*\}$/.test(value.trim());
-}
-function hasEnvCredential() {
-  return Boolean(env("TOOLJET_PAT") || env("TOOLJET_SESSION_TOKEN"));
-}
-function configFromProfile(profile) {
-  return {
-    apiUrl: profile.apiUrl ?? profile.url,
-    appUrl: profile.url,
-    pat: profile.pat,
-    ...env("TOOLJET_BRANCH_ID") ? { branchId: env("TOOLJET_BRANCH_ID") } : {}
-  };
-}
-function allowedApiOrigins() {
-  const raw = env(ALLOWED_API_ORIGINS_VAR);
-  if (!raw)
-    return [];
-  return raw.split(",").map((entry) => entry.trim()).filter(Boolean).map((entry) => {
-    let parsed;
-    try {
-      parsed = new URL(entry);
-    } catch {
-      throw new Error(`${ALLOWED_API_ORIGINS_VAR} contains an entry that is not a valid URL: "${entry}".`);
-    }
-    if (parsed.protocol !== "https:") {
-      throw new Error(`${ALLOWED_API_ORIGINS_VAR} entry "${entry}" must use https \u2014 it could never match a request.`);
-    }
-    return parsed.origin;
-  });
-}
-function readHeader(headers, name2) {
-  const raw = headers[name2] ?? headers[name2.toLowerCase()];
-  const value = Array.isArray(raw) ? raw[0] : raw;
-  const trimmed = value?.trim();
-  return trimmed ? trimmed : void 0;
-}
-var gatewayOriginCache = /* @__PURE__ */ new Map();
-var GATEWAY_CACHE_TTL_MS = 6e4;
-async function checkOriginWithGateway(customerId, origin) {
-  const cacheKey = `${customerId} ${origin}`;
-  const cached2 = gatewayOriginCache.get(cacheKey);
-  if (cached2 && cached2.expiresAt > Date.now())
-    return cached2.allowed;
-  const gatewayUrl = env(GATEWAY_URL_VAR);
-  const gatewayToken = env(GATEWAY_TOKEN_VAR);
-  if (!gatewayUrl || !gatewayToken)
-    return false;
-  let allowed = false;
-  try {
-    const res = await fetch(new URL("/internal/mcp/verify-origin", gatewayUrl), {
-      method: "POST",
-      headers: { authorization: gatewayToken, "content-type": "application/json" },
-      body: JSON.stringify({ customer_id: customerId, origin }),
-      signal: AbortSignal.timeout(5e3)
-    });
-    if (res.ok) {
-      const body = await res.json();
-      allowed = body.allowed === true;
-    }
-  } catch {
-    allowed = false;
-  }
-  gatewayOriginCache.set(cacheKey, { allowed, expiresAt: Date.now() + GATEWAY_CACHE_TTL_MS });
-  return allowed;
-}
-var gatewayResolveCache = /* @__PURE__ */ new Map();
-async function resolveApiUrlFromGateway(customerId) {
-  const cached2 = gatewayResolveCache.get(customerId);
-  if (cached2 && cached2.expiresAt > Date.now())
-    return cached2.result;
-  const gatewayUrl = env(GATEWAY_URL_VAR);
-  const gatewayToken = env(GATEWAY_TOKEN_VAR);
-  let result = { url: void 0, verified: false };
-  if (gatewayUrl && gatewayToken) {
-    try {
-      const res = await fetch(new URL("/internal/mcp/verify-origin", gatewayUrl), {
-        method: "POST",
-        headers: { authorization: gatewayToken, "content-type": "application/json" },
-        body: JSON.stringify({ customer_id: customerId }),
-        signal: AbortSignal.timeout(5e3)
-      });
-      if (res.ok) {
-        const body = await res.json();
-        if ("host_name" in body) {
-          const path = body.subpath ? `/${body.subpath.replace(/^\/+|\/+$/g, "")}` : "";
-          result = { url: body.host_name ? `https://${body.host_name}${path}` : void 0, verified: true };
-        }
-      }
-    } catch {
-      result = { url: void 0, verified: false };
-    }
-  }
-  gatewayResolveCache.set(customerId, { result, expiresAt: Date.now() + GATEWAY_CACHE_TTL_MS });
-  return result;
-}
-async function validateApiUrl(raw, customerId) {
-  let parsed;
-  try {
-    parsed = new URL(raw);
-  } catch {
-    throw new Error(`${BASE_URL_HEADER} must be a valid absolute URL.`);
-  }
-  if (parsed.protocol !== "https:") {
-    throw new Error(`${BASE_URL_HEADER} must use https.`);
-  }
-  if (parsed.search || parsed.hash || parsed.username || parsed.password) {
-    throw new Error(`${BASE_URL_HEADER} must carry no query, hash, or credentials.`);
-  }
-  const inStaticList = allowedApiOrigins().includes(parsed.origin);
-  const verifiedViaGateway = !inStaticList && customerId ? await checkOriginWithGateway(customerId, parsed.origin) : false;
-  if (!inStaticList && !verifiedViaGateway) {
-    throw new Error(`${BASE_URL_HEADER} origin "${parsed.origin}" is not in ${ALLOWED_API_ORIGINS_VAR} and did not verify against the Gateway. Add it to that comma-separated list, or confirm ${CUSTOMER_ID_HEADER} is being sent.`);
-  }
-  const path = parsed.pathname === "/" ? "" : parsed.pathname.replace(/\/$/, "");
-  return { apiUrl: parsed.origin + path, customerVerified: verifiedViaGateway ? true : void 0 };
-}
-async function identityFromHeaders(headers, { allowPat = true } = {}) {
-  const sessionToken = readHeader(headers, SESSION_TOKEN_HEADER);
-  const workspaceId = readHeader(headers, WORKSPACE_ID_HEADER);
-  const branchId = readHeader(headers, BRANCH_ID_HEADER);
-  const pat = readHeader(headers, PAT_HEADER);
-  const rawApiUrl = readHeader(headers, BASE_URL_HEADER);
-  const customerId = readHeader(headers, CUSTOMER_ID_HEADER);
-  let apiUrl;
-  let customerVerified;
-  if (rawApiUrl) {
-    const validated = await validateApiUrl(rawApiUrl, customerId);
-    apiUrl = validated.apiUrl;
-    customerVerified = validated.customerVerified;
-  } else if (customerId) {
-    const resolved = await resolveApiUrlFromGateway(customerId);
-    apiUrl = resolved.url;
-    customerVerified = resolved.verified ? true : void 0;
-  }
-  if (pat) {
-    if (!allowPat) {
-      throw new Error(`${PAT_HEADER} is not accepted by this server. It acts only on behalf of a signed-in user: send ${SESSION_TOKEN_HEADER} with ${WORKSPACE_ID_HEADER}.`);
-    }
-    if (sessionToken)
-      throw new Error(`Send either ${PAT_HEADER} or ${SESSION_TOKEN_HEADER}, not both.`);
-    return { pat, apiUrl, customerVerified, ...branchId ? { branchId } : {} };
-  }
-  if (!sessionToken && !workspaceId) {
-    return apiUrl || customerVerified ? { apiUrl, customerVerified } : void 0;
-  }
-  if (!sessionToken) {
-    throw new Error(`${WORKSPACE_ID_HEADER} was sent without ${SESSION_TOKEN_HEADER}.`);
-  }
-  if (!workspaceId) {
-    throw new Error(`${SESSION_TOKEN_HEADER} was sent without ${WORKSPACE_ID_HEADER}.`);
-  }
-  return {
-    sessionToken,
-    workspaceId,
-    ...branchId ? { branchId } : {},
-    workspaceSlug: readHeader(headers, WORKSPACE_SLUG_HEADER),
-    apiUrl,
-    customerVerified
-  };
-}
-function loadConfig(identity) {
-  const explicitApiUrl = env("TOOLJET_URL");
-  const explicitAppUrl = env("TOOLJET_DEPLOYMENT_URL") ?? env("TOOLJET_APP_URL");
-  const staticApiUrl = explicitApiUrl ?? explicitAppUrl ?? "http://localhost:3000";
-  if (identity) {
-    const apiUrl2 = identity.apiUrl ?? staticApiUrl;
-    const appUrl2 = identity.appUrl ?? explicitAppUrl ?? identity.apiUrl ?? explicitApiUrl ?? "http://localhost:8082";
-    const viewerUrl = identity.viewerUrl ?? appUrl2;
-    if (identity.pat)
-      return { apiUrl: apiUrl2, appUrl: appUrl2, viewerUrl, pat: identity.pat, ...identity.branchId ? { branchId: identity.branchId } : {} };
-    return {
-      apiUrl: apiUrl2,
-      appUrl: appUrl2,
-      viewerUrl,
-      sessionToken: identity.sessionToken,
-      isOAuthDelegation: identity.isOAuthDelegation,
-      oauthGrantId: identity.oauthGrantId,
-      workspaceId: identity.workspaceId,
-      workspaceSlug: identity.workspaceSlug,
-      ...identity.branchId ? { branchId: identity.branchId } : {}
-    };
-  }
-  const apiUrl = staticApiUrl;
-  const appUrl = explicitAppUrl ?? explicitApiUrl ?? "http://localhost:8082";
-  const sessionToken = env("TOOLJET_SESSION_TOKEN");
-  const stored = !env("TOOLJET_PAT") && !sessionToken ? storedCliLogin(explicitApiUrl ?? explicitAppUrl) : void 0;
-  const pat = env("TOOLJET_PAT") ?? stored?.pat;
-  const workspaceId = env("TOOLJET_WORKSPACE_ID");
-  if (stored) {
-    return {
-      apiUrl: stored.apiUrl,
-      appUrl: explicitAppUrl ?? stored.apiUrl,
-      pat: stored.pat,
-      ...env("TOOLJET_BRANCH_ID") ? { branchId: env("TOOLJET_BRANCH_ID") } : {}
-    };
-  }
-  if (!pat && !sessionToken) {
-    throw new Error(`TOOLJET_SESSION_TOKEN or TOOLJET_PAT is required. For a standalone server, create a personal access token in ToolJet under Settings \u2192 Access tokens, in the workspace you want this server to act on, and set TOOLJET_PAT. A shared HTTP server instead receives the acting user per request via the ${SESSION_TOKEN_HEADER} header. Or sign in once with \`tooljet auth login\`.`);
-  }
-  if (sessionToken && !workspaceId) {
-    throw new Error("TOOLJET_WORKSPACE_ID is required alongside TOOLJET_SESSION_TOKEN.");
-  }
-  return {
-    apiUrl,
-    appUrl,
-    viewerUrl: appUrl,
-    pat,
-    sessionToken,
-    workspaceId,
-    workspaceSlug: env("TOOLJET_WORKSPACE_SLUG"),
-    ...env("TOOLJET_BRANCH_ID") ? { branchId: env("TOOLJET_BRANCH_ID") } : {}
-  };
-}
-createRequire(import.meta.url);
-var TOOLJET_MCP_VERSION = "1.1.0";
-function snapshot(path) {
-  try {
-    const stat = statSync(path);
-    const source = `${Math.round(stat.mtimeMs * 1e3)}:${stat.size}`;
-    return {
-      buildId: createHash("sha256").update(source).digest("hex").slice(0, 12),
-      modifiedMs: stat.mtimeMs,
-      size: stat.size
-    };
-  } catch {
-    return { buildId: "missing", modifiedMs: -1, size: -1 };
-  }
-}
-function runtimeArtifactPath(moduleUrl) {
-  const file = fileURLToPath(moduleUrl);
-  return basename(dirname(file)) === "bundle" ? resolve(dirname(file), `index${extname(file)}`) : file;
-}
-var RuntimeFreshnessMonitor = class {
-  artifactPath;
-  loaded;
-  startedAt = (/* @__PURE__ */ new Date()).toISOString();
-  constructor(artifactPath = runtimeArtifactPath(import.meta.url)) {
-    this.artifactPath = artifactPath;
-    this.loaded = snapshot(artifactPath);
-  }
-  status() {
-    const current = snapshot(this.artifactPath);
-    const stale = current.modifiedMs !== this.loaded.modifiedMs || current.size !== this.loaded.size;
-    return {
-      version: TOOLJET_MCP_VERSION,
-      state: stale ? "stale" : "fresh",
-      build_id: this.loaded.buildId,
-      disk_build_id: current.buildId,
-      process_started_at: this.startedAt,
-      restart_required: stale
-    };
-  }
-};
-var runtimeFreshness = new RuntimeFreshnessMonitor();
-function staleRuntimeResult(status) {
-  return {
-    isError: true,
-    content: [{
-      type: "text",
-      text: `Error: MCP_RUNTIME_STALE: the ToolJet MCP files changed after this process started (loaded ${status.build_id}, disk ${status.disk_build_id}). Restart or reload the MCP/plugin host, then retry. No ToolJet request was attempted.`
-    }],
-    _meta: { tooljet_runtime: status }
-  };
-}
-function withRuntimeStatus(result, status) {
-  return { ...result, _meta: { ...result._meta ?? {}, tooljet_runtime: status } };
-}
-var storage = new AsyncLocalStorage();
-function recordHttpResponse(response) {
-  const context = storage.getStore();
-  if (!context)
-    return;
-  context.httpRequests += 1;
-  const contentLength = Number(response.headers.get("content-length"));
-  if (Number.isFinite(contentLength) && contentLength > 0) {
-    context.upstreamResponseBytes += contentLength;
-  }
-}
-function countWarnings(result) {
-  try {
-    const value = JSON.parse(result.content.map((item) => item.text).join(""));
-    return Array.isArray(value.warnings) ? value.warnings.length : 0;
-  } catch {
-    return 0;
-  }
-}
-async function optionallyLog(metrics) {
-  const path = process.env.TOOLJET_TELEMETRY_PATH;
-  if (!path)
-    return;
-  try {
-    await mkdir(dirname(path), { recursive: true });
-    await appendFile(path, `${JSON.stringify({ ts: (/* @__PURE__ */ new Date()).toISOString(), ...metrics })}
-`, "utf8");
-  } catch {
-  }
-}
-async function withToolTelemetry(tool, handler) {
-  const context = { httpRequests: 0, upstreamResponseBytes: 0 };
-  const started = performance.now();
-  const result = await storage.run(context, handler);
-  const metrics = {
-    tool,
-    duration_ms: Math.round((performance.now() - started) * 10) / 10,
-    http_requests: context.httpRequests,
-    upstream_response_bytes: context.upstreamResponseBytes,
-    result_bytes: Buffer.byteLength(result.content.map((item) => item.text).join(""), "utf8"),
-    warnings: countWarnings(result),
-    error: result.isError === true
-  };
-  await optionallyLog(metrics);
-  return { ...result, _meta: { ...result._meta ?? {}, tooljet_metrics: metrics } };
-}
-function requestPatSession(apiUrl, pat, fetchImpl = fetch) {
-  return fetchImpl(`${apiUrl}/api/personal-access-tokens/session`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Authorization: `Bearer ${pat}` }
-  });
-}
-function createAuth(config, fetchImpl = fetch, onPatLogin) {
-  let token;
-  let suppliedSessionUsed = false;
-  let workspaceId;
-  let workspaceSlug;
-  let workspaceName;
-  const datasourceManagementUrl = (slug, datasourceId) => `${config.appUrl}/${encodeURIComponent(slug)}/data-sources`;
-  async function login() {
-    if (config.sessionToken) {
-      if (suppliedSessionUsed) {
-        if (config.isOAuthDelegation) {
-          throw new Error("The OAuth connection expired or lost access. Reconnect the MCP client to ToolJet.");
-        }
-        throw new Error("The ToolJet session for this build is no longer valid (expired, or its token was revoked). It is minted per build and cannot be renewed from here \u2014 start a new build.");
-      }
-      suppliedSessionUsed = true;
-      token = config.sessionToken;
-      workspaceId = config.workspaceId;
-      workspaceSlug = config.workspaceSlug ?? config.workspaceId;
-      return;
-    }
-    const res = await requestPatSession(config.apiUrl, config.pat, fetchImpl);
-    recordHttpResponse(res);
-    if (!res.ok) {
-      const detail = (await res.text().catch(() => "")).slice(0, 500);
-      const hint = res.status === 401 ? " \u2014 TOOLJET_PAT was rejected: check it is not expired or revoked, and that it was copied whole." : res.status === 404 ? " \u2014 this instance has no personal-access-token endpoint: it predates PAT support, or TOOLJET_URL is not the API origin. Upgrade the instance, or point TOOLJET_URL at one that has tokens." : "";
-      throw new Error(`ToolJet PAT session exchange failed (HTTP ${res.status})${hint}${detail ? ` Response: ${detail}` : ""}`);
-    }
-    const body = await res.json();
-    if (!body.authToken) {
-      throw new Error("ToolJet PAT session exchange succeeded but returned no authToken.");
-    }
-    token = body.authToken;
-    workspaceId = body.organizationId;
-    workspaceSlug = body.organizationSlug ?? void 0;
-    workspaceName = body.organizationName ?? void 0;
-    onPatLogin?.({ workspaceSlug });
-  }
-  async function rawFetch(path, init) {
-    const branchId = branchIdFor(config);
-    const headers = new Headers(init?.headers);
-    if (branchId) {
-      if (path.startsWith("/api/tooljet-db/proxy/")) {
-        headers.set("x-branch-id", branchId);
-      } else {
-        const url = new URL(path, config.apiUrl);
-        url.searchParams.set("branch_id", branchId);
-        path = url.pathname + url.search;
-      }
-    }
-    if (config.isOAuthDelegation) {
-      headers.delete("Cookie");
-      headers.delete("Authorization");
-      headers.delete("tj_auth_token");
-      headers.set("x-tooljet-delegation", token);
-    } else {
-      headers.set("Cookie", `tj_auth_token=${token}`);
-    }
-    if (workspaceId)
-      headers.set("tj-workspace-id", workspaceId);
-    const response = await fetchImpl(`${config.apiUrl}${path}`, {
-      ...init,
-      headers,
-      ...config.isOAuthDelegation ? { redirect: "error" } : {}
-    });
-    recordHttpResponse(response);
-    return response;
-  }
-  async function fetchWorkspaceList() {
-    if (config.pat || config.sessionToken) {
-      if (!workspaceId)
-        throw new Error("This session did not resolve a workspace.");
-      return [
-        {
-          id: workspaceId,
-          name: workspaceName ?? workspaceSlug ?? workspaceId,
-          slug: workspaceSlug ?? workspaceId,
-          datasources_url: datasourceManagementUrl(workspaceSlug ?? workspaceId),
-          is_current: true,
-          is_default: true
-        }
-      ];
-    }
-    const res = await rawFetch("/api/organizations?status=active");
-    if (!res.ok) {
-      throw new Error(`ToolJet listWorkspaces failed (${res.status}): ${await res.text()}`);
-    }
-    const body = await res.json();
-    return (body.organizations ?? []).map((o) => ({
-      id: o.id,
-      name: o.name,
-      slug: o.slug,
-      datasources_url: datasourceManagementUrl(o.slug),
-      is_default: !!o.is_default,
-      is_current: o.id === workspaceId
-    }));
-  }
-  async function doFetch(path, init) {
-    return rawFetch(path, init);
-  }
-  async function authedFetch(path, init) {
-    if (!token)
-      await login();
-    let res = await doFetch(path, init);
-    if (res.status === 401) {
-      token = void 0;
-      await login();
-      res = await doFetch(path, init);
-      if (res.status === 401)
-        throw new Error("ToolJet auth failed: " + await res.text());
-    }
-    return res;
-  }
-  async function getOrganizationId() {
-    if (!workspaceId)
-      await login();
-    if (!workspaceId)
-      throw new Error("ToolJet getOrganizationId failed: no organization id available after login");
-    return workspaceId;
-  }
-  async function getOrganizationSlug() {
-    if (!workspaceSlug)
-      await login();
-    if (!workspaceSlug)
-      throw new Error("ToolJet getOrganizationSlug failed: no organization slug available after login");
-    return workspaceSlug;
-  }
-  async function listWorkspaces() {
-    if (!token)
-      await login();
-    return fetchWorkspaceList();
-  }
-  async function switchWorkspace(id) {
-    if (!token)
-      await login();
-    const current = (await fetchWorkspaceList())[0];
-    if (id !== current.id) {
-      throw new Error(`This server is scoped to workspace "${current.slug}" (${current.id}) and cannot switch to ${id}. ` + (config.isOAuthDelegation ? "Connect your MCP client to the target workspace URL and authorize that workspace." : config.sessionToken ? "Its session was minted for that workspace; start a build from the workspace you want to act on." : "Issue a personal access token in the target workspace and set TOOLJET_PAT to it."));
-    }
-    return current;
-  }
-  const pinnedSessions = /* @__PURE__ */ new Map();
-  let renderSession;
-  const RENDER_SESSION_MARGIN_MS = 6e4;
-  async function aiRenderSession(appId) {
-    if (renderSession && renderSession.expiresAt - RENDER_SESSION_MARGIN_MS > Date.now() && (!appId || !renderSession.appId || renderSession.appId === appId))
-      return renderSession.token;
-    try {
-      if (!token)
-        await login();
-      const res = await rawFetch("/api/personal-access-tokens/ai-render-session", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(appId ? { appId } : {})
-      });
-      if (!res.ok)
-        return void 0;
-      const body = await res.json();
-      if (!body.authToken)
-        return void 0;
-      const expiresAt = typeof body.expiresAt === "number" ? body.expiresAt : Date.parse(String(body.expiresAt ?? ""));
-      renderSession = {
-        token: body.authToken,
-        appId: body.appId,
-        expiresAt: Number.isFinite(expiresAt) ? expiresAt : Date.now() + 5 * 6e4
-      };
-      return body.authToken;
-    } catch {
-      return void 0;
-    }
-  }
-  async function viewerSession(appId) {
-    if (config.isOAuthDelegation) {
-      if (!appId || !/^[A-Za-z0-9_-]+$/.test(appId))
-        throw new Error("An app is required for OAuth render verification");
-      const response = await authedFetch("/api/mcp-oauth/viewer", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ app_id: appId })
-      });
-      if (!response.ok)
-        throw new Error(`OAuth viewer authorization failed (HTTP ${response.status}); rendering remains unverified`);
-      const body = await response.json();
-      if (typeof body.access_token !== "string" || !body.access_token || body.access_token === token || body.token_type !== "Bearer" || body.app_id !== appId || body.organization_id !== workspaceId || typeof body.expires_in !== "number" || !Number.isInteger(body.expires_in) || body.expires_in <= 0 || body.expires_in > 120) {
-        throw new Error("Invalid scoped OAuth viewer credential");
-      }
-      return {
-        cookieName: "tj_oauth_viewer",
-        token: body.access_token,
-        origin: new URL(config.viewerUrl || config.appUrl).origin,
-        expiresAt: Math.floor(Date.now() / 1e3) + body.expires_in
-      };
-    }
-    if (config.sessionToken) {
-      const rendered = await aiRenderSession(appId);
-      if (rendered)
-        return rendered;
-      throw new Error("The render check could not get its own read-only session.");
-    }
-    if (appId && config.pat && !config.sessionToken) {
-      const cached2 = pinnedSessions.get(appId);
-      if (cached2)
-        return cached2;
-      const res = await fetchImpl(`${config.apiUrl}/api/personal-access-tokens/session`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${config.pat}` },
-        body: JSON.stringify({ appId })
-      });
-      recordHttpResponse(res);
-      if (res.ok) {
-        const body = await res.json();
-        if (body.authToken) {
-          pinnedSessions.set(appId, body.authToken);
-          return body.authToken;
-        }
-      }
-      throw new Error("The render check could not get its own read-only session.");
-    }
-    if (!token)
-      await login();
-    return token;
-  }
-  return { authedFetch, getOrganizationId, getOrganizationSlug, listWorkspaces, switchWorkspace, viewerSession };
-}
-function homeDir() {
-  const override = process.env.TOOLJET_MCP_HOME?.trim();
-  return override ? override : join(homedir(), ".tooljet-mcp");
-}
-var profilesPath = () => join(homeDir(), "profiles.json");
-var installedBundlePath = () => join(homeDir(), "bundle", "index.js");
-var cliHint = () => `tj   (if your terminal cannot find it: node "${installedBundlePath()}" cli)`;
-async function checkLogin(profile, fetchImpl = fetch) {
-  const base2 = profile.apiUrl ?? profile.url;
-  if (!profile.pat)
-    return { ok: false, message: "Its saved token is missing. Remove this server and add it again." };
-  const withTimeout = (input, init) => fetchImpl(input, { ...init, signal: AbortSignal.timeout(1e4) });
-  let res;
-  try {
-    res = await requestPatSession(base2, profile.pat, withTimeout);
-  } catch (err) {
-    const timedOut = err instanceof Error && err.name === "TimeoutError";
-    return { ok: false, message: timedOut ? `No answer from ${base2} within 10 seconds.` : `Cannot reach ${base2}.` };
-  }
-  if (res.ok) {
-    const body = await res.json().catch(() => ({}));
-    const workspaceSlug = body.organizationSlug ?? body.organizationName ?? void 0;
-    return { ok: true, workspaceSlug, message: workspaceSlug ? `Token accepted \u2014 workspace ${workspaceSlug}.` : "Token accepted." };
-  }
-  if (res.status === 401 || res.status === 403)
-    return { ok: false, message: "Token rejected. It may be expired, revoked, or copied incompletely." };
-  if (res.status === 404)
-    return { ok: false, message: `${base2} has no access-token login. It may be an older ToolJet, or not the API address.` };
-  return { ok: false, message: `${base2} answered HTTP ${res.status}.` };
-}
-var CLOUD_URL = "https://app.tooljet.ai";
-var NAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
-function assertProfileName(name2) {
-  if (!NAME_PATTERN.test(name2)) {
-    throw new Error(`"${name2}" is not a usable profile name. Use letters, digits, dot, dash or underscore, starting with a letter or digit.`);
-  }
-}
-function normalizeUrl(raw) {
-  const trimmed = raw.trim();
-  if (!trimmed)
-    throw new Error("A ToolJet URL is required.");
-  const withScheme = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
-  let parsed;
-  try {
-    parsed = new URL(withScheme);
-  } catch {
-    throw new Error(`"${raw}" is not a valid URL.`);
-  }
-  if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
-    throw new Error("A ToolJet URL must start with https:// or http://.");
-  }
-  if (parsed.username || parsed.password || parsed.search || parsed.hash) {
-    throw new Error("A ToolJet URL must not carry credentials, a query, or a fragment.");
-  }
-  const path = parsed.pathname === "/" ? "" : parsed.pathname.replace(/\/+$/, "");
-  return parsed.origin + path;
-}
-function urlCandidates(raw) {
-  const url = normalizeUrl(raw);
-  const origin = new URL(url).origin;
-  return url === origin ? [url] : [url, origin];
-}
-var isPosix = process.platform !== "win32";
-function assertPrivate(path) {
-  if (!isPosix)
-    return;
-  if (lstatSync(path).isSymbolicLink()) {
-    throw new Error(`${path} is a symbolic link. Refusing to read tokens through it \u2014 replace it with a real file.`);
-  }
-  const mode = statSync(path).mode & 511;
-  if (mode & 63) {
-    throw new Error(`${path} is readable by other users (mode ${mode.toString(8)}). Run: chmod 600 "${path}" \u2014 then try again.`);
-  }
-}
-var TOKEN_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-var tokensPath = () => join(homeDir(), "tokens.json");
-function tokenId(pat) {
-  const hash = createHash("sha256").update(pat).digest("hex");
-  return `${hash.slice(0, 8)}-${hash.slice(8, 12)}-${hash.slice(12, 16)}-${hash.slice(16, 20)}-${hash.slice(20, 32)}`;
-}
-function writePrivate(path, value) {
-  mkdirSync(dirname(path), { recursive: true, mode: 448 });
-  if (isPosix)
-    chmodSync(dirname(path), 448);
-  const tmp = `${path}.${process.pid}.tmp`;
-  writeFileSync(tmp, `${JSON.stringify(value, null, 2)}
-`, { mode: 384 });
-  if (isPosix)
-    chmodSync(tmp, 384);
-  renameSync(tmp, path);
-}
-function readTokens() {
-  const path = tokensPath();
-  if (!existsSync(path))
-    return {};
-  assertPrivate(path);
-  let raw;
-  try {
-    raw = JSON.parse(readFileSync(path, "utf8"));
-  } catch {
-    throw new Error(`${path} is not valid JSON. Fix or delete it, then add the servers again with: tj auth add`);
-  }
-  const entries = raw && typeof raw === "object" ? Object.entries(raw) : [];
-  return Object.fromEntries(entries.filter(([id, pat]) => TOKEN_ID.test(id) && typeof pat === "string" && pat));
-}
-var pause = new Int32Array(new SharedArrayBuffer(4));
-function withStoreLock(work) {
-  const lock = `${profilesPath()}.lock`;
-  mkdirSync(dirname(lock), { recursive: true, mode: 448 });
-  for (; ; ) {
-    try {
-      closeSync(openSync(lock, "wx", 384));
-      break;
-    } catch (err) {
-      if (err.code !== "EEXIST")
-        throw err;
-      try {
-        if (Date.now() - statSync(lock).mtimeMs > 1e4)
-          rmSync(lock, { force: true });
-      } catch {
-      }
-      Atomics.wait(pause, 0, 0, 50);
-    }
-  }
-  try {
-    return work();
-  } finally {
-    rmSync(lock, { force: true });
-  }
-}
-function emptyStore() {
-  return { active: "", agentDefaults: {}, profiles: {} };
-}
-function sanitize(input, tokens) {
-  if (!input || typeof input !== "object")
-    return emptyStore();
-  const raw = input;
-  const store = { ...raw, ...emptyStore() };
-  if (raw.profiles && typeof raw.profiles === "object") {
-    for (const [name2, value] of Object.entries(raw.profiles)) {
-      if (!NAME_PATTERN.test(name2) || !value || typeof value !== "object")
-        continue;
-      const p = value;
-      if (typeof p.token !== "string" || !TOKEN_ID.test(p.token))
-        continue;
-      try {
-        const url = typeof p.url === "string" && p.url.trim() ? normalizeUrl(p.url) : CLOUD_URL;
-        const profile = { ...p, url, pat: tokens[p.token] ?? "" };
-        if (typeof p.apiUrl === "string" && p.apiUrl.trim())
-          profile.apiUrl = normalizeUrl(p.apiUrl);
-        else
-          delete profile.apiUrl;
-        store.profiles[name2] = profile;
-      } catch {
-      }
-    }
-  }
-  if (typeof raw.active === "string" && store.profiles[raw.active])
-    store.active = raw.active;
-  if (raw.agentDefaults && typeof raw.agentDefaults === "object") {
-    for (const [agent, name2] of Object.entries(raw.agentDefaults)) {
-      if (typeof name2 === "string" && store.profiles[name2])
-        store.agentDefaults[agent] = name2;
-    }
-  }
-  return store;
-}
-function defaultFor(store, agent) {
-  return agent && store.agentDefaults[agent] || store.active;
-}
-function loadStore() {
-  const path = profilesPath();
-  if (!existsSync(path))
-    return emptyStore();
-  assertPrivate(path);
-  const text = readFileSync(path, "utf8");
-  if (!text.trim())
-    return emptyStore();
-  let parsed;
-  try {
-    parsed = JSON.parse(text);
-  } catch {
-    throw new Error(`${path} is not valid JSON. Fix or delete it, then run: tj`);
-  }
-  return sanitize(parsed, readTokens());
-}
-function updateStore(change) {
-  return withStoreLock(() => {
-    const store = loadStore();
-    const result = change(store);
-    writeStore(store);
-    return result;
-  });
-}
-function writeStore(store) {
-  const tokens = readTokens();
-  const { active, agentDefaults, profiles, ...extra } = store;
-  const saved = {};
-  let added = false;
-  for (const [name2, { url, pat, token, ...rest }] of Object.entries(profiles)) {
-    const value = pat.trim();
-    const id = value ? tokenId(value) : token;
-    if (value && tokens[id] !== value) {
-      tokens[id] = value;
-      added = true;
-    }
-    saved[name2] = { ...url === CLOUD_URL && !rest.apiUrl ? {} : { url }, ...rest, token: id };
-  }
-  if (added)
-    writePrivate(tokensPath(), tokens);
-  writePrivate(profilesPath(), { active, agentDefaults, profiles: saved, ...extra });
-  const named = new Set(Object.values(saved).map((p) => p.token));
-  const unused = Object.keys(tokens).filter((id) => !named.has(id));
-  if (unused.length) {
-    for (const id of unused)
-      delete tokens[id];
-    writePrivate(tokensPath(), tokens);
-  }
-}
-function nextName(base2, taken, first = 1) {
-  for (let i = first; ; i++)
-    if (!taken.includes(`${base2}-${i}`))
-      return `${base2}-${i}`;
-}
-var CLOUD_HOST = /^app\.tooljet\.(ai|com)$/;
-function suggestName(rawUrl, taken, workspaceSlug) {
-  const clean = (text) => text.replace(/[^A-Za-z0-9._-]/g, "-").slice(0, 40);
-  let base2 = "tooljet";
-  try {
-    const host = new URL(normalizeUrl(rawUrl)).hostname;
-    base2 = CLOUD_HOST.test(host) ? "cloud" : host === "localhost" || /^[\d.]+$/.test(host) ? "local" : clean(host.split(".")[0]);
-  } catch {
-  }
-  if (!NAME_PATTERN.test(base2))
-    base2 = "tooljet";
-  if (!taken.includes(base2))
-    return base2;
-  const named = workspaceSlug ? `${base2}-${clean(workspaceSlug)}` : "";
-  if (NAME_PATTERN.test(named) && !taken.includes(named))
-    return named;
-  return nextName(base2, taken, 2);
-}
-function importCredential(cred) {
-  return updateStore((store) => {
-    const url = normalizeUrl(cred.url);
-    const apiUrl = cred.apiUrl && normalizeUrl(cred.apiUrl) !== url ? normalizeUrl(cred.apiUrl) : void 0;
-    const same = Object.entries(store.profiles).find(([, p]) => p.url === url && p.pat === cred.pat);
-    if (same)
-      return same[0];
-    const name2 = suggestName(url, Object.keys(store.profiles), cred.workspaceSlug);
-    store.profiles[name2] = { url, ...apiUrl ? { apiUrl } : {}, pat: cred.pat };
-    if (!store.active)
-      store.active = name2;
-    return name2;
-  });
-}
-function hasServer(rawUrl) {
-  const url = normalizeUrl(rawUrl);
-  return Object.values(loadStore().profiles).some((p) => p.url === url);
-}
-function hostOfUrl(url) {
-  try {
-    return new URL(url).host;
-  } catch {
-    return url;
-  }
-}
-var hostOf = (profile) => hostOfUrl(profile.url);
-async function settleUrl(raw, pat) {
-  let last;
-  for (const url of urlCandidates(raw)) {
-    const profile = { url, pat };
-    last = { profile, ...await checkLogin(profile) };
-    if (last.ok)
-      break;
-  }
-  return last;
-}
-function saveProfile(name2, profile) {
-  assertProfileName(name2);
-  return updateStore((store) => {
-    store.profiles[name2] = profile;
-    if (store.active)
-      return false;
-    store.active = name2;
-    return true;
-  });
-}
-var TOKEN_SHAPE = /^tj_pat_\S+$/;
-function tools() {
-  if (process.env.SSH_CONNECTION || process.env.SSH_TTY)
-    return [];
-  if (process.platform === "darwin")
-    return [{ read: ["pbpaste", []], clear: ["pbcopy", []] }];
-  if (process.platform === "win32") {
-    const ps = (script) => ["powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script]];
-    return [{ read: ps("Get-Clipboard -Raw"), clear: ps("Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.Clipboard]::Clear()") }];
-  }
-  const found = [];
-  if (process.env.WAYLAND_DISPLAY)
-    found.push({ read: ["wl-paste", ["--no-newline"]], clear: ["wl-copy", ["--clear"]] });
-  if (process.env.DISPLAY) {
-    found.push({ read: ["xclip", ["-selection", "clipboard", "-o"]], clear: ["xclip", ["-selection", "clipboard", "-i", "/dev/null"]] });
-    found.push({ read: ["xsel", ["--clipboard", "--output"]], clear: ["xsel", ["--clipboard", "--clear"]] });
-  }
-  return found;
-}
-function readClipboard() {
-  for (const { read: [file, args] } of tools()) {
-    try {
-      return execFileSync(file, args, { encoding: "utf8", timeout: 3e3, stdio: ["ignore", "pipe", "ignore"] });
-    } catch {
-    }
-  }
-  return void 0;
-}
-function tokenOnClipboard() {
-  const text = readClipboard()?.trim();
-  return text && TOKEN_SHAPE.test(text) ? text : void 0;
-}
-function clearClipboard(token) {
-  if (readClipboard()?.trim() !== token)
-    return;
-  for (const { clear: [file, args] } of tools()) {
-    try {
-      execFileSync(file, args, { timeout: 3e3, input: "", stdio: ["pipe", "ignore", "ignore"] });
-      return;
-    } catch {
-    }
-  }
-}
-var versionPath = () => join(homeDir(), "bundle", "version");
-var REPO_URL = "https://github.com/ToolJet/tooljet-mcp.git";
-var SHIM_MARKER = "tooljet-mcp shim";
-function runningBundle() {
-  try {
-    const self = realpathSync(process.argv[1] ?? "");
-    return /[\\/]bundle[\\/]index\.js$/.test(self) && existsSync(resolve(dirname(self), "..", "data")) ? self : void 0;
-  } catch {
-    return void 0;
-  }
-}
-function shimPath() {
-  const dir = process.env.TOOLJET_MCP_BIN_DIR?.trim();
-  if (dir)
-    return join(dir, process.platform === "win32" ? "tj.cmd" : "tj");
-  return process.platform === "win32" ? join(process.env.LOCALAPPDATA ?? join(homedir(), "AppData", "Local"), "tooljet-mcp", "bin", "tj.cmd") : join(homedir(), ".local", "bin", "tj");
-}
-function shimOnPath() {
-  const dir = dirname(shimPath());
-  return (process.env.PATH ?? "").split(delimiter).some((p) => p && resolve(p) === resolve(dir));
-}
-function shimState() {
-  const path = shimPath();
-  if (!existsSync(path))
-    return "absent";
-  try {
-    return readFileSync(path, "utf8").includes(SHIM_MARKER) ? "ours" : "foreign";
-  } catch {
-    return "foreign";
-  }
-}
-function copyFile(from, to) {
-  mkdirSync(dirname(to), { recursive: true, mode: 448 });
-  cpSync(from, `${to}.${process.pid}.tmp`);
-  renameSync(`${to}.${process.pid}.tmp`, to);
-}
-function installBundle() {
-  const from = runningBundle();
-  const to = installedBundlePath();
-  if (!from) {
-    throw new Error("This command must run from a built bundle (bundle/index.js). From a source checkout run: npm run build:plugin");
-  }
-  if (resolve(from) === resolve(to))
-    return { from, to };
-  const source = dirname(from);
-  const target = dirname(to);
-  for (const name2 of readdirSync(source))
-    if (name2 !== "index.js")
-      copyFile(join(source, name2), join(target, name2));
-  cpSync(resolve(source, "..", "data"), join(homeDir(), "data"), { recursive: true });
-  writeFileSync(join(homeDir(), "package.json"), '{ "type": "module" }\n');
-  copyFile(from, to);
-  writeFileSync(versionPath(), TOOLJET_MCP_VERSION);
-  for (const name2 of readdirSync(target)) {
-    if (name2 !== "version" && !existsSync(join(source, name2)))
-      rmSync(join(target, name2), { recursive: true, force: true });
-  }
-  return { from, to };
-}
-function writeShim() {
-  const path = shimPath();
-  mkdirSync(dirname(path), { recursive: true });
-  const node = process.execPath;
-  const bundle = installedBundlePath();
-  if (process.platform === "win32") {
-    writeFileSync(path, `@echo off\r
-rem ${SHIM_MARKER}\r
-where node >nul 2>nul\r
-if errorlevel 1 ("${node}" "${bundle}" cli %*) else (node "${bundle}" cli %*)\r
-`);
-  } else {
-    writeFileSync(path, `#!/bin/sh
-# ${SHIM_MARKER}
-if command -v node >/dev/null 2>&1; then exec node "${bundle}" cli "$@"; fi
-exec "${node}" "${bundle}" cli "$@"
-`);
-    chmodSync(path, 493);
-  }
-  return path;
-}
-function removeShim() {
-  if (shimState() !== "ours")
-    return false;
-  rmSync(shimPath(), { force: true });
-  return true;
-}
-function removeInstalled() {
-  rmSync(join(homeDir(), "bundle"), { recursive: true, force: true });
-  rmSync(join(homeDir(), "data"), { recursive: true, force: true });
-  rmSync(join(homeDir(), "package.json"), { force: true });
-}
-var removeHome = () => rmSync(homeDir(), { recursive: true, force: true });
-function selfCommand() {
-  if (shimState() === "ours" && shimOnPath())
-    return "tj";
-  return `"${process.execPath}" "${runningBundle() ?? installedBundlePath()}" cli`;
-}
-var isInstalled = () => existsSync(installedBundlePath());
-function launch() {
-  return { command: process.execPath, args: [installedBundlePath()] };
-}
-function startupWritesAllowed() {
-  return !/^(1|true|yes)$/i.test(process.env.TOOLJET_MCP_NO_AUTO_SETUP ?? "");
-}
-function autoSetup() {
-  try {
-    if (!startupWritesAllowed())
-      return;
-    if (process.env.TOOLJET_MCP_HOME?.trim() && !process.env.TOOLJET_MCP_BIN_DIR?.trim())
-      return;
-    if (!runningBundle())
-      return;
-    let installed = "";
-    try {
-      installed = readFileSync(versionPath(), "utf8").trim();
-    } catch {
-    }
-    if (!isInstalled() || TOOLJET_MCP_VERSION.localeCompare(installed, void 0, { numeric: true }) > 0)
-      installBundle();
-    if (shimState() === "absent")
-      writeShim();
-  } catch {
-  }
-}
-var CLIENT_PATTERNS = [
-  ["claude-desktop", /claude[-_ ]?(ai|desktop)/i],
-  ["claude-code", /claude/i],
-  ["codex", /codex/i],
-  ["antigravity", /antigravity/i],
-  ["gemini-cli", /gemini/i],
-  ["cursor", /cursor/i],
-  ["vscode", /visual studio code|vscode|copilot/i],
-  ["windsurf", /windsurf|codeium/i],
-  ["kiro", /kiro/i]
-];
-var AGENT_LABEL_VAR = "TOOLJET_AGENT";
-function identifyAgent(clientName) {
-  const label = env(AGENT_LABEL_VAR);
-  if (label)
-    return label;
-  return clientName ? CLIENT_PATTERNS.find(([, pattern]) => pattern.test(clientName))?.[0] : void 0;
 }
 createRequire(import.meta.url);
 var workflowName = external_exports.string().min(1).refine((value) => value.trim().length > 0, "Name must not be blank.");
@@ -2318,24 +1247,24 @@ function prune() {
       plans.delete(key);
 }
 async function prepare(client, workflowId, versionId, spec, ids) {
-  const snapshot2 = await client.get(workflowId, versionId);
-  if (!snapshot2.editable)
+  const snapshot = await client.get(workflowId, versionId);
+  if (!snapshot.editable)
     throw new Error("Only editable draft workflow versions can be changed.");
   const [queries, datasources] = await Promise.all([client.getQueries(versionId), client.listDatasources(versionId)]);
-  const compiled = compileGraph(snapshot2.definition, spec, ids, new Map(datasources.map((datasource) => [datasource.id, datasource.kind])));
+  const compiled = compileGraph(snapshot.definition, spec, ids, new Map(datasources.map((datasource) => [datasource.id, datasource.kind])));
   const warnings = [];
   const writes = [];
   const finalDefinitionIds = new Set(compiled.graph.nodes.map((node) => node.data.idOnDefinition).filter((value) => typeof value === "string"));
-  const removedDefinitionIds = new Set(snapshot2.definition.nodes.map((node) => node.data.idOnDefinition).filter((value) => typeof value === "string" && !finalDefinitionIds.has(value)));
+  const removedDefinitionIds = new Set(snapshot.definition.nodes.map((node) => node.data.idOnDefinition).filter((value) => typeof value === "string" && !finalDefinitionIds.has(value)));
   const deletions = [];
-  for (const mapping of snapshot2.definition.queries) {
+  for (const mapping of snapshot.definition.queries) {
     if (!removedDefinitionIds.has(mapping.idOnDefinition))
       continue;
     if (compiled.graph.queries.some((retained) => retained.id === mapping.id))
       continue;
     if (deletions.some((deletion) => deletion.query_id === mapping.id))
       continue;
-    const node = snapshot2.definition.nodes.find((candidate) => candidate.data.idOnDefinition === mapping.idOnDefinition);
+    const node = snapshot.definition.nodes.find((candidate) => candidate.data.idOnDefinition === mapping.idOnDefinition);
     if (!node)
       continue;
     if (!queries.some((query2) => query2.id === mapping.id))
@@ -2344,11 +1273,11 @@ async function prepare(client, workflowId, versionId, spec, ids) {
   }
   const claimedNames = /* @__PURE__ */ new Set();
   for (const item of compiled.query_nodes) {
-    const existingMapping = snapshot2.definition.queries.find((q) => q.idOnDefinition === item.definition_id);
+    const existingMapping = snapshot.definition.queries.find((q) => q.idOnDefinition === item.definition_id);
     const oldQuery = queries.find((q) => q.id === existingMapping?.id);
     if (existingMapping && !oldQuery)
       throw new Error(`Query ${existingMapping.id} is missing from the target version.`);
-    if (oldQuery && snapshot2.definition.nodes.filter((n) => snapshot2.definition.queries.some((q) => q.id === oldQuery.id && q.idOnDefinition === n.data.idOnDefinition)).length > 1)
+    if (oldQuery && snapshot.definition.nodes.filter((n) => snapshot.definition.queries.some((q) => q.id === oldQuery.id && q.idOnDefinition === n.data.idOnDefinition)).length > 1)
       throw new Error(`Query ${oldQuery.id} is shared by multiple nodes. Shared query editing is unsupported.`);
     const input = item.role === "workflow-node" ? item.spec : void 0;
     const datasource = item.role === "agent-model" ? datasources.find((d) => d.id === item.datasource_id) : input.type === "javascript" || input.type === "loop" ? datasources.find((d) => d.kind === "runjs") : datasources.find((d) => d.id === input.datasource_id);
@@ -2370,7 +1299,7 @@ async function prepare(client, workflowId, versionId, spec, ids) {
     const requestedOptions = item.role === "agent-model" ? item.options : input.type === "javascript" || input.type === "loop" ? { ...oldQuery?.options ?? {}, code: input.code } : input.options;
     let options = item.role === "agent-model" ? structuredClone(requestedOptions) : normalizeQueryOptions(kind, requestedOptions);
     if (kind === "workflows")
-      options = (await client.resolveReference(options, snapshot2)).options;
+      options = (await client.resolveReference(options, snapshot)).options;
     if (item.role === "workflow-node" && kind === "runjs")
       assertWorkflowJavaScript(options.code, label);
     if (item.role === "workflow-node") {
@@ -2397,7 +1326,7 @@ async function prepare(client, workflowId, versionId, spec, ids) {
   const queryIds = /* @__PURE__ */ new Set([...queries.map((q) => q.id), ...writes.filter((q) => !q.existing_id).map((q) => `pending:${q.node_id}`)]);
   const validation = validateGraph(compiled.graph, queryIds);
   const readiness = workflowReadiness(compiled.graph, validation.errors);
-  return { snapshot: snapshot2, compiled, writes, deletions, validation, readiness, warnings };
+  return { snapshot, compiled, writes, deletions, validation, readiness, warnings };
 }
 async function lint(client, workflowId, versionId, spec, allowDraft = false) {
   const prepared = await prepare(client, workflowId, versionId, spec);
@@ -2426,7 +1355,7 @@ async function apply(client, token) {
   if (!plan || plan.scope !== scope)
     throw new Error("Unknown, expired, consumed, or differently scoped plan. Run lint_workflow_spec again.");
   plans.delete(token);
-  const { compiled, snapshot: snapshot2, writes, deletions, validation, readiness } = await prepare(client, plan.workflowId, plan.versionId, plan.spec, plan.ids);
+  const { compiled, snapshot, writes, deletions, validation, readiness } = await prepare(client, plan.workflowId, plan.versionId, plan.spec, plan.ids);
   if (validation.errors.length)
     throw new Error(JSON.stringify(validation.errors));
   if (readiness.runtime_readiness === "draft_only" && !plan.allowDraft)
@@ -2444,7 +1373,7 @@ async function apply(client, token) {
       attemptedQuery = void 0;
     }
     phase = "save";
-    await client.save(snapshot2, compiled.graph);
+    await client.save(snapshot, compiled.graph);
     phase = "readback";
     const [saved, queries] = await Promise.all([client.get(plan.workflowId, plan.versionId), client.getQueries(plan.versionId)]);
     const validation2 = validateGraph(saved.definition, new Set(queries.map((q) => q.id)));
@@ -2483,17 +1412,17 @@ async function apply(client, token) {
   }
 }
 async function deleteNode(client, workflowId, versionId, nodeId) {
-  const snapshot2 = await client.get(workflowId, versionId);
-  if (!snapshot2.definition.nodes.some((node) => node.id === nodeId))
+  const snapshot = await client.get(workflowId, versionId);
+  if (!snapshot.definition.nodes.some((node) => node.id === nodeId))
     throw new Error(`Unknown workflow node: ${nodeId}`);
-  const spec = specSchema.parse({ remove_node_ids: [nodeId], remove_edge_ids: snapshot2.definition.edges.filter((edge) => edge.source === nodeId || edge.target === nodeId).map((edge) => edge.id) });
+  const spec = specSchema.parse({ remove_node_ids: [nodeId], remove_edge_ids: snapshot.definition.edges.filter((edge) => edge.source === nodeId || edge.target === nodeId).map((edge) => edge.id) });
   const result = await lint(client, workflowId, versionId, spec, true);
   if (!("plan_token" in result))
     throw new Error(JSON.stringify({ errors: result.errors, blockers: result.blockers }));
   return apply(client, result.plan_token);
 }
 createRequire(import.meta.url);
-var name = external_exports.string().regex(/^[A-Za-z_][A-Za-z0-9_]*$/).refine((v) => !["__proto__", "prototype", "constructor"].includes(v));
+var name = external_exports.string().regex(/^[A-Za-z_][A-Za-z0-9_]*$/).refine((v2) => !["__proto__", "prototype", "constructor"].includes(v2));
 var editContractSchema = external_exports.object({
   source_query: name.describe("Already-loaded bounded raw row-array query; never a display projection."),
   table_component: name,
@@ -2570,14 +1499,14 @@ function generateEditContract(input) {
           throw new Error("Duplicate choice value");
       }
     }
-  const snapshot2 = `${spec.prefix}Snapshot`, draft = `${spec.prefix}Draft`;
+  const snapshot = `${spec.prefix}Snapshot`, draft = `${spec.prefix}Draft`;
   const openName = `${spec.prefix}Open`, prepareName = `${spec.prefix}Prepare`;
   const q = JSON.stringify;
   const helpers = `const canonical = ${canonical.toString()};
 const fields = ${q(spec.fields)};
 const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 `;
-  const openCode = helpers + `await actions.setVariable(${q(snapshot2)}, null);
+  const openCode = helpers + `await actions.setVariable(${q(snapshot)}, null);
 await actions.setVariable(${q(draft)}, null);
 const selection = components.${spec.table_component}.selectedRow;
 const id = selection && selection[${q(spec.id_field)}];
@@ -2593,9 +1522,9 @@ for (const field of fields) {
   // values on Prepare, not before the user can edit them.
   values[field.field] = canonical(matches[0][field.field], { ...field, required: false, nullable: true });
 }
-await actions.setVariable(${q(snapshot2)}, { id, values });
+await actions.setVariable(${q(snapshot)}, { id, values });
 return { id };`;
-  const prepareCode = helpers + `const snapshot = variables.${snapshot2};
+  const prepareCode = helpers + `const snapshot = variables.${snapshot};
 const draft = variables.${draft};
 const selection = components.${spec.table_component}.selectedRow;
 if (!snapshot || !selection || selection[${q(spec.id_field)}] !== snapshot.id) throw new Error('Reopen the selected record before saving');
@@ -2628,15 +1557,15 @@ return { id: snapshot.id, patch, changed: Object.keys(patch).length > 0 };`;
     const schema = getComponentSchema(type);
     if (!schema?.properties.some((p) => p.key === initialKey) || !schema.events?.some((e) => e.id === trigger))
       throw new Error(`Unsupported edit adapter: ${type}`);
-    const initial = `variables.${snapshot2} && variables.${snapshot2}.values[${q(f.field)}]`;
-    let value = `{{${initial} != null ? variables.${snapshot2}.values[${q(f.field)}] : ${f.type === "boolean" ? "false" : "''"}}}`;
+    const initial = `variables.${snapshot} && variables.${snapshot}.values[${q(f.field)}]`;
+    let value = `{{${initial} != null ? variables.${snapshot}.values[${q(f.field)}] : ${f.type === "boolean" ? "false" : "''"}}}`;
     if (f.choices) {
       const options = Array.isArray(f.choices) ? q(f.choices) : `(queries.${f.choices.query}.data || []).map(r=>({label:r[${q(f.choices.label_field)}],value:r[${q(f.choices.value_field)}]}))`;
-      value = `{{(${options}).map(option=>({label:option.label,value:option.value,visible:true,default:!!variables.${snapshot2} && option.value === variables.${snapshot2}.values[${q(f.field)}]}))}}`;
+      value = `{{(${options}).map(option=>({label:option.label,value:option.value,visible:true,default:!!variables.${snapshot} && option.value === variables.${snapshot}.values[${q(f.field)}]}))}}`;
     }
     const exposedValue = `components.${f.component}.${exposed}`;
     const changedValue = f.choices && f.nullable ? `(${exposedValue} == null ? null : ${exposedValue})` : exposedValue;
-    const draftValue = `{{({id:variables.${snapshot2}.id,values:Object.assign({},variables.${draft} && variables.${draft}.id === variables.${snapshot2}.id ? variables.${draft}.values : {},{${q(f.field)}:${changedValue}})})}}`;
+    const draftValue = `{{({id:variables.${snapshot}.id,values:Object.assign({},variables.${draft} && variables.${draft}.id === variables.${snapshot}.id ? variables.${draft}.values : {},{${q(f.field)}:${changedValue}})})}}`;
     return {
       name: f.component,
       type,
@@ -2646,7 +1575,7 @@ return { id: snapshot.id, patch, changed: Object.keys(patch).length > 0 };`;
         actionId: "set-custom-variable",
         key: draft,
         value: draftValue,
-        runOnlyIf: `{{!!variables.${snapshot2}}}`
+        runOnlyIf: `{{!!variables.${snapshot}}}`
       } }]
     };
   });
@@ -2673,208 +1602,6 @@ return { id: snapshot.id, patch, changed: Object.keys(patch).length > 0 };`;
       "Draft tracks native change events, not every displayed input value. Programmatic field changes must update the draft explicitly. Browser-verify that all change events fire, including both checkbox transitions."
     ]
   };
-}
-createRequire(import.meta.url);
-var userRole = external_exports.enum(["admin", "builder", "end-user"]);
-var userStatus = external_exports.enum(["active", "archived", "invited"]);
-var listWorkspaceAppsInput = external_exports.object({
-  page: external_exports.number().int().positive().optional(),
-  search_text: external_exports.string().trim().max(100).describe("Filter by app name.").optional(),
-  folder_id: external_exports.string().uuid().describe("Folder ID returned by list_workspace_folders.").optional()
-}).strict();
-var listWorkspaceFoldersInput = external_exports.object({
-  search_text: external_exports.string().trim().max(100).describe("Case-insensitive folder-name search.").optional()
-}).strict();
-function listWorkspaceAppsTool(client) {
-  return {
-    name: "list_workspace_apps",
-    title: "List Workspace Apps",
-    strictInput: true,
-    annotations: {
-      readOnlyHint: true,
-      destructiveHint: false,
-      openWorldHint: false
-    },
-    description: "List front-end apps in the workspace pinned to the current ToolJet connection, with pagination, app-name search, and optional folder_id filtering. Discover folder IDs with list_workspace_folders. Each app includes folders: [{id,name}] (empty when unfiled). The top-level folder describes the selected folder, or is null. meta.workspace_folder_count counts visible app folders; meta.folder_app_count counts matching apps in the selected folder (null without a folder filter). meta.total_count remains the workspace-wide count of matching apps even with folder_id; use meta.folder_app_count for the folder. This cannot inspect or switch to another workspace.",
-    inputSchema: listWorkspaceAppsInput.shape,
-    async handler(input) {
-      try {
-        const args = listWorkspaceAppsInput.parse(input);
-        return ok(await client.listWorkspaceApps({ page: args.page, searchText: args.search_text, folderId: args.folder_id }));
-      } catch (error) {
-        return fail(error);
-      }
-    }
-  };
-}
-function listWorkspaceFoldersTool(client) {
-  return {
-    name: "list_workspace_folders",
-    title: "List Workspace Folders",
-    strictInput: true,
-    annotations: {
-      readOnlyHint: true,
-      destructiveHint: false,
-      openWorldHint: false
-    },
-    description: "List visible front-end app folders in the workspace pinned to the current ToolJet connection. Returns folders: [{id,name,app_count}] and meta.total_count (matching folders). app_count counts apps visible to you. search_text filters folder names, not app names. Includes empty folders when ToolJet permits you to see them. Pass a returned id as folder_id to list_workspace_apps to read that folder\u2019s apps with pagination and app-name search. OAuth connections require the apps scope; existing ToolJet permissions still apply.",
-    inputSchema: listWorkspaceFoldersInput.shape,
-    async handler(input) {
-      try {
-        const args = listWorkspaceFoldersInput.parse(input);
-        return ok(await client.listWorkspaceFolders({ searchText: args.search_text }));
-      } catch (error) {
-        return fail(error);
-      }
-    }
-  };
-}
-function listWorkspaceUsersTool(client) {
-  return {
-    name: "list_workspace_users",
-    title: "List Workspace Users",
-    annotations: {
-      readOnlyHint: true,
-      destructiveHint: false,
-      openWorldHint: false
-    },
-    description: "List users in the workspace pinned to the current ToolJet connection. Supports pagination, search, and status filtering. OAuth connections require the workspace_users scope.",
-    inputSchema: {
-      page: external_exports.number().int().positive().optional(),
-      search_text: external_exports.string().trim().max(100).optional(),
-      filter_status: userStatus.optional()
-    },
-    async handler(args) {
-      try {
-        return ok(await client.listWorkspaceUsers({
-          page: args.page,
-          searchText: args.search_text,
-          status: args.filter_status
-        }));
-      } catch (error) {
-        return fail(error);
-      }
-    }
-  };
-}
-function required(value, label) {
-  if (!value)
-    throw new Error(`${label} is required for this action.`);
-  return value;
-}
-var manageWorkspaceUsersInput = external_exports.object({
-  action: external_exports.enum(["invite", "update", "archive", "unarchive"]),
-  organization_user_id: external_exports.string().uuid().optional(),
-  email: external_exports.string().email().optional(),
-  first_name: external_exports.string().trim().max(99).optional(),
-  last_name: external_exports.string().trim().max(99).optional(),
-  role: userRole.optional(),
-  group_ids: external_exports.array(external_exports.string().uuid()).max(100).optional(),
-  user_metadata: external_exports.record(external_exports.string(), external_exports.unknown()).optional(),
-  confirm: external_exports.boolean().optional()
-}).strict();
-function manageWorkspaceUsersTool(client) {
-  return {
-    name: "manage_workspace_users",
-    title: "Manage Workspace Users",
-    strictInput: true,
-    // invite is additive, but update overwrites a member's role and archive revokes their access to
-    // the workspace, so the hint covers its widest action.
-    annotations: {
-      readOnlyHint: false,
-      destructiveHint: true,
-      openWorldHint: true
-    },
-    description: "Manage users only in the workspace pinned to the current ToolJet connection. OAuth connections require the workspace_users scope. Invite, update, archive, and unarchive require confirm:true. Updates can change role, add existing custom group_ids while preserving all other memberships, and merge supplied user_metadata keys while preserving other keys. Empty group_ids never removes groups. first_name/last_name are only supported for invitations: editing an existing name requires a Super Admin in ToolJet and is refused by this workspace-scoped tool before any mutation. Updates are read back before success is reported. Use manage_workspace_groups remove_member for explicit membership removal. Updates cannot change email or passwords. Changing a role to end-user also transfers any apps owned by that user to the acting admin under ToolJet's existing behavior; disclose this before confirmation. Invite accepts email, optional names/role/group_ids; archive/unarchive accepts only organization_user_id. Never substitute role or membership changes for a rejected name edit, or bypass the connection owner's ToolJet permissions.",
-    inputSchema: manageWorkspaceUsersInput.shape,
-    async handler(input) {
-      try {
-        const args = manageWorkspaceUsersInput.parse(input);
-        const allowed = args.action === "invite" ? ["email", "first_name", "last_name", "role", "group_ids"] : args.action === "update" ? ["organization_user_id", "first_name", "last_name", "role", "group_ids", "user_metadata"] : ["organization_user_id"];
-        for (const key of Object.keys(args)) {
-          if (!["action", "confirm", ...allowed].includes(key))
-            throw new Error(`${key} is not supported for ${args.action}; no changes were made.`);
-        }
-        if (args.action === "update" && (args.first_name !== void 0 || args.last_name !== void 0)) {
-          throw new Error("Name changes require a Super Admin and are not supported by this workspace-scoped tool. No changes were made. Ask a Super Admin to edit the name in ToolJet.");
-        }
-        if (args.confirm !== true) {
-          throw new Error(`${args.action} requires confirm:true after checking the exact workspace user.`);
-        }
-        if (args.action === "invite") {
-          await client.inviteWorkspaceUser({
-            email: required(args.email, "email"),
-            role: args.role ?? "end-user",
-            firstName: args.first_name,
-            lastName: args.last_name,
-            groupIds: args.group_ids
-          });
-          return ok({ invited: true, email: args.email });
-        }
-        const organizationUserId = required(args.organization_user_id, "organization_user_id");
-        if (args.action === "archive" || args.action === "unarchive") {
-          await client.setWorkspaceUserArchived(organizationUserId, args.action === "archive");
-          return ok({ organization_user_id: organizationUserId, status: args.action === "archive" ? "archived" : "active" });
-        }
-        if (args.first_name === void 0 && args.last_name === void 0 && args.role === void 0 && !args.group_ids?.length && args.user_metadata === void 0) {
-          throw new Error("update requires at least one changed field.");
-        }
-        const result = await client.updateWorkspaceUser(organizationUserId, {
-          firstName: args.first_name,
-          lastName: args.last_name,
-          role: args.role,
-          addGroupIds: args.group_ids,
-          userMetadata: args.user_metadata
-        });
-        return ok({
-          organization_user_id: organizationUserId,
-          ...result,
-          ...!result.updated ? { already_satisfied: true } : {}
-        });
-      } catch (error) {
-        return fail(error);
-      }
-    }
-  };
-}
-var workspaceUsers = [
-  {
-    action: "invite",
-    name: "invite_workspace_user",
-    title: "Invite Workspace User",
-    description: "Send an email invitation to the pinned workspace. Requires confirm:true for the exact recipient and access. Role defaults to end-user; optional group_ids add existing custom groups. Requires workspace_users OAuth scope and ToolJet permissions. Do not automatically retry an uncertain send.",
-    required: ["email", "confirm"],
-    optional: ["first_name", "last_name", "role", "group_ids"],
-    annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: true }
-  },
-  {
-    action: "update",
-    name: "update_workspace_user",
-    title: "Update Workspace User",
-    description: "Change a workspace member role, add custom group memberships, or merge supplied metadata keys. Preserves other memberships and metadata; empty group_ids removes nothing. Changing role to end-user transfers owned apps to the acting admin: disclose before confirm:true. Cannot change names, email, or passwords. Requires workspace_users scope and ToolJet permissions; reads back updates.",
-    required: ["organization_user_id", "confirm"],
-    optional: ["role", "group_ids", "user_metadata"],
-    annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false }
-  },
-  {
-    action: "archive",
-    name: "archive_workspace_user",
-    title: "Archive Workspace User",
-    description: "Archive the exact member of the pinned workspace and revoke their workspace access. Requires confirm:true, workspace_users OAuth scope, and ToolJet permissions.",
-    required: ["organization_user_id", "confirm"],
-    annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false }
-  },
-  {
-    action: "unarchive",
-    name: "unarchive_workspace_user",
-    title: "Unarchive Workspace User",
-    description: "Restore an archived member to active status in the pinned workspace. Requires confirm:true, workspace_users OAuth scope, and ToolJet permissions.",
-    required: ["organization_user_id", "confirm"],
-    annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false }
-  }
-];
-function workspaceUserActionTools(source) {
-  return exposeActions(source, workspaceUsers);
 }
 createRequire(import.meta.url);
 var requestSchema = external_exports.object({
@@ -3449,11 +2176,11 @@ function normalizeComponentSpec(component, options = {}) {
     const lookEntry0 = stylesValue.tableLook;
     const look0 = lookEntry0 && typeof lookEntry0 === "object" ? lookEntry0.value : lookEntry0;
     const height = (component.layouts?.desktop ?? component.layout)?.height;
-    const staticNumber = (v) => {
-      const m = typeof v === "number" ? String(v) : typeof v === "string" ? /^\s*(?:\{\{\s*)?(\d+)\s*(?:\}\})?\s*$/.exec(v)?.[1] : void 0;
+    const staticNumber = (v2) => {
+      const m = typeof v2 === "number" ? String(v2) : typeof v2 === "string" ? /^\s*(?:\{\{\s*)?(\d+)\s*(?:\}\})?\s*$/.exec(v2)?.[1] : void 0;
       return m !== void 0 ? Number(m) : void 0;
     };
-    const isFalse = (v) => v === false || typeof v === "string" && /^\s*(\{\{\s*)?false(\s*\}\})?\s*$/.test(v);
+    const isFalse = (v2) => v2 === false || typeof v2 === "string" && /^\s*(\{\{\s*)?false(\s*\}\})?\s*$/.test(v2);
     if (look0 === "shadcn" && properties.dynamicHeight === void 0) {
       setProperty("dynamicHeight", "{{true}}");
     }
@@ -3818,10 +2545,10 @@ function updateComponentsTool(client) {
     async handler(args) {
       try {
         const summary = await client.getAppSummary(args.app_id);
-        const page = summary.pages.find((candidate) => candidate.id === args.page_id);
-        if (!page)
+        const page2 = summary.pages.find((candidate) => candidate.id === args.page_id);
+        if (!page2)
           return fail(new Error(`Page "${args.page_id}" does not exist in app "${args.app_id}".`));
-        const projected = new Map(page.components.map((component) => [component.id, component]));
+        const projected = new Map(page2.components.map((component) => [component.id, component]));
         const warnings = [];
         const errors = [];
         const changedComponents = [];
@@ -3832,7 +2559,7 @@ function updateComponentsTool(client) {
           const properties = update.definition?.properties;
           if (!properties)
             continue;
-          const target = resolveRef(page.components, update.component_id, "Component", "");
+          const target = resolveRef(page2.components, update.component_id, "Component", "");
           if (!target.ok)
             continue;
           const id = target.target.id;
@@ -3847,7 +2574,7 @@ function updateComponentsTool(client) {
               continue;
             }
           }
-          const resolution = resolveRef(page.components, update.component_id, "Component", `on page "${args.page_id}"`);
+          const resolution = resolveRef(page2.components, update.component_id, "Component", `on page "${args.page_id}"`);
           if (!resolution.ok) {
             errors.push(resolution.error);
             continue;
@@ -3866,7 +2593,7 @@ function updateComponentsTool(client) {
           }
           let parent = update.parent;
           if (typeof parent === "string" && parent) {
-            const resolvedParent = resolveParentRef(page.components, parent);
+            const resolvedParent = resolveParentRef(page2.components, parent);
             const entry = { parent, slot_name: update.slot_name };
             const parentError = resolvedParent.ok ? applyResolvedParent(entry, resolvedParent) : resolvedParent.error;
             if (parentError) {
@@ -3892,7 +2619,7 @@ function updateComponentsTool(client) {
           let parentType;
           if (parent) {
             const decoded = decodeComponentParent(parent);
-            const parentComponent = page.components.find((component) => component.id === decoded.parentId);
+            const parentComponent = page2.components.find((component) => component.id === decoded.parentId);
             if (parentComponent && isPackContainerType(parentComponent.type)) {
               const named = slotName ?? (parent !== decoded.parentId ? decoded.slotName : void 0);
               const slot = resolvePackSlot({ ...parentComponent, properties: batchProperties.get(parentComponent.id) ?? parentComponent.properties }, named, current.name ?? current.id);
@@ -3913,7 +2640,7 @@ function updateComponentsTool(client) {
               errors.push(`FlexContainer "${current.name ?? current.id}": properties.childOrder must be an array of child component ids or names.`);
               continue;
             }
-            const resolved = resolveAuthoredChildOrder(current, page.components, value);
+            const resolved = resolveAuthoredChildOrder(current, page2.components, value);
             if (resolved.unknown.length) {
               errors.push(`FlexContainer "${current.name ?? current.id}": childOrder names ${resolved.unknown.map((ref2) => `"${ref2}"`).join(", ")}, which are not children of this container. List its child component ids or names.`);
               continue;
@@ -3989,10 +2716,10 @@ function updateComponentsTool(client) {
         }
         const allComponents = [...projected.values()];
         const introducedForChanged = (lint2) => changedComponents.flatMap(({ before, after }) => introducedLintFindings(lint2([before]), lint2([after])));
-        const parents = new Set(page.components.map((component) => component.parent).filter(Boolean));
+        const parents = new Set(page2.components.map((component) => component.parent).filter(Boolean));
         const hasChildren = (id) => typeof id === "string" && [...parents].some((parent) => parent === id || parent.startsWith(`${id}-`));
         if (placementChanged || changedComponents.some(({ before }) => hasChildren(before.id))) {
-          errors.push(...introducedLintFindings(lintComponentSlots(page.components), lintComponentSlots(allComponents), slotFindingKey));
+          errors.push(...introducedLintFindings(lintComponentSlots(page2.components), lintComponentSlots(allComponents), slotFindingKey));
         }
         errors.push(...introducedForChanged(lintUnusableTextGeometry));
         if (errors.length)
@@ -4012,7 +2739,7 @@ function updateComponentsTool(client) {
         if (layoutFixes.length) {
           await client.updateLayouts({ appId: args.app_id, versionId: args.version_id, pageId: args.page_id, layouts: layoutFixes });
         }
-        const appended = appendedChildOrders(page.components, reparentAdditions(page.components, resolvedUpdates.map((update) => ({
+        const appended = appendedChildOrders(page2.components, reparentAdditions(page2.components, resolvedUpdates.map((update) => ({
           componentId: update.componentId,
           parent: update.parent !== void 0 ? encodeComponentParent(update.parent, update.slotName, update.parentType) : void 0
         }))));
@@ -4046,6 +2773,309 @@ function onlyTouchedBraceNotes(warnings, definition2) {
     const keys = m[2].split(", ").filter((key) => touched.has(key));
     return keys.length ? [`${m[1]}${keys.join(", ")}${m[3]}`] : [];
   });
+}
+createRequire(import.meta.url);
+var iconPath = resolve(dirname(fileURLToPath(import.meta.url)), "../data/icon.png");
+function loadIcons() {
+  try {
+    return [{ src: `data:image/png;base64,${readFileSync(iconPath).toString("base64")}`, mimeType: "image/png", sizes: ["512x512"] }];
+  } catch {
+    return void 0;
+  }
+}
+var icons = loadIcons();
+var SERVER_INFO = {
+  name: "tooljet-mcp",
+  title: "ToolJet",
+  version: TOOLJET_MCP_VERSION,
+  websiteUrl: "https://tooljet.com",
+  ...icons ? { icons } : {}
+};
+var LIFETIME_MS = 10 * 6e4;
+var RETURN_MS = 3 * 6e4;
+var MAX_BODY_BYTES = 16 * 1024;
+var NOT_SAVED = {
+  cancelled: "Nothing saved: the person cancelled or closed the form.",
+  expired: "Nothing saved: the form expired after 10 minutes.",
+  replaced: "Nothing saved: a newer form replaced this one.",
+  "no-browser": "No browser can open on this computer (for example over SSH)."
+};
+function hasLocalBrowser() {
+  if (process.env.SSH_CONNECTION || process.env.SSH_TTY)
+    return false;
+  return process.platform !== "linux" || Boolean(process.env.DISPLAY || process.env.WAYLAND_DISPLAY);
+}
+var openBrowser = (url) => new Promise((done) => {
+  const [file, args] = process.platform === "darwin" ? ["open", [url]] : process.platform === "win32" ? ["rundll32", ["url.dll,FileProtocolHandler", url]] : ["xdg-open", [url]];
+  const child = spawn(file, args, { stdio: "ignore", detached: true, windowsHide: true });
+  child.on("error", () => done(false));
+  child.on("exit", (code) => done(code === 0));
+  child.unref();
+  setTimeout(() => done(true), 3e3).unref();
+});
+var closeOpenForm;
+function runForm(spec, submit, lifetimeMs = LIFETIME_MS, returnMs = RETURN_MS) {
+  if (!hasLocalBrowser())
+    return Promise.resolve({ status: "no-browser" });
+  closeOpenForm?.();
+  return new Promise((resolve2) => {
+    const path = `/${randomBytes(24).toString("base64url")}`;
+    const nonce = randomBytes(16).toString("base64");
+    let busy = false;
+    const end = (outcome) => {
+      clearTimeout(timer);
+      clearTimeout(gone);
+      if (closeOpenForm === replace)
+        closeOpenForm = void 0;
+      server.close();
+      server.closeAllConnections();
+      resolve2(outcome);
+    };
+    const replace = () => end({ status: "replaced" });
+    closeOpenForm = replace;
+    const timer = setTimeout(() => end({ status: "expired" }), lifetimeMs);
+    let gone;
+    timer.unref();
+    const server = createServer((req, res) => {
+      handle(req, res).catch(() => {
+        if (!res.headersSent)
+          reply(res, 500, { error: "Something went wrong. Try again." });
+      });
+    });
+    async function handle(req, res) {
+      const { port } = server.address();
+      if (req.headers.host !== `localhost:${port}` && req.headers.host !== `127.0.0.1:${port}`)
+        return reply(res, 403, {});
+      if (req.url === path || req.url?.startsWith(`${path}/`))
+        clearTimeout(gone);
+      if (req.method === "GET" && req.url === path) {
+        res.writeHead(200, {
+          ...HEADERS,
+          "content-type": "text/html; charset=utf-8",
+          "content-security-policy": `default-src 'none'; img-src data:; style-src 'nonce-${nonce}'; script-src 'nonce-${nonce}'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`
+        });
+        res.end(page(spec, nonce));
+        return;
+      }
+      if (req.method !== "POST" || !req.headers["content-type"]?.startsWith("application/json"))
+        return reply(res, 404, {});
+      if (req.url === `${path}/cancel`)
+        return reply(res, 200, {}, () => end({ status: "cancelled" }));
+      if (req.url === `${path}/left`) {
+        gone = setTimeout(() => end({ status: "cancelled" }), returnMs);
+        gone.unref();
+        return reply(res, 200, {});
+      }
+      if (req.url === `${path}/here`)
+        return reply(res, 200, {});
+      if (req.url !== `${path}/submit`)
+        return reply(res, 404, {});
+      if (busy)
+        return reply(res, 409, { error: "Still checking the last try." });
+      busy = true;
+      try {
+        const result = await submit(await readFields(req));
+        if ("error" in result)
+          return reply(res, 200, result);
+        const { value, ...summary } = result;
+        reply(res, 200, { done: true, ...summary }, () => end({ status: "saved", value }));
+      } finally {
+        busy = false;
+      }
+    }
+    server.listen(0, "127.0.0.1", async () => {
+      const opened = await openBrowser(`http://localhost:${server.address().port}${path}`);
+      if (!opened)
+        end({ status: "no-browser" });
+    });
+    server.on("error", () => end({ status: "no-browser" }));
+  });
+}
+var HEADERS = { "cache-control": "no-store", "referrer-policy": "no-referrer", "x-content-type-options": "nosniff" };
+function reply(res, status, body, then) {
+  res.writeHead(status, { ...HEADERS, "content-type": "application/json" });
+  res.end(JSON.stringify(body), then);
+}
+async function readFields(req) {
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of req) {
+    size += chunk.length;
+    if (size > MAX_BODY_BYTES)
+      throw new Error("Request too large.");
+    chunks.push(chunk);
+  }
+  const raw = JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}");
+  const text = (value) => typeof value === "string" ? value.trim() : "";
+  return { profileName: text(raw.profileName), cloud: raw.cloud !== false, url: text(raw.url), uiUrl: text(raw.uiUrl), token: text(raw.token) };
+}
+var v = (text) => text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+var svg = (id, paths, hidden = false) => `<svg id="${id}" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"${hidden ? " hidden" : ""}>${paths}</svg>`;
+var EYE = svg("eyeOpen", '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>');
+var EYE_OFF = svg("eyeShut", '<path d="M3 3l18 18"/><path d="M10.6 5.1A10.4 10.4 0 0 1 12 5c6.4 0 10 7 10 7a17.6 17.6 0 0 1-3.2 4.2M6.6 6.6A17.4 17.4 0 0 0 2 12s3.6 7 10 7a9.7 9.7 0 0 0 5.4-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/>', true);
+function page(spec, nonce) {
+  const logo = SERVER_INFO.icons?.[0]?.src;
+  const field = (id, label, input, hint = "") => `<div class="field"><label for="${id}">${label}</label>${input}${hint ? `<div class="hint">${hint}</div>` : ""}</div>`;
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${v(spec.title)} \xB7 ToolJet MCP</title>
+<style nonce="${nonce}">
+:root { color-scheme: light dark; --bg: #fff; --text: #0a0a0a; --muted: #666; --line: #d4d4d4; --field: #fff; --soft: #f4f4f4; --strong: #0a0a0a; --on-strong: #fff; --error: #b42318; }
+@media (prefers-color-scheme: dark) { :root { --bg: #0a0a0a; --text: #f5f5f5; --muted: #a3a3a3; --line: #3d3d3d; --field: #141414; --soft: #171717; --strong: #f5f5f5; --on-strong: #0a0a0a; --error: #f97066; } }
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--text); }
+body { font: 15px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; }
+main { max-width: 500px; margin: 0 auto; padding: 48px 24px 72px; }
+.head { display: flex; align-items: center; gap: 12px; margin: 0 0 12px; }
+.head img { width: 36px; height: 36px; border-radius: 9px; flex: none; }
+h1 { font-size: 24px; line-height: 1.25; letter-spacing: -0.01em; margin: 0; }
+.intro { color: var(--muted); margin: 0 0 28px; }
+.note { background: var(--soft); border-left: 3px solid var(--strong); padding: 12px 16px; margin: 0 0 28px; }
+.field, fieldset { margin: 0 0 22px; }
+fieldset { border: 0; padding: 0; }
+label, legend { display: block; font-size: 14px; font-weight: 600; margin: 0 0 8px; padding: 0; }
+input[type=text], input[type=url], input[type=password] { width: 100%; height: 44px; padding: 0 14px; border: 1px solid var(--line); border-radius: 9px; background: var(--field); color: inherit; font: inherit; }
+input::placeholder { color: var(--muted); }
+input:focus-visible, button:focus-visible { outline: 2px solid var(--strong); outline-offset: 2px; }
+.choice { display: flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 500; margin: 0 0 8px; cursor: pointer; }
+.choice input { width: 17px; height: 17px; margin: 0; accent-color: var(--strong); }
+.hint { font-size: 13px; color: var(--muted); margin-top: 6px; }
+.reveal { position: relative; }
+.reveal input { padding-right: 52px; }
+button.eye { position: absolute; top: 4px; right: 4px; width: 36px; height: 36px; padding: 0; display: grid; place-items: center; border: 0; border-radius: 8px; color: var(--muted); }
+button.eye:hover { color: var(--text); }
+.error { color: var(--error); font-size: 14px; min-height: 1.5em; margin: -4px 0 16px; }
+.actions { display: flex; gap: 12px; }
+button { height: 44px; padding: 0 22px; border: 1px solid var(--line); border-radius: 9px; background: transparent; color: inherit; font: inherit; font-weight: 600; cursor: pointer; }
+button.primary { background: var(--strong); border-color: var(--strong); color: var(--on-strong); }
+button:disabled { opacity: .55; cursor: default; }
+.lead { font-size: 16px; margin: 0 0 24px; }
+.rows { margin: 0 0 20px; border-top: 1px solid var(--line); }
+.rows div { display: grid; grid-template-columns: 120px 1fr; gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.rows dt { color: var(--muted); }
+.rows dd { margin: 0; font-weight: 500; overflow-wrap: anywhere; }
+.muted { color: var(--muted); margin: 0 0 28px; }
+.closing { display: flex; align-items: center; gap: 16px; }
+.count { color: var(--muted); }
+.timer { height: 3px; margin-top: 18px; background: var(--line); border-radius: 2px; overflow: hidden; }
+.timer span { display: block; height: 100%; width: 100%; background: var(--strong); transition: width 1s linear; }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+<div class="head">${logo ? `<img src="${logo}" alt="ToolJet">` : ""}<h1 id="title">${v(spec.title)}</h1></div>
+<form id="form" novalidate>
+  <p class="intro">${v(spec.intro)}</p>
+  ${spec.warning ? `<p class="note" role="note">${v(spec.warning)}</p>` : ""}
+  ${spec.nameEditable ? field("profileName", "Profile name", `<input id="profileName" type="text" value="${v(spec.name)}" autocomplete="off" spellcheck="false" required>`, "Letters, digits, dot, dash or underscore.") : ""}
+  <fieldset>
+    <legend>Where is your ToolJet?</legend>
+    <label class="choice"><input type="radio" name="where" value="cloud"${spec.cloud ? " checked" : ""}> ToolJet Cloud (app.tooljet.ai)</label>
+    <label class="choice"><input type="radio" name="where" value="self"${spec.cloud ? "" : " checked"}> Self-hosted</label>
+  </fieldset>
+  <div id="self"${spec.cloud ? " hidden" : ""}>
+    ${field("url", "ToolJet URL", `<input id="url" type="url" value="${v(spec.url)}" placeholder="https://tooljet.your-company.com" autocomplete="off">`)}
+    ${field("uiUrl", "UI address, if different (optional)", `<input id="uiUrl" type="url" value="${v(spec.uiUrl)}" placeholder="https://ui.your-company.com" autocomplete="off">`, "Only if you open ToolJet in the browser at a different address than its URL above.")}
+  </div>
+  ${field("token", "Access token", `<div class="reveal"><input id="token" type="password" value="${v(spec.token)}" placeholder="${v(spec.tokenPlaceholder)}" autocomplete="off" spellcheck="false"><button type="button" class="eye" id="eye" aria-label="Show token" aria-pressed="false">${EYE}${EYE_OFF}</button></div>`, "Create one in ToolJet under Settings \u2192 Access tokens, in the workspace you want.")}
+  <div id="error" class="error" role="alert"></div>
+  <div class="actions">
+    <button type="submit" class="primary" id="submit">${v(spec.button)}</button>
+    <button type="button" id="cancel">Cancel</button>
+  </div>
+</form>
+<section id="done" hidden aria-live="polite">
+  <p id="lead" class="lead"></p>
+  <dl id="rows" class="rows"></dl>
+  <p id="note" class="muted"></p>
+  <div class="closing">
+    <button type="button" id="closeTab">Close tab</button>
+    <span id="countdown" class="count"></span>
+  </div>
+  <div class="timer" aria-hidden="true"><span id="timer"></span></div>
+</section>
+</main>
+<script nonce="${nonce}">
+const $ = (id) => document.getElementById(id);
+const base = location.pathname;
+let finished = false;
+const send = (action, body) => fetch(base + '/' + action, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body || {}) }).then((r) => r.json());
+const where = () => document.querySelector('input[name=where]:checked').value;
+for (const radio of document.querySelectorAll('input[name=where]')) radio.addEventListener('change', () => { $('self').hidden = where() === 'cloud'; });
+$('eye').addEventListener('click', () => {
+  const show = $('token').type === 'password';
+  $('token').type = show ? 'text' : 'password';
+  $('eye').setAttribute('aria-pressed', String(show));
+  $('eye').setAttribute('aria-label', show ? 'Hide token' : 'Show token');
+  $('eyeOpen').toggleAttribute('hidden', show);
+  $('eyeShut').toggleAttribute('hidden', !show);
+});
+const closeTab = () => {
+  window.close();
+  $('countdown').textContent = 'You can close this tab now.';
+};
+$('closeTab').addEventListener('click', closeTab);
+function finish(summary) {
+  finished = true;
+  $('form').hidden = true;
+  $('done').hidden = false;
+  $('title').textContent = summary.title;
+  $('lead').textContent = summary.lead;
+  for (const [label, value] of summary.rows) {
+    const row = document.createElement('div');
+    row.append(Object.assign(document.createElement('dt'), { textContent: label }), Object.assign(document.createElement('dd'), { textContent: value }));
+    $('rows').append(row);
+  }
+  $('rows').hidden = !summary.rows.length;
+  $('note').textContent = summary.note;
+  let left = 10;
+  const tick = () => {
+    if (left === 0) return closeTab();
+    $('countdown').textContent = 'Closes in ' + left + ' s';
+    $('timer').style.width = (left - 1) * 10 + '%';
+    left -= 1;
+    setTimeout(tick, 1000);
+  };
+  tick();
+}
+$('form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  $('error').textContent = '';
+  $('submit').disabled = $('cancel').disabled = true;
+  $('submit').textContent = 'Checking\u2026';
+  try {
+    const name = $('profileName');
+    const r = await send('submit', { profileName: name ? name.value : '', cloud: where() === 'cloud', url: $('url').value, uiUrl: $('uiUrl').value, token: $('token').value });
+    if (r.done) return finish(r);
+    $('error').textContent = r.error;
+    const field = r.field && $(r.field);
+    if (field && !field.closest('[hidden]')) field.focus();
+  } catch {
+    $('error').textContent = 'This form is no longer active. Ask the agent to open it again.';
+  }
+  $('submit').disabled = $('cancel').disabled = false;
+  $('submit').textContent = ${JSON.stringify(spec.button)};
+});
+$('cancel').addEventListener('click', () => {
+  send('cancel').catch(() => {});
+  finish({ title: 'Cancelled', lead: 'Nothing was saved.', rows: [], note: 'Back in your chat, the agent carries on.' });
+});
+// A closed tab ends the form 3 minutes later; a reload or Back comes back sooner and keeps it.
+addEventListener('pagehide', () => {
+  if (!finished) navigator.sendBeacon(base + '/left', new Blob(['{}'], { type: 'application/json' }));
+});
+addEventListener('pageshow', (event) => {
+  if (event.persisted && !finished) send('here').catch(() => {});
+});
+($('profileName') || $('token')).focus();
+<\/script>
+</body>
+</html>
+`;
 }
 createRequire(import.meta.url);
 async function mapKeyRefusal(client, componentTypes, library) {
@@ -4325,101 +3355,41 @@ function getComponentCatalogTool(client) {
   };
 }
 export {
-  deleteNode as $,
-  defaultFor as A,
-  hostOf as B,
+  lint as A,
+  apply as B,
   COMPONENT_FX_GUIDANCE as C,
-  listWorkspaceAppsTool as D,
-  listWorkspaceFoldersTool as E,
+  deleteNode as D,
+  validateGraph as E,
   FLEX_MIN_WIDTH_PX_DESCRIPTION as F,
-  listWorkspaceUsersTool as G,
-  manageWorkspaceUsersTool as H,
-  inspectDatasourceSchemaTool as I,
-  getComponentCatalogTool as J,
-  updateComponentsTool as K,
-  updateLayoutTool as L,
-  datasourceMetadataTools as M,
-  withToolTelemetry as N,
-  loadInstalledPacks as O,
-  hostOfUrl as P,
-  cliHint as Q,
-  startupWritesAllowed as R,
-  hasServer as S,
-  TOOLJET_MCP_VERSION as T,
-  importCredential as U,
-  configFromProfile as V,
-  nodeCatalog as W,
-  capabilityRequestSchema as X,
-  getWorkflowCapabilities as Y,
-  lint as Z,
-  apply as _,
-  bodyParentId as a,
-  validateGraph as a0,
-  nextName as a1,
-  assertProfileName as a2,
-  normalizeUrl as a3,
-  CLOUD_URL as a4,
-  readClipboard as a5,
-  tokenOnClipboard as a6,
-  settleUrl as a7,
-  clearClipboard as a8,
-  saveProfile as a9,
-  updateStore as aA,
-  runningBundle as aB,
-  installBundle as aC,
-  AGENT_LABEL_VAR as aD,
-  launch as aE,
-  isPlaceholder as aF,
-  REPO_URL as aG,
-  editContractSchema as aa,
-  generateEditContract as ab,
-  workspaceUserActionTools as ac,
-  createAuth as ad,
-  staleRuntimeResult as ae,
-  withRuntimeStatus as af,
-  withBranchContext as ag,
-  allowedApiOrigins as ah,
-  ALLOWED_API_ORIGINS_VAR as ai,
-  identityFromHeaders as aj,
-  SESSION_TOKEN_HEADER as ak,
-  BASE_URL_HEADER as al,
-  PAT_HEADER as am,
-  shimState as an,
-  shimPath as ao,
-  installedBundlePath as ap,
-  writeShim as aq,
-  shimOnPath as ar,
-  profilesPath as as,
-  isInstalled as at,
-  homeDir as au,
-  removeShim as av,
-  removeHome as aw,
-  removeInstalled as ax,
-  selfCommand as ay,
-  checkLogin as az,
-  branchIdFor as b,
-  batchChildOrders as c,
-  childOrderProperty as d,
-  appendedChildOrders as e,
-  definition as f,
-  plannedCurrency as g,
+  runForm as G,
+  editContractSchema as H,
+  generateEditContract as I,
+  NOT_SAVED as N,
+  SERVER_INFO as S,
+  batchChildOrders as a,
+  bodyParentId as b,
+  childOrderProperty as c,
+  appendedChildOrders as d,
+  definition as e,
+  plannedCurrency as f,
+  FLEX_GROW_DESCRIPTION as g,
   hasNonEmptyDefinition as h,
   isFlexContainerType as i,
-  FLEX_GROW_DESCRIPTION as j,
-  FLEX_WIDTH_PX_DESCRIPTION as k,
-  FLEX_FILL_WIDTH_DESCRIPTION as l,
+  FLEX_WIDTH_PX_DESCRIPTION as j,
+  FLEX_FILL_WIDTH_DESCRIPTION as k,
+  specSchema as l,
   mapKeyRefusal as m,
   normalizeComponentSpec as n,
-  currentBranchId as o,
+  nodeSchema as o,
   packDefaultDefinition as p,
-  specSchema as q,
-  nodeSchema as r,
+  inspectDatasourceSchemaTool as q,
+  getComponentCatalogTool as r,
   strictEntry as s,
-  loadConfig as t,
-  autoSetup as u,
-  runtimeFreshness as v,
-  hasEnvCredential as w,
-  env as x,
-  identifyAgent as y,
-  loadStore as z
+  updateLayoutTool as t,
+  updateComponentsTool as u,
+  datasourceMetadataTools as v,
+  loadInstalledPacks as w,
+  nodeCatalog as x,
+  capabilityRequestSchema as y,
+  getWorkflowCapabilities as z
 };

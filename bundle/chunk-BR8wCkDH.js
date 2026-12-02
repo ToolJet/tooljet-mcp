@@ -1,6 +1,5 @@
 import { createRequire } from "node:module";
-import { T as TOOLJET_MCP_VERSION, an as shimState, ao as shimPath, ap as installedBundlePath, aq as writeShim, ar as shimOnPath, z as loadStore, as as profilesPath, at as isInstalled, au as homeDir, av as removeShim, aw as removeHome, ax as removeInstalled, ay as selfCommand, a2 as assertProfileName, a7 as settleUrl, a9 as saveProfile, az as checkLogin, aA as updateStore, aB as runningBundle, aC as installBundle, a4 as CLOUD_URL, a1 as nextName, a3 as normalizeUrl, a5 as readClipboard, a8 as clearClipboard, B as hostOf, aD as AGENT_LABEL_VAR, aE as launch, aF as isPlaceholder, U as importCredential, a6 as tokenOnClipboard, aG as REPO_URL } from "./chunk-BzWcTpL2.js";
-import { e7 as __toESM, e6 as __commonJS, e8 as __require } from "./chunk-BSIUjP8l.js";
+import { e9 as TOOLJET_MCP_VERSION, eM as shimState, eN as shimPath, eO as installedBundlePath, eP as writeShim, eQ as shimOnPath, el as loadStore, eR as profilesPath, eS as isInstalled, eT as homeDir, eU as removeShim, eV as removeHome, eW as removeInstalled, eX as selfCommand, ew as assertProfileName, eY as settleUrl, ey as saveProfile, eZ as checkLogin, eB as updateStore, e_ as runningBundle, e$ as installBundle, e7 as __toESM, eA as CLOUD_URL, ev as nextName, f0 as normalizeUrl, f1 as readClipboard, f2 as clearClipboard, f3 as withUiAddress, en as hostOf, f4 as AGENT_LABEL_VAR, f5 as launch, e6 as __commonJS, f6 as isPlaceholder, et as importCredential, e8 as __require, f7 as tokenOnClipboard, f8 as REPO_URL } from "./chunk-Bl-zynnH.js";
 import { existsSync, readFileSync, copyFileSync, statSync, mkdirSync, writeFileSync, renameSync } from "node:fs";
 import { parseArgs, styleText } from "node:util";
 import { homedir } from "node:os";
@@ -9,23 +8,11 @@ import process$1, { stdin, stdout } from "node:process";
 import * as f$1 from "node:readline";
 import f$1__default from "node:readline";
 import { ReadStream } from "node:tty";
-import "./chunk-BjPiAByC.js";
-import "./chunk-B11zJEPj.js";
-import "./chunk-wVI1jKuU.js";
-import "./chunk-COimrJ3V.js";
-import "./chunk-D3u5m83y.js";
-import "./chunk-tj2BrYhx.js";
-import "./chunk-C4jf7TGF.js";
+import "node:crypto";
 import "node:url";
 import "node:async_hooks";
-import "./chunk-BoOkYZC1.js";
-import "./chunk-CsK43dbw.js";
-import "./chunk-C26VelR8.js";
-import "./chunk-DPT0qN3i.js";
-import "node:crypto";
 import "node:fs/promises";
 import "node:child_process";
-import "node:vm";
 createRequire(import.meta.url);
 var require_windows = __commonJS({
   "node_modules/isexe/windows.js"(exports, module) {
@@ -2147,8 +2134,7 @@ async function addWizard(presetName, presetUrl) {
     if (isCancel2(keep) || !keep)
       return void 0;
   }
-  const browser = uiUrl ? normalizeUrl(uiUrl) : "";
-  const profile = browser && browser !== settled.profile.url ? { url: browser, apiUrl: settled.profile.url, pat: settled.profile.pat } : settled.profile;
+  const profile = withUiAddress(settled.profile, uiUrl ? normalizeUrl(uiUrl) : "");
   const becameActive = saveProfile(name, profile);
   log2.success(`Saved '${name}' \u2192 ${profile.url}${becameActive ? dim("  \xB7 now the default for new chats") : ""}`);
   return name;

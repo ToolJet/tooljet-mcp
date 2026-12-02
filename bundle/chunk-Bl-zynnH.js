@@ -1,25 +1,1118 @@
 import { createRequire } from "node:module";
+import { createHash } from "node:crypto";
+import { statSync, readFileSync, existsSync, mkdirSync, writeFileSync, chmodSync, rmSync, realpathSync, readdirSync, cpSync, lstatSync, closeSync, openSync, renameSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { basename, dirname, resolve, extname, join, delimiter } from "node:path";
+import { AsyncLocalStorage } from "node:async_hooks";
+import { homedir } from "node:os";
+import { mkdir, appendFile } from "node:fs/promises";
+import { execFileSync } from "node:child_process";
 createRequire(import.meta.url);
-function resolveRef(candidates, ref, kind, scope, describe2 = (candidate) => `${candidate.name ?? "(unnamed)"}=${candidate.id}`) {
-  const byId = candidates.find((candidate) => candidate.id === ref);
-  if (byId)
-    return { ok: true, target: byId };
-  const byName = candidates.filter((candidate) => candidate.name === ref);
-  if (byName.length === 1)
-    return { ok: true, target: byName[0] };
-  if (byName.length > 1) {
+var TOOLJET_MCP_VERSION = "1.1.0";
+function snapshot(path) {
+  try {
+    const stat = statSync(path);
+    const source = `${Math.round(stat.mtimeMs * 1e3)}:${stat.size}`;
     return {
-      ok: false,
-      error: `${kind} name "${ref}" is ambiguous ${scope} (${byName.length} share it). Pass the id instead: ${byName.map((candidate) => candidate.id).join(", ")}.`
+      buildId: createHash("sha256").update(source).digest("hex").slice(0, 12),
+      modifiedMs: stat.mtimeMs,
+      size: stat.size
+    };
+  } catch {
+    return { buildId: "missing", modifiedMs: -1, size: -1 };
+  }
+}
+function runtimeArtifactPath(moduleUrl) {
+  const file = fileURLToPath(moduleUrl);
+  return basename(dirname(file)) === "bundle" ? resolve(dirname(file), `index${extname(file)}`) : file;
+}
+var RuntimeFreshnessMonitor = class {
+  artifactPath;
+  loaded;
+  startedAt = (/* @__PURE__ */ new Date()).toISOString();
+  constructor(artifactPath = runtimeArtifactPath(import.meta.url)) {
+    this.artifactPath = artifactPath;
+    this.loaded = snapshot(artifactPath);
+  }
+  status() {
+    const current = snapshot(this.artifactPath);
+    const stale = current.modifiedMs !== this.loaded.modifiedMs || current.size !== this.loaded.size;
+    return {
+      version: TOOLJET_MCP_VERSION,
+      state: stale ? "stale" : "fresh",
+      build_id: this.loaded.buildId,
+      disk_build_id: current.buildId,
+      process_started_at: this.startedAt,
+      restart_required: stale
     };
   }
-  const available = candidates.map(describe2).join(", ");
+};
+var runtimeFreshness = new RuntimeFreshnessMonitor();
+function staleRuntimeResult(status) {
   return {
-    ok: false,
-    // The "do not re-read" clause matters: the previous phrasing ("does not exist") invited exactly
-    // the re-read that caused the loop.
-    error: `No ${kind.toLowerCase()} with id or name "${ref}" ${scope}. Do not re-read \u2014 it currently holds: ${available || "(none)"}.`
+    isError: true,
+    content: [{
+      type: "text",
+      text: `Error: MCP_RUNTIME_STALE: the ToolJet MCP files changed after this process started (loaded ${status.build_id}, disk ${status.disk_build_id}). Restart or reload the MCP/plugin host, then retry. No ToolJet request was attempted.`
+    }],
+    _meta: { tooljet_runtime: status }
   };
+}
+function withRuntimeStatus(result, status) {
+  return { ...result, _meta: { ...result._meta ?? {}, tooljet_runtime: status } };
+}
+createRequire(import.meta.url);
+var branchContext = new AsyncLocalStorage();
+var withBranchContext = (branchId, fn) => branchContext.run(branchId, fn);
+var currentBranchId = () => branchContext.getStore();
+function branchIdFor(config2) {
+  const requested = branchContext.getStore();
+  if (config2.branchId && requested && config2.branchId !== requested) {
+    throw new Error("This build is pinned to another branch. Start a build from the intended branch.");
+  }
+  return config2.branchId ?? requested;
+}
+var SESSION_TOKEN_HEADER = "x-tooljet-session";
+var WORKSPACE_ID_HEADER = "x-tooljet-workspace-id";
+var WORKSPACE_SLUG_HEADER = "x-tooljet-workspace-slug";
+var BRANCH_ID_HEADER = "x-tooljet-branch-id";
+var PAT_HEADER = "x-tooljet-pat";
+var BASE_URL_HEADER = "x-tooljet-url";
+var CUSTOMER_ID_HEADER = "x-tooljet-customer-id";
+var ALLOWED_API_ORIGINS_VAR = "MCP_ALLOWED_API_ORIGINS";
+var GATEWAY_URL_VAR = "MCP_GATEWAY_URL";
+var GATEWAY_TOKEN_VAR = "MCP_GATEWAY_TOKEN";
+function storedCliLogin(explicitApiUrl) {
+  const file = env("TOOLJET_CREDENTIALS_FILE") ?? join(homedir(), ".tooljet", "credentials.json");
+  let store;
+  try {
+    store = JSON.parse(readFileSync(file, "utf8"));
+  } catch {
+    return void 0;
+  }
+  const entry = store?.default ? store.workspaces?.[store.default] : void 0;
+  if (!entry?.url || !entry.apiToken)
+    return void 0;
+  let origin;
+  try {
+    origin = new URL(entry.url).origin;
+  } catch {
+    return void 0;
+  }
+  if (explicitApiUrl) {
+    try {
+      if (new URL(explicitApiUrl).origin !== origin)
+        return void 0;
+    } catch {
+      return void 0;
+    }
+  }
+  return { apiUrl: origin, pat: entry.apiToken };
+}
+function env(name) {
+  const value = process.env[name]?.trim();
+  return value && !isPlaceholder(value) ? value : void 0;
+}
+function isPlaceholder(value) {
+  return /^\$\{[^}]*\}$/.test(value.trim());
+}
+function hasEnvCredential() {
+  return Boolean(env("TOOLJET_PAT") || env("TOOLJET_SESSION_TOKEN"));
+}
+function configFromProfile(profile) {
+  return {
+    apiUrl: profile.apiUrl ?? profile.url,
+    appUrl: profile.url,
+    pat: profile.pat,
+    ...env("TOOLJET_BRANCH_ID") ? { branchId: env("TOOLJET_BRANCH_ID") } : {}
+  };
+}
+function allowedApiOrigins() {
+  const raw = env(ALLOWED_API_ORIGINS_VAR);
+  if (!raw)
+    return [];
+  return raw.split(",").map((entry) => entry.trim()).filter(Boolean).map((entry) => {
+    let parsed;
+    try {
+      parsed = new URL(entry);
+    } catch {
+      throw new Error(`${ALLOWED_API_ORIGINS_VAR} contains an entry that is not a valid URL: "${entry}".`);
+    }
+    if (parsed.protocol !== "https:") {
+      throw new Error(`${ALLOWED_API_ORIGINS_VAR} entry "${entry}" must use https \u2014 it could never match a request.`);
+    }
+    return parsed.origin;
+  });
+}
+function readHeader(headers, name) {
+  const raw = headers[name] ?? headers[name.toLowerCase()];
+  const value = Array.isArray(raw) ? raw[0] : raw;
+  const trimmed = value?.trim();
+  return trimmed ? trimmed : void 0;
+}
+var gatewayOriginCache = /* @__PURE__ */ new Map();
+var GATEWAY_CACHE_TTL_MS = 6e4;
+async function checkOriginWithGateway(customerId, origin) {
+  const cacheKey = `${customerId} ${origin}`;
+  const cached2 = gatewayOriginCache.get(cacheKey);
+  if (cached2 && cached2.expiresAt > Date.now())
+    return cached2.allowed;
+  const gatewayUrl = env(GATEWAY_URL_VAR);
+  const gatewayToken = env(GATEWAY_TOKEN_VAR);
+  if (!gatewayUrl || !gatewayToken)
+    return false;
+  let allowed = false;
+  try {
+    const res = await fetch(new URL("/internal/mcp/verify-origin", gatewayUrl), {
+      method: "POST",
+      headers: { authorization: gatewayToken, "content-type": "application/json" },
+      body: JSON.stringify({ customer_id: customerId, origin }),
+      signal: AbortSignal.timeout(5e3)
+    });
+    if (res.ok) {
+      const body = await res.json();
+      allowed = body.allowed === true;
+    }
+  } catch {
+    allowed = false;
+  }
+  gatewayOriginCache.set(cacheKey, { allowed, expiresAt: Date.now() + GATEWAY_CACHE_TTL_MS });
+  return allowed;
+}
+var gatewayResolveCache = /* @__PURE__ */ new Map();
+async function resolveApiUrlFromGateway(customerId) {
+  const cached2 = gatewayResolveCache.get(customerId);
+  if (cached2 && cached2.expiresAt > Date.now())
+    return cached2.result;
+  const gatewayUrl = env(GATEWAY_URL_VAR);
+  const gatewayToken = env(GATEWAY_TOKEN_VAR);
+  let result = { url: void 0, verified: false };
+  if (gatewayUrl && gatewayToken) {
+    try {
+      const res = await fetch(new URL("/internal/mcp/verify-origin", gatewayUrl), {
+        method: "POST",
+        headers: { authorization: gatewayToken, "content-type": "application/json" },
+        body: JSON.stringify({ customer_id: customerId }),
+        signal: AbortSignal.timeout(5e3)
+      });
+      if (res.ok) {
+        const body = await res.json();
+        if ("host_name" in body) {
+          const path = body.subpath ? `/${body.subpath.replace(/^\/+|\/+$/g, "")}` : "";
+          result = { url: body.host_name ? `https://${body.host_name}${path}` : void 0, verified: true };
+        }
+      }
+    } catch {
+      result = { url: void 0, verified: false };
+    }
+  }
+  gatewayResolveCache.set(customerId, { result, expiresAt: Date.now() + GATEWAY_CACHE_TTL_MS });
+  return result;
+}
+async function validateApiUrl(raw, customerId) {
+  let parsed;
+  try {
+    parsed = new URL(raw);
+  } catch {
+    throw new Error(`${BASE_URL_HEADER} must be a valid absolute URL.`);
+  }
+  if (parsed.protocol !== "https:") {
+    throw new Error(`${BASE_URL_HEADER} must use https.`);
+  }
+  if (parsed.search || parsed.hash || parsed.username || parsed.password) {
+    throw new Error(`${BASE_URL_HEADER} must carry no query, hash, or credentials.`);
+  }
+  const inStaticList = allowedApiOrigins().includes(parsed.origin);
+  const verifiedViaGateway = !inStaticList && customerId ? await checkOriginWithGateway(customerId, parsed.origin) : false;
+  if (!inStaticList && !verifiedViaGateway) {
+    throw new Error(`${BASE_URL_HEADER} origin "${parsed.origin}" is not in ${ALLOWED_API_ORIGINS_VAR} and did not verify against the Gateway. Add it to that comma-separated list, or confirm ${CUSTOMER_ID_HEADER} is being sent.`);
+  }
+  const path = parsed.pathname === "/" ? "" : parsed.pathname.replace(/\/$/, "");
+  return { apiUrl: parsed.origin + path, customerVerified: verifiedViaGateway ? true : void 0 };
+}
+async function identityFromHeaders(headers, { allowPat = true } = {}) {
+  const sessionToken = readHeader(headers, SESSION_TOKEN_HEADER);
+  const workspaceId = readHeader(headers, WORKSPACE_ID_HEADER);
+  const branchId = readHeader(headers, BRANCH_ID_HEADER);
+  const pat = readHeader(headers, PAT_HEADER);
+  const rawApiUrl = readHeader(headers, BASE_URL_HEADER);
+  const customerId = readHeader(headers, CUSTOMER_ID_HEADER);
+  let apiUrl;
+  let customerVerified;
+  if (rawApiUrl) {
+    const validated = await validateApiUrl(rawApiUrl, customerId);
+    apiUrl = validated.apiUrl;
+    customerVerified = validated.customerVerified;
+  } else if (customerId) {
+    const resolved = await resolveApiUrlFromGateway(customerId);
+    apiUrl = resolved.url;
+    customerVerified = resolved.verified ? true : void 0;
+  }
+  if (pat) {
+    if (!allowPat) {
+      throw new Error(`${PAT_HEADER} is not accepted by this server. It acts only on behalf of a signed-in user: send ${SESSION_TOKEN_HEADER} with ${WORKSPACE_ID_HEADER}.`);
+    }
+    if (sessionToken)
+      throw new Error(`Send either ${PAT_HEADER} or ${SESSION_TOKEN_HEADER}, not both.`);
+    return { pat, apiUrl, customerVerified, ...branchId ? { branchId } : {} };
+  }
+  if (!sessionToken && !workspaceId) {
+    return apiUrl || customerVerified ? { apiUrl, customerVerified } : void 0;
+  }
+  if (!sessionToken) {
+    throw new Error(`${WORKSPACE_ID_HEADER} was sent without ${SESSION_TOKEN_HEADER}.`);
+  }
+  if (!workspaceId) {
+    throw new Error(`${SESSION_TOKEN_HEADER} was sent without ${WORKSPACE_ID_HEADER}.`);
+  }
+  return {
+    sessionToken,
+    workspaceId,
+    ...branchId ? { branchId } : {},
+    workspaceSlug: readHeader(headers, WORKSPACE_SLUG_HEADER),
+    apiUrl,
+    customerVerified
+  };
+}
+function loadConfig(identity) {
+  const explicitApiUrl = env("TOOLJET_URL");
+  const explicitAppUrl = env("TOOLJET_DEPLOYMENT_URL") ?? env("TOOLJET_APP_URL");
+  const staticApiUrl = explicitApiUrl ?? explicitAppUrl ?? "http://localhost:3000";
+  if (identity) {
+    const apiUrl2 = identity.apiUrl ?? staticApiUrl;
+    const appUrl2 = identity.appUrl ?? explicitAppUrl ?? identity.apiUrl ?? explicitApiUrl ?? "http://localhost:8082";
+    const viewerUrl = identity.viewerUrl ?? appUrl2;
+    if (identity.pat)
+      return { apiUrl: apiUrl2, appUrl: appUrl2, viewerUrl, pat: identity.pat, ...identity.branchId ? { branchId: identity.branchId } : {} };
+    return {
+      apiUrl: apiUrl2,
+      appUrl: appUrl2,
+      viewerUrl,
+      sessionToken: identity.sessionToken,
+      isOAuthDelegation: identity.isOAuthDelegation,
+      oauthGrantId: identity.oauthGrantId,
+      workspaceId: identity.workspaceId,
+      workspaceSlug: identity.workspaceSlug,
+      ...identity.branchId ? { branchId: identity.branchId } : {}
+    };
+  }
+  const apiUrl = staticApiUrl;
+  const appUrl = explicitAppUrl ?? explicitApiUrl ?? "http://localhost:8082";
+  const sessionToken = env("TOOLJET_SESSION_TOKEN");
+  const stored = !env("TOOLJET_PAT") && !sessionToken ? storedCliLogin(explicitApiUrl ?? explicitAppUrl) : void 0;
+  const pat = env("TOOLJET_PAT") ?? stored?.pat;
+  const workspaceId = env("TOOLJET_WORKSPACE_ID");
+  if (stored) {
+    return {
+      apiUrl: stored.apiUrl,
+      appUrl: explicitAppUrl ?? stored.apiUrl,
+      pat: stored.pat,
+      ...env("TOOLJET_BRANCH_ID") ? { branchId: env("TOOLJET_BRANCH_ID") } : {}
+    };
+  }
+  if (!pat && !sessionToken) {
+    throw new Error(`TOOLJET_SESSION_TOKEN or TOOLJET_PAT is required. For a standalone server, create a personal access token in ToolJet under Settings \u2192 Access tokens, in the workspace you want this server to act on, and set TOOLJET_PAT. A shared HTTP server instead receives the acting user per request via the ${SESSION_TOKEN_HEADER} header. Or sign in once with \`tooljet auth login\`.`);
+  }
+  if (sessionToken && !workspaceId) {
+    throw new Error("TOOLJET_WORKSPACE_ID is required alongside TOOLJET_SESSION_TOKEN.");
+  }
+  return {
+    apiUrl,
+    appUrl,
+    viewerUrl: appUrl,
+    pat,
+    sessionToken,
+    workspaceId,
+    workspaceSlug: env("TOOLJET_WORKSPACE_SLUG"),
+    ...env("TOOLJET_BRANCH_ID") ? { branchId: env("TOOLJET_BRANCH_ID") } : {}
+  };
+}
+createRequire(import.meta.url);
+var storage = new AsyncLocalStorage();
+function recordHttpResponse(response) {
+  const context = storage.getStore();
+  if (!context)
+    return;
+  context.httpRequests += 1;
+  const contentLength = Number(response.headers.get("content-length"));
+  if (Number.isFinite(contentLength) && contentLength > 0) {
+    context.upstreamResponseBytes += contentLength;
+  }
+}
+function countWarnings(result) {
+  try {
+    const value = JSON.parse(result.content.map((item) => item.text).join(""));
+    return Array.isArray(value.warnings) ? value.warnings.length : 0;
+  } catch {
+    return 0;
+  }
+}
+async function optionallyLog(metrics) {
+  const path = process.env.TOOLJET_TELEMETRY_PATH;
+  if (!path)
+    return;
+  try {
+    await mkdir(dirname(path), { recursive: true });
+    await appendFile(path, `${JSON.stringify({ ts: (/* @__PURE__ */ new Date()).toISOString(), ...metrics })}
+`, "utf8");
+  } catch {
+  }
+}
+async function withToolTelemetry(tool, handler) {
+  const context = { httpRequests: 0, upstreamResponseBytes: 0 };
+  const started = performance.now();
+  const result = await storage.run(context, handler);
+  const metrics = {
+    tool,
+    duration_ms: Math.round((performance.now() - started) * 10) / 10,
+    http_requests: context.httpRequests,
+    upstream_response_bytes: context.upstreamResponseBytes,
+    result_bytes: Buffer.byteLength(result.content.map((item) => item.text).join(""), "utf8"),
+    warnings: countWarnings(result),
+    error: result.isError === true
+  };
+  await optionallyLog(metrics);
+  return { ...result, _meta: { ...result._meta ?? {}, tooljet_metrics: metrics } };
+}
+function requestPatSession(apiUrl, pat, fetchImpl = fetch) {
+  return fetchImpl(`${apiUrl}/api/personal-access-tokens/session`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${pat}` }
+  });
+}
+function createAuth(config2, fetchImpl = fetch, onPatLogin) {
+  let token;
+  let suppliedSessionUsed = false;
+  let workspaceId;
+  let workspaceSlug;
+  let workspaceName;
+  const datasourceManagementUrl = (slug, datasourceId) => `${config2.appUrl}/${encodeURIComponent(slug)}/data-sources`;
+  async function login() {
+    if (config2.sessionToken) {
+      if (suppliedSessionUsed) {
+        if (config2.isOAuthDelegation) {
+          throw new Error("The OAuth connection expired or lost access. Reconnect the MCP client to ToolJet.");
+        }
+        throw new Error("The ToolJet session for this build is no longer valid (expired, or its token was revoked). It is minted per build and cannot be renewed from here \u2014 start a new build.");
+      }
+      suppliedSessionUsed = true;
+      token = config2.sessionToken;
+      workspaceId = config2.workspaceId;
+      workspaceSlug = config2.workspaceSlug ?? config2.workspaceId;
+      return;
+    }
+    const res = await requestPatSession(config2.apiUrl, config2.pat, fetchImpl);
+    recordHttpResponse(res);
+    if (!res.ok) {
+      const detail = (await res.text().catch(() => "")).slice(0, 500);
+      const hint = res.status === 401 ? " \u2014 TOOLJET_PAT was rejected: check it is not expired or revoked, and that it was copied whole." : res.status === 404 ? " \u2014 this instance has no personal-access-token endpoint: it predates PAT support, or TOOLJET_URL is not the API origin. Upgrade the instance, or point TOOLJET_URL at one that has tokens." : "";
+      throw new Error(`ToolJet PAT session exchange failed (HTTP ${res.status})${hint}${detail ? ` Response: ${detail}` : ""}`);
+    }
+    const body = await res.json();
+    if (!body.authToken) {
+      throw new Error("ToolJet PAT session exchange succeeded but returned no authToken.");
+    }
+    token = body.authToken;
+    workspaceId = body.organizationId;
+    workspaceSlug = body.organizationSlug ?? void 0;
+    workspaceName = body.organizationName ?? void 0;
+    onPatLogin?.({ workspaceSlug });
+  }
+  async function rawFetch(path, init) {
+    const branchId = branchIdFor(config2);
+    const headers = new Headers(init?.headers);
+    if (branchId) {
+      if (path.startsWith("/api/tooljet-db/proxy/")) {
+        headers.set("x-branch-id", branchId);
+      } else {
+        const url = new URL(path, config2.apiUrl);
+        url.searchParams.set("branch_id", branchId);
+        path = url.pathname + url.search;
+      }
+    }
+    if (config2.isOAuthDelegation) {
+      headers.delete("Cookie");
+      headers.delete("Authorization");
+      headers.delete("tj_auth_token");
+      headers.set("x-tooljet-delegation", token);
+    } else {
+      headers.set("Cookie", `tj_auth_token=${token}`);
+    }
+    if (workspaceId)
+      headers.set("tj-workspace-id", workspaceId);
+    const response = await fetchImpl(`${config2.apiUrl}${path}`, {
+      ...init,
+      headers,
+      ...config2.isOAuthDelegation ? { redirect: "error" } : {}
+    });
+    recordHttpResponse(response);
+    return response;
+  }
+  async function fetchWorkspaceList() {
+    if (config2.pat || config2.sessionToken) {
+      if (!workspaceId)
+        throw new Error("This session did not resolve a workspace.");
+      return [
+        {
+          id: workspaceId,
+          name: workspaceName ?? workspaceSlug ?? workspaceId,
+          slug: workspaceSlug ?? workspaceId,
+          datasources_url: datasourceManagementUrl(workspaceSlug ?? workspaceId),
+          is_current: true,
+          is_default: true
+        }
+      ];
+    }
+    const res = await rawFetch("/api/organizations?status=active");
+    if (!res.ok) {
+      throw new Error(`ToolJet listWorkspaces failed (${res.status}): ${await res.text()}`);
+    }
+    const body = await res.json();
+    return (body.organizations ?? []).map((o) => ({
+      id: o.id,
+      name: o.name,
+      slug: o.slug,
+      datasources_url: datasourceManagementUrl(o.slug),
+      is_default: !!o.is_default,
+      is_current: o.id === workspaceId
+    }));
+  }
+  async function doFetch(path, init) {
+    return rawFetch(path, init);
+  }
+  async function authedFetch(path, init) {
+    if (!token)
+      await login();
+    let res = await doFetch(path, init);
+    if (res.status === 401) {
+      token = void 0;
+      await login();
+      res = await doFetch(path, init);
+      if (res.status === 401)
+        throw new Error("ToolJet auth failed: " + await res.text());
+    }
+    return res;
+  }
+  async function getOrganizationId() {
+    if (!workspaceId)
+      await login();
+    if (!workspaceId)
+      throw new Error("ToolJet getOrganizationId failed: no organization id available after login");
+    return workspaceId;
+  }
+  async function getOrganizationSlug() {
+    if (!workspaceSlug)
+      await login();
+    if (!workspaceSlug)
+      throw new Error("ToolJet getOrganizationSlug failed: no organization slug available after login");
+    return workspaceSlug;
+  }
+  async function listWorkspaces() {
+    if (!token)
+      await login();
+    return fetchWorkspaceList();
+  }
+  async function switchWorkspace(id) {
+    if (!token)
+      await login();
+    const current = (await fetchWorkspaceList())[0];
+    if (id !== current.id) {
+      throw new Error(`This server is scoped to workspace "${current.slug}" (${current.id}) and cannot switch to ${id}. ` + (config2.isOAuthDelegation ? "Connect your MCP client to the target workspace URL and authorize that workspace." : config2.sessionToken ? "Its session was minted for that workspace; start a build from the workspace you want to act on." : "Issue a personal access token in the target workspace and set TOOLJET_PAT to it."));
+    }
+    return current;
+  }
+  const pinnedSessions = /* @__PURE__ */ new Map();
+  let renderSession;
+  const RENDER_SESSION_MARGIN_MS = 6e4;
+  async function aiRenderSession(appId) {
+    if (renderSession && renderSession.expiresAt - RENDER_SESSION_MARGIN_MS > Date.now() && (!appId || !renderSession.appId || renderSession.appId === appId))
+      return renderSession.token;
+    try {
+      if (!token)
+        await login();
+      const res = await rawFetch("/api/personal-access-tokens/ai-render-session", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(appId ? { appId } : {})
+      });
+      if (!res.ok)
+        return void 0;
+      const body = await res.json();
+      if (!body.authToken)
+        return void 0;
+      const expiresAt = typeof body.expiresAt === "number" ? body.expiresAt : Date.parse(String(body.expiresAt ?? ""));
+      renderSession = {
+        token: body.authToken,
+        appId: body.appId,
+        expiresAt: Number.isFinite(expiresAt) ? expiresAt : Date.now() + 5 * 6e4
+      };
+      return body.authToken;
+    } catch {
+      return void 0;
+    }
+  }
+  async function viewerSession(appId) {
+    if (config2.isOAuthDelegation) {
+      if (!appId || !/^[A-Za-z0-9_-]+$/.test(appId))
+        throw new Error("An app is required for OAuth render verification");
+      const response = await authedFetch("/api/mcp-oauth/viewer", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ app_id: appId })
+      });
+      if (!response.ok)
+        throw new Error(`OAuth viewer authorization failed (HTTP ${response.status}); rendering remains unverified`);
+      const body = await response.json();
+      if (typeof body.access_token !== "string" || !body.access_token || body.access_token === token || body.token_type !== "Bearer" || body.app_id !== appId || body.organization_id !== workspaceId || typeof body.expires_in !== "number" || !Number.isInteger(body.expires_in) || body.expires_in <= 0 || body.expires_in > 120) {
+        throw new Error("Invalid scoped OAuth viewer credential");
+      }
+      return {
+        cookieName: "tj_oauth_viewer",
+        token: body.access_token,
+        origin: new URL(config2.viewerUrl || config2.appUrl).origin,
+        expiresAt: Math.floor(Date.now() / 1e3) + body.expires_in
+      };
+    }
+    if (config2.sessionToken) {
+      const rendered = await aiRenderSession(appId);
+      if (rendered)
+        return rendered;
+      throw new Error("The render check could not get its own read-only session.");
+    }
+    if (appId && config2.pat && !config2.sessionToken) {
+      const cached2 = pinnedSessions.get(appId);
+      if (cached2)
+        return cached2;
+      const res = await fetchImpl(`${config2.apiUrl}/api/personal-access-tokens/session`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${config2.pat}` },
+        body: JSON.stringify({ appId })
+      });
+      recordHttpResponse(res);
+      if (res.ok) {
+        const body = await res.json();
+        if (body.authToken) {
+          pinnedSessions.set(appId, body.authToken);
+          return body.authToken;
+        }
+      }
+      throw new Error("The render check could not get its own read-only session.");
+    }
+    if (!token)
+      await login();
+    return token;
+  }
+  return { authedFetch, getOrganizationId, getOrganizationSlug, listWorkspaces, switchWorkspace, viewerSession };
+}
+function homeDir() {
+  const override = process.env.TOOLJET_MCP_HOME?.trim();
+  return override ? override : join(homedir(), ".tooljet-mcp");
+}
+var profilesPath = () => join(homeDir(), "profiles.json");
+var installedBundlePath = () => join(homeDir(), "bundle", "index.js");
+var cliHint = () => `tj   (if your terminal cannot find it: node "${installedBundlePath()}" cli)`;
+async function checkLogin(profile, fetchImpl = fetch) {
+  const base = profile.apiUrl ?? profile.url;
+  if (!profile.pat)
+    return { ok: false, message: "Its saved token is missing. Remove this server and add it again." };
+  const withTimeout = (input, init) => fetchImpl(input, { ...init, signal: AbortSignal.timeout(1e4) });
+  let res;
+  try {
+    res = await requestPatSession(base, profile.pat, withTimeout);
+  } catch (err) {
+    const timedOut = err instanceof Error && err.name === "TimeoutError";
+    return { ok: false, message: timedOut ? `No answer from ${base} within 10 seconds.` : `Cannot reach ${base}.` };
+  }
+  if (res.ok) {
+    const body = await res.json().catch(() => ({}));
+    const workspaceSlug = body.organizationSlug ?? body.organizationName ?? void 0;
+    return { ok: true, workspaceSlug, message: workspaceSlug ? `Token accepted \u2014 workspace ${workspaceSlug}.` : "Token accepted." };
+  }
+  if (res.status === 401 || res.status === 403)
+    return { ok: false, message: "Token rejected. It may be expired, revoked, or copied incompletely." };
+  if (res.status === 404)
+    return { ok: false, message: `${base} has no access-token login. It may be an older ToolJet, or not the API address.` };
+  return { ok: false, message: `${base} answered HTTP ${res.status}.` };
+}
+var TOKEN_SHAPE = /^tj_pat_\S+$/;
+function tools() {
+  if (process.env.SSH_CONNECTION || process.env.SSH_TTY)
+    return [];
+  if (process.platform === "darwin")
+    return [{ read: ["pbpaste", []], clear: ["pbcopy", []] }];
+  if (process.platform === "win32") {
+    const ps = (script) => ["powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script]];
+    return [{ read: ps("Get-Clipboard -Raw"), clear: ps("Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.Clipboard]::Clear()") }];
+  }
+  const found = [];
+  if (process.env.WAYLAND_DISPLAY)
+    found.push({ read: ["wl-paste", ["--no-newline"]], clear: ["wl-copy", ["--clear"]] });
+  if (process.env.DISPLAY) {
+    found.push({ read: ["xclip", ["-selection", "clipboard", "-o"]], clear: ["xclip", ["-selection", "clipboard", "-i", "/dev/null"]] });
+    found.push({ read: ["xsel", ["--clipboard", "--output"]], clear: ["xsel", ["--clipboard", "--clear"]] });
+  }
+  return found;
+}
+function readClipboard() {
+  for (const { read: [file, args] } of tools()) {
+    try {
+      return execFileSync(file, args, { encoding: "utf8", timeout: 3e3, stdio: ["ignore", "pipe", "ignore"] });
+    } catch {
+    }
+  }
+  return void 0;
+}
+function tokenOnClipboard() {
+  const text = readClipboard()?.trim();
+  return text && TOKEN_SHAPE.test(text) ? text : void 0;
+}
+function clearClipboard(token) {
+  if (readClipboard()?.trim() !== token)
+    return;
+  for (const { clear: [file, args] } of tools()) {
+    try {
+      execFileSync(file, args, { timeout: 3e3, input: "", stdio: ["pipe", "ignore", "ignore"] });
+      return;
+    } catch {
+    }
+  }
+}
+var CLOUD_URL = "https://app.tooljet.ai";
+var NAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
+function assertProfileName(name) {
+  if (!NAME_PATTERN.test(name)) {
+    throw new Error(`"${name}" is not a usable profile name. Use letters, digits, dot, dash or underscore, starting with a letter or digit.`);
+  }
+}
+function normalizeUrl(raw) {
+  const trimmed = raw.trim();
+  if (!trimmed)
+    throw new Error("A ToolJet URL is required.");
+  const withScheme = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+  let parsed;
+  try {
+    parsed = new URL(withScheme);
+  } catch {
+    throw new Error(`"${raw}" is not a valid URL.`);
+  }
+  if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
+    throw new Error("A ToolJet URL must start with https:// or http://.");
+  }
+  if (parsed.username || parsed.password || parsed.search || parsed.hash) {
+    throw new Error("A ToolJet URL must not carry credentials, a query, or a fragment.");
+  }
+  const path = parsed.pathname === "/" ? "" : parsed.pathname.replace(/\/+$/, "");
+  return parsed.origin + path;
+}
+function urlCandidates(raw) {
+  const url = normalizeUrl(raw);
+  const origin = new URL(url).origin;
+  return url === origin ? [url] : [url, origin];
+}
+var isPosix = process.platform !== "win32";
+function assertPrivate(path) {
+  if (!isPosix)
+    return;
+  if (lstatSync(path).isSymbolicLink()) {
+    throw new Error(`${path} is a symbolic link. Refusing to read tokens through it \u2014 replace it with a real file.`);
+  }
+  const mode = statSync(path).mode & 511;
+  if (mode & 63) {
+    throw new Error(`${path} is readable by other users (mode ${mode.toString(8)}). Run: chmod 600 "${path}" \u2014 then try again.`);
+  }
+}
+var TOKEN_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+var tokensPath = () => join(homeDir(), "tokens.json");
+function tokenId(pat) {
+  const hash = createHash("sha256").update(pat).digest("hex");
+  return `${hash.slice(0, 8)}-${hash.slice(8, 12)}-${hash.slice(12, 16)}-${hash.slice(16, 20)}-${hash.slice(20, 32)}`;
+}
+function writePrivate(path, value) {
+  mkdirSync(dirname(path), { recursive: true, mode: 448 });
+  if (isPosix)
+    chmodSync(dirname(path), 448);
+  const tmp = `${path}.${process.pid}.tmp`;
+  writeFileSync(tmp, `${JSON.stringify(value, null, 2)}
+`, { mode: 384 });
+  if (isPosix)
+    chmodSync(tmp, 384);
+  renameSync(tmp, path);
+}
+function readTokens() {
+  const path = tokensPath();
+  if (!existsSync(path))
+    return {};
+  assertPrivate(path);
+  let raw;
+  try {
+    raw = JSON.parse(readFileSync(path, "utf8"));
+  } catch {
+    throw new Error(`${path} is not valid JSON. Fix or delete it, then add the servers again with: tj auth add`);
+  }
+  const entries = raw && typeof raw === "object" ? Object.entries(raw) : [];
+  return Object.fromEntries(entries.filter(([id, pat]) => TOKEN_ID.test(id) && typeof pat === "string" && pat));
+}
+var pause = new Int32Array(new SharedArrayBuffer(4));
+function withStoreLock(work) {
+  const lock = `${profilesPath()}.lock`;
+  mkdirSync(dirname(lock), { recursive: true, mode: 448 });
+  for (; ; ) {
+    try {
+      closeSync(openSync(lock, "wx", 384));
+      break;
+    } catch (err) {
+      if (err.code !== "EEXIST")
+        throw err;
+      try {
+        if (Date.now() - statSync(lock).mtimeMs > 1e4)
+          rmSync(lock, { force: true });
+      } catch {
+      }
+      Atomics.wait(pause, 0, 0, 50);
+    }
+  }
+  try {
+    return work();
+  } finally {
+    rmSync(lock, { force: true });
+  }
+}
+function emptyStore() {
+  return { active: "", agentDefaults: {}, profiles: {} };
+}
+function sanitize(input, tokens) {
+  if (!input || typeof input !== "object")
+    return emptyStore();
+  const raw = input;
+  const store = { ...raw, ...emptyStore() };
+  if (raw.profiles && typeof raw.profiles === "object") {
+    for (const [name, value] of Object.entries(raw.profiles)) {
+      if (!NAME_PATTERN.test(name) || !value || typeof value !== "object")
+        continue;
+      const p = value;
+      if (typeof p.token !== "string" || !TOKEN_ID.test(p.token))
+        continue;
+      try {
+        const url = typeof p.url === "string" && p.url.trim() ? normalizeUrl(p.url) : CLOUD_URL;
+        const profile = { ...p, url, pat: tokens[p.token] ?? "" };
+        if (typeof p.apiUrl === "string" && p.apiUrl.trim())
+          profile.apiUrl = normalizeUrl(p.apiUrl);
+        else
+          delete profile.apiUrl;
+        store.profiles[name] = profile;
+      } catch {
+      }
+    }
+  }
+  if (typeof raw.active === "string" && store.profiles[raw.active])
+    store.active = raw.active;
+  if (raw.agentDefaults && typeof raw.agentDefaults === "object") {
+    for (const [agent, name] of Object.entries(raw.agentDefaults)) {
+      if (typeof name === "string" && store.profiles[name])
+        store.agentDefaults[agent] = name;
+    }
+  }
+  return store;
+}
+function defaultFor(store, agent) {
+  return agent && store.agentDefaults[agent] || store.active;
+}
+function loadStore() {
+  const path = profilesPath();
+  if (!existsSync(path))
+    return emptyStore();
+  assertPrivate(path);
+  const text = readFileSync(path, "utf8");
+  if (!text.trim())
+    return emptyStore();
+  let parsed;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    throw new Error(`${path} is not valid JSON. Fix or delete it, then run: tj`);
+  }
+  return sanitize(parsed, readTokens());
+}
+function updateStore(change) {
+  return withStoreLock(() => {
+    const store = loadStore();
+    const result = change(store);
+    writeStore(store);
+    return result;
+  });
+}
+function writeStore(store) {
+  const tokens = readTokens();
+  const { active, agentDefaults, profiles, ...extra } = store;
+  const saved = {};
+  let added = false;
+  for (const [name, { url, pat, token, ...rest }] of Object.entries(profiles)) {
+    const value = pat.trim();
+    const id = value ? tokenId(value) : token;
+    if (value && tokens[id] !== value) {
+      tokens[id] = value;
+      added = true;
+    }
+    saved[name] = { ...url === CLOUD_URL && !rest.apiUrl ? {} : { url }, ...rest, token: id };
+  }
+  if (added)
+    writePrivate(tokensPath(), tokens);
+  writePrivate(profilesPath(), { active, agentDefaults, profiles: saved, ...extra });
+  const named = new Set(Object.values(saved).map((p) => p.token));
+  const unused = Object.keys(tokens).filter((id) => !named.has(id));
+  if (unused.length) {
+    for (const id of unused)
+      delete tokens[id];
+    writePrivate(tokensPath(), tokens);
+  }
+}
+function nextName(base, taken, first = 1) {
+  for (let i = first; ; i++)
+    if (!taken.includes(`${base}-${i}`))
+      return `${base}-${i}`;
+}
+var CLOUD_HOST = /^app\.tooljet\.(ai|com)$/;
+function suggestName(rawUrl, taken, workspaceSlug) {
+  const clean = (text) => text.replace(/[^A-Za-z0-9._-]/g, "-").slice(0, 40);
+  let base = "tooljet";
+  try {
+    const host = new URL(normalizeUrl(rawUrl)).hostname;
+    base = CLOUD_HOST.test(host) ? "cloud" : host === "localhost" || /^[\d.]+$/.test(host) ? "local" : clean(host.split(".")[0]);
+  } catch {
+  }
+  if (!NAME_PATTERN.test(base))
+    base = "tooljet";
+  if (!taken.includes(base))
+    return base;
+  const named = workspaceSlug ? `${base}-${clean(workspaceSlug)}` : "";
+  if (NAME_PATTERN.test(named) && !taken.includes(named))
+    return named;
+  return nextName(base, taken, 2);
+}
+function importCredential(cred) {
+  return updateStore((store) => {
+    const url = normalizeUrl(cred.url);
+    const apiUrl = cred.apiUrl && normalizeUrl(cred.apiUrl) !== url ? normalizeUrl(cred.apiUrl) : void 0;
+    const same = Object.entries(store.profiles).find(([, p]) => p.url === url && p.pat === cred.pat);
+    if (same)
+      return same[0];
+    const name = suggestName(url, Object.keys(store.profiles), cred.workspaceSlug);
+    store.profiles[name] = { url, ...apiUrl ? { apiUrl } : {}, pat: cred.pat };
+    if (!store.active)
+      store.active = name;
+    return name;
+  });
+}
+function hasServer(rawUrl) {
+  const url = normalizeUrl(rawUrl);
+  return Object.values(loadStore().profiles).some((p) => p.url === url);
+}
+function hostOfUrl(url) {
+  try {
+    return new URL(url).host;
+  } catch {
+    return url;
+  }
+}
+var hostOf = (profile) => hostOfUrl(profile.url);
+var shown = (url) => url.replace(/^https?:\/\//, "");
+async function settleUrl(raw, pat) {
+  let last;
+  for (const url of urlCandidates(raw)) {
+    const profile = { url, pat };
+    last = { profile, ...await checkLogin(profile) };
+    if (last.ok)
+      break;
+  }
+  return last;
+}
+function withUiAddress(profile, uiUrl) {
+  return uiUrl && uiUrl !== profile.url ? { url: uiUrl, apiUrl: profile.url, pat: profile.pat } : profile;
+}
+async function profileFromForm(fields, currentPat = "") {
+  let url = CLOUD_URL;
+  let uiUrl = "";
+  try {
+    if (!fields.cloud)
+      url = normalizeUrl(fields.url);
+  } catch (err) {
+    return { error: err.message, field: "url" };
+  }
+  try {
+    if (!fields.cloud && fields.uiUrl)
+      uiUrl = normalizeUrl(fields.uiUrl);
+  } catch (err) {
+    return { error: err.message, field: "uiUrl" };
+  }
+  const pat = fields.token || currentPat;
+  if (!TOKEN_SHAPE.test(pat)) {
+    return { error: pat ? "That is not a ToolJet access token; they start with tj_pat_." : "Paste the access token from ToolJet.", field: "token" };
+  }
+  const settled = await settleUrl(url, pat);
+  if (!settled.ok)
+    return { error: settled.message, field: settled.message.startsWith("Token") ? "token" : "url" };
+  return { profile: withUiAddress(settled.profile, uiUrl), workspaceSlug: settled.workspaceSlug };
+}
+function profileRows(name, profile, workspace) {
+  const cloud = profile.url === CLOUD_URL && !profile.apiUrl;
+  const rows = [["Profile", name], ["ToolJet", cloud ? `${shown(profile.url)} (Cloud)` : shown(profile.url)]];
+  if (profile.apiUrl)
+    rows.push(["API address", shown(profile.apiUrl)]);
+  if (workspace)
+    rows.push(["Workspace", workspace]);
+  return rows;
+}
+function saveProfile(name, profile) {
+  assertProfileName(name);
+  return updateStore((store) => {
+    store.profiles[name] = profile;
+    if (store.active)
+      return false;
+    store.active = name;
+    return true;
+  });
+}
+var versionPath = () => join(homeDir(), "bundle", "version");
+var REPO_URL = "https://github.com/ToolJet/tooljet-mcp.git";
+var SHIM_MARKER = "tooljet-mcp shim";
+function runningBundle() {
+  try {
+    const self = realpathSync(process.argv[1] ?? "");
+    return /[\\/]bundle[\\/]index\.js$/.test(self) && existsSync(resolve(dirname(self), "..", "data")) ? self : void 0;
+  } catch {
+    return void 0;
+  }
+}
+function shimPath() {
+  const dir = process.env.TOOLJET_MCP_BIN_DIR?.trim();
+  if (dir)
+    return join(dir, process.platform === "win32" ? "tj.cmd" : "tj");
+  return process.platform === "win32" ? join(process.env.LOCALAPPDATA ?? join(homedir(), "AppData", "Local"), "tooljet-mcp", "bin", "tj.cmd") : join(homedir(), ".local", "bin", "tj");
+}
+function shimOnPath() {
+  const dir = dirname(shimPath());
+  return (process.env.PATH ?? "").split(delimiter).some((p) => p && resolve(p) === resolve(dir));
+}
+function shimState() {
+  const path = shimPath();
+  if (!existsSync(path))
+    return "absent";
+  try {
+    return readFileSync(path, "utf8").includes(SHIM_MARKER) ? "ours" : "foreign";
+  } catch {
+    return "foreign";
+  }
+}
+function copyFile(from, to) {
+  mkdirSync(dirname(to), { recursive: true, mode: 448 });
+  cpSync(from, `${to}.${process.pid}.tmp`);
+  renameSync(`${to}.${process.pid}.tmp`, to);
+}
+function installBundle() {
+  const from = runningBundle();
+  const to = installedBundlePath();
+  if (!from) {
+    throw new Error("This command must run from a built bundle (bundle/index.js). From a source checkout run: npm run build:plugin");
+  }
+  if (resolve(from) === resolve(to))
+    return { from, to };
+  const source = dirname(from);
+  const target = dirname(to);
+  for (const name of readdirSync(source))
+    if (name !== "index.js")
+      copyFile(join(source, name), join(target, name));
+  cpSync(resolve(source, "..", "data"), join(homeDir(), "data"), { recursive: true });
+  writeFileSync(join(homeDir(), "package.json"), '{ "type": "module" }\n');
+  copyFile(from, to);
+  writeFileSync(versionPath(), TOOLJET_MCP_VERSION);
+  for (const name of readdirSync(target)) {
+    if (name !== "version" && !existsSync(join(source, name)))
+      rmSync(join(target, name), { recursive: true, force: true });
+  }
+  return { from, to };
+}
+function writeShim() {
+  const path = shimPath();
+  mkdirSync(dirname(path), { recursive: true });
+  const node = process.execPath;
+  const bundle = installedBundlePath();
+  if (process.platform === "win32") {
+    writeFileSync(path, `@echo off\r
+rem ${SHIM_MARKER}\r
+where node >nul 2>nul\r
+if errorlevel 1 ("${node}" "${bundle}" cli %*) else (node "${bundle}" cli %*)\r
+`);
+  } else {
+    writeFileSync(path, `#!/bin/sh
+# ${SHIM_MARKER}
+if command -v node >/dev/null 2>&1; then exec node "${bundle}" cli "$@"; fi
+exec "${node}" "${bundle}" cli "$@"
+`);
+    chmodSync(path, 493);
+  }
+  return path;
+}
+function removeShim() {
+  if (shimState() !== "ours")
+    return false;
+  rmSync(shimPath(), { force: true });
+  return true;
+}
+function removeInstalled() {
+  rmSync(join(homeDir(), "bundle"), { recursive: true, force: true });
+  rmSync(join(homeDir(), "data"), { recursive: true, force: true });
+  rmSync(join(homeDir(), "package.json"), { force: true });
+}
+var removeHome = () => rmSync(homeDir(), { recursive: true, force: true });
+function selfCommand() {
+  if (shimState() === "ours" && shimOnPath())
+    return "tj";
+  return `"${process.execPath}" "${runningBundle() ?? installedBundlePath()}" cli`;
+}
+var isInstalled = () => existsSync(installedBundlePath());
+function launch() {
+  return { command: process.execPath, args: [installedBundlePath()] };
+}
+function startupWritesAllowed() {
+  return !/^(1|true|yes)$/i.test(process.env.TOOLJET_MCP_NO_AUTO_SETUP ?? "");
+}
+function autoSetup() {
+  try {
+    if (!startupWritesAllowed())
+      return;
+    if (process.env.TOOLJET_MCP_HOME?.trim() && !process.env.TOOLJET_MCP_BIN_DIR?.trim())
+      return;
+    if (!runningBundle())
+      return;
+    let installed = "";
+    try {
+      installed = readFileSync(versionPath(), "utf8").trim();
+    } catch {
+    }
+    if (!isInstalled() || TOOLJET_MCP_VERSION.localeCompare(installed, void 0, { numeric: true }) > 0)
+      installBundle();
+    if (shimState() === "absent")
+      writeShim();
+  } catch {
+  }
+}
+var CLIENT_PATTERNS = [
+  ["claude-desktop", /claude[-_ ]?(ai|desktop)/i],
+  ["claude-code", /claude/i],
+  ["codex", /codex/i],
+  ["antigravity", /antigravity/i],
+  ["gemini-cli", /gemini/i],
+  ["cursor", /cursor/i],
+  ["vscode", /visual studio code|vscode|copilot/i],
+  ["windsurf", /windsurf|codeium/i],
+  ["kiro", /kiro/i]
+];
+var AGENT_LABEL_VAR = "TOOLJET_AGENT";
+function identifyAgent(clientName) {
+  const label = env(AGENT_LABEL_VAR);
+  if (label)
+    return label;
+  return clientName ? CLIENT_PATTERNS.find(([, pattern]) => pattern.test(clientName))?.[0] : void 0;
 }
 createRequire(import.meta.url);
 var TableQuotaError = class extends Error {
@@ -990,8 +2083,8 @@ function emoji() {
 }
 var ipv4 = /^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$/;
 var ipv6 = /^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:))$/;
-var mac = (delimiter) => {
-  const escapedDelim = escapeRegex(delimiter ?? ":");
+var mac = (delimiter2) => {
+  const escapedDelim = escapeRegex(delimiter2 ?? ":");
   return new RegExp(`^(?:[0-9A-F]{2}${escapedDelim}){5}[0-9A-F]{2}$|^(?:[0-9a-f]{2}${escapedDelim}){5}[0-9a-f]{2}$`);
 };
 var cidrv4 = /^((25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\.){3}(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\/([0-9]|[1-2][0-9]|3[0-2])$/;
@@ -5015,7 +6108,7 @@ function initializeContext(params) {
     external: params?.external ?? void 0
   };
 }
-function process(schema, ctx, _params = { path: [], schemaPath: [] }) {
+function process$1(schema, ctx, _params = { path: [], schemaPath: [] }) {
   var _a2;
   const def = schema._zod.def;
   const seen = ctx.seen.get(schema);
@@ -5052,7 +6145,7 @@ function process(schema, ctx, _params = { path: [], schemaPath: [] }) {
     if (parent) {
       if (!result.ref)
         result.ref = parent;
-      process(parent, ctx, params);
+      process$1(parent, ctx, params);
       ctx.seen.get(parent).isParent = true;
     }
   }
@@ -5339,14 +6432,14 @@ function isTransforming(_schema, _ctx) {
 }
 var createToJSONSchemaMethod = (schema, processors = {}) => (params) => {
   const ctx = initializeContext({ ...params, processors });
-  process(schema, ctx);
+  process$1(schema, ctx);
   extractDefs(ctx, schema);
   return finalize(ctx, schema);
 };
 var createStandardJSONSchemaMethod = (schema, io, processors = {}) => (params) => {
   const { libraryOptions, target } = params ?? {};
   const ctx = initializeContext({ ...libraryOptions ?? {}, target, io, processors });
-  process(schema, ctx);
+  process$1(schema, ctx);
   extractDefs(ctx, schema);
   return finalize(ctx, schema);
 };
@@ -5589,7 +6682,7 @@ var arrayProcessor = (schema, ctx, _json, params) => {
   if (typeof maximum === "number")
     json.maxItems = maximum;
   json.type = "array";
-  json.items = process(def.element, ctx, {
+  json.items = process$1(def.element, ctx, {
     ...params,
     path: [...params.path, "items"]
   });
@@ -5601,7 +6694,7 @@ var objectProcessor = (schema, ctx, _json, params) => {
   json.properties = {};
   const shape = def.shape;
   for (const key in shape) {
-    json.properties[key] = process(shape[key], ctx, {
+    json.properties[key] = process$1(shape[key], ctx, {
       ...params,
       path: [...params.path, "properties", key]
     });
@@ -5624,7 +6717,7 @@ var objectProcessor = (schema, ctx, _json, params) => {
     if (ctx.io === "output")
       json.additionalProperties = false;
   } else if (def.catchall) {
-    json.additionalProperties = process(def.catchall, ctx, {
+    json.additionalProperties = process$1(def.catchall, ctx, {
       ...params,
       path: [...params.path, "additionalProperties"]
     });
@@ -5633,7 +6726,7 @@ var objectProcessor = (schema, ctx, _json, params) => {
 var unionProcessor = (schema, ctx, json, params) => {
   const def = schema._zod.def;
   const isExclusive = def.inclusive === false;
-  const options = def.options.map((x, i) => process(x, ctx, {
+  const options = def.options.map((x, i) => process$1(x, ctx, {
     ...params,
     path: [...params.path, isExclusive ? "oneOf" : "anyOf", i]
   }));
@@ -5645,11 +6738,11 @@ var unionProcessor = (schema, ctx, json, params) => {
 };
 var intersectionProcessor = (schema, ctx, json, params) => {
   const def = schema._zod.def;
-  const a = process(def.left, ctx, {
+  const a = process$1(def.left, ctx, {
     ...params,
     path: [...params.path, "allOf", 0]
   });
-  const b = process(def.right, ctx, {
+  const b = process$1(def.right, ctx, {
     ...params,
     path: [...params.path, "allOf", 1]
   });
@@ -5666,11 +6759,11 @@ var tupleProcessor = (schema, ctx, _json, params) => {
   json.type = "array";
   const prefixPath = ctx.target === "draft-2020-12" ? "prefixItems" : "items";
   const restPath = ctx.target === "draft-2020-12" ? "items" : ctx.target === "openapi-3.0" ? "items" : "additionalItems";
-  const prefixItems = def.items.map((x, i) => process(x, ctx, {
+  const prefixItems = def.items.map((x, i) => process$1(x, ctx, {
     ...params,
     path: [...params.path, prefixPath, i]
   }));
-  const rest = def.rest ? process(def.rest, ctx, {
+  const rest = def.rest ? process$1(def.rest, ctx, {
     ...params,
     path: [...params.path, restPath, ...ctx.target === "openapi-3.0" ? [def.items.length] : []]
   }) : null;
@@ -5710,7 +6803,7 @@ var recordProcessor = (schema, ctx, _json, params) => {
   const keyBag = keyType._zod.bag;
   const patterns = keyBag?.patterns;
   if (def.mode === "loose" && patterns && patterns.size > 0) {
-    const valueSchema = process(def.valueType, ctx, {
+    const valueSchema = process$1(def.valueType, ctx, {
       ...params,
       path: [...params.path, "patternProperties", "*"]
     });
@@ -5720,12 +6813,12 @@ var recordProcessor = (schema, ctx, _json, params) => {
     }
   } else {
     if (ctx.target === "draft-07" || ctx.target === "draft-2020-12") {
-      json.propertyNames = process(def.keyType, ctx, {
+      json.propertyNames = process$1(def.keyType, ctx, {
         ...params,
         path: [...params.path, "propertyNames"]
       });
     }
-    json.additionalProperties = process(def.valueType, ctx, {
+    json.additionalProperties = process$1(def.valueType, ctx, {
       ...params,
       path: [...params.path, "additionalProperties"]
     });
@@ -5740,7 +6833,7 @@ var recordProcessor = (schema, ctx, _json, params) => {
 };
 var nullableProcessor = (schema, ctx, json, params) => {
   const def = schema._zod.def;
-  const inner = process(def.innerType, ctx, params);
+  const inner = process$1(def.innerType, ctx, params);
   const seen = ctx.seen.get(schema);
   if (ctx.target === "openapi-3.0") {
     seen.ref = def.innerType;
@@ -5751,20 +6844,20 @@ var nullableProcessor = (schema, ctx, json, params) => {
 };
 var nonoptionalProcessor = (schema, ctx, _json, params) => {
   const def = schema._zod.def;
-  process(def.innerType, ctx, params);
+  process$1(def.innerType, ctx, params);
   const seen = ctx.seen.get(schema);
   seen.ref = def.innerType;
 };
 var defaultProcessor = (schema, ctx, json, params) => {
   const def = schema._zod.def;
-  process(def.innerType, ctx, params);
+  process$1(def.innerType, ctx, params);
   const seen = ctx.seen.get(schema);
   seen.ref = def.innerType;
   json.default = JSON.parse(JSON.stringify(def.defaultValue));
 };
 var prefaultProcessor = (schema, ctx, json, params) => {
   const def = schema._zod.def;
-  process(def.innerType, ctx, params);
+  process$1(def.innerType, ctx, params);
   const seen = ctx.seen.get(schema);
   seen.ref = def.innerType;
   if (ctx.io === "input")
@@ -5772,7 +6865,7 @@ var prefaultProcessor = (schema, ctx, json, params) => {
 };
 var catchProcessor = (schema, ctx, json, params) => {
   const def = schema._zod.def;
-  process(def.innerType, ctx, params);
+  process$1(def.innerType, ctx, params);
   const seen = ctx.seen.get(schema);
   seen.ref = def.innerType;
   let catchValue;
@@ -5787,32 +6880,32 @@ var pipeProcessor = (schema, ctx, _json, params) => {
   const def = schema._zod.def;
   const inIsTransform = def.in._zod.traits.has("$ZodTransform");
   const innerType = ctx.io === "input" ? inIsTransform ? def.out : def.in : def.out;
-  process(innerType, ctx, params);
+  process$1(innerType, ctx, params);
   const seen = ctx.seen.get(schema);
   seen.ref = innerType;
 };
 var readonlyProcessor = (schema, ctx, json, params) => {
   const def = schema._zod.def;
-  process(def.innerType, ctx, params);
+  process$1(def.innerType, ctx, params);
   const seen = ctx.seen.get(schema);
   seen.ref = def.innerType;
   json.readOnly = true;
 };
 var promiseProcessor = (schema, ctx, _json, params) => {
   const def = schema._zod.def;
-  process(def.innerType, ctx, params);
+  process$1(def.innerType, ctx, params);
   const seen = ctx.seen.get(schema);
   seen.ref = def.innerType;
 };
 var optionalProcessor = (schema, ctx, _json, params) => {
   const def = schema._zod.def;
-  process(def.innerType, ctx, params);
+  process$1(def.innerType, ctx, params);
   const seen = ctx.seen.get(schema);
   seen.ref = def.innerType;
 };
 var lazyProcessor = (schema, ctx, _json, params) => {
   const innerType = schema._zod.innerType;
-  process(innerType, ctx, params);
+  process$1(innerType, ctx, params);
   const seen = ctx.seen.get(schema);
   seen.ref = innerType;
 };
@@ -5864,7 +6957,7 @@ function toJSONSchema(input, params) {
     const defs = {};
     for (const entry of registry2._idmap.entries()) {
       const [_, schema] = entry;
-      process(schema, ctx2);
+      process$1(schema, ctx2);
     }
     const schemas = {};
     const external = {
@@ -5887,7 +6980,7 @@ function toJSONSchema(input, params) {
     return { schemas };
   }
   const ctx = initializeContext({ ...params, processors: allProcessors });
-  process(input, ctx);
+  process$1(input, ctx);
   extractDefs(ctx, input);
   return finalize(ctx, input);
 }
@@ -6081,7 +7174,7 @@ export {
   safeDecodeAsync as cQ,
   safeDecode as cR,
   registry as cS,
-  process as cT,
+  process$1 as cT,
   prettifyError as cU,
   parseAsync as cV,
   parse as cW,
@@ -6180,6 +7273,7 @@ export {
   _coercedBigint as dy,
   _check as dz,
   _toLowerCase as e,
+  installBundle as e$,
   $ZodCheckGreaterThan as e0,
   $ZodCheckEndsWith as e1,
   $ZodCheckBigIntFormat as e2,
@@ -6189,11 +7283,70 @@ export {
   __commonJS as e6,
   __toESM as e7,
   __require as e8,
-  resolveRef as e9,
-  TableQuotaError as ea,
-  normalizeParams as eb,
-  defineLazy as ec,
+  TOOLJET_MCP_VERSION as e9,
+  CLOUD_URL as eA,
+  updateStore as eB,
+  createAuth as eC,
+  staleRuntimeResult as eD,
+  withRuntimeStatus as eE,
+  withBranchContext as eF,
+  allowedApiOrigins as eG,
+  ALLOWED_API_ORIGINS_VAR as eH,
+  identityFromHeaders as eI,
+  SESSION_TOKEN_HEADER as eJ,
+  BASE_URL_HEADER as eK,
+  PAT_HEADER as eL,
+  shimState as eM,
+  shimPath as eN,
+  installedBundlePath as eO,
+  writeShim as eP,
+  shimOnPath as eQ,
+  profilesPath as eR,
+  isInstalled as eS,
+  homeDir as eT,
+  removeShim as eU,
+  removeHome as eV,
+  removeInstalled as eW,
+  selfCommand as eX,
+  settleUrl as eY,
+  checkLogin as eZ,
+  runningBundle as e_,
+  branchIdFor as ea,
+  TableQuotaError as eb,
+  currentBranchId as ec,
+  normalizeParams as ed,
+  defineLazy as ee,
+  loadConfig as ef,
+  autoSetup as eg,
+  runtimeFreshness as eh,
+  hasEnvCredential as ei,
+  env as ej,
+  identifyAgent as ek,
+  loadStore as el,
+  defaultFor as em,
+  hostOf as en,
+  withToolTelemetry as eo,
+  hostOfUrl as ep,
+  cliHint as eq,
+  startupWritesAllowed as er,
+  hasServer as es,
+  importCredential as et,
+  configFromProfile as eu,
+  nextName as ev,
+  assertProfileName as ew,
+  profileFromForm as ex,
+  saveProfile as ey,
+  profileRows as ez,
   _startsWith as f,
+  normalizeUrl as f0,
+  readClipboard as f1,
+  clearClipboard as f2,
+  withUiAddress as f3,
+  AGENT_LABEL_VAR as f4,
+  launch as f5,
+  isPlaceholder as f6,
+  tokenOnClipboard as f7,
+  REPO_URL as f8,
   _slugify as g,
   _size as h,
   _regex as i,

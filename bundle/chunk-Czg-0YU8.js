@@ -1,21 +1,21 @@
 import { createRequire } from "node:module";
-import { s as strictEntry, q as specSchema, r as nodeSchema, t as loadConfig, u as autoSetup, T as TOOLJET_MCP_VERSION, v as runtimeFreshness, w as hasEnvCredential, x as env, y as identifyAgent, z as loadStore, A as defaultFor, B as hostOf, D as listWorkspaceAppsTool, E as listWorkspaceFoldersTool, G as listWorkspaceUsersTool, H as manageWorkspaceUsersTool, I as inspectDatasourceSchemaTool, J as getComponentCatalogTool, K as updateComponentsTool, L as updateLayoutTool, M as datasourceMetadataTools, N as withToolTelemetry, O as loadInstalledPacks, P as hostOfUrl, Q as cliHint, R as startupWritesAllowed, S as hasServer, U as importCredential, V as configFromProfile, W as nodeCatalog, X as capabilityRequestSchema, Y as getWorkflowCapabilities, Z as lint, _ as apply, $ as deleteNode, a0 as validateGraph, a1 as nextName, a2 as assertProfileName, a3 as normalizeUrl, a4 as CLOUD_URL, a5 as readClipboard, a6 as tokenOnClipboard, a7 as settleUrl, a8 as clearClipboard, a9 as saveProfile, aa as editContractSchema, ab as generateEditContract, n as normalizeComponentSpec, m as mapKeyRefusal, C as COMPONENT_FX_GUIDANCE, ac as workspaceUserActionTools, ad as createAuth, ae as staleRuntimeResult, af as withRuntimeStatus, ag as withBranchContext } from "./chunk-BzWcTpL2.js";
-import { e as createClient, m as manageAppPermissionsTool, f as createAppTool, g as manageThemeTool, R as ReleaseScanTimeout, p as projectJavascriptRuntime, h as projectAppSettings, j as compactTheme, k as pageSettingProperties, v as validateTableBatch, o as ToolJetHttpError, l as literalCanvasColor, P as PartialWriteError, t as themeActionTools, q as appPermissionActionTools, r as workflowOperations } from "./chunk-sIysEaoX.js";
-import { O as verifyPageRenderTool, Q as listWorkspaceGroupsTool, U as manageWorkspaceGroupsTool, W as WebStandardStreamableHTTPServerTransport, V as getRequestListener, a as autoReadPreflight, X as workspaceGroupActionTools } from "./chunk-B83nJSDd.js";
-import { a as codeAppScaffoldTool, b as codeAppReadFilesTool, d as codeAppWriteFilesTool, e as codeAppBuildTool, f as codeAppInstallTool, g as codeAppAddDependencyTool, n as noCodeIdentity, r as resetCodeSession, h as browserUserBindings, i as isCodeModeApp, j as browserUserMessage } from "./chunk-DIvJFHL6.js";
-import { d as dbColumnTypeSchema, c as componentInputSchema, l as lintAppSpecTool, a as applyAppPhaseTool, r as runQueryTool, b as renameAppTool, e as clearAppPlans, p as plannedTableSchema, v as validatePersistedAppSummary, f as libraryPinErrors, i as inspectUpdateCompatibility, n as normalizePlanBindingAliases, g as containsComponentBinding, h as runUnattended, q as queryResultBindingHint, j as failureRecovery, k as failureVerification, s as schemaNameHint, m as redactRunResult, o as capUnattendedOutput, t as redactQueryText, u as prepareComponentBatch } from "./chunk-D3jiD7Mu.js";
-import { g as containsExactValue, a as prepareQueryOptionsForWrite, h as containsNamedBinding, c as normalizePlannedLayouts, d as materializeRequiredDefaultChildren, v as validateEvents, e as expandQueryLifecycles, b as persistedEventSpecs, i as persistedEventIds } from "./chunk-CYGIAGLH.js";
-import { e9 as resolveRef } from "./chunk-BSIUjP8l.js";
-import { ax as external_exports, az as ok, ay as fail } from "./chunk-BjPiAByC.js";
-import { M as McpServer } from "./chunk-zBWESBh5.js";
-import { D as pageIconSchema, p as componentNameSchema, y as lintComponents, r as resolveParentRef, a as applyResolvedParent, b as introducedLintFindings, l as lintComponentSlots, G as lintRenderedGeometryBlocking, H as lintRenderedGeometryAdvisory, d as decodeComponentParent, I as FORM_SCHEMA_FIELD_TYPE_SET, J as SAFE_GENERATED_FORM_FIELD_TYPE_SET } from "./chunk-COimrJ3V.js";
-import { Z as inPackSet, _ as newPackSet, V as checkedLibrarySelection, U as savedComponentLibrary, W as COMPONENT_PACK_DESCRIPTION, $ as verifyLibrarySelection, I as activePackSet, a0 as readCatalogBytes, a1 as allComponentSchemas } from "./chunk-D3u5m83y.js";
-import { b as resolveStaticBindings, g as emptyViewerOnlyParams, h as emptyParamsNote, u as unresolvedNote } from "./chunk-C26VelR8.js";
-import { k as connectableDatasourceNames, m as getDatasourceCatalog, n as selectDatasourceQuerySchema, g as getDatasourceQuerySchema } from "./chunk-DPT0qN3i.js";
+import { ef as loadConfig, eg as autoSetup, eh as runtimeFreshness, ei as hasEnvCredential, ej as env, ek as identifyAgent, el as loadStore, em as defaultFor, en as hostOf, eo as withToolTelemetry, ep as hostOfUrl, eq as cliHint, er as startupWritesAllowed, es as hasServer, et as importCredential, eu as configFromProfile, ev as nextName, ew as assertProfileName, ex as profileFromForm, ey as saveProfile, ez as profileRows, eA as CLOUD_URL, eB as updateStore, eC as createAuth, eD as staleRuntimeResult, eE as withRuntimeStatus, eF as withBranchContext, e9 as TOOLJET_MCP_VERSION } from "./chunk-Bl-zynnH.js";
+import { ax as external_exports, aC as listWorkspaceAppsTool, aD as listWorkspaceFoldersTool, aE as listWorkspaceUsersTool, aF as manageWorkspaceUsersTool, aA as ok, ay as fail, az as resolveRef, aG as workspaceUserActionTools } from "./chunk-Cu0IcNBT.js";
+import { s as strictEntry, l as specSchema, o as nodeSchema, S as SERVER_INFO, q as inspectDatasourceSchemaTool, r as getComponentCatalogTool, u as updateComponentsTool, t as updateLayoutTool, v as datasourceMetadataTools, w as loadInstalledPacks, x as nodeCatalog, y as capabilityRequestSchema, z as getWorkflowCapabilities, A as lint, B as apply, D as deleteNode, E as validateGraph, G as runForm, N as NOT_SAVED, H as editContractSchema, I as generateEditContract, n as normalizeComponentSpec, m as mapKeyRefusal, C as COMPONENT_FX_GUIDANCE } from "./chunk-BAZWiCN2.js";
+import { e as createClient, m as manageAppPermissionsTool, f as createAppTool, g as manageThemeTool, R as ReleaseScanTimeout, p as projectJavascriptRuntime, h as projectAppSettings, j as compactTheme, k as pageSettingProperties, v as validateTableBatch, o as ToolJetHttpError, l as literalCanvasColor, P as PartialWriteError, t as themeActionTools, q as appPermissionActionTools, r as workflowOperations } from "./chunk-z9tti_dE.js";
+import { O as verifyPageRenderTool, Q as listWorkspaceGroupsTool, U as manageWorkspaceGroupsTool, W as WebStandardStreamableHTTPServerTransport, V as getRequestListener, a as autoReadPreflight, X as workspaceGroupActionTools } from "./chunk-Dp8-6HOk.js";
+import { a as codeAppScaffoldTool, b as codeAppReadFilesTool, d as codeAppWriteFilesTool, e as codeAppBuildTool, f as codeAppInstallTool, g as codeAppAddDependencyTool, n as noCodeIdentity, r as resetCodeSession, h as browserUserBindings, i as isCodeModeApp, j as browserUserMessage } from "./chunk-BkEIfNBI.js";
+import { d as dbColumnTypeSchema, c as componentInputSchema, l as lintAppSpecTool, a as applyAppPhaseTool, r as runQueryTool, b as renameAppTool, e as clearAppPlans, p as plannedTableSchema, v as validatePersistedAppSummary, f as libraryPinErrors, i as inspectUpdateCompatibility, n as normalizePlanBindingAliases, g as containsComponentBinding, h as runUnattended, q as queryResultBindingHint, j as failureRecovery, k as failureVerification, s as schemaNameHint, m as redactRunResult, o as capUnattendedOutput, t as redactQueryText, u as prepareComponentBatch } from "./chunk-COjL_L6D.js";
+import { g as containsExactValue, a as prepareQueryOptionsForWrite, h as containsNamedBinding, c as normalizePlannedLayouts, d as materializeRequiredDefaultChildren, v as validateEvents, e as expandQueryLifecycles, b as persistedEventSpecs, i as persistedEventIds } from "./chunk-BxbzbYsQ.js";
+import { M as McpServer } from "./chunk-Bbdlgdcv.js";
+import { D as pageIconSchema, p as componentNameSchema, y as lintComponents, r as resolveParentRef, a as applyResolvedParent, b as introducedLintFindings, l as lintComponentSlots, G as lintRenderedGeometryBlocking, H as lintRenderedGeometryAdvisory, d as decodeComponentParent, I as FORM_SCHEMA_FIELD_TYPE_SET, J as SAFE_GENERATED_FORM_FIELD_TYPE_SET } from "./chunk-GmVh3-Fy.js";
+import { Z as inPackSet, _ as newPackSet, V as checkedLibrarySelection, U as savedComponentLibrary, W as COMPONENT_PACK_DESCRIPTION, $ as verifyLibrarySelection, I as activePackSet, a0 as readCatalogBytes, a1 as allComponentSchemas } from "./chunk-Bzf9oWun.js";
+import { b as resolveStaticBindings, g as emptyViewerOnlyParams, h as emptyParamsNote, u as unresolvedNote } from "./chunk-Duwx6QrL.js";
+import { k as connectableDatasourceNames, m as getDatasourceCatalog, n as selectDatasourceQuerySchema, g as getDatasourceQuerySchema } from "./chunk-D4PWVZ9I.js";
 import { createHash } from "node:crypto";
 import { isIP } from "node:net";
 import { createServer } from "node:http";
-import { readFileSync, accessSync, constants } from "node:fs";
+import { accessSync, constants } from "node:fs";
 import { resolve, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 createRequire(import.meta.url);
@@ -3485,89 +3485,135 @@ function useProfileTool(session) {
     }
   };
 }
-var FORM_TIMEOUT_MS = 6e5;
-var NOTHING_SAVED = { saved: false, message: "Nothing saved." };
-async function ask(server, params) {
-  let answer;
-  try {
-    answer = await server.server.elicitInput(params, { timeout: FORM_TIMEOUT_MS });
-  } catch (err) {
-    throw new Error(`The form did not work (${err instanceof Error ? err.message : String(err)}). Add the server in a terminal: ${cliHint()}`);
-  }
-  return answer.action === "accept" ? answer.content ?? {} : void 0;
-}
-function addProfileTool(server) {
+function addProfileTool() {
   return {
     name: "add_profile",
     title: "Add ToolJet Profile",
     /** Destructive so clients ask first: it saves a token on this machine. */
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
-    description: "Save a new ToolJet server on this machine when the person asks to add one. They fill in forms in their app (a name, Cloud or a self-hosted URL), then copy a token in ToolJet, which is read from their clipboard. Never ask for the token, and never read the clipboard or the saved tokens yourself.",
+    description: "Save a new ToolJet profile (a ToolJet address and an access token) on this machine when the person asks to add one. Opens a short form in their browser and returns as soon as they add it or cancel. The token never passes through this conversation: never ask for it. If the call times out, check list_profiles before asking again. This conversation stays on its current profile; call use_profile to move it.",
     inputSchema: {
       name: external_exports.string().optional().describe("A suggested profile name; the person can change it in the form.")
     },
     async handler(args) {
       try {
-        if (!server.server.getClientCapabilities()?.elicitation) {
-          return fail(new Error(`This app cannot show forms, so add the server in a terminal: ${cliHint()}`));
-        }
         const taken = Object.keys(loadStore().profiles);
         const wanted = args.name?.trim();
-        const suggested = wanted && !taken.includes(wanted) ? wanted : nextName("workspace", taken);
-        const answers = await ask(server, {
-          message: "Add a ToolJet server to this machine.",
-          requestedSchema: {
-            type: "object",
-            properties: {
-              name: { type: "string", title: "Profile name", description: "Letters, digits, dot, dash or underscore.", default: suggested },
-              cloud: { type: "boolean", title: "ToolJet Cloud (app.tooljet.ai)", default: true },
-              url: { type: "string", title: "Self-hosted URL", description: "Only when this is not ToolJet Cloud." }
-            },
-            required: ["name", "cloud"]
-          }
-        });
-        if (!answers)
-          return ok(NOTHING_SAVED);
-        const name = String(answers.name ?? "").trim();
-        assertProfileName(name);
-        if (loadStore().profiles[name]) {
-          throw new Error(`"${name}" already exists. Pick another name, or replace it in a terminal: tj auth add ${name}`);
-        }
-        const typed = String(answers.url ?? "").trim();
-        const url = answers.cloud === false ? normalizeUrl(typed) : CLOUD_URL;
-        const isCloud = () => {
+        const outcome = await runForm({
+          title: "Add a ToolJet profile",
+          intro: "A profile is your ToolJet address and an access token. The token goes straight to the ToolJet MCP on this computer, never into the chat.",
+          button: "Add",
+          name: wanted && !taken.includes(wanted) ? wanted : nextName("workspace", taken),
+          nameEditable: true,
+          cloud: true,
+          url: "",
+          uiUrl: "",
+          token: "",
+          tokenPlaceholder: "tj_pat_\u2026"
+        }, async (fields) => {
+          const name = fields.profileName;
           try {
-            return normalizeUrl(typed) === CLOUD_URL;
-          } catch {
-            return false;
+            assertProfileName(name);
+          } catch (err) {
+            return { error: err.message, field: "profileName" };
           }
-        };
-        if (answers.cloud !== false && typed && !isCloud())
-          throw new Error("Cloud was ticked and a self-hosted URL was typed. Ask again and untick Cloud, or leave the URL empty.");
-        if (readClipboard() === void 0) {
-          throw new Error(`The machine running this server has no clipboard it can read. Add the server in a terminal: ${cliHint()}`);
+          if (loadStore().profiles[name])
+            return { error: `"${name}" is already a profile. Pick another name.`, field: "profileName" };
+          const checked = await profileFromForm(fields);
+          if ("error" in checked)
+            return checked;
+          const becameDefault = saveProfile(name, checked.profile);
+          const host = hostOfUrl(checked.profile.url);
+          const workspace = checked.workspaceSlug;
+          return {
+            title: "Profile added",
+            lead: `\u201C${name}\u201D is saved on this computer.`,
+            rows: [...profileRows(name, checked.profile, workspace), ["New chats", becameDefault ? "Start on this profile" : `Still start on \u201C${loadStore().active}\u201D`]],
+            note: "Back in your chat, the agent carries on.",
+            value: { saved: name, host, ...workspace ? { workspace } : {}, new_chats_start_on_it: becameDefault }
+          };
+        });
+        if (outcome.status === "saved") {
+          return ok({ ...outcome.value, next: "This conversation is still on its current profile. To work on the new one here, call use_profile with its name." });
         }
-        const copied = await ask(server, {
-          message: "Copy your token in ToolJet (Settings \u2192 Access tokens), then Accept. It is read from your clipboard and never shown to the agent.",
-          requestedSchema: { type: "object", properties: {} }
+        if (outcome.status === "no-browser")
+          return fail(new Error(`${NOT_SAVED["no-browser"]} Add the profile in a terminal: ${cliHint()}`));
+        return ok({ saved: false, message: NOT_SAVED[outcome.status] });
+      } catch (err) {
+        return fail(err);
+      }
+    }
+  };
+}
+function editProfileTool(session) {
+  return {
+    name: "edit_profile",
+    title: "Edit ToolJet Profile",
+    /** Destructive so clients ask first: it changes a saved server for every agent on this machine. */
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
+    description: "Change a saved ToolJet profile's address or token when the person asks. Opens a short form in their browser, filled in with the profile's current details (the name cannot change; an empty token keeps the current one), and returns as soon as they save or cancel. The change applies to every agent on this machine that uses this profile. Never ask for the token in the conversation. If the call times out, check with the person before asking again.",
+    inputSchema: {
+      name: external_exports.string().describe("Exact profile name from list_profiles.")
+    },
+    async handler(args) {
+      try {
+        const name = args.name;
+        const current = loadStore().profiles[name];
+        if (!current)
+          throw new Error(`No saved ToolJet profile named "${name}". Call list_profiles for the names.`);
+        const cloud = current.url === CLOUD_URL && !current.apiUrl;
+        const outcome = await runForm({
+          title: `Edit profile \u201C${name}\u201D`,
+          intro: "Change its ToolJet address or access token. The token goes straight to the ToolJet MCP on this computer, never into the chat.",
+          warning: `Changes apply to every AI agent on this computer that uses the \u201C${name}\u201D profile. Chats already open on it keep the old details until they switch to it again.`,
+          button: "Save",
+          name,
+          nameEditable: false,
+          cloud,
+          url: cloud ? "" : current.apiUrl ?? current.url,
+          uiUrl: current.apiUrl ? current.url : "",
+          token: current.pat,
+          tokenPlaceholder: "Leave empty to keep the current token"
+        }, async (fields) => {
+          const checked = await profileFromForm(fields, current.pat);
+          if ("error" in checked)
+            return checked;
+          const found = updateStore((store) => {
+            const old = store.profiles[name];
+            if (!old)
+              return false;
+            const { apiUrl: _replaced, ...kept } = old;
+            store.profiles[name] = { ...kept, ...checked.profile };
+            return true;
+          });
+          if (!found)
+            return { error: `The \u201C${name}\u201D profile was removed meanwhile. Close this tab and add it again.` };
+          let reloaded = false;
+          if (session.current()?.name === name) {
+            session.use(name);
+            reloaded = true;
+          }
+          const host = hostOfUrl(checked.profile.url);
+          const workspace = checked.workspaceSlug;
+          const replaced = Boolean(fields.token) && fields.token !== current.pat;
+          return {
+            title: "Profile updated",
+            lead: `\u201C${name}\u201D now uses these details for every AI agent on this computer.`,
+            rows: [...profileRows(name, checked.profile, workspace), ["Token", replaced ? "Replaced" : "Unchanged"]],
+            note: reloaded ? "This chat already uses them. Chats open elsewhere keep the old details until they switch to it again." : "Chats already open on it keep the old details until they switch to it again.",
+            value: { updated: name, host, ...workspace ? { workspace } : {}, this_chat_uses_new_details: reloaded }
+          };
         });
-        if (!copied)
-          return ok(NOTHING_SAVED);
-        const pat = tokenOnClipboard();
-        if (!pat)
-          throw new Error("No ToolJet token was on the clipboard, so nothing was saved. Copy the token in ToolJet, then ask again.");
-        const settled = await settleUrl(url, pat);
-        clearClipboard(pat);
-        if (!settled.ok)
-          throw new Error(`Not saved: ${settled.message}`);
-        const becameDefault = saveProfile(name, settled.profile);
-        return ok({
-          saved: name,
-          host: hostOfUrl(settled.profile.url),
-          ...settled.workspaceSlug ? { workspace: settled.workspaceSlug } : {},
-          new_chats_start_on_it: becameDefault,
-          next: "This conversation is still on its current server. To work on the new one here, call use_profile with its name."
-        });
+        if (outcome.status === "saved") {
+          return ok({
+            ...outcome.value,
+            note: "Saved for every agent on this machine. Other chats already open on this profile keep the old details until they switch to it again."
+          });
+        }
+        if (outcome.status === "no-browser") {
+          return fail(new Error(`${NOT_SAVED["no-browser"]} Change it in a terminal with tj auth set ${name} url <URL>, or tj auth add ${name} for a new token: ${cliHint()}`));
+        }
+        return ok({ saved: false, message: NOT_SAVED[outcome.status] });
       } catch (err) {
         return fail(err);
       }
@@ -3990,7 +4036,7 @@ function registerTools(server, client, runtime = runtimeFreshness, code = noCode
     codeAppInstallTool(code, canRender ? { render: verifyPageRender.handler, renderConcurrency: client.renderAuditGrant ? 1 : 2 } : {}),
     codeAppAddDependencyTool(code),
     codeAppDataTool(client),
-    ...session ? [listProfilesTool(session), useProfileTool(session), addProfileTool(server)] : [],
+    ...session ? [listProfilesTool(session), useProfileTool(session), addProfileTool(), editProfileTool(session)] : [],
     listWorkspacesTool(client),
     listWorkspaceBranchesTool(client),
     useWorkspaceTool(client),
@@ -4219,22 +4265,6 @@ function registerCatalogResources(server) {
     handles.push({ resource, handle });
   }
 }
-var iconPath = resolve(dirname(fileURLToPath(import.meta.url)), "../data/icon.png");
-function loadIcons() {
-  try {
-    return [{ src: `data:image/png;base64,${readFileSync(iconPath).toString("base64")}`, mimeType: "image/png", sizes: ["512x512"] }];
-  } catch {
-    return void 0;
-  }
-}
-var icons = loadIcons();
-var SERVER_INFO = {
-  name: "tooljet-mcp",
-  title: "ToolJet",
-  version: TOOLJET_MCP_VERSION,
-  websiteUrl: "https://tooljet.com",
-  ...icons ? { icons } : {}
-};
 function resolveProfile(name) {
   const store = loadStore();
   const profile = store.profiles[name];
@@ -4345,7 +4375,7 @@ var PACKS_WAIT_MS = 8e3;
 function scopeHandlers(server, packs, ready) {
   const settled = async () => {
     let timer;
-    await Promise.race([ready(), new Promise((resolve3) => timer = setTimeout(resolve3, PACKS_WAIT_MS))]);
+    await Promise.race([ready(), new Promise((resolve2) => timer = setTimeout(resolve2, PACKS_WAIT_MS))]);
     clearTimeout(timer);
   };
   const registerTool = server.registerTool.bind(server);

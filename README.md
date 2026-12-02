@@ -93,7 +93,7 @@ If your terminal cannot find `tj`, add `~/.local/bin` to your PATH, or run `node
 
 **Credential order at start:** `TOOLJET_PAT` in the environment → `TOOLJET_PROFILE=<name>` (pins one server, no switching) → the agent's own default → the shared default → your `tooljet auth login` sign-in. With none, the server still starts and tells the chat what to run.
 
-**From a chat:** the bundled `use-tj` skill lets the agent check the setup, install `tj` and run its commands, confirming changes first; it never handles a token. To add a server, ask the agent: your app shows a form, you copy a token in ToolJet and accept, and the token goes from your clipboard to the server, never through the chat. Apps without forms: run `tj auth add` in a terminal.
+**From a chat:** the bundled `use-tj` skill lets the agent check the setup, install `tj` and run its commands, confirming changes first; it never handles a token. To add or edit a profile, ask the agent: a short form opens in your browser, you paste the token there, and it goes straight to the server, never through the chat. With no browser on that computer (SSH): run `tj auth add` in a terminal.
 
 Details: [docs/profiles.md](docs/profiles.md).
 
@@ -318,7 +318,7 @@ Codex should: `list_datasources` → `create_app` → `lint_app_spec` → `apply
 
 | Tool | Purpose |
 |---|---|
-| `list_profiles()` / `use_profile(name)` / `add_profile()` | List saved servers (names and hosts, never tokens), switch THIS chat to one, or add one through app forms and the clipboard; stdio only; `use_profile` is refused when `TOOLJET_PROFILE` pins the process |
+| `list_profiles()` / `use_profile(name)` / `add_profile()` / `edit_profile(name)` | List saved servers (names and hosts, never tokens), switch THIS chat to one, or add or edit one through a one-time form in the browser; stdio only; `use_profile` is refused when `TOOLJET_PROFILE` pins the process |
 | `list_workspaces()` / `use_workspace(workspace_id)` | Inspect or switch the active ToolJet workspace; results include its manual datasource-settings URL |
 | `manage_app_permissions(...)` | List eligible users/groups and inspect, restrict, or clear page/query/component access; mutations are confirmed and license-gated |
 | `list_workspace_folders(search_text?)` | List visible app folders with IDs, names, and accessible app counts; search folder names |

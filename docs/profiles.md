@@ -4,7 +4,7 @@ How the tooljet-mcp server finds its credentials, and the `tj` command that mana
 The server owns its credentials; agents only launch it. Each rule names the file that implements it.
 
 ```text
-tj (terminal), add_profile (chat) ──writes──▶ ~/.tooljet-mcp/profiles.json   names, addresses, token ids
+tj (terminal), add/edit_profile (chat) ──writes──▶ ~/.tooljet-mcp/profiles.json   names, addresses, token ids
                                               ~/.tooljet-mcp/tokens.json     the tokens, by id (0600)
                                                       ▲ read at start, and on use_profile
 agent ──launches──▶ tooljet-mcp ──────────────────────┘   one process per chat
@@ -25,9 +25,9 @@ agent ──launches──▶ tooljet-mcp ────────────�
 | A chat with no server can call only the profile tools; the others answer with the setup step. | `src/tools/index.ts` |
 | ToolJet's in-product builder, which passes a session token, gets the plain server: no profile tools, no install. | `src/index.ts` |
 | Tokens never appear in tool input, output or errors, and are never accepted in argv. | `src/profiles/checkLogin.ts`, `src/cli/commands.ts` |
-| Only text shaped like a ToolJet token (`tj_pat_…`) is taken off the clipboard and sent anywhere; afterwards the clipboard is emptied if it still holds it. Over SSH there is no clipboard. | `src/profiles/clipboard.ts` |
-| `add_profile` needs an app that shows MCP forms. The person types the name and URL there, never the agent: checking a token sends it to that URL. | `src/tools/addProfile.ts` |
-| `use_profile` and `add_profile` are marked destructive so clients ask first; their descriptions limit them to the person's own request. | `src/tools/useProfile.ts`, `src/tools/addProfile.ts` |
+| In `tj auth add`, only text shaped like a ToolJet token (`tj_pat_…`) is taken off the clipboard and sent anywhere; afterwards the clipboard is emptied if it still holds it. Over SSH there is no clipboard. | `src/profiles/clipboard.ts` |
+| `add_profile` and `edit_profile` open a one-time page in the person's browser on this computer: served only on `127.0.0.1` and opened as `localhost`, a random link, one transaction, 10 minutes at most. The person types the address and token there, never the agent, and the tool returns as soon as they add, save or cancel. A tab that is closed ends it 3 minutes later; a reload or Back within that time keeps it. A mistake keeps the form open; an edit never renames and warns that it reaches every agent on the computer. | `src/profiles/form.ts` |
+| `use_profile`, `add_profile` and `edit_profile` are marked destructive so clients ask first; their descriptions limit them to the person's own request. | `src/tools/useProfile.ts`, `src/tools/addProfile.ts`, `src/tools/editProfile.ts` |
 
 ## 3. The file
 
@@ -52,7 +52,7 @@ agent ──launches──▶ tooljet-mcp ────────────�
 - The tokens live in one file, `~/.tooljet-mcp/tokens.json` (0600), refused like `profiles.json` when other users could read it. Each is stored under a UUID-shaped id made from the token, so the same token is stored once. Every change reads, edits and writes the files under a short lock (`profiles.json.lock`), so concurrent saves run one at a time.
 - Removing a profile, or replacing its token, drops the token from `tokens.json` once no profile names it.
 - The Cloud address is one constant, `CLOUD_URL` in `src/profiles/store.ts`; a Cloud profile stores no `url`, so a new address needs no file changes.
-- Adding a server, in `tj auth add` or through `add_profile` in a chat: the name, then "ToolJet Cloud?" (yes needs no URL), then the person copies a token in ToolJet and presses Enter or Accept. The token is checked with ToolJet before it is saved.
+- Adding a server in a terminal, `tj auth add`: the name, then "ToolJet Cloud?" (yes needs no URL), then the person copies a token in ToolJet and presses Enter. In a chat, `add_profile` opens the one-time page instead, and `edit_profile` opens it filled in with a saved profile's details (an empty token keeps the current one). Either way the token is checked with ToolJet before it is saved.
 - `active` is what new chats start on. `agentDefaults` overrides it per agent, so Codex's default never moves Claude.
 - The server learns the agent from the `TOOLJET_AGENT` label `tj` writes into an entry, else from the MCP client's name in the handshake (`src/profiles/agentId.ts`). The switch happens before the first tool call.
 - An agent's own default never overrides an environment token or a `TOOLJET_PROFILE` pin.
@@ -74,7 +74,7 @@ The first profile saved becomes the shared default; later ones never take it ove
 | Path | Job |
 |---|---|
 | `src/profiles/` | store, start-up resolution, login check, per-chat session |
-| `src/tools/listProfiles.ts`, `useProfile.ts`, `addProfile.ts` | the profile tools (stdio only) |
+| `src/tools/listProfiles.ts`, `useProfile.ts`, `addProfile.ts`, `editProfile.ts` | the profile tools (stdio only) |
 | `src/setup.ts` | the fixed copy, the `tj` command, first-start setup (used by the server and by `tj`) |
 | `src/cli/` | `tj`: commands, guided menu, UI |
 | `src/cli/agents/` | one adapter per agent: detect, status, connect, disconnect |

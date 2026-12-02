@@ -68,6 +68,7 @@ const MUST_BE_DESTRUCTIVE = [
   'update_workspace_group_permissions', 'update_workspace_group_access', 'delete_workspace_group_access',
   'use_profile',
   'add_profile',
+  'edit_profile',
 ];
 
 const MUST_BE_READ_ONLY = [

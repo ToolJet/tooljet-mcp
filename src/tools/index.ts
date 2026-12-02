@@ -74,6 +74,7 @@ import { getRuntimeInfoTool } from './getRuntimeInfo.js';
 import { listProfilesTool } from './listProfiles.js';
 import { useProfileTool } from './useProfile.js';
 import { addProfileTool } from './addProfile.js';
+import { editProfileTool } from './editProfile.js';
 import type { ProfileSession } from '../profiles/session.js';
 import { manageThemeTool, themeActionTools } from './manageTheme.js';
 import { manageAppPermissionsTool, appPermissionActionTools } from './manageAppPermissions.js';
@@ -157,7 +158,7 @@ export function registerTools(
     codeAppInstallTool(code, canRender ? { render: verifyPageRender.handler, renderConcurrency: client.renderAuditGrant ? 1 : 2 } : {}),
     codeAppAddDependencyTool(code),
     codeAppDataTool(client),
-    ...(session ? [listProfilesTool(session), useProfileTool(session), addProfileTool(server)] : []),
+    ...(session ? [listProfilesTool(session), useProfileTool(session), addProfileTool(), editProfileTool(session)] : []),
     listWorkspacesTool(client),
     listWorkspaceBranchesTool(client),
     useWorkspaceTool(client),
