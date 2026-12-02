@@ -731,8 +731,9 @@ function codexEnv() {
   const block2 = readText(home(".codex", "config.toml")).split(/^\[mcp_servers\.tooljet\.env\]/m)[1]?.split(/^\[/m)[0] ?? "";
   return Object.fromEntries([...block2.matchAll(/^\s*(TOOLJET_[A-Z_]+)\s*=\s*"([^"]*)"/gm)].map((m) => [m[1], m[2]]));
 }
+var CODEX_IN_APP = ["codex-cli/bin/codex", "codex"].map((path) => `/Applications/ChatGPT.app/Contents/Resources/${path}`);
 function codexBinary() {
-  return which("codex") ?? (isMac && existsSync("/Applications/ChatGPT.app/Contents/Resources/codex") ? "/Applications/ChatGPT.app/Contents/Resources/codex" : void 0);
+  return which("codex") ?? (isMac ? CODEX_IN_APP.find((path) => existsSync(path)) : void 0);
 }
 var codex = {
   id: "codex",

@@ -64,10 +64,11 @@ function codexEnv(): Record<string, string> {
   return Object.fromEntries([...block.matchAll(/^\s*(TOOLJET_[A-Z_]+)\s*=\s*"([^"]*)"/gm)].map((m) => [m[1], m[2]]));
 }
 
+// Newer ChatGPT apps keep the CLI in codex-cli/bin; older ones beside the app's resources.
+const CODEX_IN_APP = ['codex-cli/bin/codex', 'codex'].map((path) => `/Applications/ChatGPT.app/Contents/Resources/${path}`);
+
 function codexBinary(): string | undefined {
-  return which('codex') ?? (isMac && existsSync('/Applications/ChatGPT.app/Contents/Resources/codex')
-    ? '/Applications/ChatGPT.app/Contents/Resources/codex'
-    : undefined);
+  return which('codex') ?? (isMac ? CODEX_IN_APP.find((path) => existsSync(path)) : undefined);
 }
 
 const codex: AgentAdapter = {

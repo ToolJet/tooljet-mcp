@@ -457,7 +457,7 @@ async function main() {
       console.error(`tj needs Node.js ${needMajor}.${needMinor} or newer; this is ${process.version}. The ToolJet MCP server itself still runs on it.`);
       process.exit(1);
     }
-    const { runCli } = await import("./chunk-BR8wCkDH.js");
+    const { runCli } = await import("./chunk-BVVKJ7QM.js");
     await runCli(process.argv.slice(2));
     return;
   }
