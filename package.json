@@ -60,6 +60,7 @@
   },
   "files": [
     "bundle",
+    "app-test-runtime",
     "lib",
     "skills",
     "plugins",

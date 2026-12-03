@@ -117,35 +117,47 @@ export function expect(actual) {
 const withTimeout = (promise, ms, label) =>
   Promise.race([promise, new Promise((_, reject) => setTimeout(() => reject(new Error(`${label} did not finish in ${ms / 1000}s`)), ms))]);
 
-window.__tjRunTests = async (filter) => {
+window.__tjRunTests = async (names) => {
   const results = [];
   for (const t of registered) {
-    if (filter?.length && !filter.some((f) => t.name.includes(f))) continue;
+    if (names?.length && !names.includes(t.name)) continue;
     if (t.skip) {
       results.push({ name: t.name, status: 'skipped', durationMs: 0 });
       continue;
     }
     const started = performance.now();
     resetMocks();
+    let failure;
     try {
       for (const fn of hooks.beforeEach) await fn();
       await withTimeout(Promise.resolve().then(t.fn), TEST_TIMEOUT_MS, 'The test');
-      results.push({ name: t.name, status: 'passed', durationMs: Math.round(performance.now() - started) });
     } catch (error) {
-      results.push({
-        name: t.name,
-        status: 'failed',
-        durationMs: Math.round(performance.now() - started),
-        error: { message: String(error?.message ?? error).slice(0, 2000), stack: String(error?.stack ?? '').split('\n').slice(0, 6).join('\n') },
-      });
-    } finally {
-      try {
-        for (const fn of hooks.afterEach) await fn();
-      } catch {
-        /* an afterEach failure must not hide the test's own result */
-      }
-      cleanup();
+      failure = error;
     }
+    try {
+      for (const fn of hooks.afterEach) await fn();
+    } catch (error) {
+      failure ??= error;
+    }
+    try {
+      cleanup();
+    } catch (error) {
+      failure ??= error;
+    }
+    const durationMs = Math.round(performance.now() - started);
+    results.push(
+      failure === undefined
+        ? { name: t.name, status: 'passed', durationMs }
+        : {
+            name: t.name,
+            status: 'failed',
+            durationMs,
+            error: {
+              message: String(failure?.message ?? failure).slice(0, 2000),
+              stack: String(failure?.stack ?? '').split('\n').slice(0, 6).join('\n'),
+            },
+          }
+    );
   }
   return results;
 };

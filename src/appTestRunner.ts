@@ -1,6 +1,8 @@
-import { existsSync, readdirSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { dirname, join, relative, resolve, sep } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { createRequire } from 'node:module';
 
 /*
   Runs a Code mode app's own tests (frontend/src/**\/*.test.ts(x)). Each test file is bundled with the app code it
@@ -29,9 +31,14 @@ export interface TestRun {
   error?: string;
 }
 
+export interface TestSelection {
+  file: string;
+  name?: string;
+}
+
 export interface RunOptions {
-  /** Only tests whose name contains one of these. */
-  filter?: string[];
+  /** Only these test files, or these tests by exact name within a file. */
+  filter?: TestSelection[];
   /** Whole-run cap, default 5 minutes. */
   timeoutMs?: number;
   /** Tests: injected loaders. */
@@ -41,14 +48,47 @@ export interface RunOptions {
 
 const RUNTIME_DIR = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'app-test-runtime');
 export const TEST_FILE = /\.test\.(tsx?|jsx?)$/;
+
+const TESTED_TREE = /^frontend\/(src|styles)\/.+\.(tsx?|jsx?|mjs|cjs|css|json|md|svg|txt)$/;
+const sha256 = (text: string): string => createHash('sha256').update(text, 'utf8').digest('hex');
+
+/**
+ * A hash of the code a test run sees: frontend/package.json and the files ToolJet stores under frontend/src and
+ * frontend/styles, as `path\0sha256(content)\n` in path order. ToolJet computes the same over a version's stored files
+ * to tell whether a run tested that version.
+ */
+export function testedCodeHash(projectDir: string): string {
+  const files: string[] = [];
+  const walk = (rel: string) => {
+    const abs = join(projectDir, rel);
+    if (!existsSync(abs)) return;
+    for (const entry of readdirSync(abs, { withFileTypes: true })) {
+      if (entry.name === 'node_modules') continue;
+      const child = `${rel}/${entry.name}`;
+      if (entry.isDirectory()) walk(child);
+      else if (TESTED_TREE.test(child)) files.push(child);
+    }
+  };
+  walk('frontend/src');
+  walk('frontend/styles');
+  if (existsSync(join(projectDir, 'frontend/package.json'))) files.push('frontend/package.json');
+  files.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+  return sha256(files.map((rel) => `${rel}\0${sha256(readFileSync(join(projectDir, rel), 'utf8'))}\n`).join(''));
+}
 export const appTestTypesPath = (): string => join(RUNTIME_DIR, 'app-test.d.ts');
 const DEFAULT_TIMEOUT_MS = Number(process.env.MCP_APP_TEST_TIMEOUT_MS ?? 5 * 60_000);
 
+/** A package the runner needs, from the MCP's own install or from node_modules next to app-test-runtime (Docker). */
 const optional = async (specifier: string): Promise<any | null> => {
   try {
     return await import(specifier);
   } catch {
-    return null;
+    try {
+      const path = createRequire(join(RUNTIME_DIR, 'index.js')).resolve(specifier);
+      return await import(pathToFileURL(path).href);
+    } catch {
+      return null;
+    }
   }
 };
 
@@ -160,6 +200,9 @@ export async function runAppTests(projectDir: string, options: RunOptions = {}):
     }
     for (const file of files) {
       const rel = relative(projectDir, file).split(sep).join('/');
+      const picked = options.filter?.length ? options.filter.filter((s) => s.file === rel) : undefined;
+      if (picked && !picked.length) continue;
+      const names = picked?.some((s) => !s.name) ? undefined : picked?.map((s) => s.name as string);
       const bundled = await bundle(esbuild, projectDir, file);
       if ('error' in bundled) {
         tests.push({ file: rel, name: '(file did not compile)', status: 'failed', durationMs: 0, error: { message: bundled.error } });
@@ -182,7 +225,11 @@ export async function runAppTests(projectDir: string, options: RunOptions = {}):
           tests.push({ file: rel, name: '(file did not load)', status: 'failed', durationMs: 0, error: { message: `The test file registered no tests: ${why}` } });
           continue;
         }
-        const results: Omit<TestResult, 'file'>[] = await page.evaluate((filter: string[] | undefined) => (window as any).__tjRunTests(filter), options.filter);
+        if (pageErrors.length) {
+          tests.push({ file: rel, name: '(file did not load)', status: 'failed', durationMs: 0, error: { message: `The test file threw while loading: ${pageErrors[0]}` } });
+          continue;
+        }
+        const results: Omit<TestResult, 'file'>[] = await page.evaluate((only: string[] | undefined) => (window as any).__tjRunTests(only), names);
         tests.push(...results.map((r) => ({ file: rel, ...r })));
       } catch (err: any) {
         tests.push({ file: rel, name: '(file crashed)', status: 'failed', durationMs: 0, error: { message: String(err?.message ?? err).split('\n').slice(0, 4).join('\n') } });

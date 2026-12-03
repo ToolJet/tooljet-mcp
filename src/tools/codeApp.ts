@@ -12,7 +12,7 @@ import { CLI_HOME_PREFIX, cleanOldProjects, touchProject, withBuildSlot } from '
 import { browserUserQueryProblems, isCodeModeApp } from '../serverUserBindings.js';
 import { buildSummary, formatProblems, fromChecked, parseBuildProblems, type CheckedProblem } from '../codeTypeErrors.js';
 import { buildInService, buildServiceUrl } from '../codeBuildService.js';
-import { appTestTypesPath, runAppTests, TEST_FILE } from '../appTestRunner.js';
+import { appTestTypesPath, runAppTests, TEST_FILE, testedCodeHash, type TestSelection } from '../appTestRunner.js';
 import {
   beforePullCopies,
   clearAgentWrites,
@@ -1052,16 +1052,21 @@ export function runAppTestsTool(context: CodeContext): ToolDef {
     inputSchema: {
       app_id: APP_ID,
       name: PROJECT_NAME,
-      filter: z.array(z.string()).max(50).optional().describe('Only tests whose name contains one of these'),
+      filter: z
+        .array(z.object({ file: z.string().describe('Test file path, e.g. frontend/src/__tests__/Form.test.tsx'), name: z.string().optional().describe('Exact test name; omit to run the whole file') }))
+        .max(50)
+        .optional()
+        .describe('Only these test files or tests; omit to run every test'),
     },
-    handler: inScope(context, async (args: { app_id?: string; name?: string; filter?: string[] }) => {
+    handler: inScope(context, async (args: { app_id?: string; name?: string; filter?: TestSelection[] }) => {
       try {
         const dir = await locateProject(args, 'read');
         return await onProject(dir, async () => {
           if (!freshProjects.has(dir)) await followDraft(dir);
           const sync = !freshProjects.has(dir) ? await ensureFresh(dir) : syncedRecently(dir) ? {} : await syncEditorEdits(dir);
+          const codeHash = testedCodeHash(dir);
           const run = await runAppTests(dir, { filter: args.filter });
-          return ok({ project_dir: dir, ...sync, ...run });
+          return ok({ project_dir: dir, ...sync, ...run, codeHash });
         });
       } catch (err) {
         return fail(err);

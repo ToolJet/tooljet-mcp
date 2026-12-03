@@ -7,7 +7,7 @@ import { createHash } from "node:crypto";
 import { mkdtempSync, rmSync, existsSync, mkdirSync, writeFileSync, readFileSync, statSync, readdirSync, renameSync, lstatSync, realpathSync, utimesSync, openSync, closeSync } from "node:fs";
 import { tmpdir, homedir } from "node:os";
 import { resolve, dirname, join, relative, sep, basename, isAbsolute } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 createRequire(import.meta.url);
 var positive = (name, fallback) => {
   const value = Number(process.env[name]);
@@ -372,13 +372,44 @@ function writeDist(frontend, tgz) {
 }
 var RUNTIME_DIR = resolve(dirname(fileURLToPath(import.meta.url)), "..", "app-test-runtime");
 var TEST_FILE = /\.test\.(tsx?|jsx?)$/;
+var TESTED_TREE = /^frontend\/(src|styles)\/.+\.(tsx?|jsx?|mjs|cjs|css|json|md|svg|txt)$/;
+var sha256 = (text) => createHash("sha256").update(text, "utf8").digest("hex");
+function testedCodeHash(projectDir2) {
+  const files = [];
+  const walk = (rel) => {
+    const abs = join(projectDir2, rel);
+    if (!existsSync(abs))
+      return;
+    for (const entry of readdirSync(abs, { withFileTypes: true })) {
+      if (entry.name === "node_modules")
+        continue;
+      const child = `${rel}/${entry.name}`;
+      if (entry.isDirectory())
+        walk(child);
+      else if (TESTED_TREE.test(child))
+        files.push(child);
+    }
+  };
+  walk("frontend/src");
+  walk("frontend/styles");
+  if (existsSync(join(projectDir2, "frontend/package.json")))
+    files.push("frontend/package.json");
+  files.sort((a, b) => a < b ? -1 : a > b ? 1 : 0);
+  return sha256(files.map((rel) => `${rel}\0${sha256(readFileSync(join(projectDir2, rel), "utf8"))}
+`).join(""));
+}
 var appTestTypesPath = () => join(RUNTIME_DIR, "app-test.d.ts");
 var DEFAULT_TIMEOUT_MS = Number(process.env.MCP_APP_TEST_TIMEOUT_MS ?? 5 * 6e4);
 var optional = async (specifier) => {
   try {
     return await import(specifier);
   } catch {
-    return null;
+    try {
+      const path = createRequire(join(RUNTIME_DIR, "index.js")).resolve(specifier);
+      return await import(pathToFileURL(path).href);
+    } catch {
+      return null;
+    }
   }
 };
 function findTestFiles(projectDir2) {
@@ -489,6 +520,10 @@ async function runAppTests(projectDir2, options = {}) {
     }
     for (const file of files) {
       const rel = relative(projectDir2, file).split(sep).join("/");
+      const picked = options.filter?.length ? options.filter.filter((s) => s.file === rel) : void 0;
+      if (picked && !picked.length)
+        continue;
+      const names = picked?.some((s) => !s.name) ? void 0 : picked?.map((s) => s.name);
       const bundled = await bundle(esbuild, projectDir2, file);
       if ("error" in bundled) {
         tests.push({ file: rel, name: "(file did not compile)", status: "failed", durationMs: 0, error: { message: bundled.error } });
@@ -511,7 +546,11 @@ async function runAppTests(projectDir2, options = {}) {
           tests.push({ file: rel, name: "(file did not load)", status: "failed", durationMs: 0, error: { message: `The test file registered no tests: ${why}` } });
           continue;
         }
-        const results = await page.evaluate((filter) => window.__tjRunTests(filter), options.filter);
+        if (pageErrors.length) {
+          tests.push({ file: rel, name: "(file did not load)", status: "failed", durationMs: 0, error: { message: `The test file threw while loading: ${pageErrors[0]}` } });
+          continue;
+        }
+        const results = await page.evaluate((only) => window.__tjRunTests(only), names);
         tests.push(...results.map((r) => ({ file: rel, ...r })));
       } catch (err) {
         tests.push({ file: rel, name: "(file crashed)", status: "failed", durationMs: 0, error: { message: String(err?.message ?? err).split("\n").slice(0, 4).join("\n") } });
@@ -1570,7 +1609,7 @@ function runAppTestsTool(context) {
     inputSchema: {
       app_id: APP_ID,
       name: PROJECT_NAME,
-      filter: external_exports.array(external_exports.string()).max(50).optional().describe("Only tests whose name contains one of these")
+      filter: external_exports.array(external_exports.object({ file: external_exports.string().describe("Test file path, e.g. frontend/src/__tests__/Form.test.tsx"), name: external_exports.string().optional().describe("Exact test name; omit to run the whole file") })).max(50).optional().describe("Only these test files or tests; omit to run every test")
     },
     handler: inScope(context, async (args) => {
       try {
@@ -1579,8 +1618,9 @@ function runAppTestsTool(context) {
           if (!freshProjects.has(dir))
             await followDraft(dir);
           const sync = !freshProjects.has(dir) ? await ensureFresh(dir) : syncedRecently(dir) ? {} : await syncEditorEdits(dir);
+          const codeHash = testedCodeHash(dir);
           const run3 = await runAppTests(dir, { filter: args.filter });
-          return ok({ project_dir: dir, ...sync, ...run3 });
+          return ok({ project_dir: dir, ...sync, ...run3, codeHash });
         });
       } catch (err) {
         return fail(err);
