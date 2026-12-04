@@ -3,7 +3,7 @@ import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSyn
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { buildInService, buildServiceUrl, packProject } from '../src/codeBuildService.js';
+import { buildInService, buildServiceUrl, packProject, runTestsInService } from '../src/codeBuildService.js';
 
 /*
   ToolJet cloud builds Code mode apps in the build service's sandbox: the project goes there as a job, this polls it and
@@ -152,5 +152,87 @@ describe('the build service', () => {
     expect(existsSync(join(dir, 'frontend', 'dist', 'hosts.txt'))).toBe(false);
     expect(readdirSync(join(dir, 'frontend')).filter((name) => name.startsWith('.dist-incoming-'))).toEqual([]);
     expect(lstatSync(join(dir, 'frontend', 'dist')).isDirectory()).toBe(true);
+  });
+});
+
+describe('tests in the build service', () => {
+  const testRun = {
+    status: 'failed',
+    durationMs: 812,
+    tests: [
+      { file: 'frontend/src/a.test.tsx', name: 'adds', status: 'passed', durationMs: 4 },
+      { file: 'frontend/src/a.test.tsx', name: 'saves', status: 'failed', durationMs: 9, error: { message: 'expected 1 to be 2' } },
+    ],
+    blockedRequests: ['https://example.com/x'],
+  };
+
+  it('sends a kind=test job with the filter and returns its test run', async () => {
+    const { impl, calls } = service([{ status: 'running' }, { status: 'done', exitCode: 0, output: 'installed', testRun }]);
+    const filter = [{ file: 'frontend/src/a.test.tsx', name: 'saves' }];
+    const run = await runTestsInService(dir, filter, impl);
+    expect(run).toEqual(testRun);
+    expect(calls[0]).toMatchObject({ method: 'POST', auth: 'Bearer t0ken' });
+    const url = new URL(calls[0]!.url);
+    expect(url.pathname).toBe('/jobs');
+    expect(url.searchParams.get('kind')).toBe('test');
+    expect(JSON.parse(url.searchParams.get('filter')!)).toEqual(filter);
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    expect(calls.at(-1)).toMatchObject({ method: 'DELETE', url: 'https://builds.example/jobs/job-1' });
+  });
+
+  it('sends no filter for a full run', async () => {
+    const { impl, calls } = service([{ status: 'done', exitCode: 0, testRun }]);
+    await runTestsInService(dir, undefined, impl);
+    expect(calls[0]!.url).toBe('https://builds.example/jobs?kind=test');
+  });
+
+  it('reports a job that could not run the tests (an install that failed) as an error', async () => {
+    const { impl } = service([{ status: 'failed', exitCode: 1, output: 'npm ERR! lockfile out of date' }]);
+    const run = await runTestsInService(dir, undefined, impl);
+    expect(run.status).toBe('error');
+    expect(run.error).toContain('lockfile out of date');
+    expect(run.tests).toEqual([]);
+  });
+
+  it('reports a done job with no test run as an error', async () => {
+    const { impl } = service([{ status: 'done', exitCode: 0, output: 'ok' }]);
+    const run = await runTestsInService(dir, undefined, impl);
+    expect(run.status).toBe('error');
+  });
+
+  it('refuses a test run that does not read as one', async () => {
+    const { impl } = service([{ status: 'done', exitCode: 0, testRun: { status: 'great', tests: [] } }]);
+    const run = await runTestsInService(dir, undefined, impl);
+    expect(run).toMatchObject({ status: 'error', error: expect.stringMatching(/could not be read/) });
+  });
+
+  it('bounds what it keeps from the sandbox', async () => {
+    const long = 'x'.repeat(10_000);
+    const { impl } = service([
+      { status: 'done', exitCode: 0, testRun: { ...testRun, tests: [{ ...testRun.tests[1], error: { message: long }, extra: 1 }], blockedRequests: [long, 3] } },
+    ]);
+    const run = await runTestsInService(dir, undefined, impl);
+    expect(run.tests[0]!.error!.message).toHaveLength(4000);
+    expect(run.tests[0]).not.toHaveProperty('extra');
+    expect(run.blockedRequests).toEqual(['x'.repeat(500)]);
+  });
+
+  it('reports an unreachable service as runner_unavailable: nothing runs here', async () => {
+    const down = (async () => {
+      throw new Error('connect ECONNREFUSED');
+    }) as typeof fetch;
+    const run = await runTestsInService(dir, undefined, down);
+    expect(run.status).toBe('runner_unavailable');
+    expect(run.error).toContain('The build service could not run the tests (connect ECONNREFUSED)');
+  });
+
+  it('reports a job past the test deadline as a timeout, whatever the build deadline', async () => {
+    process.env.MCP_CODE_BUILD_WORKER_TIMEOUT_MS = '600000';
+    process.env.MCP_CODE_BUILD_WORKER_TEST_TIMEOUT_MS = '50';
+    const stalled = ((_: string | URL, init?: RequestInit) =>
+      new Promise((_resolve, reject) => init?.signal?.addEventListener('abort', () => reject(init.signal!.reason)))) as typeof fetch;
+    const run = await runTestsInService(dir, undefined, stalled);
+    expect(run.status).toBe('timeout');
+    expect(run.error).toContain('the test run did not finish in 1 minutes');
   });
 });

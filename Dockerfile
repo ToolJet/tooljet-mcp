@@ -39,7 +39,7 @@ FROM node:22-slim
 # Headless Chromium + playwright-core for the post-build render audit (build-plugin.mjs keeps
 # playwright-core external, so it is installed here rather than bundled).
 RUN apt-get update \
- && apt-get install -y --no-install-recommends chromium fonts-liberation fonts-noto-color-emoji \
+ && apt-get install -y --no-install-recommends chromium fonts-liberation fonts-noto-color-emoji tini \
  && rm -rf /var/lib/apt/lists/*
 RUN mkdir -p /opt/render-audit && cd /opt/render-audit \
  && npm init -y >/dev/null && npm install --omit=dev playwright-core@1.63.0
@@ -58,6 +58,9 @@ WORKDIR /app
 COPY --chown=node:node package.json ./
 COPY --chown=node:node bundle/ ./bundle/
 COPY --chown=node:node data/ ./data/
+# App tests: the harness and its types. Runs go to the build service (MCP_CODE_BUILD_WORKER_URL); without it they report
+# runner_unavailable here, since this image has no nsjail and no runtime packages.
+COPY --chown=node:node app-test-runtime/app-test.d.ts app-test-runtime/app-test.js app-test-runtime/sdk-mock.js app-test-runtime/jsdom-worker.mjs app-test-runtime/nsjail.cfg ./app-test-runtime/
 USER node
 
 # This minimal image has no Playwright/Chrome; omit the render tool and use manual checks.
@@ -66,4 +69,6 @@ ENV MCP_TRANSPORT=http
 ENV PORT=8787
 EXPOSE 8787
 
+# tini as PID 1 reaps the CLI and test processes the server starts and forwards signals to node.
+ENTRYPOINT ["/usr/bin/tini", "--"]
 CMD ["node", "bundle/index.js"]
