@@ -3,13 +3,13 @@ import { createHash } from 'node:crypto';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createRequire } from 'node:module';
+import { spawn } from 'node:child_process';
 
 /*
   Runs a Code mode app's own tests (frontend/src/**\/*.test.ts(x)). Each test file is bundled with the app code it
   imports, @tooljet/custom-component-sdk swapped for a mock whose queries answer from the test's mockQuery, and run in
-  headless Chrome with no network: DNS resolves nothing, every connection goes to a closed proxy port, and any request
-  the page makes is aborted and reported. The app's code never runs on this server; bundling reads files only (no
-  build config, no plugin of the project's).
+  jsdom, one sandboxed worker process per file (app-test-runtime/jsdom-worker.mjs). Every request the page makes fails
+  as blocked and is reported. Bundling reads files only (no build config, no plugin of the project's).
 */
 
 export type TestStatus = 'passed' | 'failed' | 'skipped';
@@ -27,7 +27,7 @@ export interface TestRun {
   tests: TestResult[];
   /** Requests the page tried to make; all were blocked. */
   blockedRequests: string[];
-  /** Why the run could not complete (bundle error, browser missing, timeout). */
+  /** Why the run could not complete (runner missing, sandbox unavailable, timeout). */
   error?: string;
 }
 
@@ -41,9 +41,12 @@ export interface RunOptions {
   filter?: TestSelection[];
   /** Whole-run cap, default 5 minutes. */
   timeoutMs?: number;
-  /** Tests: injected loaders. */
+  /** Per-file cap, default MCP_APP_TEST_FILE_TIMEOUT_MS or 60 s. */
+  fileTimeoutMs?: number;
+  /** The caller is itself the sandbox (the build service's microVM), so workers may run without nsjail. */
+  unsandboxed?: boolean;
+  /** Tests: injected loader. */
   loadEsbuild?: () => Promise<any | null>;
-  loadPlaywright?: () => Promise<any | null>;
 }
 
 const RUNTIME_DIR = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'app-test-runtime');
@@ -110,7 +113,7 @@ export function findTestFiles(projectDir: string): string[] {
 
 const REACT = /^react(-dom)?(\/.*)?$/;
 
-/** Bundles one test file for the browser, or returns the bundler's error text. */
+/** Bundles one test file for a browser environment, or returns the bundler's error text. */
 async function bundle(esbuild: any, projectDir: string, testFile: string): Promise<{ code: string } | { error: string }> {
   const frontend = join(projectDir, 'frontend');
   const plugin = {
@@ -152,26 +155,6 @@ async function bundle(esbuild: any, projectDir: string, testFile: string): Promi
   }
 }
 
-async function launch(pw: any): Promise<any> {
-  const args = [
-    // No name resolves and every connection goes to a closed port: nothing leaves the machine even if a request
-    // slipped past the route handler (WebSockets, workers).
-    '--host-resolver-rules=MAP * ~NOTFOUND',
-    '--proxy-server=http://127.0.0.1:9',
-    '--proxy-bypass-list=<-loopback>',
-    '--disable-background-networking',
-    '--disable-sync',
-    '--no-pings',
-    '--disable-domain-reliability',
-    '--force-webrtc-ip-handling-policy=disable_non_proxied_udp',
-  ];
-  const options: Record<string, unknown> = { headless: true, chromiumSandbox: true, args };
-  const executablePath = process.env.MCP_APP_TEST_CHROME || process.env.MCP_RENDER_AUDIT_CHROME;
-  if (executablePath) options.executablePath = executablePath;
-  else options.channel = process.env.MCP_APP_TEST_CHANNEL || process.env.MCP_RENDER_AUDIT_CHANNEL || 'chrome';
-  return pw.chromium.launch(options);
-}
-
 export async function runAppTests(projectDir: string, options: RunOptions = {}): Promise<TestRun> {
   const started = Date.now();
   const done = (run: Omit<TestRun, 'durationMs'>): TestRun => ({ ...run, durationMs: Date.now() - started });
@@ -182,23 +165,19 @@ export async function runAppTests(projectDir: string, options: RunOptions = {}):
   }
 
   const esbuild = await (options.loadEsbuild ?? (() => optional('esbuild')))();
-  const pw = await (options.loadPlaywright ?? (() => optional(process.env.MCP_RENDER_AUDIT_PLAYWRIGHT || 'playwright-core')))();
-  if (!esbuild || !pw) {
-    return done({ status: 'runner_unavailable', tests: [], blockedRequests: [], error: `${!esbuild ? 'esbuild' : 'playwright-core'} is not installed on the MCP host; the tests cannot run` });
-  }
+  if (!esbuild) return done({ status: 'runner_unavailable', tests: [], blockedRequests: [], error: 'esbuild is not installed on the MCP host; the tests cannot run' });
+  const fileTimeoutMs = options.fileTimeoutMs ?? Number(process.env.MCP_APP_TEST_FILE_TIMEOUT_MS ?? 60_000);
+  const engine = jsdomEngine(fileTimeoutMs, options.unsandboxed === true);
+  if ('unavailable' in engine) return done({ status: 'runner_unavailable', tests: [], blockedRequests: [], error: engine.unavailable });
 
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   const tests: TestResult[] = [];
   const blocked = new Set<string>();
-  let browser: any;
+  let timedOut = false;
   let timer: NodeJS.Timeout | undefined;
   const work = async (): Promise<Omit<TestRun, 'durationMs'>> => {
-    try {
-      browser = await launch(pw);
-    } catch (err: any) {
-      return { status: 'runner_unavailable', tests: [], blockedRequests: [], error: `Chrome could not start on the MCP host: ${String(err?.message ?? err).split('\n')[0]}` };
-    }
     for (const file of files) {
+      if (timedOut) break;
       const rel = relative(projectDir, file).split(sep).join('/');
       const picked = options.filter?.length ? options.filter.filter((s) => s.file === rel) : undefined;
       if (picked && !picked.length) continue;
@@ -208,49 +187,155 @@ export async function runAppTests(projectDir: string, options: RunOptions = {}):
         tests.push({ file: rel, name: '(file did not compile)', status: 'failed', durationMs: 0, error: { message: bundled.error } });
         continue;
       }
-      const context = await browser.newContext({ serviceWorkers: 'block', offline: false });
-      await context.route('**/*', (route: any) => {
-        blocked.add(route.request().url());
-        return route.abort('blockedbyclient');
-      });
-      const page = await context.newPage();
-      const pageErrors: string[] = [];
-      page.on('pageerror', (e: Error) => pageErrors.push(e.message));
-      try {
-        await page.setContent('<!doctype html><html><head><meta charset="utf-8"></head><body></body></html>');
-        await page.addScriptTag({ content: bundled.code });
-        const hasRunner = await page.evaluate(() => typeof (window as any).__tjRunTests === 'function');
-        if (!hasRunner) {
-          const why = pageErrors[0] ? `it threw while loading: ${pageErrors[0]}` : "it does not import from '@tooljet/app-test'";
-          tests.push({ file: rel, name: '(file did not load)', status: 'failed', durationMs: 0, error: { message: `The test file registered no tests: ${why}` } });
-          continue;
-        }
-        if (pageErrors.length) {
-          tests.push({ file: rel, name: '(file did not load)', status: 'failed', durationMs: 0, error: { message: `The test file threw while loading: ${pageErrors[0]}` } });
-          continue;
-        }
-        const results: Omit<TestResult, 'file'>[] = await page.evaluate((only: string[] | undefined) => (window as any).__tjRunTests(only), names);
-        tests.push(...results.map((r) => ({ file: rel, ...r })));
-      } catch (err: any) {
-        tests.push({ file: rel, name: '(file crashed)', status: 'failed', durationMs: 0, error: { message: String(err?.message ?? err).split('\n').slice(0, 4).join('\n') } });
-      } finally {
-        await context.close().catch(() => {});
+      const ran = await engine.runFile(bundled.code, names);
+      if (ran.unavailable) return { status: 'runner_unavailable', tests: [], blockedRequests: [...blocked], error: ran.unavailable };
+      ran.blockedRequests.forEach((url) => blocked.add(url));
+      if (ran.timedOut) {
+        const message = `The test file did not finish in ${Math.round(fileTimeoutMs / 1000)}s: a test may wait forever or loop.`;
+        tests.push({ file: rel, name: '(file timed out)', status: 'failed', durationMs: fileTimeoutMs, error: { message } });
+        continue;
       }
+      if (ran.outOfMemory) {
+        const message = `The test file ran out of memory (${WORKER_HEAP_MB} MB): a test may build up data without end.`;
+        tests.push({ file: rel, name: '(file ran out of memory)', status: 'failed', durationMs: 0, error: { message } });
+        continue;
+      }
+      if (ran.loadError !== undefined) {
+        tests.push({ file: rel, name: '(file did not load)', status: 'failed', durationMs: 0, error: { message: `The test file did not load: ${ran.loadError}` } });
+        continue;
+      }
+      tests.push(...ran.results.map((r) => ({ file: rel, ...r })));
     }
     const failed = tests.some((t) => t.status === 'failed');
     const ran = tests.some((t) => t.status !== 'skipped');
     return { status: failed ? 'failed' : ran ? 'passed' : 'no_tests', tests, blockedRequests: [...blocked] };
   };
   const timeout = new Promise<Omit<TestRun, 'durationMs'>>((resolveTimeout) => {
-    timer = setTimeout(
-      () => resolveTimeout({ status: 'timeout', tests, blockedRequests: [...blocked], error: `The tests did not finish in ${Math.round(timeoutMs / 1000)}s` }),
-      timeoutMs
-    );
+    timer = setTimeout(() => {
+      timedOut = true;
+      resolveTimeout({ status: 'timeout', tests, blockedRequests: [...blocked], error: `The tests did not finish in ${Math.round(timeoutMs / 1000)}s` });
+    }, timeoutMs);
   });
   try {
     return done(await Promise.race([work(), timeout]));
   } finally {
     if (timer) clearTimeout(timer);
-    await browser?.close().catch(() => {});
+    engine.stop();
   }
+}
+
+interface FileRun {
+  results: Omit<TestResult, 'file'>[];
+  blockedRequests: string[];
+  loadError?: string;
+  /** The worker was killed at the per-file time limit. */
+  timedOut?: boolean;
+  /** The worker ran out of heap or address space. */
+  outOfMemory?: boolean;
+  /** The sandbox itself could not start: nothing about the app, so the whole run is runner_unavailable. */
+  unavailable?: string;
+}
+
+const WORKER_HEAP_MB = Number(process.env.MCP_APP_TEST_HEAP_MB ?? 256);
+const crashed = (message: string): FileRun => ({ results: [], blockedRequests: [], loadError: message });
+
+/**
+ * The command that runs the jsdom worker. Test code is untrusted and jsdom is not a security boundary, so the worker
+ * runs inside nsjail (MCP_APP_TEST_NSJAIL: path to the binary) with app-test-runtime/nsjail.cfg: no network, only the
+ * Node runtime, system libraries and the test runtime mounted read-only, mapped to nobody. Like RunPy's sandbox, it
+ * needs the container to run with an unconfined seccomp profile.
+ * Without nsjail the worker still runs under Node's permission model (no file writes, child processes or workers), but
+ * that does not stop network access. So it runs only when the caller is itself the sandbox (`unsandboxed`: the build
+ * service's microVM) or MCP_APP_TEST_ALLOW_UNSANDBOXED=1 (local development).
+ */
+function workerCommand(names: string[] | undefined, fileTimeoutMs: number, unsandboxed: boolean): { command: string; args: string[] } | { unavailable: string } {
+  const worker = join(RUNTIME_DIR, 'jsdom-worker.mjs');
+  const packages = jsdomPackagesDir();
+  if (!packages) return { unavailable: 'jsdom is not installed on the MCP host; the tests cannot run' };
+  const node = [
+    `--max-old-space-size=${WORKER_HEAP_MB}`,
+    '--permission',
+    `--allow-fs-read=${worker}`,
+    `--allow-fs-read=${join(packages, '*')}`,
+    worker,
+    ...(names?.length ? [JSON.stringify(names)] : []),
+  ];
+  const nsjail = process.env.MCP_APP_TEST_NSJAIL;
+  if (nsjail) {
+    const seconds = String(Math.ceil(fileTimeoutMs / 1000));
+    const mounts = [...new Set([RUNTIME_DIR, packages])].flatMap((dir) => ['--bindmount_ro', `${dir}:${dir}`]);
+    return { command: nsjail, args: ['--config', join(RUNTIME_DIR, 'nsjail.cfg'), ...mounts, '--time_limit', seconds, '--', process.execPath, ...node] };
+  }
+  if (unsandboxed || process.env.MCP_APP_TEST_ALLOW_UNSANDBOXED === '1') return { command: process.execPath, args: node };
+  return { unavailable: 'No test sandbox is configured on the MCP host (set MCP_APP_TEST_NSJAIL); the tests cannot run' };
+}
+
+/** The node_modules folder jsdom (and its dependencies) load from: the only files the worker may read besides itself. */
+function jsdomPackagesDir(): string | undefined {
+  try {
+    const entry = createRequire(join(RUNTIME_DIR, 'index.js')).resolve('jsdom');
+    const at = entry.lastIndexOf(`${sep}node_modules${sep}`);
+    return at === -1 ? undefined : entry.slice(0, at + `${sep}node_modules`.length);
+  } catch {
+    return undefined;
+  }
+}
+
+/** Runs each test file in its own worker process, killed at the per-file time limit. */
+function jsdomEngine(fileTimeoutMs: number, unsandboxed: boolean): { runFile(code: string, names: string[] | undefined): Promise<FileRun>; stop(): void } | { unavailable: string } {
+  if (!existsSync(join(RUNTIME_DIR, 'jsdom-worker.mjs'))) return { unavailable: 'The test runtime is not installed on the MCP host' };
+  const probe = workerCommand(undefined, fileTimeoutMs, unsandboxed);
+  if ('unavailable' in probe) return probe;
+  const running = new Set<ReturnType<typeof spawn>>();
+  return {
+    runFile: (code, names) =>
+      new Promise<FileRun>((resolveRun) => {
+        const cmd = workerCommand(names, fileTimeoutMs, unsandboxed);
+        if ('unavailable' in cmd) return resolveRun(crashed(cmd.unavailable));
+        const env: NodeJS.ProcessEnv = { PATH: process.env.PATH, TZ: process.env.TZ, LANG: process.env.LANG };
+        const child = spawn(cmd.command, cmd.args, { env, stdio: ['pipe', 'pipe', 'pipe'] });
+        running.add(child);
+        let out = '';
+        let err = '';
+        let outOfMemory = false;
+        let killed = false;
+        child.stdout.setEncoding('utf8').on('data', (chunk: string) => (out += chunk));
+        child.stderr.setEncoding('utf8').on('data', (chunk: string) => {
+          if (/heap out of memory|Allocation failed|Fatal process out of memory|Cannot allocate memory/i.test(chunk)) outOfMemory = true;
+          if (err.length < 2000) err += chunk;
+        });
+        const startedAt = Date.now();
+        const killer = setTimeout(() => {
+          killed = true;
+          child.kill('SIGKILL');
+        }, fileTimeoutMs);
+        child.on('error', (e) => {
+          clearTimeout(killer);
+          running.delete(child);
+          resolveRun(crashed(`the test worker could not start: ${e.message}`));
+        });
+        child.on('close', (code, signal) => {
+          clearTimeout(killer);
+          running.delete(child);
+          const line = out.trim().split('\n').pop() ?? '';
+          try {
+            return resolveRun(JSON.parse(line) as FileRun);
+          } catch {
+            if (/Couldn't launch the child process|clone\(flags=.*failed/.test(err)) {
+              return resolveRun({ ...crashed(''), unavailable: 'The test sandbox (nsjail) could not start on the MCP host: like RunPy, it needs the container to run with an unconfined seccomp profile' });
+            }
+            // nsjail's own time limit ends the worker a moment before the runner's kill would.
+            if (killed || Date.now() - startedAt >= fileTimeoutMs - 1000) return resolveRun({ ...crashed(''), timedOut: true });
+            if (outOfMemory) return resolveRun({ ...crashed(''), outOfMemory: true });
+            const detail = err.split('\n').filter((l) => l.trim() && !/^\[[A-Z]\]\[/.test(l)).slice(0, 3).join(' ');
+            return resolveRun(crashed(detail || `the test worker exited (${code ?? signal})`));
+          }
+        });
+        child.stdin.on('error', () => {});
+        child.stdin.end(code);
+      }),
+    stop: () => {
+      for (const child of running) child.kill('SIGKILL');
+    },
+  };
 }

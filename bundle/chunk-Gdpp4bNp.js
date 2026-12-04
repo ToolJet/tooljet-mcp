@@ -1,5 +1,5 @@
 import { createRequire } from "node:module";
-import { a as autoReadPreflight } from "./chunk-D3wInvo0.js";
+import { a as autoReadPreflight } from "./chunk-D6QfO7Qb.js";
 import { ay as fail, az as ok, ax as external_exports } from "./chunk-BjPiAByC.js";
 import { mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -9,7 +9,7 @@ import { lookup } from "node:dns/promises";
 import { BlockList, isIP, connect } from "node:net";
 import { f as plannedCurrency, n as normalizeComponentSpec, p as packDefaultDefinition } from "./chunk-B_QQ_yEu.js";
 import { e9 as resolveRef } from "./chunk-BSIUjP8l.js";
-import { v as validateTableBatch, i as indexComponentReferences, c as componentRef, n as normalizeType } from "./chunk-sIAN-3nK.js";
+import { v as validateTableBatch, i as indexComponentReferences, c as componentRef, n as normalizeType } from "./chunk-D2bUYUno.js";
 import { x as pageIconError, y as lintComponents, e as encodeComponentParent, b as introducedLintFindings, l as lintComponentSlots, z as validateAppStructure, A as isModalV2Type, d as decodeComponentParent, B as minimumTextHeight, C as unifyChartAccents, s as slotFindingKey } from "./chunk-D82B7yRZ.js";
 import { z as lintComponentStateBindings, o as getComponentSchema, w as retiredUi2Name } from "./chunk-DoFIUO2V.js";
 import { e as normalizeQueryToggles, t as toggleRewriteWarning, i as issueMessages, q as queryToggleIssues, n as normalizeQueryOptions, v as validateQueryOptions } from "./chunk-oJ9NoDkD.js";

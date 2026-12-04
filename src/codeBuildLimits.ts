@@ -77,6 +77,22 @@ export async function withBuildSlot<T>(root: string, workspaceId: string, work: 
   }
 }
 
+/**
+ * Runs `work` holding one of MCP_APP_TEST_MAX_LOCAL_RUNS (default 2) test slots shared by every MCP process on the host,
+ * or returns undefined at once when all are held.
+ */
+export async function withTestSlot<T>(root: string, work: () => Promise<T>): Promise<T | undefined> {
+  const dir = join(root, '.slots');
+  mkdirSync(dir, { recursive: true });
+  const slot = take(dir, 'test', positive('MCP_APP_TEST_MAX_LOCAL_RUNS', 2));
+  if (!slot) return undefined;
+  try {
+    return await work();
+  } finally {
+    rmSync(slot, { force: true });
+  }
+}
+
 const LAST_USED = '.tooljet-last-used';
 const CLEAN_MARKER = '.last-cleanup';
 const HOME_PREFIX = 'tj-code-home-';
