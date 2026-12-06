@@ -60,9 +60,10 @@ export async function startPrivateConnector(options: OAuthHttpOptions, credentia
         const result = await reader.read();
         if (result.done) break;
         bytes += result.value.length;
-        if (bytes > RELAY_REPLY_LIMIT) { await reader.cancel(); return reply(503); }
+        if (bytes > RELAY_REPLY_LIMIT) { await reader.cancel(); return reply(504); }
         chunks.push(result.value);
       }
+      if (!bytes) return reply(504);
       reply(200, Buffer.concat(chunks));
     } catch { reply(504); }
     finally { active.delete(id); }

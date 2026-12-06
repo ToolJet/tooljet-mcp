@@ -222,22 +222,30 @@ function createPrivateOAuthRelay(resource, trustedProxyHops = 0) {
     else
       pool.delete(key);
   }
-  function reserve(id, address) {
+  function reserve(id, address, recentlyVerified) {
     const count = reservations.get(id) || 0;
-    const publisher = peers.get(id)?.[0]?.address;
+    const peer = peers.get(id)?.find((candidate) => candidate.socket.readyState === import_websocket.default.OPEN && candidate.socket.bufferedAmount < RELAY_FRAME_LIMIT);
+    if (!peer)
+      return;
+    const publisher = peer.address;
     const callers = callerSlots.get(address) || 0;
-    const publishers = publisher ? connectorSlots.get(publisher) || 0 : 0;
-    if (!publisher || count >= 3 || reserved >= 8 || callers >= 2 || publishers >= 3)
+    const publishers = connectorSlots.get(publisher) || 0;
+    if (count >= 3 || reserved >= 8 || callers >= 2 || publishers >= 3)
+      return;
+    if (!recentlyVerified && (reserved >= 6 || count >= 2 || publishers >= 2))
       return;
     callerSlots.set(address, callers + 1);
     connectorSlots.set(publisher, publishers + 1);
     reservations.set(id, count + 1);
     reserved++;
-    return () => {
-      releaseSlot(reservations, id);
-      releaseSlot(callerSlots, address);
-      releaseSlot(connectorSlots, publisher);
-      reserved--;
+    return {
+      call: (request, signal) => call(peer, request, signal),
+      release() {
+        releaseSlot(reservations, id);
+        releaseSlot(callerSlots, address);
+        releaseSlot(connectorSlots, publisher);
+        reserved--;
+      }
     };
   }
   const unavailable = { status: 503 };
@@ -308,16 +316,15 @@ function createPrivateOAuthRelay(resource, trustedProxyHops = 0) {
           const header = /^([a-f0-9-]{36}) ([0-9]{3})\n$/.exec(data.toString("ascii", 0, 41));
           if (!header)
             return ws.terminate();
-          const status = Number(header[2]);
+          const status = data.length === 41 && header[2] === "200" ? 504 : Number(header[2]);
           const safe = [200, 202, 400, 401, 403, 404, 413, 429, 503, 504].includes(status) ? status : 503;
           peer.pending.get(header[1])?.({ status: safe, rawBody: safe === 200 ? data.subarray(41) : void 0 });
         });
       });
     });
   }
-  async function call(id, request, signal) {
-    const peer = peers.get(id)?.find((p) => p.socket.readyState === import_websocket.default.OPEN && p.pending.size < 8 && p.socket.bufferedAmount < RELAY_FRAME_LIMIT);
-    if (!peer || signal.aborted)
+  async function call(peer, request, signal) {
+    if (peer.socket.readyState !== import_websocket.default.OPEN || peer.socket.bufferedAmount >= RELAY_FRAME_LIMIT || signal.aborted)
       return unavailable;
     const correlation = randomUUID();
     const frame = JSON.stringify({ id: correlation, ...request });
@@ -345,7 +352,7 @@ function createPrivateOAuthRelay(resource, trustedProxyHops = 0) {
       });
     });
   }
-  return { attach, call, reserve, issuer: (id) => peers.get(id)?.[0]?.issuer };
+  return { attach, reserve, issuer: (id) => peers.get(id)?.[0]?.issuer };
 }
 var StreamableHTTPServerTransport = class {
   constructor(options2 = {}) {
@@ -4672,6 +4679,7 @@ function createOAuthHttpServer(options2) {
   const trustedProxyHops = Number(process.env.MCP_OAUTH_TRUST_PROXY_HOPS ?? 0);
   const exchangeLimit = createExchangeLimiter(Number(process.env.MCP_OAUTH_EXCHANGE_RATE_LIMIT ?? 300), trustedProxyHops);
   const verifiedExchanges = createVerifiedExchangeCache();
+  const verifiedPrivateExchanges = createVerifiedExchangeCache();
   const privateFailures = createExchangeLimiter(Number(process.env.MCP_OAUTH_EXCHANGE_RATE_LIMIT ?? 300), trustedProxyHops);
   let exchangesInFlight = 0;
   const relay = options2.privateWorker ? void 0 : createPrivateOAuthRelay(resource, trustedProxyHops);
@@ -4756,16 +4764,19 @@ function createOAuthHttpServer(options2) {
         return;
       }
       const limiter = team ? privateFailures : exchangeLimit;
-      const retryAfter = options2.privateWorker || verifiedExchanges.has(token, canonicalResource) ? 0 : limiter.retryAfter(req, Date.now(), team?.id);
+      const recentlyVerified = (team ? verifiedPrivateExchanges : verifiedExchanges).has(token, canonicalResource);
+      const retryAfter = options2.privateWorker || recentlyVerified ? 0 : limiter.retryAfter(req, Date.now(), team?.id);
       if (retryAfter) {
         res.setHeader("retry-after", String(retryAfter));
         sendOAuthJson(res, 429, { error: "temporarily_unavailable" });
         return;
       }
       if (team) {
-        const release = relay.reserve(team.id, callerAddress(req, trustedProxyHops));
-        if (!release)
+        const reservation = relay.reserve(team.id, callerAddress(req, trustedProxyHops), recentlyVerified);
+        if (!reservation) {
+          res.setHeader("retry-after", "1");
           return sendOAuthJson(res, 503, { error: "temporarily_unavailable" });
+        }
         try {
           let body2;
           const deadline = setTimeout(() => req.destroy(), 1e4).unref();
@@ -4781,13 +4792,16 @@ function createOAuthHttpServer(options2) {
           const abort = new AbortController();
           res.once("close", () => abort.abort());
           const version = req.headers["mcp-protocol-version"];
-          const result = await relay.call(team.id, {
+          const result = await reservation.call({
             token,
             workspace: team.workspace,
             body: body2,
             protocol: typeof version === "string" ? version : void 0
           }, abort.signal);
+          if (result.status === 200 || result.status === 202)
+            verifiedPrivateExchanges.remember(token, canonicalResource);
           if (result.status === 401) {
+            verifiedPrivateExchanges.forget(token, canonicalResource);
             limiter.failed(req, Date.now(), team.id);
             challenge("invalid_token");
           }
@@ -4805,7 +4819,7 @@ function createOAuthHttpServer(options2) {
           const error = result.status === 504 ? "outcome_unknown" : result.status === 401 ? "invalid_token" : "temporarily_unavailable";
           return sendOAuthJson(res, result.status, { error });
         } finally {
-          release();
+          reservation.release();
         }
       }
       if (exchangesInFlight >= 64) {

@@ -118,6 +118,7 @@ export function createOAuthHttpServer(options: OAuthHttpOptions): Server {
   const exchangeLimit = createExchangeLimiter(Number(process.env.MCP_OAUTH_EXCHANGE_RATE_LIMIT ?? 300),
     trustedProxyHops);
   const verifiedExchanges = createVerifiedExchangeCache();
+  const verifiedPrivateExchanges = createVerifiedExchangeCache();
   const privateFailures = createExchangeLimiter(Number(process.env.MCP_OAUTH_EXCHANGE_RATE_LIMIT ?? 300), trustedProxyHops);
   let exchangesInFlight = 0;
   const relay = options.privateWorker ? undefined : createPrivateOAuthRelay(resource, trustedProxyHops);
@@ -210,7 +211,8 @@ export function createOAuthHttpServer(options: OAuthHttpOptions): Server {
       }
       const limiter = team ? privateFailures : exchangeLimit;
       // The edge limits private clients by their real address. The worker only sees loopback.
-      const retryAfter = options.privateWorker || verifiedExchanges.has(token, canonicalResource)
+      const recentlyVerified = (team ? verifiedPrivateExchanges : verifiedExchanges).has(token, canonicalResource);
+      const retryAfter = options.privateWorker || recentlyVerified
         ? 0 : limiter.retryAfter(req, Date.now(), team?.id);
       if (retryAfter) {
         res.setHeader('retry-after', String(retryAfter));
@@ -218,8 +220,11 @@ export function createOAuthHttpServer(options: OAuthHttpOptions): Server {
         return;
       }
       if (team) {
-        const release = relay!.reserve(team.id, callerAddress(req, trustedProxyHops));
-        if (!release) return sendOAuthJson(res, 503, { error: 'temporarily_unavailable' });
+        const reservation = relay!.reserve(team.id, callerAddress(req, trustedProxyHops), recentlyVerified);
+        if (!reservation) {
+          res.setHeader('retry-after', '1');
+          return sendOAuthJson(res, 503, { error: 'temporarily_unavailable' });
+        }
         try {
           let body: unknown;
           // Bound the complete upload, including a body that trickles bytes indefinitely.
@@ -231,9 +236,14 @@ export function createOAuthHttpServer(options: OAuthHttpOptions): Server {
           const abort = new AbortController();
           res.once('close', () => abort.abort());
           const version = req.headers['mcp-protocol-version'];
-          const result = await relay!.call(team.id, { token, workspace: team.workspace, body,
+          const result = await reservation.call({ token, workspace: team.workspace, body,
             protocol: typeof version === 'string' ? version : undefined }, abort.signal);
-          if (result.status === 401) { limiter.failed(req, Date.now(), team.id); challenge('invalid_token'); }
+          if (result.status === 200 || result.status === 202) verifiedPrivateExchanges.remember(token, canonicalResource);
+          if (result.status === 401) {
+            verifiedPrivateExchanges.forget(token, canonicalResource);
+            limiter.failed(req, Date.now(), team.id);
+            challenge('invalid_token');
+          }
           if (result.status === 504) limiter.failed(req, Date.now(), team.id);
           if (result.status === 202) { res.writeHead(202).end(); return; }
           if (result.status === 200 && result.rawBody) {
@@ -243,7 +253,7 @@ export function createOAuthHttpServer(options: OAuthHttpOptions): Server {
           }
           const error = result.status === 504 ? 'outcome_unknown' : result.status === 401 ? 'invalid_token' : 'temporarily_unavailable';
           return sendOAuthJson(res, result.status, { error });
-        } finally { release(); }
+        } finally { reservation.release(); }
       }
       if (exchangesInFlight >= 64) {
         res.setHeader('retry-after', '1');

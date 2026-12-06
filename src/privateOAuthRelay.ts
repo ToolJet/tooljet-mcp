@@ -38,21 +38,29 @@ export function createPrivateOAuthRelay(resource: URL, trustedProxyHops = 0) {
     else pool.delete(key);
   }
   // Reserve before reading any HTTP body. Private tenants have their own bounded budget.
-  function reserve(id: string, address: string): (() => void) | undefined {
+  function reserve(id: string, address: string, recentlyVerified: boolean) {
     const count = reservations.get(id) || 0;
-    const publisher = peers.get(id)?.[0]?.address;
+    const peer = peers.get(id)?.find(candidate => candidate.socket.readyState === WebSocket.OPEN &&
+      candidate.socket.bufferedAmount < RELAY_FRAME_LIMIT);
+    if (!peer) return;
+    const publisher = peer.address;
     const callers = callerSlots.get(address) || 0;
-    const publishers = publisher ? connectorSlots.get(publisher) || 0 : 0;
-    if (!publisher || count >= 3 || reserved >= 8 || callers >= 2 || publishers >= 3) return;
+    const publishers = connectorSlots.get(publisher) || 0;
+    if (count >= 3 || reserved >= 8 || callers >= 2 || publishers >= 3) return;
+    // Keep room for established clients while first-time credentials await private validation.
+    if (!recentlyVerified && (reserved >= 6 || count >= 2 || publishers >= 2)) return;
     callerSlots.set(address, callers + 1);
     connectorSlots.set(publisher, publishers + 1);
     reservations.set(id, count + 1);
     reserved++;
-    return () => {
-      releaseSlot(reservations, id);
-      releaseSlot(callerSlots, address);
-      releaseSlot(connectorSlots, publisher);
-      reserved--;
+    return {
+      call: (request: RelayCall, signal: AbortSignal) => call(peer, request, signal),
+      release() {
+        releaseSlot(reservations, id);
+        releaseSlot(callerSlots, address);
+        releaseSlot(connectorSlots, publisher);
+        reserved--;
+      },
     };
   }
   const unavailable = { status: 503 };
@@ -104,17 +112,16 @@ export function createPrivateOAuthRelay(resource: URL, trustedProxyHops = 0) {
           if (!peer.pending.size) return;
           const header = /^([a-f0-9-]{36}) ([0-9]{3})\n$/.exec(data.toString('ascii', 0, 41));
           if (!header) return ws.terminate();
-          const status = Number(header[2]);
+          // A completed request with no reply body has an unknown outcome.
+          const status = data.length === 41 && header[2] === '200' ? 504 : Number(header[2]);
           const safe = [200, 202, 400, 401, 403, 404, 413, 429, 503, 504].includes(status) ? status : 503;
           peer.pending.get(header[1])?.({ status: safe, rawBody: safe === 200 ? data.subarray(41) : undefined });
         });
       });
     });
   }
-  async function call(id: string, request: RelayCall, signal: AbortSignal): Promise<RelayReply> {
-    const peer = peers.get(id)?.find(p => p.socket.readyState === WebSocket.OPEN && p.pending.size < 8 &&
-      p.socket.bufferedAmount < RELAY_FRAME_LIMIT);
-    if (!peer || signal.aborted) return unavailable;
+  async function call(peer: Peer, request: RelayCall, signal: AbortSignal): Promise<RelayReply> {
+    if (peer.socket.readyState !== WebSocket.OPEN || peer.socket.bufferedAmount >= RELAY_FRAME_LIMIT || signal.aborted) return unavailable;
     const correlation = randomUUID();
     const frame = JSON.stringify({ id: correlation, ...request });
     if (Buffer.byteLength(frame) > RELAY_FRAME_LIMIT) return { status: 413 };
@@ -125,7 +132,7 @@ export function createPrivateOAuthRelay(resource: URL, trustedProxyHops = 0) {
       };
       const timer = setTimeout(cancel, RELAY_CALL_TIMEOUT).unref();
       function finish(reply: RelayReply) {
-        if (!peer!.pending.delete(correlation)) return;
+        if (!peer.pending.delete(correlation)) return;
         clearTimeout(timer);
         signal.removeEventListener('abort', cancel);
         resolve(reply);
@@ -135,5 +142,5 @@ export function createPrivateOAuthRelay(resource: URL, trustedProxyHops = 0) {
       peer.socket.send(frame, err => { if (err) cancel(); });
     });
   }
-  return { attach, call, reserve, issuer: (id: string) => peers.get(id)?.[0]?.issuer };
+  return { attach, reserve, issuer: (id: string) => peers.get(id)?.[0]?.issuer };
 }

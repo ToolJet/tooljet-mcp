@@ -1,6 +1,8 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { privateResourceId, privateAccessTokenFor, privateRoute } from '../src/privateOAuthResource.js';
+
+afterEach(() => vi.unstubAllEnvs());
 
 describe('private installation resource', () => {
   const issuer = 'https://login.inventory.example/api/mcp-oauth';
@@ -28,7 +30,6 @@ describe('private installation resource', () => {
 
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { createOAuthHttpServer } from '../src/oauthHttp.js';
 import { startPrivateConnector } from '../src/privateOAuthConnector.js';
 
@@ -41,25 +42,31 @@ it('serves discovery, forwards a tool call to the private worker and rejects the
   const credential = randomBytes(32).toString('base64url');
   const team = resource + '/instances/' + privateResourceId(issuer, credential);
   const token = 'tj_oauth_ee_' + createHash('sha256').update(team).digest('hex') + '_' + randomBytes(32).toString('base64url');
-  const settings = { issuer, apiUrl: 'http://127.0.0.1:12345', appUrl: 'https://issuer.private.invalid',
+  const apiRequests: Array<{ path?: string; delegation?: string | string[]; workspace?: string | string[] }> = [];
+  const api = createServer((req, res) => {
+    apiRequests.push({path: req.url, delegation: req.headers['x-tooljet-delegation'], workspace: req.headers['tj-workspace-id']});
+    res.writeHead(200, {'content-type': 'application/json'}).end(JSON.stringify({folders: []}));
+  });
+  await new Promise<void>(ok => api.listen(0, '127.0.0.1', ok));
+  const apiUrl = 'http://127.0.0.1:' + (api.address() as AddressInfo).port;
+  const settings = { issuer, apiUrl, appUrl: 'https://issuer.private.invalid',
     exchangeSecret: randomBytes(32).toString('base64url') };
-  const publicMcp = createOAuthHttpServer({ ...settings, resourceUrl: resource,
-    fetchImpl: () => { throw new Error('Hosted service attempted an inbound call'); } });
+  const cloudIssuer = 'https://cloud.example.test/api/mcp-oauth';
+  vi.stubEnv('MCP_OAUTH_EXCHANGE_RATE_LIMIT', '1');
+  const publicMcp = createOAuthHttpServer({ ...settings, issuer: cloudIssuer, resourceUrl: resource,
+    fetchImpl: async url => {
+      expect(url).toBe(cloudIssuer + '/exchange');
+      return Response.json({access_token: 'cloud-delegation', organization_id: 'museum', grant_id: 'cloud-grant'});
+    } });
   await new Promise<void>(ok => publicMcp.listen(Number(new URL(resource).port), '127.0.0.1', ok));
   let revoked = false;
   const stop = await startPrivateConnector({ ...settings, resourceUrl: team, fetchImpl: async (url, init) => {
     expect(url).toBe(settings.apiUrl + '/api/mcp-oauth/exchange');
     expect(new Headers(init?.headers).get('authorization')).toBe('Bearer ' + settings.exchangeSecret);
     const body = JSON.parse(String(init?.body));
-    expect(body.subject_token).toBe(token);
     expect(body.resource).toBe(team);
-    return revoked ? Response.json({ error: 'invalid_token' }, {status: 401}) :
+    return revoked || body.subject_token !== token ? Response.json({ error: 'invalid_token' }, {status: 401}) :
       Response.json({access_token: 'local-delegation', organization_id: 'observatory', grant_id: 'private-grant'});
-  }, serverFactory: identity => {
-    expect(identity.isOAuthDelegation).toBe(true);
-    const tools = new McpServer({name: 'observatory', version: '1'});
-    tools.registerTool('list_nights', {inputSchema: {}}, async () => ({content: [{type: 'text', text: 'Clear skies'}]}));
-    return tools;
   } }, credential);
   try {
     const metadata = new URL(team);
@@ -71,16 +78,31 @@ it('serves discovery, forwards a tool call to the private worker and rejects the
       await new Promise(r => setTimeout(r, 20));
     }
     expect(await discovery.json()).toMatchObject({resource: team, authorization_servers: [issuer]});
-    const call = (value: string) => fetch(team, { method: 'POST', headers: { authorization: 'Bearer ' + value,
+    const call = (value: string, destination = team) => fetch(destination, { method: 'POST', headers: { authorization: 'Bearer ' + value,
       'content-type':'application/json', accept:'application/json, text/event-stream' },
-      body: JSON.stringify({jsonrpc:'2.0', id:1, method:'tools/call', params:{name:'list_nights',arguments:{}}}) });
+      body: JSON.stringify({jsonrpc:'2.0', id:1, method:'tools/call', params:{name:'list_workspace_folders',arguments:{}}}) });
     expect((await call('tj_oauth_at_cloud')).status).toBe(401);
-    expect((await (await call(token)).json()).result.content[0].text).toBe('Clear skies');
+    for (const [value, destination] of [[token, team], ['tj_oauth_at_cloud', resource]]) {
+      const response = await call(value, destination);
+      expect(response.status).toBe(200);
+      const { result } = await response.json();
+      expect(result.isError).not.toBe(true);
+    }
+    expect(apiRequests.filter(request => request.path?.startsWith('/api/folder-apps?'))).toEqual([
+      {path: '/api/folder-apps?type=front-end', delegation: 'local-delegation', workspace: 'observatory'},
+      {path: '/api/folder-apps?type=front-end', delegation: 'cloud-delegation', workspace: 'museum'},
+    ]);
+    const expired = token.slice(0, -43) + randomBytes(32).toString('base64url');
+    expect((await call(expired)).status).toBe(401);
+    expect((await call(expired)).status).toBe(429);
+    expect((await call(token)).status).toBe(200);
     revoked = true;
     expect((await call(token)).status).toBe(401);
+    expect((await call(token)).status).toBe(429);
   } finally {
     stop();
     await new Promise<void>(ok => publicMcp.close(() => ok()));
+    await new Promise<void>(ok => api.close(() => ok()));
   }
 });
 
@@ -101,13 +123,14 @@ it('limits admission before reading a private request and keeps a peer connected
   });
   try {
     await once(peer, 'open');
-    const first = relay.reserve(id, 'synthetic-caller');
-    const second = relay.reserve(id, 'synthetic-caller');
-    expect(first && second).toBeTypeOf('function');
-    expect(relay.reserve(id, 'synthetic-caller')).toBeUndefined();
-    const third = relay.reserve(id, 'second-caller');
-    expect(third).toBeTypeOf('function');
-    expect(relay.reserve('unconnected', 'synthetic-caller')).toBeUndefined();
+    const first = relay.reserve(id, 'synthetic-caller', false);
+    const second = relay.reserve(id, 'synthetic-caller', false);
+    expect(first && second).toBeDefined();
+    expect(relay.reserve(id, 'synthetic-caller', false)).toBeUndefined();
+    expect(relay.reserve(id, 'second-caller', false)).toBeUndefined();
+    const third = relay.reserve(id, 'second-caller', true);
+    expect(third).toBeDefined();
+    expect(relay.reserve('unconnected', 'synthetic-caller', true)).toBeUndefined();
     const secondKey = randomBytes(32).toString('base64url');
     const secondId = privateResourceId(issuer, secondKey);
     const other = new WebSocket('ws://127.0.0.1:' + (host.address() as AddressInfo).port + '/mcp/instances/' + secondId + '/connect', {
@@ -115,14 +138,15 @@ it('limits admission before reading a private request and keeps a peer connected
     });
     try {
       await once(other, 'open');
-      expect(relay.reserve(secondId, 'synthetic-other-caller')).toBeUndefined();
+      expect(relay.reserve(secondId, 'synthetic-other-caller', true)).toBeUndefined();
     } finally { other.terminate(); }
-    first!(); second!(); third!();
+    second!.release(); third!.release();
     const observed = once(peer, 'message');
-    const pending = relay.call(id, { token: 'synthetic', workspace: '', body: {} }, new AbortController().signal);
+    const pending = first!.call({ token: 'synthetic', workspace: '', body: {} }, new AbortController().signal);
     const [frame] = await observed;
     peer.send(Buffer.from(JSON.parse(frame.toString()).id + ' 502\n'));
     expect((await pending).status).toBe(503);
+    first!.release();
     expect(relay.issuer(id)).toBe(issuer);
   } finally {
     peer.terminate();

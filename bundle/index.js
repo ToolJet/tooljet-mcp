@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { createRequire } from "node:module";
-import { o as oauthHttpOptionsFromEnv, b as buildServer, a as buildUnconfiguredServer, p as packsReady, c as privateResourceId, d as createOAuthHttpServer, i as import_websocket, R as RELAY_FRAME_LIMIT, S as StreamableHTTPServerTransport, e as privateAccessTokenFor, f as RELAY_CALL_TIMEOUT, g as RELAY_REPLY_LIMIT } from "./chunk-Cu-IIcbS.js";
+import { o as oauthHttpOptionsFromEnv, b as buildServer, a as buildUnconfiguredServer, p as packsReady, c as privateResourceId, d as createOAuthHttpServer, i as import_websocket, R as RELAY_FRAME_LIMIT, S as StreamableHTTPServerTransport, e as privateAccessTokenFor, f as RELAY_CALL_TIMEOUT, g as RELAY_REPLY_LIMIT } from "./chunk-DD_UGXO9.js";
 import "./chunk-Dz3lem1Y.js";
 import "./chunk-CqiacJcc.js";
 import { x as allowedApiOrigins, A as ALLOWED_API_ORIGINS_VAR, y as identityFromHeaders, S as SESSION_TOKEN_HEADER, B as BASE_URL_HEADER, z as PAT_HEADER } from "./chunk-Lvq4UaEl.js";
@@ -357,10 +357,12 @@ async function startPrivateConnector(options, credential) {
         bytes += result.value.length;
         if (bytes > RELAY_REPLY_LIMIT) {
           await reader.cancel();
-          return reply(503);
+          return reply(504);
         }
         chunks.push(result.value);
       }
+      if (!bytes)
+        return reply(504);
       reply(200, Buffer.concat(chunks));
     } catch {
       reply(504);
