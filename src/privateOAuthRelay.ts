@@ -17,6 +17,7 @@ export interface RelayReply { status: number; rawBody?: Buffer }
 interface Peer {
   socket: WebSocket;
   issuer: string;
+  address: string;
   alive: boolean;
   pending: Map<string, (reply: RelayReply) => void>;
 }
@@ -28,17 +29,29 @@ export function createPrivateOAuthRelay(resource: URL, trustedProxyHops = 0) {
   const peers = new Map<string, Peer[]>();
   const server = new WebSocketServer({ noServer: true, maxPayload: RELAY_REPLY_LIMIT + 41, perMessageDeflate: false });
   const reservations = new Map<string, number>();
+  const callerSlots = new Map<string, number>();
+  const connectorSlots = new Map<string, number>();
   let reserved = 0;
+  function releaseSlot(pool: Map<string, number>, key: string) {
+    const remaining = pool.get(key)! - 1;
+    if (remaining) pool.set(key, remaining);
+    else pool.delete(key);
+  }
   // Reserve before reading any HTTP body. Private tenants have their own bounded budget.
-  function reserve(id: string): (() => void) | undefined {
+  function reserve(id: string, address: string): (() => void) | undefined {
     const count = reservations.get(id) || 0;
-    if (!peers.has(id) || count >= 2 || reserved >= 8) return;
+    const publisher = peers.get(id)?.[0]?.address;
+    const callers = callerSlots.get(address) || 0;
+    const publishers = publisher ? connectorSlots.get(publisher) || 0 : 0;
+    if (!publisher || count >= 3 || reserved >= 8 || callers >= 2 || publishers >= 3) return;
+    callerSlots.set(address, callers + 1);
+    connectorSlots.set(publisher, publishers + 1);
     reservations.set(id, count + 1);
     reserved++;
     return () => {
-      const remaining = reservations.get(id)! - 1;
-      if (remaining) reservations.set(id, remaining);
-      else reservations.delete(id);
+      releaseSlot(reservations, id);
+      releaseSlot(callerSlots, address);
+      releaseSlot(connectorSlots, publisher);
       reserved--;
     };
   }
@@ -72,7 +85,7 @@ export function createPrivateOAuthRelay(resource: URL, trustedProxyHops = 0) {
       const address = callerAddress(req, trustedProxyHops);
       if (server.clients.size >= 1024 || set.length >= 8 || (addressCounts.get(address) || 0) >= 32) return socket.destroy();
       server.handleUpgrade(req, socket, head, ws => {
-        const peer: Peer = { socket: ws, issuer, alive: true, pending: new Map() };
+        const peer: Peer = { socket: ws, issuer, address, alive: true, pending: new Map() };
         addressCounts.set(address, (addressCounts.get(address) || 0) + 1);
         set.push(peer);
         peers.set(id, set);

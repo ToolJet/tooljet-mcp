@@ -1,6 +1,6 @@
 import { createPrivateOAuthRelay } from './privateOAuthRelay.js';
 import { privateAccessTokenFor, privateRoute } from './privateOAuthResource.js';
-import { createExchangeLimiter, createVerifiedExchangeCache } from './oauthExchangeLimiter.js';
+import { callerAddress, createExchangeLimiter, createVerifiedExchangeCache } from './oauthExchangeLimiter.js';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
@@ -218,18 +218,23 @@ export function createOAuthHttpServer(options: OAuthHttpOptions): Server {
         return;
       }
       if (team) {
-        const release = relay!.reserve(team.id);
+        const release = relay!.reserve(team.id, callerAddress(req, trustedProxyHops));
         if (!release) return sendOAuthJson(res, 503, { error: 'temporarily_unavailable' });
         try {
           let body: unknown;
+          // Bound the complete upload, including a body that trickles bytes indefinitely.
+          const deadline = setTimeout(() => req.destroy(), 10_000).unref();
           try { body = await readOAuthBody(req, maxBodyBytes); }
           catch (error) { return sendOAuthJson(res, error instanceof BodyTooLarge ? 413 : 400, { error: 'invalid_request' }); }
+          finally { clearTimeout(deadline); }
+          if (res.destroyed) return;
           const abort = new AbortController();
           res.once('close', () => abort.abort());
           const version = req.headers['mcp-protocol-version'];
           const result = await relay!.call(team.id, { token, workspace: team.workspace, body,
             protocol: typeof version === 'string' ? version : undefined }, abort.signal);
           if (result.status === 401) { limiter.failed(req, Date.now(), team.id); challenge('invalid_token'); }
+          if (result.status === 504) limiter.failed(req, Date.now(), team.id);
           if (result.status === 202) { res.writeHead(202).end(); return; }
           if (result.status === 200 && result.rawBody) {
             res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' });

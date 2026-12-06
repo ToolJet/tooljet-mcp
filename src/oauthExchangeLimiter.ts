@@ -1,6 +1,7 @@
 import type { IncomingMessage } from 'node:http';
 import { createHash } from 'node:crypto';
 import { isIP } from 'node:net';
+import ipaddr from 'ipaddr.js';
 
 export function callerAddress(req: IncomingMessage, trustedProxyHops: number): string {
   let ip = req.socket.remoteAddress || 'unknown';
@@ -10,7 +11,9 @@ export function callerAddress(req: IncomingMessage, trustedProxyHops: number): s
     const candidate = chain[chain.length - 1 - trustedProxyHops];
     if (candidate && isIP(candidate)) ip = candidate;
   }
-  return ip;
+  if (!isIP(ip)) return ip;
+  const parsed = ipaddr.process(ip);
+  return parsed instanceof ipaddr.IPv6 ? parsed.parts.slice(0, 4).join(':') + '/64' : parsed.toString();
 }
 
 /** Bounded per-process IP buckets. Only an explicitly configured trusted proxy chain is read. */

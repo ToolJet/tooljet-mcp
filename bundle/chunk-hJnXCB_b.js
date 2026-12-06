@@ -1,10 +1,10 @@
 import { createRequire } from "node:module";
-import { e7 as __commonJS, e9 as __require, e5 as getComponentSchema, ec as getCatalog, eb as internalComponentTypeNote, ed as getLegacyComponentReplacement } from "./chunk-nocNln68.js";
-import { b3 as external_exports, b8 as fail, ba as ok, bi as exposeActions, b9 as resolveRef } from "./chunk-7Uyf0-1V.js";
-import { g as getDatasourceQuerySchema, s as singleSpecRef, b as SPEC_DISCOVERY_METHODS, c as hubspotSpecs, e as extractSpec, l as loadKindSpec, d as listEndpoints, f as specHost, r as rankEndpoints, i as endpointTagCounts, j as endpointParameters } from "./chunk-CIuad1Jg.js";
-import { o as isMisplacedStyleKey, P as PROPERTY_KEY_ALIASES, S as STYLE_KEYS_IN_PROPERTIES, p as nearestCatalogKey, c as componentSlotSchema, q as componentNameSchema, s as componentNameError, r as resolveParentRef, a as applyResolvedParent, d as decodeComponentParent, i as isPackContainerType, e as encodeComponentParent, b as introducedLintFindings, f as lintComponentSpec, l as lintComponentSlots, t as slotFindingKey, g as lintUnusableTextGeometry, j as lintStandardSingleLineInputHeight, k as lintTextGeometry, m as lintRenderedGeometry, u as lintKanbanInteractions, v as lintShadKanbanCards, w as lintShadScheduleScale } from "./chunk-B1_4mxyV.js";
-import { j as retiredUi2Name, h as resolvePackSlot, G as suggestedHtmlHeight, F as componentLibraryChoices } from "./chunk-C4KRpevZ.js";
-import { t as strictEntry, h as hasNonEmptyDefinition, i as isFlexContainerType, u as resolveAuthoredChildOrder, c as childOrderProperty, d as appendedChildOrders, w as reparentAdditions } from "./chunk-CzILhqBL.js";
+import { e8 as __commonJS, ea as __require } from "./chunk-ClD2P6QX.js";
+import { b3 as external_exports, bd as fail, bf as ok, bs as exposeActions, b0 as getComponentSchema, be as resolveRef } from "./chunk-Dz3lem1Y.js";
+import { g as getDatasourceQuerySchema, s as singleSpecRef, b as SPEC_DISCOVERY_METHODS, c as hubspotSpecs, e as extractSpec, l as loadKindSpec, d as listEndpoints, f as specHost, r as rankEndpoints, i as endpointTagCounts, j as endpointParameters } from "./chunk-C1n9Vet_.js";
+import { o as isMisplacedStyleKey, P as PROPERTY_KEY_ALIASES, S as STYLE_KEYS_IN_PROPERTIES, p as nearestCatalogKey, c as componentSlotSchema, q as componentNameSchema, s as componentNameError, r as resolveParentRef, a as applyResolvedParent, d as decodeComponentParent, i as isPackContainerType, e as encodeComponentParent, b as introducedLintFindings, f as lintComponentSpec, l as lintComponentSlots, t as slotFindingKey, g as lintUnusableTextGeometry, j as lintStandardSingleLineInputHeight, k as lintTextGeometry, m as lintRenderedGeometry, u as lintKanbanInteractions, v as lintShadKanbanCards, w as lintShadScheduleScale } from "./chunk-BfiE0R2n.js";
+import { i as retiredUi2Name, h as resolvePackSlot, x as suggestedHtmlHeight } from "./chunk-D3RNxCc-.js";
+import { m as strictEntry, h as hasNonEmptyDefinition, i as isFlexContainerType, r as resolveAuthoredChildOrder, c as childOrderProperty, d as appendedChildOrders, o as reparentAdditions } from "./chunk-CqiacJcc.js";
 createRequire(import.meta.url);
 var require_constants = __commonJS({
   "node_modules/ws/lib/constants.js"(exports, module) {
@@ -4790,281 +4790,576 @@ function onlyTouchedBraceNotes(warnings, definition) {
   });
 }
 createRequire(import.meta.url);
-async function mapKeyRefusal(client, componentTypes, library) {
-  if (![...componentTypes].includes("Map") || typeof client?.hasGoogleMapsKey !== "function")
-    return void 0;
-  let hasKey;
-  try {
-    hasKey = await client.hasGoogleMapsKey();
-  } catch {
-    return void 0;
+var CODE_PAGE_TRUE = /* @__PURE__ */ new Set([true, "true", "{{true}}"]);
+function codeScreens(summary) {
+  const pageIds = new Set(summary.pages.map((page) => page.id));
+  const screens = [];
+  for (const page of summary.pages) {
+    for (const component of page.components) {
+      const props = component.properties ?? {};
+      if (component.parent || !CODE_PAGE_TRUE.has(props.codePage?.value))
+        continue;
+      let routes = props.routes?.value;
+      if (typeof routes === "string") {
+        try {
+          routes = JSON.parse(routes);
+        } catch {
+          routes = [];
+        }
+      }
+      if (!Array.isArray(routes))
+        continue;
+      for (const route of routes) {
+        if (typeof route?.id !== "string" || typeof route?.path !== "string")
+          continue;
+        if (typeof route.pageId !== "string" || !pageIds.has(route.pageId))
+          continue;
+        screens.push({
+          route_id: route.id,
+          path: route.path,
+          ...typeof route.title === "string" ? { title: route.title } : {},
+          page_id: route.pageId,
+          code_page_id: page.id
+        });
+      }
+    }
   }
-  if (hasKey !== false)
-    return void 0;
-  const noKey = "This ToolJet instance has no Google Maps API key (GOOGLE_MAPS_API_KEY), so a Map component shows a Google error instead of a map.";
-  const ui2Map = "Use ShadMap, the ToolJet UI 2.0 Map: OpenStreetMap tiles, no key, one marker per data row read through latField, lngField and idField, with onMarkerClick and selectedMarker.";
-  if (library === "ui2")
-    return `${noKey} ${ui2Map}`;
-  return `${noKey} In a ToolJet UI 2.0 app: ${ui2Map} In a UI 1.0 app, show the locations in a Table (a link column to https://www.google.com/maps?q=<lat>,<lng> opens each one), and tell the user in your reply that an in-app map needs the Google Maps API key on the instance.`;
+  return screens;
 }
-createRequire(import.meta.url);
-var CATALOG_SECTIONS = [
-  "overview",
-  "properties",
-  "styles",
-  "events",
-  "actions",
-  "exposedVariables",
-  "defaultChildren",
-  "renderingHints",
-  "authoringHints"
-];
-var DEFAULT_TYPED_SECTIONS = [
-  "overview",
-  "properties",
-  "events",
-  "actions"
-];
-var CATALOG_TYPE_ALIASES = /* @__PURE__ */ new Map([
-  ["gridview", {
-    type: "Listview",
-    note: 'ToolJet grid view is Listview with mode:"grid" (properties.mode.value); use type:"Listview" when creating it.'
-  }]
-]);
-function resolveCatalogType(requestedType) {
-  const alias = CATALOG_TYPE_ALIASES.get(requestedType.replace(/[\s_-]+/g, "").toLowerCase());
-  if (alias)
-    return { type: alias.type, alias: { requested_type: requestedType, note: alias.note } };
-  if (getComponentSchema(requestedType))
-    return { type: requestedType };
-  const wanted = requestedType.replace(/[\s_-]+/g, "").toLowerCase();
-  const types = getCatalog().map((entry) => entry.type);
-  const near = types.find((type) => type.toLowerCase() === wanted) ?? types.find((type) => type.toLowerCase().replace(/v\d+$/, "") === wanted);
-  return near ? { type: near, alias: { requested_type: requestedType, note: `There is no "${requestedType}"; this is ${near}. Use type "${near}".` } } : { type: requestedType };
+function findScreen(summary, route) {
+  const screens = codeScreens(summary);
+  const screen = screens.find((s) => s.route_id === route) ?? screens.find((s) => s.path === route);
+  if (screen)
+    return screen;
+  throw new Error(`No Code mode screen "${route}" in app "${summary.app_id}". ` + (screens.length ? `Its screens: ${screens.map((s) => `${s.route_id} (${s.path})`).join(", ")}.` : "The app has no Code mode screens."));
 }
-var PACK_CONCEPTS = [
-  [/table|grid|datatable/i, ["ShadTable"]],
-  [/metric|stat|kpi/i, ["ShadStat", "ShadSparkline", "ShadSummaryStrip"]],
-  [/summary|figures|totals|strip|headline/i, ["ShadSummaryStrip"]],
-  [/recent|activity|feed|records?|orders|people|contacts|inbox/i, ["ShadRecordList"]],
-  [/card|panel|surface/i, ['FlexContainer (cardStyle "shadcnCard")', "ShadCardGrid"]],
-  [/gallery|tiles?|catalog|products?|cards|grid/i, ["ShadCardGrid"]],
-  [/hero|header|masthead|jumbotron|cover|welcome/i, ["ShadHero"]],
-  [/modal|dialog|sheet|drawer/i, ["ShadDialog"]],
-  [/dropdown|menu/i, ["ShadDropdownMenu", "ShadSelect", "ShadCombobox"]],
-  [/list/i, ["ShadListView", "ShadRecordList", "ShadKeyValue"]],
-  [/chat|message|assistant|conversation|copilot|bot|thread/i, ["ShadChat"]],
-  [/question|survey|quiz|onboarding|intake|wizard|poll|triage|form/i, ["ShadQuestionnaire"]],
-  [/chart|graph/i, ["ShadBarChart", "ShadLineChart", "ShadAreaChart", "ShadPieChart", "ShadComboChart", "ShadScatterChart", "ShadFunnelChart", "ShadHeatmapChart"]],
-  [/funnel|conversion/i, ["ShadFunnelChart"]],
-  [/scatter|bubble|correlation/i, ["ShadScatterChart"]],
-  [/heat|matrix|grid|calendar/i, ["ShadHeatmapChart"]],
-  [/board|kanban|pipeline|stage|trello|dispatch|grouped by/i, ["ShadKanban"]],
-  [/combo|composed|mixed|dual/i, ["ShadComboChart"]],
-  [/label|title|typography/i, ["ShadHeading", "ShadText"]],
-  [/date/i, ["ShadDatePicker", "ShadDateTimePicker", "ShadCalendar"]],
-  [/toast|notification|banner/i, ["ShadAlert"]],
-  [/divider/i, ["ShadSeparator"]],
-  [/schedule|scheduler|booking|reservation|roster|rota|shift|on.?call|resource|timeline.?view|gantt|availability|rooms?/i, ["ShadSchedule"]],
-  [/progress|goal|budget|quota|target|onboarding|checklist|capacity|completion/i, ["ShadProgressList", "ShadProgress"]],
-  [/map|geo|location|pins?$|markers?|route|locator|spatial|leaflet|places|zones?$|territor|geofence|dispatch|fleet/i, ["ShadMap"]]
-];
-function packSuggestions(requestedType) {
-  if (!/^Shad[A-Z]/.test(requestedType))
-    return [];
-  const rest = requestedType.slice(4);
-  return [...new Set(PACK_CONCEPTS.filter(([pattern]) => pattern.test(rest)).flatMap(([, types]) => types))];
+function findQuery(summary, ref) {
+  const lower = ref.toLowerCase();
+  return summary.queries.find((q) => q.id === ref) ?? summary.queries.find((q) => q.name === ref) ?? summary.queries.find((q) => q.name?.toLowerCase() === lower);
 }
-function nearbyTypes(requestedType) {
-  const words = requestedType.split(/(?=[A-Z])|[\s_-]+/).map((word) => word.toLowerCase()).filter((word) => word.length >= 4);
-  return getCatalog().map((entry) => entry.type).filter((type) => words.some((word) => type.toLowerCase().includes(word))).slice(0, 6);
-}
-function selectEntries(entries, keys, detail) {
-  const selected = keys?.length ? entries.filter((entry) => keys.includes(entry.key)) : entries;
-  if (detail === "full" || keys?.length)
-    return selected;
-  return selected.map(({ key, valueType, valueTypes, allowedValues, requires, mutuallyExclusiveWith }) => ({
-    key,
-    ...valueType !== void 0 ? { valueType } : {},
-    ...valueTypes !== void 0 ? { valueTypes } : {},
-    ...allowedValues !== void 0 ? { allowedValues } : {},
-    ...requires !== void 0 ? { requires } : {},
-    ...mutuallyExclusiveWith !== void 0 ? { mutuallyExclusiveWith } : {}
+function isCodeApp(summary) {
+  return summary.pages.some((page) => page.components.some((component) => {
+    const props = component.properties ?? {};
+    return !component.parent && CODE_PAGE_TRUE.has(props.codePage?.value);
   }));
 }
-function selectSchema(schema, args) {
-  const detail = args.detail ?? "compact";
-  const sections = new Set(args.sections ?? DEFAULT_TYPED_SECTIONS);
-  const result = { type: schema.type };
-  if (sections.has("overview")) {
-    if (schema.name !== void 0)
-      result.name = schema.name;
-    if (schema.description !== void 0)
-      result.description = schema.description;
-    if (schema.defaultSize !== void 0)
-      result.defaultSize = schema.defaultSize;
+function findResource(summary, resourceType, resourceId) {
+  if (resourceType === "page") {
+    const page = summary.pages.find((candidate) => candidate.id === resourceId) ?? summary.pages.find((candidate) => candidate.name === resourceId);
+    if (page)
+      return { type: resourceType, id: page.id, name: page.name };
+  } else if (resourceType === "query") {
+    const query = findQuery(summary, resourceId);
+    if (query)
+      return { type: resourceType, id: query.id, name: query.name };
+  } else {
+    for (const page of summary.pages) {
+      const component = page.components.find((candidate) => candidate.id === resourceId);
+      if (component) {
+        return {
+          type: resourceType,
+          id: component.id,
+          name: component.name,
+          component_type: component.type,
+          page_id: page.id,
+          page_name: page.name
+        };
+      }
+    }
   }
-  if (sections.has("properties")) {
-    result.properties = selectEntries(schema.properties, args.property_keys, detail);
-  }
-  if (sections.has("styles")) {
-    result.styles = selectEntries(schema.styles, args.style_keys, detail);
-  }
-  if (sections.has("events") && schema.events !== void 0)
-    result.events = schema.events;
-  if (sections.has("actions") && schema.actions !== void 0)
-    result.actions = schema.actions;
-  if (sections.has("exposedVariables") && schema.exposedVariables !== void 0) {
-    result.exposedVariables = schema.exposedVariables;
-  }
-  if (sections.has("defaultChildren") && schema.defaultChildren !== void 0) {
-    result.defaultChildren = schema.defaultChildren;
-  }
-  if (sections.has("renderingHints") && schema.renderingHints !== void 0) {
-    result.renderingHints = schema.renderingHints;
-  }
-  if (sections.has("authoringHints") && schema.authoringHints !== void 0) {
-    result.authoringHints = schema.authoringHints;
-  }
-  return result;
+  throw new Error(`${resourceType} "${resourceId}" does not belong to app "${summary.app_id}". Use get_app_summary and do not guess resource ids.`);
 }
-function legacyNotice(type) {
-  const replacement = getLegacyComponentReplacement(type);
-  return replacement ? {
-    deprecated: true,
-    replacement,
-    deprecation_note: `"${type}" remains available only for inspecting or repairing existing apps. Use "${replacement}" for new components.`
-  } : {};
+function normalizePermission(permissions) {
+  const permission = permissions[0];
+  if (!permission)
+    return { access: "all", permission_id: null };
+  if (permission.type === "SINGLE") {
+    return {
+      access: "users",
+      permission_id: permission.id,
+      users: (Array.isArray(permission.users) ? permission.users : []).map((entry) => entry?.user).filter(Boolean).map((user) => ({
+        id: user.id,
+        name: [user.firstName, user.lastName].filter(Boolean).join(" ") || void 0,
+        email: user.email
+      }))
+    };
+  }
+  if (permission.type === "GROUP") {
+    return {
+      access: "groups",
+      permission_id: permission.id,
+      groups: (Array.isArray(permission.groups) ? permission.groups : []).map((entry) => entry?.permissionGroup).filter(Boolean).map((group) => ({ id: group.id, name: group.name }))
+    };
+  }
+  return { access: String(permission.type ?? "unknown").toLowerCase(), permission_id: permission.id };
 }
-async function instanceNote(client, type) {
-  const refusal = type === "Map" ? await mapKeyRefusal(client, ["Map"]) : void 0;
-  return refusal ? { instance_note: refusal } : {};
+function planLimits(features) {
+  if (!features)
+    return void 0;
+  const known = Object.entries({
+    query_limits: features.appPermissionQuery,
+    screen_limits: features.appPermissionPages,
+    server_side_current_user: features.serverSideGlobalResolve
+  }).filter(([, value]) => typeof value === "boolean");
+  return known.length ? Object.fromEntries(known) : void 0;
 }
-function getComponentCatalogTool(client) {
+async function subjectGroups(client, open) {
+  const openIds = new Map(open.map((group) => [group.id, group]));
+  let workspace;
+  try {
+    workspace = await client.listWorkspaceGroups();
+  } catch {
+    workspace = void 0;
+  }
+  if (!workspace) {
+    return {
+      groups: open.map((group) => ({ ...group, can_open_app: true })),
+      complete: false
+    };
+  }
+  const groups = workspace.map((group) => ({
+    id: group.id,
+    name: group.name,
+    type: group.type,
+    ...typeof openIds.get(group.id)?.count === "number" ? { count: openIds.get(group.id).count } : {},
+    can_open_app: openIds.has(group.id),
+    ...group.disabled ? { disabled: true } : {}
+  }));
+  for (const group of open)
+    if (!groups.some((known) => known.id === group.id))
+      groups.push({ ...group, can_open_app: true });
+  return { groups, complete: true };
+}
+function viewRule(appId, appName, groupId) {
   return {
-    name: "get_component_catalog",
-    title: "Get Component Catalog",
-    // Served from the bundled catalog in data/; never reaches the ToolJet instance.
+    name: `${(appName || "App").slice(0, 40)} (view)`,
+    type: "app",
+    groupId,
+    isAll: false,
+    createResourcePermissionObject: {
+      canEdit: false,
+      canView: true,
+      hideFromDashboard: false,
+      canAccessDevelopment: false,
+      canAccessStaging: false,
+      canAccessProduction: false,
+      canAccessReleased: true,
+      resourcesToAdd: [{ appId }]
+    }
+  };
+}
+async function groupDirectory(client, appId) {
+  const subjects = await client.listAppPermissionSubjects(appId);
+  const { groups, complete } = await subjectGroups(client, subjects.groups);
+  return { groups, complete, openIds: new Set(subjects.groups.map((group) => group.id)) };
+}
+function resolveGroups(directory, refs) {
+  const ids = [];
+  const unknown = [];
+  for (const ref of refs) {
+    const lower = ref.toLowerCase();
+    const group = directory.groups.find((g) => g.id === ref) ?? directory.groups.find((g) => g.name === ref) ?? directory.groups.find((g) => g.name?.toLowerCase() === lower);
+    if (group)
+      ids.push(group.id);
+    else if (!directory.complete && UUID.test(ref))
+      ids.push(ref);
+    else
+      unknown.push(ref);
+  }
+  return { ids: [...new Set(ids)], unknown };
+}
+var UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+function groupsToGrant(directory, groupIds, grant) {
+  const missing = groupIds.filter((id) => !directory.openIds.has(id));
+  if (!missing.length)
+    return [];
+  const byId = new Map(directory.groups.map((group) => [group.id, group]));
+  const names = missing.map((id) => byId.get(id)?.name ?? id);
+  if (!grant) {
+    throw new Error(`${names.join(", ")} cannot open this app yet, so a limit to ${missing.length > 1 ? "them" : "it"} would leave ${missing.length > 1 ? "their" : "its"} members without the screen or query. Pass grant_app_access: true to give each of them view access to this app only (the released app), or give them access in Workspace settings > Groups. Nothing was changed.`);
+  }
+  const disabled = missing.filter((id) => byId.get(id)?.disabled);
+  if (disabled.length) {
+    throw new Error(`${disabled.map((id) => byId.get(id)?.name ?? id).join(", ")} cannot be changed under the current plan, so it cannot be given access to this app. Nothing was changed.`);
+  }
+  return missing;
+}
+async function removeGrants(client, appId, granted) {
+  const left = [];
+  for (const grant of granted) {
+    try {
+      const rules = await client.listWorkspaceGroupAccess(grant.group_id);
+      const added = rules.filter((rule) => rule.id && rule.name === grant.rule_name && rule.resources.some((r) => r.id === appId));
+      for (const rule of added)
+        await client.writeWorkspaceGroupAccess("DELETE", grant.group_id, "app", rule.id);
+    } catch {
+      left.push(grant.name ?? grant.group_id);
+    }
+  }
+  return left;
+}
+async function grantGroups(client, appId, appName, directory, missing) {
+  const byId = new Map(directory.groups.map((group) => [group.id, group]));
+  const granted = [];
+  const undo = async (reason) => {
+    const left = await removeGrants(client, appId, granted);
+    throw new Error(`${reason} The access rules added here were removed${left.length ? `, except for ${left.join(", ")} (remove it in Workspace settings > Groups)` : ""}.`);
+  };
+  for (const id of missing) {
+    const rule = viewRule(appId, appName, id);
+    try {
+      await client.writeWorkspaceGroupAccess("POST", id, "app", void 0, rule);
+    } catch (error) {
+      await undo(`${byId.get(id)?.name ?? id} could not be given access to this app: ${error.message}.`);
+    }
+    granted.push({ group_id: id, ...byId.get(id)?.name ? { name: byId.get(id).name } : {}, rule_name: rule.name });
+  }
+  const after = new Set((await client.listAppPermissionSubjects(appId)).groups.map((group) => group.id));
+  const still = missing.filter((id) => !after.has(id));
+  if (still.length) {
+    await undo(`ToolJet did not confirm that ${still.map((id) => byId.get(id)?.name ?? id).join(", ")} can open this app after the access rule was added.`);
+  }
+  return granted;
+}
+function resolveTargets(args, summary, problems) {
+  const targets = [];
+  const routes = [...args.route !== void 0 ? [args.route] : [], ...args.routes ?? []];
+  const queries = [...args.query !== void 0 ? [args.query] : [], ...args.queries ?? []];
+  const type = args.resource_type === "screen" ? "page" : args.resource_type;
+  if (routes.length && type && type !== "page") {
+    problems.push(`route names a Code mode screen (a page permission), so resource_type "${args.resource_type}" does not fit: leave resource_type out.`);
+  }
+  if (queries.length && type && type !== "query") {
+    problems.push(`query names a query, so resource_type "${args.resource_type}" does not fit: leave resource_type out.`);
+  }
+  for (const route of [...new Set(routes)]) {
+    try {
+      const screen = findScreen(summary, route);
+      targets.push({
+        resourceType: "page",
+        resourceId: screen.page_id,
+        resource: {
+          ...findResource(summary, "page", screen.page_id),
+          screen: { route_id: screen.route_id, path: screen.path, title: screen.title }
+        }
+      });
+    } catch (error) {
+      problems.push(error.message);
+    }
+  }
+  const unknownQueries = [];
+  for (const ref of [...new Set(queries)]) {
+    const query = findQuery(summary, ref);
+    if (!query)
+      unknownQueries.push(ref);
+    else
+      targets.push({ resourceType: "query", resourceId: query.id, resource: { type: "query", id: query.id, name: query.name } });
+  }
+  if (unknownQueries.length) {
+    const names = summary.queries.map((q) => q.name ?? q.id);
+    problems.push(`No query ${unknownQueries.map((q) => `"${q}"`).join(", ")} in this app. ` + (names.length ? `Its queries: ${names.join(", ")}.` : "The app has no queries."));
+  }
+  if (args.resource_id !== void 0) {
+    const kinds = type ? [type] : ["query", "page", "component"];
+    let found;
+    for (const kind of kinds) {
+      try {
+        found = { resourceType: kind, resourceId: "", resource: findResource(summary, kind, args.resource_id) };
+        found.resourceId = String(found.resource.id);
+        break;
+      } catch {
+      }
+    }
+    if (found)
+      targets.push(found);
+    else
+      problems.push(`resource_id "${args.resource_id}" is no ${type ?? "page, query or component"} of this app. Pass a query by its name with query, or a screen with route.`);
+  }
+  if (!routes.length && !queries.length && args.resource_id === void 0) {
+    const screens = codeScreens(summary);
+    problems.push("Name what to limit: route (or routes) for screens, query (or queries) for queries, by name or id." + (screens.length ? ` Screens: ${screens.map((s) => s.path).join(", ")}.` : "") + (summary.queries.length ? ` Queries: ${summary.queries.map((q) => q.name ?? q.id).join(", ")}.` : "") + // A build sent set with groups and grant_app_access but nothing to limit, four times over (2026-11-09).
+    (args.grant_app_access || args.groups?.length || args.group_ids?.length ? " There is no app-wide grant: a group gets into this app with the first screen or query limited to it (grant_app_access does that part). Everyone who can open the app already sees what is not limited, so when no screen or query should be limited, there is nothing to set." + (isCodeApp(summary) && !screens.length ? " Screens are listed here after code_app_install has saved the routes." : "") : ""));
+  }
+  const seen = /* @__PURE__ */ new Set();
+  return targets.filter((target) => {
+    const key = `${target.resourceType}:${target.resourceId}`;
+    if (seen.has(key))
+      return false;
+    seen.add(key);
+    return true;
+  });
+}
+function exampleCall(args, summary, codeApp) {
+  const example = { action: args.action === "get" ? "get" : args.action, app_id: args.app_id };
+  const screens = summary ? codeScreens(summary) : [];
+  if (args.routes?.length)
+    example.routes = args.routes;
+  else if (args.route)
+    example.route = args.route;
+  else if (args.queries?.length)
+    example.queries = args.queries;
+  else if (args.query)
+    example.query = args.query;
+  else if (screens.length)
+    example.route = screens[screens.length - 1].path;
+  else if (summary?.queries.length)
+    example.query = summary.queries[0].name ?? summary.queries[0].id;
+  else
+    example.route = "/finance";
+  if (args.action === "set") {
+    if (args.users?.length || args.user_ids?.length)
+      example.users = args.users ?? args.user_ids;
+    else
+      example.groups = args.groups ?? args.group_ids ?? ["Finance"];
+    if (!codeApp)
+      example.confirm = true;
+  }
+  if (args.action === "clear")
+    example.confirm = true;
+  return JSON.stringify(example);
+}
+function manageAppPermissionsTool(client) {
+  return {
+    name: "manage_app_permissions",
+    title: "Manage App Permissions",
+    // get/list_subjects only read, but set overwrites an access rule and clear broadens access to
+    // every user who can reach the app, so the hint covers its widest action.
     annotations: {
-      readOnlyHint: true,
-      destructiveHint: false,
+      readOnlyHint: false,
+      destructiveHint: true,
       openWorldHint: false
     },
-    description: 'Discover ToolJet components. With no type(s), returns the lightweight palette. Use type for one component or types for a batch needed in the current page/phase. Typed reads default to detail:"compact" and the overview/properties/events/actions sections; compact property/style lists omit labels and defaults. Use detail:"full" or exact property_keys/style_keys only when those values are needed. Request renderingHints/authoringHints for layout-sensitive or nested components. Use requests when different types need different sections/keys in one call; top-level detail/sections/keys apply as defaults to every requested type, and the type/types/requests selectors may be combined. sections selects only overview, properties, styles, events, actions, exposedVariables, defaultChildren, renderingHints, and/or authoringHints; property_keys/style_keys narrow those arrays further. A batch returns {components,unknown_types}. GridView is a lookup alias for Listview mode:"grid"; component writes must still use type:"Listview". authoringHints covers nested contracts such as ModalV2 native slots, Table row-action Button columns, and Form JSON-schema field types. Fetch complex/unfamiliar contracts once and reuse them; never guess property/event/action ids.',
+    description: `Server-enforced access to an app's screens and queries: who can open a Code mode screen (route) or run a query. Example: {"action":"set","app_id":"<id>","route":"/finance","groups":["Finance"]}; for queries "query":"finance_queue" (name or id), and "routes" or "queries" take several at once with the same groups. groups take names or ids, users take emails or ids; access_type and resource_type are inferred. In a Code mode app, set needs no confirm, and a named group that cannot open the app first gets view access to this app only (grant_app_access defaults to true; false refuses instead). In other apps set needs confirm:true after the user approves the exact rule. clear (back to everyone who can open the app) always needs confirm:true. list_subjects: every workspace group with can_open_app, and plan (whether this plan enforces query and screen limits and resolves {{globals.server.currentUser}} on the server). list_screens: each route with its access. list_queries: each query of the app with its access. A screen limit hides the screen; the data it shows is protected only by limiting the queries that return it. Visual pages and components: resource_id (resource_type is optional). License gates apply.`,
     inputSchema: {
-      list_libraries: external_exports.boolean().optional().describe("List available shipped packs and published workspace libraries with their exact picker values and catalog prefixes."),
-      type: external_exports.string().optional(),
-      types: external_exports.array(external_exports.string()).min(1).max(25).optional(),
-      requests: external_exports.array(external_exports.object({
-        type: external_exports.string(),
-        detail: external_exports.enum(["compact", "full"]).optional(),
-        sections: external_exports.array(external_exports.enum(CATALOG_SECTIONS)).min(1).optional(),
-        property_keys: external_exports.array(external_exports.string()).min(1).optional(),
-        style_keys: external_exports.array(external_exports.string()).min(1).optional()
-      })).min(1).max(25).optional(),
-      detail: external_exports.enum(["compact", "full"]).optional(),
-      sections: external_exports.array(external_exports.enum(CATALOG_SECTIONS)).min(1).optional(),
-      property_keys: external_exports.array(external_exports.string()).min(1).optional(),
-      style_keys: external_exports.array(external_exports.string()).min(1).optional()
+      action: external_exports.enum(["list_subjects", "list_screens", "list_queries", "get", "set", "clear"]),
+      app_id: external_exports.string().uuid(),
+      route: external_exports.string().min(1).max(200).optional().describe("A Code mode screen by route path or id (app.json routes)."),
+      routes: external_exports.array(external_exports.string().min(1).max(200)).min(1).max(50).optional().describe("Several screens at once."),
+      query: external_exports.string().min(1).max(200).optional().describe("A query by name or id."),
+      queries: external_exports.array(external_exports.string().min(1).max(200)).min(1).max(100).optional().describe("Several queries at once."),
+      groups: external_exports.array(external_exports.string().min(1).max(200)).min(1).max(100).optional().describe("Group names or ids."),
+      users: external_exports.array(external_exports.string().min(1).max(320)).min(1).max(100).optional().describe("User emails or ids."),
+      resource_type: external_exports.enum(["page", "query", "component", "screen"]).optional().describe("Inferred; only needed with resource_id."),
+      resource_id: external_exports.string().min(1).max(200).optional(),
+      access_type: external_exports.enum(["users", "groups"]).optional().describe("Inferred from groups or users."),
+      user_ids: external_exports.array(external_exports.string().min(1)).min(1).max(100).optional(),
+      group_ids: external_exports.array(external_exports.string().min(1)).min(1).max(100).optional(),
+      confirm: external_exports.boolean().optional(),
+      grant_app_access: external_exports.boolean().optional().describe("set with groups: give a group that cannot open the app view access to this app only first (default true in a Code mode app)")
     },
     async handler(args) {
       try {
-        if (args?.list_libraries)
-          return ok({ component_libraries: componentLibraryChoices() });
-        const singleType = args?.type;
-        const typesList = args?.types ?? [];
-        const batch = args?.requests ?? [];
-        const hasSelector = !!singleType || typesList.length > 0 || batch.length > 0;
-        if (!hasSelector) {
-          if (args.detail || args.sections || args.property_keys || args.style_keys) {
-            return fail(new Error("Catalog detail/sections/key filters require `type`, `types`, or `requests`."));
-          }
-          return ok(getCatalog());
-        }
-        if (singleType && typesList.length === 0 && batch.length === 0) {
-          const internal = internalComponentTypeNote(singleType);
-          if (internal)
-            return fail(new Error(`"${singleType}" ${internal}`));
-          const resolved = resolveCatalogType(singleType);
-          const schema = getComponentSchema(resolved.type);
-          if (!schema) {
-            const near = nearbyTypes(singleType);
-            const suggested = [.../* @__PURE__ */ new Set([...packSuggestions(singleType), ...near])].slice(0, 6);
-            const packTypes = /^Shad[A-Z]/.test(singleType) ? getCatalog().map((entry) => entry.type).filter((type) => /^Shad[A-Z]/.test(type)) : [];
-            return ok({
-              error: `Unknown component type "${singleType}". Call with no argument to list valid types.`,
-              ...suggested.length ? { did_you_mean: suggested } : {},
-              ...packTypes.length ? { pack_types: packTypes } : {}
-            });
-          }
+        if (args.action === "list_subjects") {
+          const [subjects, features] = await Promise.all([
+            client.listAppPermissionSubjects(args.app_id),
+            client.getLicenseFeatureAccess().catch(() => void 0)
+          ]);
+          const { groups, complete } = await subjectGroups(client, subjects.groups);
+          const plan = planLimits(features);
           return ok({
-            ...selectSchema(schema, args),
-            ...legacyNotice(schema.type),
-            ...resolved.alias ? { alias: resolved.alias } : {},
-            ...await instanceNote(client, schema.type)
+            app_id: args.app_id,
+            users: subjects.users,
+            groups,
+            ...plan ? { plan } : {},
+            note: complete ? "A group with can_open_app false cannot open the app: a set naming it gives it view access to this app only first (in a Code mode app by default, elsewhere with grant_app_access:true)." : "Only the groups that can open the app are listed: the workspace group list could not be read."
           });
         }
-        const withDefaults = (type, over) => ({
-          type,
-          detail: over?.detail ?? args.detail,
-          sections: over?.sections ?? args.sections,
-          property_keys: over?.property_keys ?? args.property_keys,
-          style_keys: over?.style_keys ?? args.style_keys
-        });
-        const ordered = [
-          ...batch.map((r) => withDefaults(r.type, r)),
-          ...typesList.map((t) => withDefaults(t)),
-          ...singleType ? [withDefaults(singleType)] : []
-        ];
-        const components = [];
-        const unknownTypes = [];
-        const componentByResolvedType = /* @__PURE__ */ new Map();
-        const seenUnknown = /* @__PURE__ */ new Set();
-        for (const request of ordered) {
-          if (!request.type)
-            continue;
-          const resolved = resolveCatalogType(request.type);
-          const schema = internalComponentTypeNote(request.type) ? null : getComponentSchema(resolved.type);
-          if (!schema) {
-            if (!seenUnknown.has(request.type)) {
-              seenUnknown.add(request.type);
-              unknownTypes.push(request.type);
-            }
-            continue;
-          }
-          const existing = componentByResolvedType.get(resolved.type);
-          if (existing) {
-            if (resolved.alias) {
-              const requestedAliases = Array.isArray(existing.requested_aliases) ? existing.requested_aliases : [];
-              if (!requestedAliases.includes(request.type)) {
-                existing.requested_aliases = [...requestedAliases, request.type];
-              }
-            }
-            continue;
-          }
-          const component = {
-            ...selectSchema(schema, request),
-            ...legacyNotice(schema.type),
-            ...resolved.alias ? { alias: resolved.alias } : {},
-            ...resolved.alias ? { requested_aliases: [request.type] } : {},
-            ...await instanceNote(client, schema.type)
-          };
-          components.push(component);
-          componentByResolvedType.set(resolved.type, component);
+        if (args.action === "list_screens") {
+          const summary2 = await client.getAppSummary(args.app_id);
+          const screens = await Promise.all(codeScreens(summary2).map(async (screen) => ({
+            ...screen,
+            ...normalizePermission(await client.getAppPermission(args.app_id, "page", screen.page_id))
+          })));
+          return ok({ app_id: args.app_id, screens });
         }
-        const suggestions = Object.fromEntries(unknownTypes.map((type) => [type, [.../* @__PURE__ */ new Set([...packSuggestions(type), ...nearbyTypes(type)])].slice(0, 6)]).filter(([, near]) => near.length));
-        const guessedPack = unknownTypes.some((type) => /^Shad[A-Z]/.test(type));
-        return ok({
-          components,
-          unknown_types: unknownTypes,
-          ...Object.keys(suggestions).length ? { suggestions } : {},
-          ...guessedPack ? { pack_types: getCatalog().map((entry) => entry.type).filter((type) => /^Shad[A-Z]/.test(type)) } : {}
-        });
-      } catch (err) {
-        return fail(err);
+        if (args.action === "list_queries") {
+          const summary2 = await client.getAppSummary(args.app_id);
+          const queries = await Promise.all(summary2.queries.map(async (q) => ({
+            query_id: q.id,
+            name: q.name,
+            ...normalizePermission(await client.getAppPermission(args.app_id, "query", q.id))
+          })));
+          return ok({ app_id: args.app_id, queries, limited: queries.filter((q) => q.access !== "all").length });
+        }
+        const summary = await client.getAppSummary(args.app_id);
+        const codeApp = isCodeApp(summary);
+        const problems = [];
+        const targets = resolveTargets(args, summary, problems);
+        let accessType;
+        let subjectIds = [];
+        let directory;
+        if (args.action === "set") {
+          const groupRefs = [...args.groups ?? [], ...args.group_ids ?? []];
+          const userRefs = [...args.users ?? [], ...args.user_ids ?? []];
+          if (groupRefs.length && userRefs.length) {
+            problems.push("Pass groups or users, not both: one limit is to groups or to named users.");
+          } else if (!groupRefs.length && !userRefs.length) {
+            problems.push("Name who keeps access: groups (names or ids) or users (emails or ids).");
+          } else {
+            accessType = groupRefs.length ? "groups" : "users";
+            if (args.access_type && args.access_type !== accessType) {
+              problems.push(`access_type "${args.access_type}" does not match the ${accessType} passed: leave access_type out.`);
+            }
+          }
+          if (accessType === "groups") {
+            directory = await groupDirectory(client, args.app_id);
+            const { ids, unknown } = resolveGroups(directory, groupRefs);
+            if (unknown.length) {
+              problems.push(`${unknown.map((g) => `"${g}"`).join(", ")} ${unknown.length > 1 ? "are not groups" : "is not a group"} of this workspace. Its groups: ${directory.groups.map((g) => g.name ?? g.id).join(", ")}.`);
+            }
+            subjectIds = ids;
+          } else if (accessType === "users") {
+            const users = (await client.listAppPermissionSubjects(args.app_id)).users;
+            const unknown = [];
+            for (const ref of userRefs) {
+              const lower = ref.toLowerCase();
+              const user = users.find((u) => u.id === ref) ?? users.find((u) => u.email?.toLowerCase() === lower);
+              if (user)
+                subjectIds.push(user.id);
+              else
+                unknown.push(ref);
+            }
+            if (unknown.length) {
+              problems.push(`${unknown.map((u) => `"${u}"`).join(", ")} cannot open this app or is not a user of this workspace (users must already have access to the app; list_subjects lists them).`);
+            }
+            subjectIds = [...new Set(subjectIds)];
+            if (args.grant_app_access === true) {
+              problems.push("grant_app_access applies only to a limit to groups: leave it out with users.");
+            }
+          }
+          if (!codeApp && args.confirm !== true) {
+            problems.push("set on this app needs confirm:true after the user explicitly approves the exact access rule.");
+          }
+        }
+        if (args.action === "clear" && args.confirm !== true) {
+          problems.push("clear opens the resource to everyone who can open the app, so it needs confirm:true after the user approves it.");
+        }
+        if (problems.length) {
+          throw new Error(`manage_app_permissions ${args.action} was refused and nothing was changed:
+` + problems.map((problem) => `- ${problem}`).join("\n") + `
+A call that works: ${exampleCall(args, summary, codeApp)}`);
+        }
+        const one = targets.length === 1;
+        if (args.action === "get") {
+          const results2 = await Promise.all(targets.map(async (t) => ({ resource: t.resource, ...normalizePermission(await client.getAppPermission(args.app_id, t.resourceType, t.resourceId)) })));
+          return ok(one ? { app_id: args.app_id, ...results2[0] } : { app_id: args.app_id, results: results2 });
+        }
+        if (args.action === "clear") {
+          for (const t of targets)
+            await client.clearAppPermission(args.app_id, t.resourceType, t.resourceId);
+          const results2 = targets.map((t) => ({ resource: t.resource, access: "all", permission_id: null }));
+          return ok(one ? { app_id: args.app_id, ...results2[0] } : { app_id: args.app_id, results: results2 });
+        }
+        const grant = args.grant_app_access ?? codeApp;
+        const toGrant = accessType === "groups" ? groupsToGrant(directory, subjectIds, grant) : [];
+        const results = [];
+        for (const t of targets) {
+          try {
+            const permissions = await client.setAppPermission({
+              appId: args.app_id,
+              resourceType: t.resourceType,
+              resourceId: t.resourceId,
+              accessType,
+              subjectIds
+            });
+            results.push({ resource: t.resource, ...normalizePermission(permissions) });
+          } catch (error) {
+            results.push({ resource: t.resource, error: error.message });
+          }
+        }
+        const failed = results.filter((r) => r.error);
+        const failures = failed.map((r) => `${r.resource.name ?? r.resource.id}: ${r.error}`).join("; ");
+        if (failed.length === results.length) {
+          throw new Error(failures + (toGrant.length ? " No access to the app was given." : ""));
+        }
+        if (failed.length) {
+          return {
+            content: [{
+              type: "text",
+              text: JSON.stringify({
+                error: `${failed.length} of ${results.length} limits were not set: ${failures}.` + (toGrant.length ? " No access to the app was given." : "") + " Set the failed ones again; the others are in place.",
+                app_id: args.app_id,
+                applied: results.filter((r) => !r.error),
+                failed
+              })
+            }],
+            isError: true
+          };
+        }
+        let granted = [];
+        if (toGrant.length) {
+          try {
+            granted = await grantGroups(client, args.app_id, summary.name, directory, toGrant);
+          } catch (error) {
+            throw new Error(`The limits were set, but their groups cannot open this app, so their members cannot use those screens or queries yet: ${error.message} Give the groups access in Workspace settings > Groups, or run this again.`);
+          }
+        }
+        const grantNote = granted.length ? `${granted.map((g) => g.name ?? g.group_id).join(", ")} could not open this app, so ${granted.length > 1 ? "each now has" : "it now has"} view access to this app only (released app, rule "${granted[0].rule_name}").` : void 0;
+        const body = {
+          app_id: args.app_id,
+          ...one ? results[0] : { results },
+          ...granted.length ? { granted_app_access: granted, note: grantNote } : {}
+        };
+        return ok(body);
+      } catch (error) {
+        return fail(error);
       }
     }
   };
+}
+var appPermissions = [
+  {
+    action: "list_screens",
+    name: "list_app_permission_screens",
+    title: "List App Screen Permissions",
+    description: "Read the Code mode screens and their access restrictions for one app. Does not change access.",
+    required: ["app_id"],
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false }
+  },
+  {
+    action: "list_queries",
+    name: "list_app_permission_queries",
+    title: "List App Query Permissions",
+    description: "Read the queries and their access restrictions for one app. Does not change access.",
+    required: ["app_id"],
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false }
+  },
+  {
+    action: "list_subjects",
+    name: "list_app_permission_subjects",
+    title: "List App Permission Subjects",
+    description: "List users and groups eligible for resource access rules in one app. Subjects must already have app access. ToolJet permissions and license gates apply.",
+    required: ["app_id"],
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false }
+  },
+  {
+    action: "get",
+    name: "get_app_resource_permission",
+    title: "Get App Resource Permission",
+    description: "Read server-enforced access for one page, query, or component belonging to the selected app. Use exact resource IDs from get_app_summary.",
+    required: ["app_id", "resource_type", "resource_id"],
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false }
+  },
+  {
+    action: "set",
+    name: "set_app_resource_permission",
+    title: "Set App Resource Permission",
+    description: "Replace access to one app page, query, or component with selected users or groups. Supply user_ids for access_type users or group_ids for groups, never both. Requires confirm:true after explicit approval of the exact rule; existing app access and license gates still apply.",
+    required: ["app_id", "resource_type", "resource_id", "access_type", "confirm"],
+    optional: ["user_ids", "group_ids"],
+    annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false }
+  },
+  {
+    action: "clear",
+    name: "clear_app_resource_permission",
+    title: "Clear App Resource Permission",
+    description: "Remove a resource access restriction, broadening access to every user who can access the app. Requires confirm:true after explicit approval of this exact page, query, or component.",
+    required: ["app_id", "resource_type", "resource_id", "confirm"],
+    annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false }
+  }
+];
+function appPermissionActionTools(source) {
+  return exposeActions(source, appPermissions);
 }
 export {
   COMPONENT_FX_GUIDANCE as C,
@@ -5074,10 +5369,10 @@ export {
   require_subprotocol as d,
   require_websocket as e,
   require_websocket_server as f,
-  getComponentCatalogTool as g,
-  datasourceMetadataTools as h,
+  datasourceMetadataTools as g,
+  appPermissionActionTools as h,
   inspectDatasourceSchemaTool as i,
-  mapKeyRefusal as m,
+  manageAppPermissionsTool as m,
   normalizeComponentSpec as n,
   plannedCurrency as p,
   require_extension as r,

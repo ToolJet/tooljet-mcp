@@ -1,8 +1,7 @@
 import { createRequire } from "node:module";
-import { b3 as external_exports, b8 as fail, b9 as resolveRef, ba as ok, bb as registerLibraryPacks } from "./chunk-7Uyf0-1V.js";
-import { d as decodeComponentParent, c as componentSlotSchema, r as resolveParentRef, a as applyResolvedParent, i as isPackContainerType, e as encodeComponentParent, b as introducedLintFindings, l as lintComponentSlots, f as lintComponentSpec, g as lintUnusableTextGeometry, h as lintNestedContainerWidths, j as lintStandardSingleLineInputHeight, k as lintTextGeometry, m as lintRenderedGeometry } from "./chunk-B1_4mxyV.js";
-import { h as resolvePackSlot, w as packSlotsFromManifest, x as describePackSlots, y as checkedLibrarySelection, z as savedComponentLibrary, A as COMPONENT_PACK_DESCRIPTION } from "./chunk-C4KRpevZ.js";
-import { e6 as activePackSet, ee as registerComponentSchemas } from "./chunk-nocNln68.js";
+import { b3 as external_exports, bd as fail, be as resolveRef, bf as ok, bg as activePackSet, bh as registerComponentSchemas, bi as registerLibraryPacks, bj as componentLibraryChoices, b7 as getCatalog, b5 as internalComponentTypeNote, b0 as getComponentSchema, ba as getLegacyComponentReplacement } from "./chunk-Dz3lem1Y.js";
+import { d as decodeComponentParent, c as componentSlotSchema, r as resolveParentRef, a as applyResolvedParent, i as isPackContainerType, e as encodeComponentParent, b as introducedLintFindings, l as lintComponentSlots, f as lintComponentSpec, g as lintUnusableTextGeometry, h as lintNestedContainerWidths, j as lintStandardSingleLineInputHeight, k as lintTextGeometry, m as lintRenderedGeometry } from "./chunk-BfiE0R2n.js";
+import { h as resolvePackSlot, v as packSlotsFromManifest, w as describePackSlots } from "./chunk-D3RNxCc-.js";
 import { readFileSync, mkdtempSync, rmSync, existsSync, mkdirSync, writeFileSync, statSync, readdirSync, renameSync, lstatSync, realpathSync, utimesSync, openSync, closeSync } from "node:fs";
 import { resolve, dirname, join, relative, sep, basename, isAbsolute } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -607,298 +606,278 @@ async function loadInstalledPacks(listLibraries, listBuiltin) {
   return packs.map((p) => `${p.pack.libraryName} ${p.pack.version}`);
 }
 createRequire(import.meta.url);
-function staticBooleanBinding(value) {
-  return { value: `{{${value}}}`, fxActive: false };
-}
-function booleanBindingValue(value) {
-  if (typeof value === "boolean")
-    return value;
-  if (typeof value !== "string")
+async function mapKeyRefusal(client, componentTypes, library) {
+  if (![...componentTypes].includes("Map") || typeof client?.hasGoogleMapsKey !== "function")
     return void 0;
-  const match = /^\{\{\s*(true|false)\s*\}\}$/.exec(value);
-  return match ? match[1] === "true" : void 0;
-}
-function isCanonicalStaticBooleanBinding(value, expected) {
-  if (!value || typeof value !== "object" || Array.isArray(value))
-    return false;
-  const binding = value;
-  return binding.value === `{{${expected}}}` && binding.fxActive === false;
-}
-createRequire(import.meta.url);
-function asRecord(value) {
-  return value && typeof value === "object" && !Array.isArray(value) ? value : {};
-}
-function bindingBoolean(value) {
-  return booleanBindingValue(value) ?? value;
-}
-function compactTheme(theme) {
-  if (!theme)
-    return null;
-  return {
-    ...typeof theme.id === "string" ? { id: theme.id } : {},
-    ...typeof theme.name === "string" ? { name: theme.name } : {},
-    ...typeof theme.isDefault === "boolean" ? { is_default: theme.isDefault } : {},
-    ...typeof theme.isBasic === "boolean" ? { is_basic: theme.isBasic } : {},
-    ...typeof theme.isDisabled === "boolean" ? { is_disabled: theme.isDisabled } : {}
-  };
-}
-function projectAppSettings(snapshot) {
-  const global = snapshot.global_settings ?? {};
-  const properties = pageSettingProperties(snapshot);
-  const disableMenu = asRecord(properties.disableMenu);
-  const theme = asRecord(global.theme);
-  return {
-    app_id: snapshot.app_id,
-    version_id: snapshot.version_id,
-    canvas: {
-      background_color: global.canvasBackgroundColor,
-      max_width: {
-        value: global.canvasMaxWidth,
-        unit: global.canvasMaxWidthType
-      },
-      mode: global.appMode
-    },
-    theme: compactTheme(theme),
-    // The saved component library (ToolJet UI 1.0 or 2.0); absent on apps from before the setting.
-    component_library: global.componentLibrary ?? global.component_library,
-    header: {
-      hidden: properties.hideHeader,
-      logo_hidden: properties.hideLogo,
-      title: properties.name
-    },
-    navigation: {
-      hidden: bindingBoolean(disableMenu.value ?? properties.disableMenu),
-      position: properties.position,
-      style: properties.style,
-      collapsible: properties.collapsable
-    }
-  };
-}
-function pageSettingProperties(snapshot) {
-  return asRecord(asRecord(snapshot.page_settings).properties);
-}
-function projectJavascriptRuntime(snapshot) {
-  const global = snapshot.global_settings ?? {};
-  const raw = asRecord(global.libraries).javascript;
-  const entries = Array.isArray(raw) ? raw : [];
-  const script = asRecord(global.preloadedScript).javascript;
-  return {
-    configuration_state: raw === void 0 || Array.isArray(raw) && !raw.length ? "not_configured" : Array.isArray(raw) ? "configured" : "unknown",
-    total: Array.isArray(raw) ? raw.length : raw === void 0 ? 0 : null,
-    truncated: entries.length > 32,
-    libraries: entries.slice(0, 32).map((value) => {
-      const lib = asRecord(value);
-      let sourceUrl = null;
-      let redacted = false;
-      let https = false;
-      try {
-        if (typeof lib.url === "string" && lib.url.length <= 4096) {
-          const url = new URL(lib.url);
-          if (url.protocol === "https:" || url.protocol === "http:") {
-            https = url.protocol === "https:";
-            redacted = Boolean(url.username || url.password || url.search || url.hash);
-            url.username = "";
-            url.password = "";
-            url.search = "";
-            url.hash = "";
-            sourceUrl = url.toString();
-          }
-        }
-      } catch {
-      }
-      return {
-        name: typeof lib.name === "string" ? lib.name.slice(0, 128) : null,
-        enabled: typeof lib.enabled === "boolean" ? lib.enabled : null,
-        source_url: sourceUrl,
-        url_valid: sourceUrl !== null,
-        url_redacted: redacted,
-        https
-      };
-    }),
-    preloaded_script_present: typeof script === "string" ? Boolean(script.trim()) : null,
-    runtime_verified: false,
-    guidance: "Configuration is not proof of successful loading, export names, worker/CSP compatibility, or deployment support. In ToolJet versions with the native library loader, enabled HTTPS UMD/IIFE library exports are passed to RunJS as lexical parameters by their configured names, not guaranteed globalThis properties. Do not redeclare those parameter names with const/let. Preloaded script exports may add or override names; their code is intentionally omitted here. This MCP does not configure JavaScript libraries through update_app_settings. If required dependencies are missing, report the prerequisite and request supported setup instead of inventing globals or claiming OCR works. PDF.js rasterization, Tesseract worker initialization and actual image/PDF extraction still need runtime testing. Source URLs omit credentials, query strings and fragments; do not reuse redacted URLs as configuration."
-  };
-}
-async function literalCanvasColor(client, appId, versionId) {
-  if (!versionId || typeof client.getAppSettings !== "function")
-    return void 0;
+  let hasKey;
   try {
-    const snapshot = await client.getAppSettings(appId, versionId);
-    const colour = asRecord(snapshot.global_settings).canvasBackgroundColor;
-    return typeof colour === "string" && /^(#[0-9a-f]{3,8}|rgba?\([\d\s.,%]+\)|hsla?\([\d\s.,%deg]+\))$/i.test(colour.trim()) ? colour.trim() : void 0;
+    hasKey = await client.hasGoogleMapsKey();
   } catch {
     return void 0;
   }
-}
-function paintsDarkCanvasInLightMode(definition2) {
-  const light = definition2?.surface?.colors?.appBackground?.light;
-  const hex = typeof light === "string" ? /^#([0-9a-f]{6})$/i.exec(light.trim())?.[1] : void 0;
-  if (!hex)
-    return false;
-  const [r, g, b] = [0, 2, 4].map((at) => {
-    const channel = parseInt(hex.slice(at, at + 2), 16) / 255;
-    return channel <= 0.03928 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
-  });
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b < 0.18;
+  if (hasKey !== false)
+    return void 0;
+  const noKey = "This ToolJet instance has no Google Maps API key (GOOGLE_MAPS_API_KEY), so a Map component shows a Google error instead of a map.";
+  const ui2Map = "Use ShadMap, the ToolJet UI 2.0 Map: OpenStreetMap tiles, no key, one marker per data row read through latField, lngField and idField, with onMarkerClick and selectedMarker.";
+  if (library === "ui2")
+    return `${noKey} ${ui2Map}`;
+  return `${noKey} In a ToolJet UI 2.0 app: ${ui2Map} In a UI 1.0 app, show the locations in a Table (a link column to https://www.google.com/maps?q=<lat>,<lng> opens each one), and tell the user in your reply that an in-app map needs the Google Maps API key on the instance.`;
 }
 createRequire(import.meta.url);
-var SETTING_KEYS = [
-  "canvas_background_color",
-  "canvas_max_width",
-  "app_mode",
-  "theme_id",
-  "hide_header",
-  "hide_logo",
-  "header_title",
-  "navigation_hidden",
-  "navigation_position",
-  "navigation_style",
-  "navigation_collapsible",
-  "component_library",
-  "component_pack",
-  "library_selection"
+var CATALOG_SECTIONS = [
+  "overview",
+  "properties",
+  "styles",
+  "events",
+  "actions",
+  "exposedVariables",
+  "defaultChildren",
+  "renderingHints",
+  "authoringHints"
 ];
-function persistenceMismatches(args, snapshot) {
-  const global = snapshot.global_settings;
-  const page = pageSettingProperties(snapshot);
-  const mismatches = [];
-  const expectEqual = (label, actual, expected) => {
-    if (actual !== expected)
-      mismatches.push(`${label} did not persist (expected ${JSON.stringify(expected)}, read back ${JSON.stringify(actual)})`);
-  };
-  if (args.canvas_background_color !== void 0)
-    expectEqual("canvas_background_color", global.canvasBackgroundColor, args.canvas_background_color);
-  if (args.canvas_max_width !== void 0) {
-    expectEqual("canvas_max_width.value", global.canvasMaxWidth, args.canvas_max_width.value);
-    expectEqual("canvas_max_width.unit", global.canvasMaxWidthType, args.canvas_max_width.unit);
-  }
-  if (args.app_mode !== void 0)
-    expectEqual("app_mode", global.appMode, args.app_mode);
-  if (args.library_selection !== void 0)
-    expectEqual("library_selection", global.componentLibrary ?? global.component_library, args.library_selection);
-  if (args.component_library !== void 0 || args.component_pack !== void 0)
-    expectEqual("component_library", global.componentLibrary, savedComponentLibrary(args.component_library ?? "ui2", args.component_pack));
-  if (args.theme_id !== void 0) {
-    const theme = global.theme;
-    expectEqual("theme_id", theme?.id, args.theme_id);
-  }
-  if (args.hide_header !== void 0)
-    expectEqual("hide_header", page.hideHeader, args.hide_header);
-  if (args.hide_logo !== void 0)
-    expectEqual("hide_logo", page.hideLogo, args.hide_logo);
-  if (args.header_title !== void 0)
-    expectEqual("header_title", page.name, args.header_title);
-  if (args.navigation_hidden !== void 0) {
-    const disableMenu = page.disableMenu;
-    expectEqual("navigation_hidden", disableMenu?.value, `{{${args.navigation_hidden}}}`);
-  }
-  if (args.navigation_position !== void 0)
-    expectEqual("navigation_position", page.position, args.navigation_position);
-  if (args.navigation_style !== void 0)
-    expectEqual("navigation_style", page.style, args.navigation_style);
-  if (args.navigation_collapsible !== void 0)
-    expectEqual("navigation_collapsible", page.collapsable, args.navigation_collapsible);
-  return mismatches;
+var DEFAULT_TYPED_SECTIONS = [
+  "overview",
+  "properties",
+  "events",
+  "actions"
+];
+var CATALOG_TYPE_ALIASES = /* @__PURE__ */ new Map([
+  ["gridview", {
+    type: "Listview",
+    note: 'ToolJet grid view is Listview with mode:"grid" (properties.mode.value); use type:"Listview" when creating it.'
+  }]
+]);
+function resolveCatalogType(requestedType) {
+  const alias = CATALOG_TYPE_ALIASES.get(requestedType.replace(/[\s_-]+/g, "").toLowerCase());
+  if (alias)
+    return { type: alias.type, alias: { requested_type: requestedType, note: alias.note } };
+  if (getComponentSchema(requestedType))
+    return { type: requestedType };
+  const wanted = requestedType.replace(/[\s_-]+/g, "").toLowerCase();
+  const types = getCatalog().map((entry) => entry.type);
+  const near = types.find((type) => type.toLowerCase() === wanted) ?? types.find((type) => type.toLowerCase().replace(/v\d+$/, "") === wanted);
+  return near ? { type: near, alias: { requested_type: requestedType, note: `There is no "${requestedType}"; this is ${near}. Use type "${near}".` } } : { type: requestedType };
 }
-function updateAppSettingsTool(client) {
+var PACK_CONCEPTS = [
+  [/table|grid|datatable/i, ["ShadTable"]],
+  [/metric|stat|kpi/i, ["ShadStat", "ShadSparkline", "ShadSummaryStrip"]],
+  [/summary|figures|totals|strip|headline/i, ["ShadSummaryStrip"]],
+  [/recent|activity|feed|records?|orders|people|contacts|inbox/i, ["ShadRecordList"]],
+  [/card|panel|surface/i, ['FlexContainer (cardStyle "shadcnCard")', "ShadCardGrid"]],
+  [/gallery|tiles?|catalog|products?|cards|grid/i, ["ShadCardGrid"]],
+  [/hero|header|masthead|jumbotron|cover|welcome/i, ["ShadHero"]],
+  [/modal|dialog|sheet|drawer/i, ["ShadDialog"]],
+  [/dropdown|menu/i, ["ShadDropdownMenu", "ShadSelect", "ShadCombobox"]],
+  [/list/i, ["ShadListView", "ShadRecordList", "ShadKeyValue"]],
+  [/chat|message|assistant|conversation|copilot|bot|thread/i, ["ShadChat"]],
+  [/question|survey|quiz|onboarding|intake|wizard|poll|triage|form/i, ["ShadQuestionnaire"]],
+  [/chart|graph/i, ["ShadBarChart", "ShadLineChart", "ShadAreaChart", "ShadPieChart", "ShadComboChart", "ShadScatterChart", "ShadFunnelChart", "ShadHeatmapChart"]],
+  [/funnel|conversion/i, ["ShadFunnelChart"]],
+  [/scatter|bubble|correlation/i, ["ShadScatterChart"]],
+  [/heat|matrix|grid|calendar/i, ["ShadHeatmapChart"]],
+  [/board|kanban|pipeline|stage|trello|dispatch|grouped by/i, ["ShadKanban"]],
+  [/combo|composed|mixed|dual/i, ["ShadComboChart"]],
+  [/label|title|typography/i, ["ShadHeading", "ShadText"]],
+  [/date/i, ["ShadDatePicker", "ShadDateTimePicker", "ShadCalendar"]],
+  [/toast|notification|banner/i, ["ShadAlert"]],
+  [/divider/i, ["ShadSeparator"]],
+  [/schedule|scheduler|booking|reservation|roster|rota|shift|on.?call|resource|timeline.?view|gantt|availability|rooms?/i, ["ShadSchedule"]],
+  [/progress|goal|budget|quota|target|onboarding|checklist|capacity|completion/i, ["ShadProgressList", "ShadProgress"]],
+  [/map|geo|location|pins?$|markers?|route|locator|spatial|leaflet|places|zones?$|territor|geofence|dispatch|fleet/i, ["ShadMap"]]
+];
+function packSuggestions(requestedType) {
+  if (!/^Shad[A-Z]/.test(requestedType))
+    return [];
+  const rest = requestedType.slice(4);
+  return [...new Set(PACK_CONCEPTS.filter(([pattern]) => pattern.test(rest)).flatMap(([, types]) => types))];
+}
+function nearbyTypes(requestedType) {
+  const words2 = requestedType.split(/(?=[A-Z])|[\s_-]+/).map((word) => word.toLowerCase()).filter((word) => word.length >= 4);
+  return getCatalog().map((entry) => entry.type).filter((type) => words2.some((word) => type.toLowerCase().includes(word))).slice(0, 6);
+}
+function selectEntries(entries, keys, detail) {
+  const selected = keys?.length ? entries.filter((entry) => keys.includes(entry.key)) : entries;
+  if (detail === "full" || keys?.length)
+    return selected;
+  return selected.map(({ key, valueType, valueTypes, allowedValues, requires, mutuallyExclusiveWith }) => ({
+    key,
+    ...valueType !== void 0 ? { valueType } : {},
+    ...valueTypes !== void 0 ? { valueTypes } : {},
+    ...allowedValues !== void 0 ? { allowedValues } : {},
+    ...requires !== void 0 ? { requires } : {},
+    ...mutuallyExclusiveWith !== void 0 ? { mutuallyExclusiveWith } : {}
+  }));
+}
+function selectSchema(schema, args) {
+  const detail = args.detail ?? "compact";
+  const sections = new Set(args.sections ?? DEFAULT_TYPED_SECTIONS);
+  const result = { type: schema.type };
+  if (sections.has("overview")) {
+    if (schema.name !== void 0)
+      result.name = schema.name;
+    if (schema.description !== void 0)
+      result.description = schema.description;
+    if (schema.defaultSize !== void 0)
+      result.defaultSize = schema.defaultSize;
+  }
+  if (sections.has("properties")) {
+    result.properties = selectEntries(schema.properties, args.property_keys, detail);
+  }
+  if (sections.has("styles")) {
+    result.styles = selectEntries(schema.styles, args.style_keys, detail);
+  }
+  if (sections.has("events") && schema.events !== void 0)
+    result.events = schema.events;
+  if (sections.has("actions") && schema.actions !== void 0)
+    result.actions = schema.actions;
+  if (sections.has("exposedVariables") && schema.exposedVariables !== void 0) {
+    result.exposedVariables = schema.exposedVariables;
+  }
+  if (sections.has("defaultChildren") && schema.defaultChildren !== void 0) {
+    result.defaultChildren = schema.defaultChildren;
+  }
+  if (sections.has("renderingHints") && schema.renderingHints !== void 0) {
+    result.renderingHints = schema.renderingHints;
+  }
+  if (sections.has("authoringHints") && schema.authoringHints !== void 0) {
+    result.authoringHints = schema.authoringHints;
+  }
+  return result;
+}
+function legacyNotice(type) {
+  const replacement = getLegacyComponentReplacement(type);
+  return replacement ? {
+    deprecated: true,
+    replacement,
+    deprecation_note: `"${type}" remains available only for inspecting or repairing existing apps. Use "${replacement}" for new components.`
+  } : {};
+}
+async function instanceNote(client, type) {
+  const refusal = type === "Map" ? await mapKeyRefusal(client, ["Map"]) : void 0;
+  return refusal ? { instance_note: refusal } : {};
+}
+function getComponentCatalogTool(client) {
   return {
-    name: "update_app_settings",
-    title: "Update App Settings",
+    name: "get_component_catalog",
+    title: "Get Component Catalog",
+    // Served from the bundled catalog in data/; never reaches the ToolJet instance.
     annotations: {
-      readOnlyHint: false,
-      destructiveHint: true,
+      readOnlyHint: true,
+      destructiveHint: false,
       openWorldHint: false
     },
-    description: "Patch app-wide visual settings on the current editing version in one version update, then read them back. Supports canvas background/width/mode, a theme selected from list_app_themes, header/logo/title, and navigation visibility/layout. hide_header controls the app header/banner. The separate generated page-navigation menu can be positioned on the side or top; navigation_hidden hides that entire menu in either position. navigation_hidden:true also hides the app header and its logo (the app brings its own navigation and header), unless hide_header or hide_logo is passed as false. To hide only one non-Home page from that menu, use update_pages.hidden. Omitted fields are preserved. Every requested field is read back; the tool returns an error instead of success if any field did not persist.",
+    description: 'Discover ToolJet components. With no type(s), returns the lightweight palette. Use type for one component or types for a batch needed in the current page/phase. Typed reads default to detail:"compact" and the overview/properties/events/actions sections; compact property/style lists omit labels and defaults. Use detail:"full" or exact property_keys/style_keys only when those values are needed. Request renderingHints/authoringHints for layout-sensitive or nested components. Use requests when different types need different sections/keys in one call; top-level detail/sections/keys apply as defaults to every requested type, and the type/types/requests selectors may be combined. sections selects only overview, properties, styles, events, actions, exposedVariables, defaultChildren, renderingHints, and/or authoringHints; property_keys/style_keys narrow those arrays further. A batch returns {components,unknown_types}. GridView is a lookup alias for Listview mode:"grid"; component writes must still use type:"Listview". authoringHints covers nested contracts such as ModalV2 native slots, Table row-action Button columns, and Form JSON-schema field types. Fetch complex/unfamiliar contracts once and reuse them; never guess property/event/action ids.',
     inputSchema: {
-      app_id: external_exports.string().min(1),
-      version_id: external_exports.string().min(1),
-      canvas_background_color: external_exports.string().max(200).optional(),
-      canvas_max_width: external_exports.object({
-        value: external_exports.number().positive().max(1e5),
-        unit: external_exports.enum(["%", "px"])
-      }).optional(),
-      app_mode: external_exports.enum(["auto", "light", "dark"]).optional(),
-      theme_id: external_exports.string().uuid().optional(),
-      hide_header: external_exports.boolean().optional().describe("Hide or show the app header/banner. This is separate from the generated page-navigation menu."),
-      hide_logo: external_exports.boolean().optional(),
-      header_title: external_exports.string().trim().min(1).max(32).optional(),
-      navigation_hidden: external_exports.boolean().optional().describe("Hide or show the entire generated page-navigation menu, whether it is positioned on the side or top. true also hides the app header and logo unless hide_header or hide_logo is false. To hide only one non-Home page from the menu, use update_pages.hidden."),
-      navigation_position: external_exports.enum(["side", "top"]).optional(),
-      navigation_style: external_exports.enum(["texticon", "text", "icon"]).optional(),
-      navigation_collapsible: external_exports.boolean().optional(),
-      component_library: external_exports.enum(["ui1", "ui2"]).optional().describe('The component library the app is built in: "ui1" ToolJet UI 1.0 (native widgets) or "ui2" ToolJet UI 2.0 (Shad* types). Change it only when the user asks to move the app to the other library.'),
-      library_selection: external_exports.string().optional().describe("Exact value from the app summary's component_libraries. Selects a shipped pack or a published workspace library."),
-      component_pack: external_exports.string().regex(/^[a-z0-9]+$/i).optional().describe(COMPONENT_PACK_DESCRIPTION)
+      list_libraries: external_exports.boolean().optional().describe("List available shipped packs and published workspace libraries with their exact picker values and catalog prefixes."),
+      type: external_exports.string().optional(),
+      types: external_exports.array(external_exports.string()).min(1).max(25).optional(),
+      requests: external_exports.array(external_exports.object({
+        type: external_exports.string(),
+        detail: external_exports.enum(["compact", "full"]).optional(),
+        sections: external_exports.array(external_exports.enum(CATALOG_SECTIONS)).min(1).optional(),
+        property_keys: external_exports.array(external_exports.string()).min(1).optional(),
+        style_keys: external_exports.array(external_exports.string()).min(1).optional()
+      })).min(1).max(25).optional(),
+      detail: external_exports.enum(["compact", "full"]).optional(),
+      sections: external_exports.array(external_exports.enum(CATALOG_SECTIONS)).min(1).optional(),
+      property_keys: external_exports.array(external_exports.string()).min(1).optional(),
+      style_keys: external_exports.array(external_exports.string()).min(1).optional()
     },
-    async handler(requested) {
+    async handler(args) {
       try {
-        const headerFollowsMenu = requested.navigation_hidden === true && (requested.hide_header === void 0 || requested.hide_logo === void 0);
-        const args = requested.navigation_hidden === true ? { ...requested, hide_header: requested.hide_header ?? true, hide_logo: requested.hide_logo ?? true } : requested;
-        if (args.library_selection !== void 0) {
-          checkedLibrarySelection(args.library_selection, args.component_library, args.component_pack);
+        if (args?.list_libraries)
+          return ok({ component_libraries: componentLibraryChoices() });
+        const singleType = args?.type;
+        const typesList = args?.types ?? [];
+        const batch = args?.requests ?? [];
+        const hasSelector = !!singleType || typesList.length > 0 || batch.length > 0;
+        if (!hasSelector) {
+          if (args.detail || args.sections || args.property_keys || args.style_keys) {
+            return fail(new Error("Catalog detail/sections/key filters require `type`, `types`, or `requests`."));
+          }
+          return ok(getCatalog());
         }
-        const changed = SETTING_KEYS.filter((key) => args[key] !== void 0);
-        if (!changed.length)
-          throw new Error("update_app_settings requires at least one setting field.");
-        if (args.canvas_max_width?.unit === "%" && args.canvas_max_width.value > 100) {
-          throw new Error('canvas_max_width.value cannot exceed 100 when unit is "%".');
+        if (singleType && typesList.length === 0 && batch.length === 0) {
+          const internal = internalComponentTypeNote(singleType);
+          if (internal)
+            return fail(new Error(`"${singleType}" ${internal}`));
+          const resolved = resolveCatalogType(singleType);
+          const schema = getComponentSchema(resolved.type);
+          if (!schema) {
+            const near = nearbyTypes(singleType);
+            const suggested = [.../* @__PURE__ */ new Set([...packSuggestions(singleType), ...near])].slice(0, 6);
+            const packTypes = /^Shad[A-Z]/.test(singleType) ? getCatalog().map((entry) => entry.type).filter((type) => /^Shad[A-Z]/.test(type)) : [];
+            return ok({
+              error: `Unknown component type "${singleType}". Call with no argument to list valid types.`,
+              ...suggested.length ? { did_you_mean: suggested } : {},
+              ...packTypes.length ? { pack_types: packTypes } : {}
+            });
+          }
+          return ok({
+            ...selectSchema(schema, args),
+            ...legacyNotice(schema.type),
+            ...resolved.alias ? { alias: resolved.alias } : {},
+            ...await instanceNote(client, schema.type)
+          });
         }
-        const current2 = await client.getAppSettings(args.app_id, args.version_id);
-        const currentPage = pageSettingProperties(current2);
-        const finalPosition = args.navigation_position ?? currentPage.position;
-        const finalStyle = args.navigation_style ?? currentPage.style;
-        if (finalPosition === "top" && finalStyle === "icon") {
-          throw new Error('navigation_style "icon" is not supported when navigation_position is "top"; use "text" or "texticon".');
-        }
-        let theme;
-        if (args.theme_id) {
-          const themes = await client.listAppThemes();
-          const selected = themes.find((candidate) => candidate.id === args.theme_id);
-          if (!selected)
-            throw new Error(`Theme "${args.theme_id}" is not available in the active workspace.`);
-          if (selected.isDisabled)
-            throw new Error(`Theme "${selected.name}" is disabled and cannot be selected.`);
-          theme = selected;
-        }
-        const globalSettings = {
-          ...args.canvas_background_color !== void 0 ? { canvasBackgroundColor: args.canvas_background_color } : {},
-          ...args.canvas_max_width !== void 0 ? { canvasMaxWidth: args.canvas_max_width.value, canvasMaxWidthType: args.canvas_max_width.unit } : {},
-          ...args.app_mode !== void 0 ? { appMode: args.app_mode } : {},
-          ...theme ? { theme } : {},
-          // UI 2.0 is saved as the default pack ("pack:<id>"), as create_app does, so the panel shows that pack.
-          ...args.library_selection !== void 0 ? { componentLibrary: args.library_selection } : {},
-          ...args.component_library !== void 0 || args.component_pack !== void 0 ? { componentLibrary: savedComponentLibrary(args.component_library ?? "ui2", args.component_pack) } : {}
-        };
-        const properties = {
-          ...args.hide_header !== void 0 ? { hideHeader: args.hide_header } : {},
-          ...args.hide_logo !== void 0 ? { hideLogo: args.hide_logo } : {},
-          ...args.header_title !== void 0 ? { name: args.header_title } : {},
-          ...args.navigation_hidden !== void 0 ? { disableMenu: { value: `{{${args.navigation_hidden}}}`, fxActive: false } } : {},
-          ...args.navigation_position !== void 0 ? { position: args.navigation_position } : {},
-          ...args.navigation_style !== void 0 ? { style: args.navigation_style } : {},
-          ...args.navigation_collapsible !== void 0 ? { collapsable: args.navigation_collapsible } : {}
-        };
-        await client.updateAppSettings({
-          appId: args.app_id,
-          versionId: args.version_id,
-          ...Object.keys(globalSettings).length ? { globalSettings } : {},
-          ...Object.keys(properties).length ? { pageSettings: { properties } } : {}
+        const withDefaults = (type, over) => ({
+          type,
+          detail: over?.detail ?? args.detail,
+          sections: over?.sections ?? args.sections,
+          property_keys: over?.property_keys ?? args.property_keys,
+          style_keys: over?.style_keys ?? args.style_keys
         });
-        const persisted = await client.getAppSettings(args.app_id, args.version_id);
-        const mismatches = persistenceMismatches(args, persisted);
-        if (mismatches.length) {
-          throw new Error(`update_app_settings partially failed readback: ${mismatches.join("; ")}. Other requested fields may already have persisted; inspect get_app_settings before retrying.`);
+        const ordered = [
+          ...batch.map((r) => withDefaults(r.type, r)),
+          ...typesList.map((t) => withDefaults(t)),
+          ...singleType ? [withDefaults(singleType)] : []
+        ];
+        const components = [];
+        const unknownTypes = [];
+        const componentByResolvedType = /* @__PURE__ */ new Map();
+        const seenUnknown = /* @__PURE__ */ new Set();
+        for (const request of ordered) {
+          if (!request.type)
+            continue;
+          const resolved = resolveCatalogType(request.type);
+          const schema = internalComponentTypeNote(request.type) ? null : getComponentSchema(resolved.type);
+          if (!schema) {
+            if (!seenUnknown.has(request.type)) {
+              seenUnknown.add(request.type);
+              unknownTypes.push(request.type);
+            }
+            continue;
+          }
+          const existing = componentByResolvedType.get(resolved.type);
+          if (existing) {
+            if (resolved.alias) {
+              const requestedAliases = Array.isArray(existing.requested_aliases) ? existing.requested_aliases : [];
+              if (!requestedAliases.includes(request.type)) {
+                existing.requested_aliases = [...requestedAliases, request.type];
+              }
+            }
+            continue;
+          }
+          const component = {
+            ...selectSchema(schema, request),
+            ...legacyNotice(schema.type),
+            ...resolved.alias ? { alias: resolved.alias } : {},
+            ...resolved.alias ? { requested_aliases: [request.type] } : {},
+            ...await instanceNote(client, schema.type)
+          };
+          components.push(component);
+          componentByResolvedType.set(resolved.type, component);
         }
+        const suggestions = Object.fromEntries(unknownTypes.map((type) => [type, [.../* @__PURE__ */ new Set([...packSuggestions(type), ...nearbyTypes(type)])].slice(0, 6)]).filter(([, near]) => near.length));
+        const guessedPack = unknownTypes.some((type) => /^Shad[A-Z]/.test(type));
         return ok({
-          updated_fields: changed.length,
-          settings: projectAppSettings(persisted),
-          warnings: [],
-          ...headerFollowsMenu ? { note: "The page menu is hidden, so the app header and logo were hidden with it." } : {}
+          components,
+          unknown_types: unknownTypes,
+          ...Object.keys(suggestions).length ? { suggestions } : {},
+          ...guessedPack ? { pack_types: getCatalog().map((entry) => entry.type).filter((type) => /^Shad[A-Z]/.test(type)) } : {}
         });
-      } catch (error) {
-        return fail(error);
+      } catch (err) {
+        return fail(err);
       }
     }
   };
@@ -3302,49 +3281,42 @@ var nodeCatalog = {
   limitations: ["Publishing uses release_app; management tools configure schedules and webhooks", "No concurrent-edit protection", "No automatic execution during authoring", "Unknown node types are preserved but not authored"]
 };
 export {
-  literalCanvasColor as A,
-  nodeSchema as B,
-  loadInstalledPacks as C,
-  codeAppScaffoldTool as D,
-  codeAppReadFilesTool as E,
+  codeAppReadFilesTool as A,
+  codeAppWriteFilesTool as B,
+  codeAppBuildTool as C,
+  codeAppInstallTool as D,
+  codeAppAddDependencyTool as E,
   FLEX_MIN_WIDTH_PX_DESCRIPTION as F,
-  codeAppWriteFilesTool as G,
-  codeAppBuildTool as H,
-  codeAppInstallTool as I,
-  codeAppAddDependencyTool as J,
-  updateAppSettingsTool as K,
-  updateLayoutTool as L,
-  noCodeIdentity as M,
-  projectJavascriptRuntime as N,
-  projectAppSettings as O,
-  compactTheme as P,
-  browserUserBindings as Q,
-  isCodeModeApp as R,
-  browserUserMessage as S,
+  getComponentCatalogTool as G,
+  updateLayoutTool as H,
+  noCodeIdentity as I,
+  browserUserBindings as J,
+  isCodeModeApp as K,
+  browserUserMessage as L,
   batchChildOrders as a,
   bodyParentId as b,
   childOrderProperty as c,
   appendedChildOrders as d,
-  booleanBindingValue as e,
-  isCanonicalStaticBooleanBinding as f,
-  definition as g,
+  definition as e,
+  codeCliProblem as f,
+  compileGraph as g,
   hasNonEmptyDefinition as h,
   isFlexContainerType as i,
-  codeCliProblem as j,
-  paintsDarkCanvasInLightMode as k,
-  specSchema as l,
-  compileGraph as m,
+  assertWorkflowJavaScript as j,
+  controlFlowEdges as k,
+  humanConfigurationErrors as l,
+  strictEntry as m,
   nodeCatalog as n,
-  assertWorkflowJavaScript as o,
+  reparentAdditions as o,
   packDefaultDefinition as p,
-  controlFlowEdges as q,
-  humanConfigurationErrors as r,
-  staticBooleanBinding as s,
-  strictEntry as t,
-  resolveAuthoredChildOrder as u,
+  FLEX_GROW_DESCRIPTION as q,
+  resolveAuthoredChildOrder as r,
+  specSchema as s,
+  FLEX_WIDTH_PX_DESCRIPTION as t,
+  FLEX_FILL_WIDTH_DESCRIPTION as u,
   validateGraph as v,
-  reparentAdditions as w,
-  FLEX_GROW_DESCRIPTION as x,
-  FLEX_WIDTH_PX_DESCRIPTION as y,
-  FLEX_FILL_WIDTH_DESCRIPTION as z
+  mapKeyRefusal as w,
+  nodeSchema as x,
+  loadInstalledPacks as y,
+  codeAppScaffoldTool as z
 };

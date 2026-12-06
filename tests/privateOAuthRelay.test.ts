@@ -101,12 +101,23 @@ it('limits admission before reading a private request and keeps a peer connected
   });
   try {
     await once(peer, 'open');
-    const first = relay.reserve(id);
-    const second = relay.reserve(id);
+    const first = relay.reserve(id, 'synthetic-caller');
+    const second = relay.reserve(id, 'synthetic-caller');
     expect(first && second).toBeTypeOf('function');
-    expect(relay.reserve(id)).toBeUndefined();
-    expect(relay.reserve('unconnected')).toBeUndefined();
-    first!(); second!();
+    expect(relay.reserve(id, 'synthetic-caller')).toBeUndefined();
+    const third = relay.reserve(id, 'second-caller');
+    expect(third).toBeTypeOf('function');
+    expect(relay.reserve('unconnected', 'synthetic-caller')).toBeUndefined();
+    const secondKey = randomBytes(32).toString('base64url');
+    const secondId = privateResourceId(issuer, secondKey);
+    const other = new WebSocket('ws://127.0.0.1:' + (host.address() as AddressInfo).port + '/mcp/instances/' + secondId + '/connect', {
+      headers: { authorization: 'Bearer ' + secondKey, 'x-tooljet-issuer': issuer },
+    });
+    try {
+      await once(other, 'open');
+      expect(relay.reserve(secondId, 'synthetic-other-caller')).toBeUndefined();
+    } finally { other.terminate(); }
+    first!(); second!(); third!();
     const observed = once(peer, 'message');
     const pending = relay.call(id, { token: 'synthetic', workspace: '', body: {} }, new AbortController().signal);
     const [frame] = await observed;

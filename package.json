@@ -38,6 +38,7 @@
     "@lezer/python": "1.1.18",
     "@modelcontextprotocol/sdk": "^1.30.0",
     "axe-core": "4.10.2",
+    "ipaddr.js": "1.9.1",
     "json5": "^2.2.3",
     "moment": "^2.31.0",
     "ws": "^8.23.1",

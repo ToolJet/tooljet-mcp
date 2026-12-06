@@ -1,17 +1,16 @@
 import { createRequire } from "node:module";
-import { b3 as external_exports, bk as listWorkspaceAppsTool, bl as listWorkspaceFoldersTool, bm as listWorkspaceUsersTool, bn as manageWorkspaceUsersTool, ba as ok, b8 as fail, bo as editContractSchema, bp as generateEditContract, b9 as resolveRef, bq as workspaceUserActionTools } from "./chunk-7Uyf0-1V.js";
-import { t as strictEntry, l as specSchema, B as nodeSchema, C as loadInstalledPacks, D as codeAppScaffoldTool, E as codeAppReadFilesTool, G as codeAppWriteFilesTool, H as codeAppBuildTool, I as codeAppInstallTool, J as codeAppAddDependencyTool, K as updateAppSettingsTool, L as updateLayoutTool, M as noCodeIdentity, n as nodeCatalog, v as validateGraph, N as projectJavascriptRuntime, O as projectAppSettings, P as compactTheme, A as literalCanvasColor, Q as browserUserBindings, R as isCodeModeApp, S as browserUserMessage } from "./chunk-CzILhqBL.js";
-import { l as loadConfig, f as createClient, g as createAppTool, m as manageThemeTool, h as capabilityRequestSchema, j as getWorkflowCapabilities, k as lint, o as apply, p as deleteNode, R as ReleaseScanTimeout, v as validateTableBatch, q as ToolJetHttpError, P as PartialWriteError, t as themeActionTools, r as workflowOperations, s as branchIdFor, u as withBranchContext } from "./chunk-D_AGRFFR.js";
-import { r as require_extension, a as require_permessage_deflate, b as require_receiver, c as require_sender, d as require_subprotocol, e as require_websocket, f as require_websocket_server, i as inspectDatasourceSchemaTool, g as getComponentCatalogTool, u as updateComponentsTool, h as datasourceMetadataTools, n as normalizeComponentSpec, m as mapKeyRefusal, C as COMPONENT_FX_GUIDANCE } from "./chunk-UpK8fY9A.js";
-import { W as WebStandardStreamableHTTPServerTransport, O as getRequestListener, Q as manageAppPermissionsTool, U as listWorkspaceGroupsTool, V as manageWorkspaceGroupsTool, a as autoReadPreflight, X as workspaceGroupActionTools, Y as appPermissionActionTools } from "./chunk-D6b-6JeL.js";
-import { g as verifyPageRenderTool, h as containsExactValue, a as prepareQueryOptionsForWrite, i as containsNamedBinding, c as normalizePlannedLayouts, d as materializeRequiredDefaultChildren, v as validateEvents, e as expandQueryLifecycles, b as persistedEventSpecs, j as persistedEventIds } from "./chunk-BdSOMuIB.js";
-import { d as dbColumnTypeSchema, c as componentInputSchema, l as lintAppSpecTool, a as applyAppPhaseTool, r as runQueryTool, b as renameAppTool, p as plannedTableSchema, v as validatePersistedAppSummary, e as libraryPinErrors, i as inspectUpdateCompatibility, n as normalizePlanBindingAliases, f as containsComponentBinding, g as runUnattended, q as queryResultBindingHint, h as failureRecovery, j as failureVerification, s as schemaNameHint, k as redactRunResult, m as capUnattendedOutput, o as redactQueryText, t as prepareComponentBatch } from "./chunk-DSC117E8.js";
-import { M as McpServer } from "./chunk-S1oYw9eR.js";
-import { D as pageIconSchema, q as componentNameSchema, y as lintComponents, r as resolveParentRef, a as applyResolvedParent, b as introducedLintFindings, l as lintComponentSlots, G as lintRenderedGeometryBlocking, H as lintRenderedGeometryAdvisory, d as decodeComponentParent, I as FORM_SCHEMA_FIELD_TYPE_SET, J as SAFE_GENERATED_FORM_FIELD_TYPE_SET } from "./chunk-B1_4mxyV.js";
-import { e8 as __toESM, e7 as __commonJS, e9 as __require, eh as inPackSet, e6 as activePackSet, ei as newPackSet, ej as readCatalogBytes, ek as allComponentSchemas } from "./chunk-nocNln68.js";
-import { I as verifyLibrarySelection } from "./chunk-C4KRpevZ.js";
-import { b as resolveStaticBindings, g as emptyViewerOnlyParams, h as emptyParamsNote, u as unresolvedNote } from "./chunk-D56zT9c8.js";
-import { k as connectableDatasourceNames, m as getDatasourceCatalog, n as selectDatasourceQuerySchema, g as getDatasourceQuerySchema } from "./chunk-CIuad1Jg.js";
+import { b3 as external_exports, bv as inPackSet, bw as listWorkspaceAppsTool, bx as listWorkspaceFoldersTool, by as listWorkspaceUsersTool, bz as manageWorkspaceUsersTool, bA as updateAppSettingsTool, bg as activePackSet, bB as newPackSet, bf as ok, bd as fail, bC as editContractSchema, bD as generateEditContract, bE as verifyLibrarySelection, be as resolveRef, bF as workspaceUserActionTools, bG as readCatalogBytes, bH as allComponentSchemas } from "./chunk-Dz3lem1Y.js";
+import { m as strictEntry, s as specSchema, x as nodeSchema, y as loadInstalledPacks, z as codeAppScaffoldTool, A as codeAppReadFilesTool, B as codeAppWriteFilesTool, C as codeAppBuildTool, D as codeAppInstallTool, E as codeAppAddDependencyTool, G as getComponentCatalogTool, H as updateLayoutTool, I as noCodeIdentity, n as nodeCatalog, v as validateGraph, w as mapKeyRefusal, J as browserUserBindings, K as isCodeModeApp, L as browserUserMessage } from "./chunk-CqiacJcc.js";
+import { l as loadConfig, f as createClient, g as createAppTool, m as manageThemeTool, h as capabilityRequestSchema, j as getWorkflowCapabilities, k as lint, o as apply, p as deleteNode, R as ReleaseScanTimeout, v as validateTableBatch, q as ToolJetHttpError, P as PartialWriteError, t as themeActionTools, r as workflowOperations, s as branchIdFor, u as withBranchContext } from "./chunk-Lvq4UaEl.js";
+import { r as require_extension, a as require_permessage_deflate, b as require_receiver, c as require_sender, d as require_subprotocol, e as require_websocket, f as require_websocket_server, m as manageAppPermissionsTool, i as inspectDatasourceSchemaTool, u as updateComponentsTool, g as datasourceMetadataTools, n as normalizeComponentSpec, C as COMPONENT_FX_GUIDANCE, h as appPermissionActionTools } from "./chunk-hJnXCB_b.js";
+import { O as require_ipaddr, W as WebStandardStreamableHTTPServerTransport, Q as getRequestListener, U as listWorkspaceGroupsTool, V as manageWorkspaceGroupsTool, a as autoReadPreflight, X as workspaceGroupActionTools } from "./chunk-uGP1KxqQ.js";
+import { g as verifyPageRenderTool, h as containsExactValue, a as prepareQueryOptionsForWrite, i as containsNamedBinding, c as normalizePlannedLayouts, d as materializeRequiredDefaultChildren, v as validateEvents, e as expandQueryLifecycles, b as persistedEventSpecs, j as persistedEventIds } from "./chunk-DU8JtE-a.js";
+import { d as dbColumnTypeSchema, c as componentInputSchema, l as lintAppSpecTool, a as applyAppPhaseTool, r as runQueryTool, b as renameAppTool, p as plannedTableSchema, v as validatePersistedAppSummary, e as libraryPinErrors, i as inspectUpdateCompatibility, n as normalizePlanBindingAliases, f as containsComponentBinding, g as runUnattended, q as queryResultBindingHint, h as failureRecovery, j as failureVerification, s as schemaNameHint, k as redactRunResult, m as capUnattendedOutput, o as redactQueryText, t as prepareComponentBatch } from "./chunk-DiB_23GJ.js";
+import { e9 as __toESM, e8 as __commonJS, ea as __require, ej as projectJavascriptRuntime, e7 as projectAppSettings, ek as compactTheme, eg as literalCanvasColor } from "./chunk-ClD2P6QX.js";
+import { M as McpServer } from "./chunk-Q1o8j_GT.js";
+import { D as pageIconSchema, q as componentNameSchema, y as lintComponents, r as resolveParentRef, a as applyResolvedParent, b as introducedLintFindings, l as lintComponentSlots, G as lintRenderedGeometryBlocking, H as lintRenderedGeometryAdvisory, d as decodeComponentParent, I as FORM_SCHEMA_FIELD_TYPE_SET, J as SAFE_GENERATED_FORM_FIELD_TYPE_SET } from "./chunk-BfiE0R2n.js";
+import { b as resolveStaticBindings, g as emptyViewerOnlyParams, h as emptyParamsNote, u as unresolvedNote } from "./chunk-BgIzBF42.js";
+import { k as connectableDatasourceNames, m as getDatasourceCatalog, n as selectDatasourceQuerySchema, g as getDatasourceQuerySchema } from "./chunk-C1n9Vet_.js";
 import { createHash, randomUUID } from "node:crypto";
 import { isIP } from "node:net";
 import { createServer } from "node:http";
@@ -124,6 +123,7 @@ __toESM(require_sender(), 1);
 __toESM(require_subprotocol(), 1);
 var import_websocket = __toESM(require_websocket(), 1);
 var import_websocket_server = __toESM(require_websocket_server(), 1);
+var import_ipaddr = __toESM(require_ipaddr(), 1);
 function callerAddress(req, trustedProxyHops) {
   let ip = req.socket.remoteAddress || "unknown";
   const forwarded = req.headers["x-forwarded-for"];
@@ -133,7 +133,10 @@ function callerAddress(req, trustedProxyHops) {
     if (candidate && isIP(candidate))
       ip = candidate;
   }
-  return ip;
+  if (!isIP(ip))
+    return ip;
+  const parsed = import_ipaddr.default.process(ip);
+  return parsed instanceof import_ipaddr.default.IPv6 ? parsed.parts.slice(0, 4).join(":") + "/64" : parsed.toString();
 }
 function createExchangeLimiter(limit = 300, trustedProxyHops = 0) {
   if (!Number.isInteger(limit) || limit < 1 || limit > 1e4 || !Number.isInteger(trustedProxyHops) || trustedProxyHops < 0 || trustedProxyHops > 10) {
@@ -209,19 +212,31 @@ function createPrivateOAuthRelay(resource, trustedProxyHops = 0) {
   const peers = /* @__PURE__ */ new Map();
   const server = new import_websocket_server.default({ noServer: true, maxPayload: RELAY_REPLY_LIMIT + 41, perMessageDeflate: false });
   const reservations = /* @__PURE__ */ new Map();
+  const callerSlots = /* @__PURE__ */ new Map();
+  const connectorSlots = /* @__PURE__ */ new Map();
   let reserved = 0;
-  function reserve(id) {
+  function releaseSlot(pool, key) {
+    const remaining = pool.get(key) - 1;
+    if (remaining)
+      pool.set(key, remaining);
+    else
+      pool.delete(key);
+  }
+  function reserve(id, address) {
     const count = reservations.get(id) || 0;
-    if (!peers.has(id) || count >= 2 || reserved >= 8)
+    const publisher = peers.get(id)?.[0]?.address;
+    const callers = callerSlots.get(address) || 0;
+    const publishers = publisher ? connectorSlots.get(publisher) || 0 : 0;
+    if (!publisher || count >= 3 || reserved >= 8 || callers >= 2 || publishers >= 3)
       return;
+    callerSlots.set(address, callers + 1);
+    connectorSlots.set(publisher, publishers + 1);
     reservations.set(id, count + 1);
     reserved++;
     return () => {
-      const remaining = reservations.get(id) - 1;
-      if (remaining)
-        reservations.set(id, remaining);
-      else
-        reservations.delete(id);
+      releaseSlot(reservations, id);
+      releaseSlot(callerSlots, address);
+      releaseSlot(connectorSlots, publisher);
       reserved--;
     };
   }
@@ -265,7 +280,7 @@ function createPrivateOAuthRelay(resource, trustedProxyHops = 0) {
       if (server.clients.size >= 1024 || set.length >= 8 || (addressCounts.get(address) || 0) >= 32)
         return socket.destroy();
       server.handleUpgrade(req, socket, head, (ws) => {
-        const peer = { socket: ws, issuer, alive: true, pending: /* @__PURE__ */ new Map() };
+        const peer = { socket: ws, issuer, address, alive: true, pending: /* @__PURE__ */ new Map() };
         addressCounts.set(address, (addressCounts.get(address) || 0) + 1);
         set.push(peer);
         peers.set(id, set);
@@ -4748,16 +4763,21 @@ function createOAuthHttpServer(options2) {
         return;
       }
       if (team) {
-        const release = relay.reserve(team.id);
+        const release = relay.reserve(team.id, callerAddress(req, trustedProxyHops));
         if (!release)
           return sendOAuthJson(res, 503, { error: "temporarily_unavailable" });
         try {
           let body2;
+          const deadline = setTimeout(() => req.destroy(), 1e4).unref();
           try {
             body2 = await readOAuthBody(req, maxBodyBytes);
           } catch (error2) {
             return sendOAuthJson(res, error2 instanceof BodyTooLarge ? 413 : 400, { error: "invalid_request" });
+          } finally {
+            clearTimeout(deadline);
           }
+          if (res.destroyed)
+            return;
           const abort = new AbortController();
           res.once("close", () => abort.abort());
           const version = req.headers["mcp-protocol-version"];
@@ -4771,6 +4791,8 @@ function createOAuthHttpServer(options2) {
             limiter.failed(req, Date.now(), team.id);
             challenge("invalid_token");
           }
+          if (result.status === 504)
+            limiter.failed(req, Date.now(), team.id);
           if (result.status === 202) {
             res.writeHead(202).end();
             return;
