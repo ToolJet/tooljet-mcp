@@ -83,3 +83,38 @@ it('serves discovery, forwards a tool call to the private worker and rejects the
     await new Promise<void>(ok => publicMcp.close(() => ok()));
   }
 });
+
+
+it('limits admission before reading a private request and keeps a peer connected across local errors', async () => {
+  const { createPrivateOAuthRelay } = await import('../src/privateOAuthRelay.js');
+  const { WebSocket } = await import('ws');
+  const { once } = await import('node:events');
+  const host = createServer();
+  const relay = createPrivateOAuthRelay(new URL('http://127.0.0.1/mcp'));
+  relay.attach(host);
+  await new Promise<void>(resolve => host.listen(0, '127.0.0.1', resolve));
+  const issuer = 'https://orchard.example/api/mcp-oauth';
+  const key = randomBytes(32).toString('base64url');
+  const id = privateResourceId(issuer, key);
+  const peer = new WebSocket('ws://127.0.0.1:' + (host.address() as AddressInfo).port + '/mcp/instances/' + id + '/connect', {
+    headers: { authorization: 'Bearer ' + key, 'x-tooljet-issuer': issuer },
+  });
+  try {
+    await once(peer, 'open');
+    const first = relay.reserve(id);
+    const second = relay.reserve(id);
+    expect(first && second).toBeTypeOf('function');
+    expect(relay.reserve(id)).toBeUndefined();
+    expect(relay.reserve('unconnected')).toBeUndefined();
+    first!(); second!();
+    const observed = once(peer, 'message');
+    const pending = relay.call(id, { token: 'synthetic', workspace: '', body: {} }, new AbortController().signal);
+    const [frame] = await observed;
+    peer.send(Buffer.from(JSON.parse(frame.toString()).id + ' 502\n'));
+    expect((await pending).status).toBe(503);
+    expect(relay.issuer(id)).toBe(issuer);
+  } finally {
+    peer.terminate();
+    await new Promise<void>(resolve => host.close(() => resolve()));
+  }
+});

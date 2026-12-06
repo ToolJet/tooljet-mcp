@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { createRequire } from "node:module";
-import { o as oauthHttpOptionsFromEnv, b as buildServer, a as buildUnconfiguredServer, p as packsReady, c as privateResourceId, d as createOAuthHttpServer, i as import_websocket, R as RELAY_FRAME_LIMIT, S as StreamableHTTPServerTransport, e as privateAccessTokenFor, f as RELAY_CALL_TIMEOUT } from "./chunk-CV-v_MVv.js";
+import { o as oauthHttpOptionsFromEnv, b as buildServer, a as buildUnconfiguredServer, p as packsReady, c as privateResourceId, d as createOAuthHttpServer, i as import_websocket, R as RELAY_FRAME_LIMIT, S as StreamableHTTPServerTransport, e as privateAccessTokenFor, f as RELAY_CALL_TIMEOUT, g as RELAY_REPLY_LIMIT } from "./chunk-B0Hjfo_H.js";
 import "./chunk-7Uyf0-1V.js";
 import "./chunk-CzILhqBL.js";
 import { x as allowedApiOrigins, A as ALLOWED_API_ORIGINS_VAR, y as identityFromHeaders, S as SESSION_TOKEN_HEADER, B as BASE_URL_HEADER, z as PAT_HEADER } from "./chunk-D_AGRFFR.js";
@@ -303,31 +303,34 @@ async function startPrivateConnector(options, credential) {
   let retry;
   let closed = false;
   let delay = 1e3;
-  let active = 0;
+  const active = /* @__PURE__ */ new Map();
   async function handle(ws, message) {
+    if (typeof message?.cancel === "string") {
+      active.get(message.cancel)?.abort();
+      return;
+    }
     const { id, token, workspace, body, protocol } = message;
     if (typeof id !== "string" || !/^[0-9a-f-]{36}$/.test(id) || typeof workspace !== "string" || !/^[A-Za-z0-9_-]{0,128}$/.test(workspace))
       return ws.terminate();
     const suffix = workspace ? "/" + workspace : "";
-    const reply = (status, body2) => {
+    const reply = (status, json = Buffer.alloc(0)) => {
       if (ws.readyState !== import_websocket.default.OPEN)
         return;
-      const frame = JSON.stringify({ id, status, body: body2 });
-      if (Buffer.byteLength(frame) > RELAY_FRAME_LIMIT || ws.bufferedAmount > RELAY_FRAME_LIMIT) {
-        ws.send(JSON.stringify({ id, status: 503 }));
-      } else
-        ws.send(frame);
+      if (ws.bufferedAmount > RELAY_REPLY_LIMIT)
+        return ws.terminate();
+      ws.send(Buffer.concat([Buffer.from(id + " " + status + "\n"), json]));
     };
     if (typeof token !== "string" || !privateAccessTokenFor(token, resource.href + suffix))
       return reply(401);
-    if (active >= 8)
+    if (active.size >= 8 || active.has(id))
       return reply(429);
-    active++;
+    const controller = new AbortController();
+    active.set(id, controller);
     try {
       const response = await fetch(local + suffix, {
         method: "POST",
         redirect: "error",
-        signal: AbortSignal.timeout(RELAY_CALL_TIMEOUT),
+        signal: AbortSignal.any([controller.signal, AbortSignal.timeout(RELAY_CALL_TIMEOUT - 5e3)]),
         headers: {
           authorization: "Bearer " + token,
           "content-type": "application/json",
@@ -352,17 +355,17 @@ async function startPrivateConnector(options, credential) {
         if (result.done)
           break;
         bytes += result.value.length;
-        if (bytes > RELAY_FRAME_LIMIT) {
+        if (bytes > RELAY_REPLY_LIMIT) {
           await reader.cancel();
           return reply(503);
         }
         chunks.push(result.value);
       }
-      reply(200, JSON.parse(Buffer.concat(chunks).toString("utf8")));
+      reply(200, Buffer.concat(chunks));
     } catch {
-      reply(503);
+      reply(504);
     } finally {
-      active--;
+      active.delete(id);
     }
   }
   function connect() {
@@ -389,6 +392,8 @@ async function startPrivateConnector(options, credential) {
       }
     });
     ws.on("close", () => {
+      for (const request of active.values())
+        request.abort();
       if (closed)
         return;
       retry = setTimeout(connect, delay + Math.random() * 500);
@@ -573,8 +578,19 @@ async function main() {
     if (!options || !credential)
       throw new Error("Private OAuth connector settings are missing");
     const close = await startPrivateConnector(options, credential);
-    process.once("SIGTERM", close);
-    process.once("SIGINT", close);
+    const shutdown = () => {
+      process.removeListener("disconnect", shutdown);
+      close();
+      if (process.connected)
+        process.disconnect?.();
+    };
+    if (process.send) {
+      process.once("disconnect", shutdown);
+      if (!process.connected)
+        shutdown();
+    }
+    process.once("SIGTERM", shutdown);
+    process.once("SIGINT", shutdown);
     return;
   }
   if (process.env.MCP_TRANSPORT === "http") {

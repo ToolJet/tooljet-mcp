@@ -22,17 +22,17 @@ export function createExchangeLimiter(limit = 300, trustedProxyHops = 0) {
   const buckets = new Map<string, { count: number; reset: number }>();
   let nextSweep = 0;
   return {
-    retryAfter(req: IncomingMessage, now = Date.now()): number {
-      const bucket = buckets.get(callerAddress(req, trustedProxyHops));
+    retryAfter(req: IncomingMessage, now = Date.now(), group = ''): number {
+      const bucket = buckets.get(group + ':' + callerAddress(req, trustedProxyHops));
       return bucket && bucket.reset > now && bucket.count >= limit
         ? Math.max(1, Math.ceil((bucket.reset - now) / 1000)) : 0;
     },
-    failed(req: IncomingMessage, now = Date.now()): void {
+    failed(req: IncomingMessage, now = Date.now(), group = ''): void {
       if (now >= nextSweep) {
         for (const [key, bucket] of buckets) if (bucket.reset <= now) buckets.delete(key);
         nextSweep = now + 60000;
       }
-      const ip = callerAddress(req, trustedProxyHops);
+      const ip = group + ':' + callerAddress(req, trustedProxyHops);
       let bucket = buckets.get(ip);
       if (!bucket || bucket.reset <= now) {
         // Bound memory even under distributed junk traffic. Edge rate limits remain required.

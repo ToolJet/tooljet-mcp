@@ -142,18 +142,18 @@ function createExchangeLimiter(limit = 300, trustedProxyHops = 0) {
   const buckets = /* @__PURE__ */ new Map();
   let nextSweep = 0;
   return {
-    retryAfter(req, now = Date.now()) {
-      const bucket = buckets.get(callerAddress(req, trustedProxyHops));
+    retryAfter(req, now = Date.now(), group = "") {
+      const bucket = buckets.get(group + ":" + callerAddress(req, trustedProxyHops));
       return bucket && bucket.reset > now && bucket.count >= limit ? Math.max(1, Math.ceil((bucket.reset - now) / 1e3)) : 0;
     },
-    failed(req, now = Date.now()) {
+    failed(req, now = Date.now(), group = "") {
       if (now >= nextSweep) {
         for (const [key, bucket2] of buckets)
           if (bucket2.reset <= now)
             buckets.delete(key);
         nextSweep = now + 6e4;
       }
-      const ip = callerAddress(req, trustedProxyHops);
+      const ip = group + ":" + callerAddress(req, trustedProxyHops);
       let bucket = buckets.get(ip);
       if (!bucket || bucket.reset <= now) {
         if (buckets.size >= 1e4)
@@ -202,12 +202,29 @@ function privateAccessTokenFor(token, resource) {
   return !!match && match[1] === createHash("sha256").update(resource).digest("hex");
 }
 var RELAY_FRAME_LIMIT = 24 * 1024 * 1024;
+var RELAY_REPLY_LIMIT = 4 * 1024 * 1024;
 var RELAY_CALL_TIMEOUT = 12e4;
 function createPrivateOAuthRelay(resource, trustedProxyHops = 0) {
   const addressCounts = /* @__PURE__ */ new Map();
   const peers = /* @__PURE__ */ new Map();
-  const server = new import_websocket_server.default({ noServer: true, maxPayload: RELAY_FRAME_LIMIT, perMessageDeflate: false });
-  let pending = 0;
+  const server = new import_websocket_server.default({ noServer: true, maxPayload: RELAY_REPLY_LIMIT + 41, perMessageDeflate: false });
+  const reservations = /* @__PURE__ */ new Map();
+  let reserved = 0;
+  function reserve(id) {
+    const count = reservations.get(id) || 0;
+    if (!peers.has(id) || count >= 2 || reserved >= 8)
+      return;
+    reservations.set(id, count + 1);
+    reserved++;
+    return () => {
+      const remaining = reservations.get(id) - 1;
+      if (remaining)
+        reservations.set(id, remaining);
+      else
+        reservations.delete(id);
+      reserved--;
+    };
+  }
   const unavailable = { status: 503 };
   function attach(http) {
     const heartbeat = setInterval(() => {
@@ -266,43 +283,43 @@ function createPrivateOAuthRelay(resource, trustedProxyHops = 0) {
           if (!set.length)
             peers.delete(id);
           for (const finish of peer.pending.values())
-            finish(unavailable);
+            finish({ status: 504 });
         });
         ws.on("message", (data, binary) => {
-          if (binary)
+          if (!binary || !Buffer.isBuffer(data) || data.length < 41)
             return ws.terminate();
           if (!peer.pending.size)
             return;
-          try {
-            const reply = JSON.parse(data.toString());
-            if (!reply || typeof reply.id !== "string" || ![200, 202, 400, 401, 403, 404, 413, 429, 503].includes(reply.status))
-              return ws.terminate();
-            peer.pending.get(reply.id)?.({ status: reply.status, body: reply.body });
-          } catch {
-            ws.terminate();
-          }
+          const header = /^([a-f0-9-]{36}) ([0-9]{3})\n$/.exec(data.toString("ascii", 0, 41));
+          if (!header)
+            return ws.terminate();
+          const status = Number(header[2]);
+          const safe = [200, 202, 400, 401, 403, 404, 413, 429, 503, 504].includes(status) ? status : 503;
+          peer.pending.get(header[1])?.({ status: safe, rawBody: safe === 200 ? data.subarray(41) : void 0 });
         });
       });
     });
   }
   async function call(id, request, signal) {
     const peer = peers.get(id)?.find((p) => p.socket.readyState === import_websocket.default.OPEN && p.pending.size < 8 && p.socket.bufferedAmount < RELAY_FRAME_LIMIT);
-    if (!peer || pending >= 64 || signal.aborted)
+    if (!peer || signal.aborted)
       return unavailable;
     const correlation = randomUUID();
     const frame = JSON.stringify({ id: correlation, ...request });
     if (Buffer.byteLength(frame) > RELAY_FRAME_LIMIT)
       return { status: 413 };
-    pending++;
     return new Promise((resolve3) => {
-      const cancel = () => finish(unavailable);
+      const cancel = () => {
+        if (peer.socket.readyState === import_websocket.default.OPEN)
+          peer.socket.send(JSON.stringify({ cancel: correlation }));
+        finish({ status: 504 });
+      };
       const timer = setTimeout(cancel, RELAY_CALL_TIMEOUT).unref();
       function finish(reply) {
         if (!peer.pending.delete(correlation))
           return;
         clearTimeout(timer);
         signal.removeEventListener("abort", cancel);
-        pending--;
         resolve3(reply);
       }
       signal.addEventListener("abort", cancel, { once: true });
@@ -313,7 +330,7 @@ function createPrivateOAuthRelay(resource, trustedProxyHops = 0) {
       });
     });
   }
-  return { attach, call, issuer: (id) => peers.get(id)?.[0]?.issuer };
+  return { attach, call, reserve, issuer: (id) => peers.get(id)?.[0]?.issuer };
 }
 var StreamableHTTPServerTransport = class {
   constructor(options2 = {}) {
@@ -4640,6 +4657,7 @@ function createOAuthHttpServer(options2) {
   const trustedProxyHops = Number(process.env.MCP_OAUTH_TRUST_PROXY_HOPS ?? 0);
   const exchangeLimit = createExchangeLimiter(Number(process.env.MCP_OAUTH_EXCHANGE_RATE_LIMIT ?? 300), trustedProxyHops);
   const verifiedExchanges = createVerifiedExchangeCache();
+  const privateFailures = createExchangeLimiter(Number(process.env.MCP_OAUTH_EXCHANGE_RATE_LIMIT ?? 300), trustedProxyHops);
   let exchangesInFlight = 0;
   const relay = options2.privateWorker ? void 0 : createPrivateOAuthRelay(resource, trustedProxyHops);
   const httpServer = createServer((req, res) => {
@@ -4722,22 +4740,23 @@ function createOAuthHttpServer(options2) {
         sendOAuthJson(res, 401, { error: "invalid_token" });
         return;
       }
-      const retryAfter = verifiedExchanges.has(token, canonicalResource) ? 0 : exchangeLimit.retryAfter(req);
+      const limiter = team ? privateFailures : exchangeLimit;
+      const retryAfter = options2.privateWorker || verifiedExchanges.has(token, canonicalResource) ? 0 : limiter.retryAfter(req, Date.now(), team?.id);
       if (retryAfter) {
         res.setHeader("retry-after", String(retryAfter));
         sendOAuthJson(res, 429, { error: "temporarily_unavailable" });
         return;
       }
       if (team) {
-        if (exchangesInFlight >= 64)
+        const release = relay.reserve(team.id);
+        if (!release)
           return sendOAuthJson(res, 503, { error: "temporarily_unavailable" });
-        exchangesInFlight++;
         try {
           let body2;
           try {
             body2 = await readOAuthBody(req, maxBodyBytes);
-          } catch (error) {
-            return sendOAuthJson(res, error instanceof BodyTooLarge ? 413 : 400, { error: "invalid_request" });
+          } catch (error2) {
+            return sendOAuthJson(res, error2 instanceof BodyTooLarge ? 413 : 400, { error: "invalid_request" });
           }
           const abort = new AbortController();
           res.once("close", () => abort.abort());
@@ -4749,16 +4768,22 @@ function createOAuthHttpServer(options2) {
             protocol: typeof version === "string" ? version : void 0
           }, abort.signal);
           if (result.status === 401) {
-            exchangeLimit.failed(req);
+            limiter.failed(req, Date.now(), team.id);
             challenge("invalid_token");
           }
           if (result.status === 202) {
             res.writeHead(202).end();
             return;
           }
-          return sendOAuthJson(res, result.status, result.body ?? { error: result.status === 401 ? "invalid_token" : "temporarily_unavailable" });
+          if (result.status === 200 && result.rawBody) {
+            res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store", "x-content-type-options": "nosniff" });
+            res.end(result.rawBody);
+            return;
+          }
+          const error = result.status === 504 ? "outcome_unknown" : result.status === 401 ? "invalid_token" : "temporarily_unavailable";
+          return sendOAuthJson(res, result.status, { error });
         } finally {
-          exchangesInFlight--;
+          release();
         }
       }
       if (exchangesInFlight >= 64) {
@@ -4867,6 +4892,7 @@ export {
   createOAuthHttpServer as d,
   privateAccessTokenFor as e,
   RELAY_CALL_TIMEOUT as f,
+  RELAY_REPLY_LIMIT as g,
   import_websocket as i,
   oauthHttpOptionsFromEnv as o,
   packsReady as p

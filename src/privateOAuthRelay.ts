@@ -5,6 +5,7 @@ import { callerAddress } from './oauthExchangeLimiter.js';
 import { privateResourceId } from './privateOAuthResource.js';
 
 export const RELAY_FRAME_LIMIT = 24 * 1024 * 1024;
+export const RELAY_REPLY_LIMIT = 4 * 1024 * 1024;
 export const RELAY_CALL_TIMEOUT = 120_000;
 export interface RelayCall {
   token: string;
@@ -12,7 +13,7 @@ export interface RelayCall {
   body: unknown;
   protocol?: string;
 }
-export interface RelayReply { status: number; body?: unknown }
+export interface RelayReply { status: number; rawBody?: Buffer }
 interface Peer {
   socket: WebSocket;
   issuer: string;
@@ -25,8 +26,22 @@ interface Peer {
 export function createPrivateOAuthRelay(resource: URL, trustedProxyHops = 0) {
   const addressCounts = new Map<string, number>();
   const peers = new Map<string, Peer[]>();
-  const server = new WebSocketServer({ noServer: true, maxPayload: RELAY_FRAME_LIMIT, perMessageDeflate: false });
-  let pending = 0;
+  const server = new WebSocketServer({ noServer: true, maxPayload: RELAY_REPLY_LIMIT + 41, perMessageDeflate: false });
+  const reservations = new Map<string, number>();
+  let reserved = 0;
+  // Reserve before reading any HTTP body. Private tenants have their own bounded budget.
+  function reserve(id: string): (() => void) | undefined {
+    const count = reservations.get(id) || 0;
+    if (!peers.has(id) || count >= 2 || reserved >= 8) return;
+    reservations.set(id, count + 1);
+    reserved++;
+    return () => {
+      const remaining = reservations.get(id)! - 1;
+      if (remaining) reservations.set(id, remaining);
+      else reservations.delete(id);
+      reserved--;
+    };
+  }
   const unavailable = { status: 503 };
   function attach(http: Server) {
     const heartbeat = setInterval(() => {
@@ -69,18 +84,16 @@ export function createPrivateOAuthRelay(resource: URL, trustedProxyHops = 0) {
           else addressCounts.delete(address);
           set.splice(set.indexOf(peer), 1);
           if (!set.length) peers.delete(id);
-          for (const finish of peer.pending.values()) finish(unavailable);
+          for (const finish of peer.pending.values()) finish({ status: 504 });
         });
         ws.on('message', (data, binary) => {
-          if (binary) return ws.terminate();
-          // A timed-out operation may finish after its caller disconnected.
+          if (!binary || !Buffer.isBuffer(data) || data.length < 41) return ws.terminate();
           if (!peer.pending.size) return;
-          try {
-            const reply = JSON.parse(data.toString());
-            if (!reply || typeof reply.id !== 'string' ||
-                ![200, 202, 400, 401, 403, 404, 413, 429, 503].includes(reply.status)) return ws.terminate();
-            peer.pending.get(reply.id)?.({ status: reply.status, body: reply.body });
-          } catch { ws.terminate(); }
+          const header = /^([a-f0-9-]{36}) ([0-9]{3})\n$/.exec(data.toString('ascii', 0, 41));
+          if (!header) return ws.terminate();
+          const status = Number(header[2]);
+          const safe = [200, 202, 400, 401, 403, 404, 413, 429, 503, 504].includes(status) ? status : 503;
+          peer.pending.get(header[1])?.({ status: safe, rawBody: safe === 200 ? data.subarray(41) : undefined });
         });
       });
     });
@@ -88,19 +101,20 @@ export function createPrivateOAuthRelay(resource: URL, trustedProxyHops = 0) {
   async function call(id: string, request: RelayCall, signal: AbortSignal): Promise<RelayReply> {
     const peer = peers.get(id)?.find(p => p.socket.readyState === WebSocket.OPEN && p.pending.size < 8 &&
       p.socket.bufferedAmount < RELAY_FRAME_LIMIT);
-    if (!peer || pending >= 64 || signal.aborted) return unavailable;
+    if (!peer || signal.aborted) return unavailable;
     const correlation = randomUUID();
     const frame = JSON.stringify({ id: correlation, ...request });
     if (Buffer.byteLength(frame) > RELAY_FRAME_LIMIT) return { status: 413 };
-    pending++;
     return new Promise(resolve => {
-      const cancel = () => finish(unavailable);
+      const cancel = () => {
+        if (peer.socket.readyState === WebSocket.OPEN) peer.socket.send(JSON.stringify({ cancel: correlation }));
+        finish({ status: 504 });
+      };
       const timer = setTimeout(cancel, RELAY_CALL_TIMEOUT).unref();
       function finish(reply: RelayReply) {
         if (!peer!.pending.delete(correlation)) return;
         clearTimeout(timer);
         signal.removeEventListener('abort', cancel);
-        pending--;
         resolve(reply);
       }
       signal.addEventListener('abort', cancel, { once: true });
@@ -108,5 +122,5 @@ export function createPrivateOAuthRelay(resource: URL, trustedProxyHops = 0) {
       peer.socket.send(frame, err => { if (err) cancel(); });
     });
   }
-  return { attach, call, issuer: (id: string) => peers.get(id)?.[0]?.issuer };
+  return { attach, call, reserve, issuer: (id: string) => peers.get(id)?.[0]?.issuer };
 }

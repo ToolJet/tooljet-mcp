@@ -118,6 +118,7 @@ export function createOAuthHttpServer(options: OAuthHttpOptions): Server {
   const exchangeLimit = createExchangeLimiter(Number(process.env.MCP_OAUTH_EXCHANGE_RATE_LIMIT ?? 300),
     trustedProxyHops);
   const verifiedExchanges = createVerifiedExchangeCache();
+  const privateFailures = createExchangeLimiter(Number(process.env.MCP_OAUTH_EXCHANGE_RATE_LIMIT ?? 300), trustedProxyHops);
   let exchangesInFlight = 0;
   const relay = options.privateWorker ? undefined : createPrivateOAuthRelay(resource, trustedProxyHops);
   const httpServer = createServer((req, res) => {
@@ -207,15 +208,18 @@ export function createOAuthHttpServer(options: OAuthHttpOptions): Server {
         sendOAuthJson(res, 401, { error: 'invalid_token' });
         return;
       }
-      const retryAfter = verifiedExchanges.has(token, canonicalResource) ? 0 : exchangeLimit.retryAfter(req);
+      const limiter = team ? privateFailures : exchangeLimit;
+      // The edge limits private clients by their real address. The worker only sees loopback.
+      const retryAfter = options.privateWorker || verifiedExchanges.has(token, canonicalResource)
+        ? 0 : limiter.retryAfter(req, Date.now(), team?.id);
       if (retryAfter) {
         res.setHeader('retry-after', String(retryAfter));
         sendOAuthJson(res, 429, { error: 'temporarily_unavailable' });
         return;
       }
       if (team) {
-        if (exchangesInFlight >= 64) return sendOAuthJson(res, 503, { error: 'temporarily_unavailable' });
-        exchangesInFlight++;
+        const release = relay!.reserve(team.id);
+        if (!release) return sendOAuthJson(res, 503, { error: 'temporarily_unavailable' });
         try {
           let body: unknown;
           try { body = await readOAuthBody(req, maxBodyBytes); }
@@ -225,10 +229,16 @@ export function createOAuthHttpServer(options: OAuthHttpOptions): Server {
           const version = req.headers['mcp-protocol-version'];
           const result = await relay!.call(team.id, { token, workspace: team.workspace, body,
             protocol: typeof version === 'string' ? version : undefined }, abort.signal);
-          if (result.status === 401) { exchangeLimit.failed(req); challenge('invalid_token'); }
+          if (result.status === 401) { limiter.failed(req, Date.now(), team.id); challenge('invalid_token'); }
           if (result.status === 202) { res.writeHead(202).end(); return; }
-          return sendOAuthJson(res, result.status, result.body ?? { error: result.status === 401 ? 'invalid_token' : 'temporarily_unavailable' });
-        } finally { exchangesInFlight--; }
+          if (result.status === 200 && result.rawBody) {
+            res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' });
+            res.end(result.rawBody);
+            return;
+          }
+          const error = result.status === 504 ? 'outcome_unknown' : result.status === 401 ? 'invalid_token' : 'temporarily_unavailable';
+          return sendOAuthJson(res, result.status, { error });
+        } finally { release(); }
       }
       if (exchangesInFlight >= 64) {
         res.setHeader('retry-after', '1');

@@ -314,8 +314,17 @@ async function main(): Promise<void> {
     const credential = process.env.TOOLJET_MCP_INSTALLATION_KEY;
     if (!options || !credential) throw new Error('Private OAuth connector settings are missing');
     const close = await startPrivateConnector(options, credential);
-    process.once('SIGTERM', close);
-    process.once('SIGINT', close);
+    const shutdown = () => {
+      process.removeListener('disconnect', shutdown);
+      close();
+      if (process.connected) process.disconnect?.();
+    };
+    if (process.send) {
+      process.once('disconnect', shutdown);
+      if (!process.connected) shutdown();
+    }
+    process.once('SIGTERM', shutdown);
+    process.once('SIGINT', shutdown);
     return;
   }
   if (process.env.MCP_TRANSPORT === 'http') {

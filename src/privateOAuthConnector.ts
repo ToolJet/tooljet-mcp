@@ -2,7 +2,7 @@ import type { AddressInfo } from 'node:net';
 import { WebSocket } from 'ws';
 import { createOAuthHttpServer, type OAuthHttpOptions } from './oauthHttp.js';
 import { privateAccessTokenFor, privateResourceId } from './privateOAuthResource.js';
-import { RELAY_CALL_TIMEOUT, RELAY_FRAME_LIMIT } from './privateOAuthRelay.js';
+import { RELAY_CALL_TIMEOUT, RELAY_FRAME_LIMIT, RELAY_REPLY_LIMIT } from './privateOAuthRelay.js';
 
 // Only MCP POSTs to this process's loopback listener. No destination, method, session
 // header or filesystem path can be selected by the hosted service.
@@ -23,25 +23,28 @@ export async function startPrivateConnector(options: OAuthHttpOptions, credentia
   let retry: NodeJS.Timeout;
   let closed = false;
   let delay = 1000;
-  let active = 0;
+  const active = new Map<string, AbortController>();
   async function handle(ws: WebSocket, message: any) {
+    if (typeof message?.cancel === 'string') {
+      active.get(message.cancel)?.abort();
+      return;
+    }
     const { id, token, workspace, body, protocol } = message;
     if (typeof id !== 'string' || !/^[0-9a-f-]{36}$/.test(id) ||
         typeof workspace !== 'string' || !/^[A-Za-z0-9_-]{0,128}$/.test(workspace)) return ws.terminate();
     const suffix = workspace ? '/' + workspace : '';
-    const reply = (status: number, body?: unknown) => {
+    const reply = (status: number, json: Buffer = Buffer.alloc(0)) => {
       if (ws.readyState !== WebSocket.OPEN) return;
-      const frame = JSON.stringify({ id, status, body });
-      if (Buffer.byteLength(frame) > RELAY_FRAME_LIMIT || ws.bufferedAmount > RELAY_FRAME_LIMIT) {
-        ws.send(JSON.stringify({ id, status: 503 }));
-      } else ws.send(frame);
+      if (ws.bufferedAmount > RELAY_REPLY_LIMIT) return ws.terminate();
+      ws.send(Buffer.concat([Buffer.from(id + ' ' + status + '\n'), json]));
     };
     if (typeof token !== 'string' || !privateAccessTokenFor(token, resource.href + suffix)) return reply(401);
-    if (active >= 8) return reply(429);
-    active++;
+    if (active.size >= 8 || active.has(id)) return reply(429);
+    const controller = new AbortController();
+    active.set(id, controller);
     try {
       const response = await fetch(local + suffix, {
-        method: 'POST', redirect: 'error', signal: AbortSignal.timeout(RELAY_CALL_TIMEOUT),
+        method: 'POST', redirect: 'error', signal: AbortSignal.any([controller.signal, AbortSignal.timeout(RELAY_CALL_TIMEOUT - 5000)]),
         headers: {
           authorization: 'Bearer ' + token, 'content-type': 'application/json', accept: 'application/json, text/event-stream',
           ...(typeof protocol === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(protocol) ? { 'mcp-protocol-version': protocol } : {}),
@@ -57,12 +60,12 @@ export async function startPrivateConnector(options: OAuthHttpOptions, credentia
         const result = await reader.read();
         if (result.done) break;
         bytes += result.value.length;
-        if (bytes > RELAY_FRAME_LIMIT) { await reader.cancel(); return reply(503); }
+        if (bytes > RELAY_REPLY_LIMIT) { await reader.cancel(); return reply(503); }
         chunks.push(result.value);
       }
-      reply(200, JSON.parse(Buffer.concat(chunks).toString('utf8')));
-    } catch { reply(503); }
-    finally { active--; }
+      reply(200, Buffer.concat(chunks));
+    } catch { reply(504); }
+    finally { active.delete(id); }
   }
   function connect() {
     if (closed) return;
@@ -78,6 +81,7 @@ export async function startPrivateConnector(options: OAuthHttpOptions, credentia
       catch { ws.terminate(); }
     });
     ws.on('close', () => {
+      for (const request of active.values()) request.abort();
       if (closed) return;
       retry = setTimeout(connect, delay + Math.random() * 500);
       delay = Math.min(delay * 2, 30000);
