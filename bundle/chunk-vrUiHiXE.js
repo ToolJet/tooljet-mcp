@@ -1,8 +1,8 @@
 import { createRequire } from "node:module";
-import { p as pagesUsingQuery, l as lintPlannedApp, a as prepareQueryOptionsForWrite, m as matchPlannedPage, e as expandQueryLifecycles, v as validateEvents, n as navigationReorders, b as persistedEventSpecs, c as normalizePlannedLayouts, d as materializeRequiredDefaultChildren, f as polishFlexRows } from "./chunk-CpcHH4U2.js";
+import { p as pagesUsingQuery, l as lintPlannedApp, a as prepareQueryOptionsForWrite, m as matchPlannedPage, e as expandQueryLifecycles, v as validateEvents, n as navigationReorders, b as persistedEventSpecs, c as normalizePlannedLayouts, d as materializeRequiredDefaultChildren, f as polishFlexRows } from "./chunk-pfiwO5Lf.js";
 import { F as FLEX_MIN_WIDTH_PX_DESCRIPTION, k as FLEX_GROW_DESCRIPTION, l as FLEX_WIDTH_PX_DESCRIPTION, m as FLEX_FILL_WIDTH_DESCRIPTION, o as mapKeyRefusal, C as COMPONENT_FX_GUIDANCE, j as plannedCurrency, n as normalizeComponentSpec, c as isFlexContainerType, d as batchChildOrders, e as childOrderProperty } from "./chunk-C99rgpXN.js";
 import { e5 as tableQuotaError, e9 as resolveRef } from "./chunk-BSIUjP8l.js";
-import { T as TOOLJET_DB_DATA_TYPES, n as normalizeType, b as invalidSeedTimestamps, l as literalCanvasColor, c as componentRef, d as completedPartialWrites, e as currentBranchId, i as indexComponentReferences } from "./chunk-Dx7mig6U.js";
+import { T as TOOLJET_DB_DATA_TYPES, n as normalizeType, b as invalidSeedTimestamps, l as literalCanvasColor, c as componentRef, d as completedPartialWrites, e as currentBranchId, i as indexComponentReferences } from "./chunk-PpgiJvx2.js";
 import { ax as external_exports, ay as fail, az as ok } from "./chunk-BjPiAByC.js";
 import { p as componentNameSchema, c as componentSlotSchema, D as pageIconSchema, z as validateAppStructure, E as lintPackItemSlots, y as lintComponents, d as decodeComponentParent, e as encodeComponentParent, F as namespaceReads } from "./chunk-D82B7yRZ.js";
 import { Q as resolveComponentLibrary, X as componentLibraryWarnings, e as emptyLibraryHostError, Y as unpinnedLibraries, N as suggestedHtmlHeight } from "./chunk-DoFIUO2V.js";
@@ -603,7 +603,13 @@ async function checkQueryScripts(client, versionId, appId, writes, summary) {
   const target = summary?.version_id === versionId ? summary : await client.getQueryAppSummary(versionId, appId);
   if (target.build_mode !== "code" || !await client.codeAppsRefuseScripts())
     return [];
-  return additions.map(({ name }) => `Query "${name}": React builder apps can't run JavaScript or Python queries or query transformations on the page. Move this logic into the app's code.`);
+  return additions.map(({ name, kind, options, stored, dataSourceId }) => {
+    const repoint = (kind === "runjs" || kind === "runpy") && dataSourceId !== stored?.data_source_id;
+    if (!repoint && options.enableTransformation === true && enablesTransformation(stored?.options)) {
+      return `Query "${name}": keep the stored enableTransformation value or set it to false when editing this existing transformation.`;
+    }
+    return `Query "${name}": React builder apps can't run JavaScript or Python queries or query transformations on the page. Move this logic into the app's code.`;
+  });
 }
 function frozenAppRefusal(summary) {
   if (!summary?.editor_frozen)
@@ -2383,12 +2389,17 @@ function lintAppSpecTool(client) {
             options
           };
         });
-        if (args.version_id && !preflightErrors.length) {
-          preflightErrors.push(...await checkQueryScripts(client, args.version_id, args.app_id, queries.map((query) => ({
-            ...query,
-            dataSourceId: query.datasourceId,
-            stored: fetchedSummary?.queries.find((saved) => saved.id === view?.queriesToUpdate.get(query.name))
-          })), fetchedSummary));
+        if (args.version_id) {
+          try {
+            const scriptErrors = await checkQueryScripts(client, args.version_id, args.app_id, queries.flatMap((query, index) => resolvedQueryIds.has(index) ? [{
+              ...query,
+              dataSourceId: query.datasourceId,
+              stored: fetchedSummary?.queries.find((saved) => saved.id === view?.queriesToUpdate.get(query.name))
+            }] : []), fetchedSummary);
+            preflightErrors.push(...scriptErrors);
+          } catch (error) {
+            preflightErrors.push(error instanceof Error ? error.message : String(error));
+          }
         }
         const schemas = /* @__PURE__ */ new Map();
         const insertSchemas = /* @__PURE__ */ new Map();

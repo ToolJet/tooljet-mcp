@@ -60,7 +60,10 @@ describe('lint_app_spec', () => {
     ['spliced ID is not repaired', { datasource_id: 'js-spliced' }, [{ id: 'js-source', name: 'runjsdefault', kind: 'runjs' }]],
     ['kind mismatch', { datasource_name: 'runjsdefault', kind: 'tooljetdb' }, [{ id: 'js-source', name: 'runjsdefault', kind: 'runjs' }]],
   ])('refuses %s without issuing a plan token', async (_label, selector, sources) => {
-    const client = { listDatasources: vi.fn().mockResolvedValue(sources) } as unknown as ToolJetClient;
+    const client = {
+      listDatasources: vi.fn().mockResolvedValue(sources),
+      getQueryAppSummary: vi.fn().mockResolvedValue({ build_mode: 'visual' }),
+    } as unknown as ToolJetClient;
     const body = textOf(await lintAppSpecTool(client).handler({
       version_id: 'v1', queries: [{ ...selector, name: 'transform', options: { code: 'return 1;' } }],
     }));

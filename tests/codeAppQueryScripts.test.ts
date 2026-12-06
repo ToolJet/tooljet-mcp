@@ -82,14 +82,50 @@ describe('script writes to code apps', () => {
     expect(mock.createQueries).not.toHaveBeenCalled();
   });
 
+  it('updates legacy query code and options in place through update_query', async () => {
+    const { mock, client } = fixture();
+    mock.getAppSummary.mockResolvedValue({ ...draft, queries: [
+      { id: 'saved', kind: 'runjs', data_source_id: 'calc', options: { enableTransformation: true } },
+    ] });
+    const result = await updateQueryTool(client).handler({ app_id: app, version_id: version, query_id: 'saved',
+      options: { code: 'return 8;', enableTransformation: true } });
+    expect(result.isError, result.content[0]?.text).toBeFalsy();
+    expect(mock.updateQuery).toHaveBeenCalledOnce();
+    expect(mock.codeAppsRefuseScripts).not.toHaveBeenCalled();
+  });
+
+  it('collects script errors alongside other plan errors', async () => {
+    const { client } = fixture();
+    const result = await lintAppSpecTool(client).handler({ app_id: app, version_id: version, queries: [
+      script, { name: 'absent', datasource_id: 'unknown', options: {} },
+    ] });
+    const { errors, plan_token } = JSON.parse(result.content[0]!.text);
+    expect(errors.join(' ')).toContain('is not available');
+    expect(errors.join(' ')).toContain('Move this logic');
+    expect(plan_token).toBeUndefined();
+  });
+
+  it('resolves a non-dashboard visual draft without app_id', async () => {
+    const auth = { authedFetch: async (path: string) => {
+      if (path === '/api/apps?all=true&type=front-end') return Response.json({ apps: [{ id: app, editing_version: { id: 'other' } }] });
+      if (path.startsWith('/api/apps?')) return Response.json({ apps: [] });
+      if (path === `/api/apps/${app}/versions?includeDefaultBranchVersions=true`) return Response.json({ versions: [{ id: version }] });
+      if (path === `/api/v2/apps/${app}/versions/${version}?mode=edit`) return Response.json({ id: app, build_mode: 'visual', editing_version: { id: version } });
+      throw new Error(path);
+    } } as Auth;
+    const client = createClient(auth, { apiUrl: 'https://example.org', appUrl: 'https://example.org' });
+    expect(await checkQueryScripts(client, version, undefined, [{ name: 'forecast', kind: 'runjs', options: {} }])).toEqual([]);
+  });
+
   it.each([
     ['code', 'on', 'true', true], ['code', 'viewer', 'true', true], ['code', 'off', 'true', false],
+    ['code', undefined, undefined, true], ['code', 'OFF', false, true],
     ['code', 'on', 'false', false], ['visual', 'on', 'true', false],
   ] as const)('uses the target version and resolved instance config (%s, %s, %s)', async (mode, isolation, strict, blocked) => {
     const reads: string[] = [];
     const auth = { authedFetch: async (path: string) => {
       reads.push(path);
-      if (path === '/api/apps?all=true') return Response.json({ apps: [{ id: app, editing_version: { id: version } }] });
+      if (path === '/api/apps?all=true&type=front-end') return Response.json({ apps: [{ id: app, editing_version: { id: version } }] });
       if (path === `/api/v2/apps/${app}/versions/${version}?mode=edit`) return Response.json({ id: app, buildMode: mode, editing_version: { id: version } });
       if (path === '/api/config') return Response.json({ CODE_MODE_ISOLATION: isolation, CODE_MODE_STRICT_BINDINGS: strict });
       throw new Error(path);

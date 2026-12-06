@@ -1295,23 +1295,44 @@ export function createClient(auth: Auth, config: Config): ToolJetClient {
     await assertOk(res, `${action}WorkspaceUser`);
   }
 
+  // Version ownership is immutable. Cache only the last IDs; each lookup still reads the
+  // version with the current identity and fetches fresh policy when needed.
+  let lastAppVersion: { appId: string; versionId: string } | undefined;
   async function getQueryAppSummary(versionId: string, appId?: string): Promise<AppSummary> {
-    if (!appId) {
-      // Legacy version-only calls normally target the editing version listed on the dashboard.
-      // A pinned version outside this list can be looked up directly when the caller supplies app_id.
-      const res = await auth.authedFetch('/api/apps?all=true');
+    if (!appId && lastAppVersion?.versionId === versionId) appId = lastAppVersion.appId;
+    if (appId) return getAppSummary(appId, versionId);
+    // Legacy calls only have a version. The dashboard returns editing and released IDs;
+    // a different draft can still belong to any of the apps the caller is allowed to edit.
+    const candidates = new Set<string>();
+    for (const type of ['front-end', 'module', 'workflow']) {
+      const res = await auth.authedFetch(`/api/apps?all=true&type=${type}`);
+      if (res.status === 403) continue;
       await assertOk(res, 'find app for script query');
-      const { apps } = await res.json() as { apps: { id: string; editing_version?: { id: string } }[] };
-      appId = apps.find(app => app.editing_version?.id === versionId)?.id;
-      if (!appId) throw new Error('Pass app_id to verify script queries and transformations on this version.');
+      const { apps } = await res.json() as { apps: Array<{
+        id: string; editing_version?: { id: string }; current_version_id?: string; app_versions?: { id: string }[];
+      }> };
+      for (const app of apps) {
+        if (app.editing_version?.id === versionId || app.current_version_id === versionId ||
+            app.app_versions?.some(version => version.id === versionId)) return getAppSummary(app.id, versionId);
+        candidates.add(app.id);
+      }
     }
-    return getAppSummary(appId, versionId);
+    for (const id of candidates) {
+      const res = await auth.authedFetch(`/api/apps/${encodeURIComponent(id)}/versions?includeDefaultBranchVersions=true`);
+      if (res.status === 403 || res.status === 404) continue;
+      await assertOk(res, 'find target app version');
+      const { versions } = await res.json() as { versions: Array<{ id: string }> };
+      if (versions.some(version => version.id === versionId)) return getAppSummary(id, versionId);
+    }
+    throw new Error('Cannot find the target version in your accessible apps. Pass its app_id to check it directly.');
   }
 
   async function codeAppsRefuseScripts(): Promise<boolean> {
     const res = await auth.authedFetch('/api/config');
     await assertOk(res, 'get code-mode isolation settings');
     const settings = await res.json();
+    // The server publishes normalized effective values. The released viewer defaults to strict
+    // for missing or unknown values and recognizes only these two explicit opt-outs.
     return settings.CODE_MODE_ISOLATION !== 'off' && settings.CODE_MODE_STRICT_BINDINGS !== 'false';
   }
 
@@ -1395,6 +1416,8 @@ export function createClient(auth: Auth, config: Config): ToolJetClient {
     } else {
       full = await getApp(appId);
     }
+    const editingId = full.editing_version?.id ?? full.editingVersion?.id;
+    if (editingId && full.id) lastAppVersion = { appId: full.id, versionId: editingId };
     const pages = (full.pages ?? []).map((p: any) => ({
       id: p.id,
       name: p.name,
@@ -1428,7 +1451,7 @@ export function createClient(auth: Auth, config: Config): ToolJetClient {
       pages.flatMap((page: { components: ComponentSummary[] }) => page.components.map((component) => component.type)),
     );
     return {
-      app_id: full.id, name: full.name, version_id: full.editing_version?.id ?? full.editingVersion?.id,
+      app_id: full.id, name: full.name, version_id: editingId,
       build_mode: full.build_mode ?? full.buildMode ?? (isCodeModeApp(full) ? 'code' : 'visual'),
       component_library: componentLibrary,
       component_libraries: componentLibraryChoices(),

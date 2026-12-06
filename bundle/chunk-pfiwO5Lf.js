@@ -1,6 +1,6 @@
 import { createRequire } from "node:module";
 import { ax as external_exports, az as ok, ay as fail, aA as exposeActions } from "./chunk-BjPiAByC.js";
-import { W as WORKSPACE_ACCESS_KEYS, a as WORKSPACE_PERMISSION_KEYS, w as workspaceAccessKeys, v as validateTableBatch, i as indexComponentReferences, c as componentRef, n as normalizeType } from "./chunk-Dx7mig6U.js";
+import { W as WORKSPACE_ACCESS_KEYS, a as WORKSPACE_PERMISSION_KEYS, w as workspaceAccessKeys, v as validateTableBatch, i as indexComponentReferences, c as componentRef, n as normalizeType } from "./chunk-PpgiJvx2.js";
 import "node:http";
 import { Http2ServerRequest, constants } from "node:http2";
 import { Readable } from "node:stream";
