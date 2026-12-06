@@ -3251,44 +3251,82 @@ function getComponentCatalogTool(client) {
     }
   };
 }
+createRequire(import.meta.url);
+var BROWSER_USER = /\{\{[^}]*?\bglobals\s*\.\s*currentUser\b/;
+function browserUserBindings(options, path = []) {
+  if (typeof options === "string")
+    return BROWSER_USER.test(options) ? [path.join(".") || "options"] : [];
+  if (Array.isArray(options))
+    return options.flatMap((value, index) => browserUserBindings(value, [...path, String(index)]));
+  if (options && typeof options === "object") {
+    return Object.entries(options).flatMap(([key, value]) => browserUserBindings(value, [...path, key]));
+  }
+  return [];
+}
+function browserUserMessage(queryName, paths) {
+  return `Query "${queryName}": ${paths.join(", ")} ${paths.length > 1 ? "read" : "reads"} {{globals.currentUser.*}}, which the viewer's browser resolves and sends with the run, so anyone can send another user's email. In a Code mode app use {{globals.server.currentUser.*}} (email, id, firstName, groups), which ToolJet resolves on the server, for own-row filters and every "who" column (requester, approver, actor).`;
+}
+var CODE_PAGE_TRUE = /* @__PURE__ */ new Set([true, "true", "{{true}}"]);
+function isCodeModeApp(app) {
+  if (app?.build_mode === "code" || app?.buildMode === "code")
+    return true;
+  for (const page of Array.isArray(app?.pages) ? app.pages : []) {
+    for (const entry of Object.values(page?.components ?? {})) {
+      if (CODE_PAGE_TRUE.has(entry?.component?.definition?.properties?.codePage?.value))
+        return true;
+    }
+  }
+  return false;
+}
+function browserUserQueryProblems(app) {
+  const queries = Array.isArray(app?.data_queries) ? app.data_queries : [];
+  return queries.flatMap((query2) => {
+    const paths = browserUserBindings(query2?.options ?? {});
+    return paths.length ? [browserUserMessage(String(query2?.name ?? query2?.id ?? "query"), paths)] : [];
+  });
+}
 export {
-  datasourceMetadataTools as A,
-  nodeCatalog as B,
+  updateComponentsTool as A,
+  updateLayoutTool as B,
   COMPONENT_FX_GUIDANCE as C,
-  capabilityRequestSchema as D,
-  getWorkflowCapabilities as E,
+  datasourceMetadataTools as D,
+  nodeCatalog as E,
   FLEX_MIN_WIDTH_PX_DESCRIPTION as F,
-  lint as G,
-  apply as H,
-  deleteNode as I,
-  validateGraph as J,
-  editContractSchema as K,
-  generateEditContract as L,
-  workspaceUserActionTools as M,
-  batchChildOrders as a,
-  bodyParentId as b,
-  childOrderProperty as c,
-  appendedChildOrders as d,
-  definition as e,
-  plannedCurrency as f,
-  FLEX_GROW_DESCRIPTION as g,
+  capabilityRequestSchema as G,
+  getWorkflowCapabilities as H,
+  lint as I,
+  apply as J,
+  deleteNode as K,
+  validateGraph as L,
+  editContractSchema as M,
+  generateEditContract as N,
+  workspaceUserActionTools as O,
+  browserUserBindings as P,
+  browserUserMessage as Q,
+  bodyParentId as a,
+  browserUserQueryProblems as b,
+  isFlexContainerType as c,
+  batchChildOrders as d,
+  childOrderProperty as e,
+  appendedChildOrders as f,
+  definition as g,
   hasNonEmptyDefinition as h,
-  isFlexContainerType as i,
-  FLEX_WIDTH_PX_DESCRIPTION as j,
-  FLEX_FILL_WIDTH_DESCRIPTION as k,
-  specSchema as l,
-  mapKeyRefusal as m,
+  isCodeModeApp as i,
+  plannedCurrency as j,
+  FLEX_GROW_DESCRIPTION as k,
+  FLEX_WIDTH_PX_DESCRIPTION as l,
+  FLEX_FILL_WIDTH_DESCRIPTION as m,
   normalizeComponentSpec as n,
-  nodeSchema as o,
+  mapKeyRefusal as o,
   packDefaultDefinition as p,
-  loadInstalledPacks as q,
-  listWorkspaceAppsTool as r,
+  specSchema as q,
+  nodeSchema as r,
   strictEntry as s,
-  listWorkspaceFoldersTool as t,
-  listWorkspaceUsersTool as u,
-  manageWorkspaceUsersTool as v,
-  inspectDatasourceSchemaTool as w,
-  getComponentCatalogTool as x,
-  updateComponentsTool as y,
-  updateLayoutTool as z
+  loadInstalledPacks as t,
+  listWorkspaceAppsTool as u,
+  listWorkspaceFoldersTool as v,
+  listWorkspaceUsersTool as w,
+  manageWorkspaceUsersTool as x,
+  inspectDatasourceSchemaTool as y,
+  getComponentCatalogTool as z
 };

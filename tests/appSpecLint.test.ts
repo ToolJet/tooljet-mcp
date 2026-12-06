@@ -36,6 +36,7 @@ describe('lint_app_spec', () => {
 
   it('resolves an exact unique datasource name within the version and pins the ID in the plan', async () => {
     const client = {
+      getQueryAppSummary: vi.fn().mockResolvedValue({ build_mode: 'visual' }),
       listDatasources: vi.fn().mockResolvedValue([{ id: 'js-source', name: 'runjsdefault', kind: 'runjs' }]),
     } as unknown as ToolJetClient;
     const query = { datasource_name: 'runjsdefault', name: 'transform', options: { code: 'return 1;' } };

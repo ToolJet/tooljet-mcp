@@ -31,6 +31,7 @@ import { tableCreationLevels, TOOLJET_DB_RESERVED_COLUMN_NAMES } from './tableVa
 import { booleanBindingValue, isCanonicalStaticBooleanBinding, staticBooleanBinding } from './bindings.js';
 import { invalidSeedTimestamps } from './seedTimestampValidation.js';
 import { z } from 'zod';
+import { isCodeModeApp } from './serverUserBindings.js';
 
 export interface CreateAppResult {
   branch_id?: string;
@@ -606,6 +607,7 @@ export interface ComponentSummary {
 /** Compact projection of a whole app — what an authoring agent needs, without the ~10× schema bloat
  *  that the raw GET /api/apps/:id carries (each component embeds its full widget property schema). */
 export interface AppSummary {
+  build_mode?: 'code' | 'visual';
   app_id: string;
   name?: string;
   version_id?: string;
@@ -680,6 +682,8 @@ export interface ToolJetClient {
   switchAppVersion(appId: string, versionId: string): Promise<SwitchAppVersionResult>;
   releaseApp(appId: string, versionId: string): Promise<ReleaseAppResult>;
   renameApp(appId: string, versionId: string, name: string): Promise<void>;
+  getQueryAppSummary(versionId: string, appId?: string): Promise<AppSummary>;
+  codeAppsRefuseScripts(): Promise<boolean>;
   getApp(appId: string): Promise<any>;
   /**
    * What ToolJet's Code source API lets the caller do with the app's code (its own answer, public apps included): read
@@ -1291,6 +1295,26 @@ export function createClient(auth: Auth, config: Config): ToolJetClient {
     await assertOk(res, `${action}WorkspaceUser`);
   }
 
+  async function getQueryAppSummary(versionId: string, appId?: string): Promise<AppSummary> {
+    if (!appId) {
+      // Legacy version-only calls normally target the editing version listed on the dashboard.
+      // A pinned version outside this list can be looked up directly when the caller supplies app_id.
+      const res = await auth.authedFetch('/api/apps?all=true');
+      await assertOk(res, 'find app for script query');
+      const { apps } = await res.json() as { apps: { id: string; editing_version?: { id: string } }[] };
+      appId = apps.find(app => app.editing_version?.id === versionId)?.id;
+      if (!appId) throw new Error('Pass app_id to verify script queries and transformations on this version.');
+    }
+    return getAppSummary(appId, versionId);
+  }
+
+  async function codeAppsRefuseScripts(): Promise<boolean> {
+    const res = await auth.authedFetch('/api/config');
+    await assertOk(res, 'get code-mode isolation settings');
+    const settings = await res.json();
+    return settings.CODE_MODE_ISOLATION !== 'off' && settings.CODE_MODE_STRICT_BINDINGS !== 'false';
+  }
+
   async function getApp(appId: string): Promise<any> {
     const res = await auth.authedFetch(`/api/apps/${appId}`);
     await assertOk(res, 'getApp');
@@ -1404,7 +1428,8 @@ export function createClient(auth: Auth, config: Config): ToolJetClient {
       pages.flatMap((page: { components: ComponentSummary[] }) => page.components.map((component) => component.type)),
     );
     return {
-      app_id: full.id, name: full.name, version_id: full.editing_version?.id,
+      app_id: full.id, name: full.name, version_id: full.editing_version?.id ?? full.editingVersion?.id,
+      build_mode: full.build_mode ?? full.buildMode ?? (isCodeModeApp(full) ? 'code' : 'visual'),
       component_library: componentLibrary,
       component_libraries: componentLibraryChoices(),
       ...(full.should_freeze_editor === true ? { editor_frozen: true } : {}),
@@ -3532,6 +3557,8 @@ export function createClient(auth: Auth, config: Config): ToolJetClient {
     codeSourceAccess,
     codeSourceFiles,
     getAppSummary,
+    getQueryAppSummary,
+    codeAppsRefuseScripts,
     listAppPermissionSubjects,
     getLicenseFeatureAccess,
     getAppPermission,

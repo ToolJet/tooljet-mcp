@@ -1,5 +1,6 @@
 import { createRequire } from "node:module";
 import { ax as external_exports, ay as fail, az as ok } from "./chunk-BjPiAByC.js";
+import { i as isCodeModeApp, b as browserUserQueryProblems } from "./chunk-C99rgpXN.js";
 import { execFile, execFileSync } from "node:child_process";
 import { promisify } from "node:util";
 import { AsyncLocalStorage } from "node:async_hooks";
@@ -137,39 +138,6 @@ function cleanOldProjects(root2) {
   }
 }
 var CLI_HOME_PREFIX = HOME_PREFIX;
-var BROWSER_USER = /\{\{[^}]*?\bglobals\s*\.\s*currentUser\b/;
-function browserUserBindings(options, path = []) {
-  if (typeof options === "string")
-    return BROWSER_USER.test(options) ? [path.join(".") || "options"] : [];
-  if (Array.isArray(options))
-    return options.flatMap((value, index) => browserUserBindings(value, [...path, String(index)]));
-  if (options && typeof options === "object") {
-    return Object.entries(options).flatMap(([key, value]) => browserUserBindings(value, [...path, key]));
-  }
-  return [];
-}
-function browserUserMessage(queryName, paths) {
-  return `Query "${queryName}": ${paths.join(", ")} ${paths.length > 1 ? "read" : "reads"} {{globals.currentUser.*}}, which the viewer's browser resolves and sends with the run, so anyone can send another user's email. In a Code mode app use {{globals.server.currentUser.*}} (email, id, firstName, groups), which ToolJet resolves on the server, for own-row filters and every "who" column (requester, approver, actor).`;
-}
-var CODE_PAGE_TRUE = /* @__PURE__ */ new Set([true, "true", "{{true}}"]);
-function isCodeModeApp(app) {
-  if (app?.build_mode === "code" || app?.buildMode === "code")
-    return true;
-  for (const page of Array.isArray(app?.pages) ? app.pages : []) {
-    for (const entry of Object.values(page?.components ?? {})) {
-      if (CODE_PAGE_TRUE.has(entry?.component?.definition?.properties?.codePage?.value))
-        return true;
-    }
-  }
-  return false;
-}
-function browserUserQueryProblems(app) {
-  const queries = Array.isArray(app?.data_queries) ? app.data_queries : [];
-  return queries.flatMap((query) => {
-    const paths = browserUserBindings(query?.options ?? {});
-    return paths.length ? [browserUserMessage(String(query?.name ?? query?.id ?? "query"), paths)] : [];
-  });
-}
 var TS_LINE = /^(\S+?):(\d+):(\d+) - error (TS\d+): (.*)$/;
 var ESBUILD_LINE = /^(\S+?):(\d+):(\d+): ERROR: (.*)$/;
 var CSS_IN_PLUGIN = /^\[plugin: [\w-]+\] (?:.*\/frontend\/)?(\S+?\.css):(\d+):(\d+): (.*)$/;
@@ -1880,8 +1848,5 @@ export {
   codeAppBuildTool as e,
   codeAppInstallTool as f,
   codeAppAddDependencyTool as g,
-  browserUserBindings as h,
-  isCodeModeApp as i,
-  browserUserMessage as j,
   noCodeIdentity as n
 };
