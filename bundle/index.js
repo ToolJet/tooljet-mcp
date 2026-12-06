@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { createRequire } from "node:module";
-import { o as oauthHttpOptionsFromEnv, b as buildServer, a as buildUnconfiguredServer, p as packsReady, c as privateResourceId, d as createOAuthHttpServer, i as import_websocket, R as RELAY_FRAME_LIMIT, S as StreamableHTTPServerTransport, e as privateAccessTokenFor, f as RELAY_CALL_TIMEOUT, g as RELAY_REPLY_LIMIT } from "./chunk-DD_UGXO9.js";
+import { o as oauthHttpOptionsFromEnv, b as buildServer, a as buildUnconfiguredServer, p as packsReady, c as privateResourceId, d as createOAuthHttpServer, i as import_websocket, R as RELAY_FRAME_LIMIT, S as StreamableHTTPServerTransport, e as privateAccessTokenFor, f as RELAY_REPLY_LIMIT, g as RELAY_CALL_TIMEOUT } from "./chunk-ChNT_Yg_.js";
 import "./chunk-Dz3lem1Y.js";
 import "./chunk-CqiacJcc.js";
 import { x as allowedApiOrigins, A as ALLOWED_API_ORIGINS_VAR, y as identityFromHeaders, S as SESSION_TOKEN_HEADER, B as BASE_URL_HEADER, z as PAT_HEADER } from "./chunk-Lvq4UaEl.js";
@@ -316,12 +316,14 @@ async function startPrivateConnector(options, credential) {
     const reply = (status, json = Buffer.alloc(0)) => {
       if (ws.readyState !== import_websocket.default.OPEN)
         return;
-      if (ws.bufferedAmount > RELAY_REPLY_LIMIT)
+      if (ws.bufferedAmount > RELAY_FRAME_LIMIT)
         return ws.terminate();
       ws.send(Buffer.concat([Buffer.from(id + " " + status + "\n"), json]));
     };
     if (typeof token !== "string" || !privateAccessTokenFor(token, resource.href + suffix))
       return reply(401);
+    if (ws.bufferedAmount > RELAY_REPLY_LIMIT)
+      return reply(503);
     if (active.size >= 8 || active.has(id))
       return reply(429);
     const controller = new AbortController();

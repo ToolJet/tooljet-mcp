@@ -35,10 +35,13 @@ export async function startPrivateConnector(options: OAuthHttpOptions, credentia
     const suffix = workspace ? '/' + workspace : '';
     const reply = (status: number, json: Buffer = Buffer.alloc(0)) => {
       if (ws.readyState !== WebSocket.OPEN) return;
-      if (ws.bufferedAmount > RELAY_REPLY_LIMIT) return ws.terminate();
+      // Allow already-running calls to finish on a slow uplink. Keep a hard socket
+      // ceiling even if the hosted peer continues sending work while overloaded.
+      if (ws.bufferedAmount > RELAY_FRAME_LIMIT) return ws.terminate();
       ws.send(Buffer.concat([Buffer.from(id + ' ' + status + '\n'), json]));
     };
     if (typeof token !== 'string' || !privateAccessTokenFor(token, resource.href + suffix)) return reply(401);
+    if (ws.bufferedAmount > RELAY_REPLY_LIMIT) return reply(503);
     if (active.size >= 8 || active.has(id)) return reply(429);
     const controller = new AbortController();
     active.set(id, controller);

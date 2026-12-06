@@ -146,6 +146,11 @@ it('limits admission before reading a private request and keeps a peer connected
     const [frame] = await observed;
     peer.send(Buffer.from(JSON.parse(frame.toString()).id + ' 502\n'));
     expect((await pending).status).toBe(503);
+    const nextMessage = once(peer, 'message');
+    const noBody = first!.call({ token: 'synthetic', workspace: '', body: {} }, new AbortController().signal);
+    const [nextFrame] = await nextMessage;
+    peer.send(Buffer.from(JSON.parse(nextFrame.toString()).id + ' 200\n'));
+    expect((await noBody).status).toBe(504);
     first!.release();
     expect(relay.issuer(id)).toBe(issuer);
   } finally {

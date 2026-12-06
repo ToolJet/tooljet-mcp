@@ -244,7 +244,6 @@ export function createOAuthHttpServer(options: OAuthHttpOptions): Server {
             limiter.failed(req, Date.now(), team.id);
             challenge('invalid_token');
           }
-          if (result.status === 504) limiter.failed(req, Date.now(), team.id);
           if (result.status === 202) { res.writeHead(202).end(); return; }
           if (result.status === 200 && result.rawBody) {
             res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' });

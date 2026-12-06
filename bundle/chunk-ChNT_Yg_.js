@@ -4805,8 +4805,6 @@ function createOAuthHttpServer(options2) {
             limiter.failed(req, Date.now(), team.id);
             challenge("invalid_token");
           }
-          if (result.status === 504)
-            limiter.failed(req, Date.now(), team.id);
           if (result.status === 202) {
             res.writeHead(202).end();
             return;
@@ -4927,8 +4925,8 @@ export {
   privateResourceId as c,
   createOAuthHttpServer as d,
   privateAccessTokenFor as e,
-  RELAY_CALL_TIMEOUT as f,
-  RELAY_REPLY_LIMIT as g,
+  RELAY_REPLY_LIMIT as f,
+  RELAY_CALL_TIMEOUT as g,
   import_websocket as i,
   oauthHttpOptionsFromEnv as o,
   packsReady as p
