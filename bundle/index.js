@@ -1,28 +1,29 @@
 #!/usr/bin/env node
 import { createRequire } from "node:module";
-import { b as buildServer, a as buildUnconfiguredServer, p as packsReady, o as oauthHttpOptionsFromEnv, c as createOAuthHttpServer, S as StreamableHTTPServerTransport } from "./chunk-Dzvm2-O4.js";
-import "./chunk-B_QQ_yEu.js";
-import { x as allowedApiOrigins, A as ALLOWED_API_ORIGINS_VAR, y as identityFromHeaders, S as SESSION_TOKEN_HEADER, B as BASE_URL_HEADER, z as PAT_HEADER } from "./chunk-DPANHZWM.js";
-import { Z as JSONRPCMessageSchema } from "./chunk-Brb1f9hL.js";
-import "./chunk-CroQHJzZ.js";
-import "./chunk-sRNmXtKg.js";
-import "./chunk-DA8h0Rj0.js";
-import "./chunk-BSIUjP8l.js";
-import "./chunk-BjPiAByC.js";
-import "./chunk-Dua2ikp9.js";
-import "./chunk-BZ8y4gyV.js";
-import "./chunk-V8vqlkBZ.js";
-import "./chunk-D82B7yRZ.js";
-import "./chunk-DoFIUO2V.js";
-import "./chunk-oJ9NoDkD.js";
-import "./chunk-CsK43dbw.js";
-import "./chunk-ZM2Fbxze.js";
-import "./chunk-tj2BrYhx.js";
-import "./chunk-eKcwgb7t.js";
+import { o as oauthHttpOptionsFromEnv, b as buildServer, a as buildUnconfiguredServer, p as packsReady, c as privateResourceId, d as createOAuthHttpServer, i as import_websocket, R as RELAY_FRAME_LIMIT, S as StreamableHTTPServerTransport, e as privateAccessTokenFor, f as RELAY_CALL_TIMEOUT } from "./chunk-CV-v_MVv.js";
+import "./chunk-7Uyf0-1V.js";
+import "./chunk-CzILhqBL.js";
+import { x as allowedApiOrigins, A as ALLOWED_API_ORIGINS_VAR, y as identityFromHeaders, S as SESSION_TOKEN_HEADER, B as BASE_URL_HEADER, z as PAT_HEADER } from "./chunk-D_AGRFFR.js";
+import "./chunk-UpK8fY9A.js";
+import { Z as JSONRPCMessageSchema } from "./chunk-D6b-6JeL.js";
+import "./chunk-BdSOMuIB.js";
+import "./chunk-DSC117E8.js";
+import "./chunk-S1oYw9eR.js";
+import "./chunk-pjI_N1E6.js";
+import "./chunk-DPws_3fn.js";
+import "./chunk-B1_4mxyV.js";
+import "./chunk-C4KRpevZ.js";
+import "./chunk-nocNln68.js";
+import "./chunk-B1ixX_Rn.js";
+import "./chunk-D56zT9c8.js";
+import "./chunk-B54tO6Ej.js";
+import "./chunk-CIuad1Jg.js";
+import "./chunk-B4O_Qbe6.js";
 import "./chunk-Biq-LW6M.js";
-import "./chunk-B11zJEPj.js";
-import "./chunk-wVI1jKuU.js";
-import "./chunk-C4jf7TGF.js";
+import "./chunk-F35dB0MV.js";
+import "./chunk-Fw-rOQEX.js";
+import "./chunk-C0kpT11R.js";
+import "./chunk-hI_w1koI.js";
 import { createServer } from "node:http";
 import { realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -32,12 +33,12 @@ import "node:net";
 import "node:async_hooks";
 import "node:fs/promises";
 import "node:path";
-import "node:vm";
+import "node:child_process";
 import "node:util";
 import "node:os";
+import "node:vm";
 import "node:http2";
 import "node:stream";
-import "node:child_process";
 import "node:dns/promises";
 createRequire(import.meta.url);
 var STDIO_DEFAULT_MAX_BUFFER_SIZE = 10 * 1024 * 1024;
@@ -285,6 +286,124 @@ function isLoopbackHost(host) {
   const h = host.trim().toLowerCase().replace(/^\[|\]$/g, "");
   return h === "localhost" || h === "::1" || /^127(\.\d{1,3}){3}$/.test(h) || /^::ffff:127(\.\d{1,3}){3}$/.test(h);
 }
+async function startPrivateConnector(options, credential) {
+  const resource = new URL(options.resourceUrl);
+  if (!resource.pathname.endsWith("/instances/" + privateResourceId(options.issuer, credential))) {
+    throw new Error("Private connector resource does not match its installation key");
+  }
+  const remote = new URL(resource.href + "/connect");
+  remote.protocol = resource.protocol === "https:" ? "wss:" : "ws:";
+  const server = createOAuthHttpServer({ ...options, privateWorker: true });
+  await new Promise((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(0, "127.0.0.1", resolve);
+  });
+  const local = "http://127.0.0.1:" + server.address().port + resource.pathname;
+  let socket;
+  let retry;
+  let closed = false;
+  let delay = 1e3;
+  let active = 0;
+  async function handle(ws, message) {
+    const { id, token, workspace, body, protocol } = message;
+    if (typeof id !== "string" || !/^[0-9a-f-]{36}$/.test(id) || typeof workspace !== "string" || !/^[A-Za-z0-9_-]{0,128}$/.test(workspace))
+      return ws.terminate();
+    const suffix = workspace ? "/" + workspace : "";
+    const reply = (status, body2) => {
+      if (ws.readyState !== import_websocket.default.OPEN)
+        return;
+      const frame = JSON.stringify({ id, status, body: body2 });
+      if (Buffer.byteLength(frame) > RELAY_FRAME_LIMIT || ws.bufferedAmount > RELAY_FRAME_LIMIT) {
+        ws.send(JSON.stringify({ id, status: 503 }));
+      } else
+        ws.send(frame);
+    };
+    if (typeof token !== "string" || !privateAccessTokenFor(token, resource.href + suffix))
+      return reply(401);
+    if (active >= 8)
+      return reply(429);
+    active++;
+    try {
+      const response = await fetch(local + suffix, {
+        method: "POST",
+        redirect: "error",
+        signal: AbortSignal.timeout(RELAY_CALL_TIMEOUT),
+        headers: {
+          authorization: "Bearer " + token,
+          "content-type": "application/json",
+          accept: "application/json, text/event-stream",
+          ...typeof protocol === "string" && /^\d{4}-\d{2}-\d{2}$/.test(protocol) ? { "mcp-protocol-version": protocol } : {}
+        },
+        body: JSON.stringify(body)
+      });
+      if (!response.ok) {
+        await response.body?.cancel();
+        return reply(response.status);
+      }
+      if (response.status === 202) {
+        await response.body?.cancel();
+        return reply(202);
+      }
+      const reader = response.body.getReader();
+      const chunks = [];
+      let bytes = 0;
+      for (; ; ) {
+        const result = await reader.read();
+        if (result.done)
+          break;
+        bytes += result.value.length;
+        if (bytes > RELAY_FRAME_LIMIT) {
+          await reader.cancel();
+          return reply(503);
+        }
+        chunks.push(result.value);
+      }
+      reply(200, JSON.parse(Buffer.concat(chunks).toString("utf8")));
+    } catch {
+      reply(503);
+    } finally {
+      active--;
+    }
+  }
+  function connect() {
+    if (closed)
+      return;
+    const ws = socket = new import_websocket.default(remote, {
+      headers: { authorization: "Bearer " + credential, "x-tooljet-issuer": options.issuer },
+      followRedirects: false,
+      handshakeTimeout: 1e4,
+      perMessageDeflate: false,
+      maxPayload: RELAY_FRAME_LIMIT
+    });
+    ws.on("open", () => {
+      delay = 1e3;
+    });
+    ws.on("error", () => ws.terminate());
+    ws.on("message", (data, binary) => {
+      if (binary)
+        return ws.terminate();
+      try {
+        void handle(ws, JSON.parse(data.toString())).catch(() => ws.terminate());
+      } catch {
+        ws.terminate();
+      }
+    });
+    ws.on("close", () => {
+      if (closed)
+        return;
+      retry = setTimeout(connect, delay + Math.random() * 500);
+      delay = Math.min(delay * 2, 3e4);
+    });
+  }
+  connect();
+  return () => {
+    closed = true;
+    clearTimeout(retry);
+    socket?.terminate();
+    server.closeAllConnections();
+    server.close();
+  };
+}
 var MAX_REQUEST_BODY_BYTES = 64 * 1024 * 1024;
 function createGatewayHttpServer({ bindHost } = {}) {
   const oauth = oauthHttpOptionsFromEnv();
@@ -448,6 +567,16 @@ async function serveHttp() {
   console.error(`tooljet-mcp: listening on http://${host}:${port} (${process.env.MCP_OAUTH_ENABLED === "true" ? "OAuth" : gatewayMode ? "gateway" : "direct"} mode)`);
 }
 async function main() {
+  if (process.argv[2] === "--private-oauth-connector") {
+    const options = oauthHttpOptionsFromEnv();
+    const credential = process.env.TOOLJET_MCP_INSTALLATION_KEY;
+    if (!options || !credential)
+      throw new Error("Private OAuth connector settings are missing");
+    const close = await startPrivateConnector(options, credential);
+    process.once("SIGTERM", close);
+    process.once("SIGINT", close);
+    return;
+  }
   if (process.env.MCP_TRANSPORT === "http") {
     await serveHttp();
     return;

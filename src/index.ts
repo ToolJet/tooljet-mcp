@@ -8,6 +8,7 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { buildServer, buildUnconfiguredServer, packsReady } from './server.js';
 import { isLoopbackHost, readJsonBody } from './httpServer.js';
 import { refuseForeignRequest } from './requestOrigin.js';
+import { startPrivateConnector } from './privateOAuthConnector.js';
 import { createOAuthHttpServer, oauthHttpOptionsFromEnv } from './oauthHttp.js';
 import { bearerValue, checkBearerToken } from './httpAuth.js';
 import { isBuildToken, mintAuthorized, mintBuildToken, mintSecret, resolveBuildToken, revokeBuildToken } from './buildTokens.js';
@@ -308,6 +309,15 @@ async function serveHttp(): Promise<void> {
 }
 
 async function main(): Promise<void> {
+  if (process.argv[2] === '--private-oauth-connector') {
+    const options = oauthHttpOptionsFromEnv();
+    const credential = process.env.TOOLJET_MCP_INSTALLATION_KEY;
+    if (!options || !credential) throw new Error('Private OAuth connector settings are missing');
+    const close = await startPrivateConnector(options, credential);
+    process.once('SIGTERM', close);
+    process.once('SIGINT', close);
+    return;
+  }
   if (process.env.MCP_TRANSPORT === 'http') {
     await serveHttp();
     return;

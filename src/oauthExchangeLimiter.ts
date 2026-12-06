@@ -2,6 +2,17 @@ import type { IncomingMessage } from 'node:http';
 import { createHash } from 'node:crypto';
 import { isIP } from 'node:net';
 
+export function callerAddress(req: IncomingMessage, trustedProxyHops: number): string {
+  let ip = req.socket.remoteAddress || 'unknown';
+  const forwarded = req.headers['x-forwarded-for'];
+  if (trustedProxyHops && typeof forwarded === 'string') {
+    const chain = [...forwarded.split(',').map(value => value.trim()), ip];
+    const candidate = chain[chain.length - 1 - trustedProxyHops];
+    if (candidate && isIP(candidate)) ip = candidate;
+  }
+  return ip;
+}
+
 /** Bounded per-process IP buckets. Only an explicitly configured trusted proxy chain is read. */
 export function createExchangeLimiter(limit = 300, trustedProxyHops = 0) {
   if (!Number.isInteger(limit) || limit < 1 || limit > 10000 ||
@@ -10,19 +21,9 @@ export function createExchangeLimiter(limit = 300, trustedProxyHops = 0) {
   }
   const buckets = new Map<string, { count: number; reset: number }>();
   let nextSweep = 0;
-  const address = (req: IncomingMessage) => {
-    let ip = req.socket.remoteAddress || 'unknown';
-    const forwarded = req.headers['x-forwarded-for'];
-    if (trustedProxyHops && typeof forwarded === 'string') {
-      const chain = [...forwarded.split(',').map(value => value.trim()), ip];
-      const candidate = chain[chain.length - 1 - trustedProxyHops];
-      if (candidate && isIP(candidate)) ip = candidate;
-    }
-    return ip;
-  };
   return {
     retryAfter(req: IncomingMessage, now = Date.now()): number {
-      const bucket = buckets.get(address(req));
+      const bucket = buckets.get(callerAddress(req, trustedProxyHops));
       return bucket && bucket.reset > now && bucket.count >= limit
         ? Math.max(1, Math.ceil((bucket.reset - now) / 1000)) : 0;
     },
@@ -31,7 +32,7 @@ export function createExchangeLimiter(limit = 300, trustedProxyHops = 0) {
         for (const [key, bucket] of buckets) if (bucket.reset <= now) buckets.delete(key);
         nextSweep = now + 60000;
       }
-      const ip = address(req);
+      const ip = callerAddress(req, trustedProxyHops);
       let bucket = buckets.get(ip);
       if (!bucket || bucket.reset <= now) {
         // Bound memory even under distributed junk traffic. Edge rate limits remain required.

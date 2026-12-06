@@ -40,11 +40,13 @@
     "axe-core": "4.10.2",
     "json5": "^2.2.3",
     "moment": "^2.31.0",
+    "ws": "^8.23.1",
     "yaml": "^2.9.0",
     "zod": "^4.4.3"
   },
   "devDependencies": {
     "@types/node": "^26.2.0",
+    "@types/ws": "^8.18.2",
     "charcodes": "0.2.0",
     "esbuild": "^0.28.2",
     "rollup": "4.65.1",

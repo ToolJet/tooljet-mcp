@@ -1,3 +1,5 @@
+import { createPrivateOAuthRelay } from './privateOAuthRelay.js';
+import { privateAccessTokenFor, privateRoute } from './privateOAuthResource.js';
 import { createExchangeLimiter, createVerifiedExchangeCache } from './oauthExchangeLimiter.js';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
@@ -10,6 +12,7 @@ const INITIAL_SCOPES = ['apps', 'data', 'workflows', 'workspace_users'];
 // A supported 10 MiB chat image becomes roughly 13.4 MiB when embedded in component JSON.
 export const OAUTH_MAX_BODY_BYTES = 15 * 1024 * 1024;
 export interface OAuthHttpOptions {
+  privateWorker?: boolean;
   issuer: string;
   resourceUrl: string;
   apiUrl: string;
@@ -97,7 +100,9 @@ export function createOAuthHttpServer(options: OAuthHttpOptions): Server {
     throw new Error('OAuth exchange secret must contain at least 32 characters');
   const openaiAppsChallenge = options.openaiAppsChallenge?.trim();
   const resource = new URL(resourceBase);
-  const factory = options.serverFactory ?? buildServer;
+  const factory = options.serverFactory ?? (identity => buildServer(identity, {
+    hosted: true, requireIdentity: true, apiToolsOnly: options.privateWorker,
+  }));
   const fetchImpl = options.fetchImpl ?? fetch;
   const maxBodyBytes = options.maxBodyBytes ?? OAUTH_MAX_BODY_BYTES;
   if (!Number.isSafeInteger(maxBodyBytes) || maxBodyBytes <= 0) throw new Error('Invalid OAuth request body limit');
@@ -109,10 +114,12 @@ export function createOAuthHttpServer(options: OAuthHttpOptions): Server {
   const resourcePath = resource.pathname.replace(/\/$/, '');
   const metadataPrefix = `/.well-known/oauth-protected-resource${resourcePath}/`;
   const pathPrefix = `${resourcePath}/`;
+  const trustedProxyHops = Number(process.env.MCP_OAUTH_TRUST_PROXY_HOPS ?? 0);
   const exchangeLimit = createExchangeLimiter(Number(process.env.MCP_OAUTH_EXCHANGE_RATE_LIMIT ?? 300),
-    Number(process.env.MCP_OAUTH_TRUST_PROXY_HOPS ?? 0));
+    trustedProxyHops);
   const verifiedExchanges = createVerifiedExchangeCache();
   let exchangesInFlight = 0;
+  const relay = options.privateWorker ? undefined : createPrivateOAuthRelay(resource, trustedProxyHops);
   const httpServer = createServer((req, res) => {
     let exchangeFailure: 'exchange_request_failed' | 'invalid_delegation_response' | undefined;
     void (async () => {
@@ -136,7 +143,7 @@ export function createOAuthHttpServer(options: OAuthHttpOptions): Server {
       const prefix = metadata ? metadataPrefix : pathPrefix;
       const shared = url.pathname === prefix.slice(0, -1);
       const workspace = url.pathname.startsWith(prefix) ? url.pathname.slice(prefix.length) : '';
-      const team = /^instances\/[a-z0-9][a-z0-9-]{0,62}(?:\/[A-Za-z0-9_-]{1,128})?$/.test(workspace);
+      const team = relay && privateRoute(workspace);
       if (!shared && !team && !/^[A-Za-z0-9_-]{1,128}$/.test(workspace)) {
         sendOAuthJson(res, 404, { error: 'not_found' });
         return;
@@ -144,10 +151,12 @@ export function createOAuthHttpServer(options: OAuthHttpOptions): Server {
       const canonicalResource = shared ? resourceBase : `${resourceBase}/${workspace}`;
       const metadataUrl = `${resource.origin}${shared ? metadataPrefix.slice(0, -1) : metadataPrefix + workspace}`;
       if (metadata && req.method === 'GET') {
+        const authority = team ? relay!.issuer(team.id) : issuer;
+        if (!authority) return sendOAuthJson(res, 503, { error: 'instance_offline' });
         res.setHeader('access-control-allow-origin', '*');
         sendOAuthJson(res, 200, {
           resource: canonicalResource,
-          authorization_servers: [issuer],
+          authorization_servers: [authority],
           scopes_supported: INITIAL_SCOPES,
           bearer_methods_supported: ['header'],
           resource_name: 'ToolJet workspace',
@@ -185,7 +194,10 @@ export function createOAuthHttpServer(options: OAuthHttpOptions): Server {
         sendOAuthJson(res, 405, { error: 'method_not_allowed' });
         return;
       }
-      const token = /^Bearer (tj_oauth_at_[A-Za-z0-9_-]+)$/i.exec(req.headers.authorization || '')?.[1];
+      const bearer = /^Bearer ([A-Za-z0-9_-]+)$/i.exec(req.headers.authorization || '')?.[1];
+      const token = bearer && (team || options.privateWorker
+        ? privateAccessTokenFor(bearer, canonicalResource)
+        : /^tj_oauth_at_[A-Za-z0-9_-]+$/.test(bearer)) ? bearer : undefined;
       const challenge = (error?: string) => res.setHeader('www-authenticate',
         `Bearer resource_metadata="${metadataUrl}", scope="${INITIAL_SCOPES.join(' ')}"` +
         (error ? `, error="${error}"` : ''));
@@ -201,6 +213,23 @@ export function createOAuthHttpServer(options: OAuthHttpOptions): Server {
         sendOAuthJson(res, 429, { error: 'temporarily_unavailable' });
         return;
       }
+      if (team) {
+        if (exchangesInFlight >= 64) return sendOAuthJson(res, 503, { error: 'temporarily_unavailable' });
+        exchangesInFlight++;
+        try {
+          let body: unknown;
+          try { body = await readOAuthBody(req, maxBodyBytes); }
+          catch (error) { return sendOAuthJson(res, error instanceof BodyTooLarge ? 413 : 400, { error: 'invalid_request' }); }
+          const abort = new AbortController();
+          res.once('close', () => abort.abort());
+          const version = req.headers['mcp-protocol-version'];
+          const result = await relay!.call(team.id, { token, workspace: team.workspace, body,
+            protocol: typeof version === 'string' ? version : undefined }, abort.signal);
+          if (result.status === 401) { exchangeLimit.failed(req); challenge('invalid_token'); }
+          if (result.status === 202) { res.writeHead(202).end(); return; }
+          return sendOAuthJson(res, result.status, result.body ?? { error: result.status === 401 ? 'invalid_token' : 'temporarily_unavailable' });
+        } finally { exchangesInFlight--; }
+      }
       if (exchangesInFlight >= 64) {
         res.setHeader('retry-after', '1');
         sendOAuthJson(res, 503, { error: 'temporarily_unavailable' });
@@ -212,7 +241,7 @@ export function createOAuthHttpServer(options: OAuthHttpOptions): Server {
       let exchange: Response;
       let exchangeBody: any;
       try {
-        exchange = await fetchImpl(`${issuer}/exchange`, {
+        exchange = await fetchImpl(options.privateWorker ? `${apiUrl}/api/mcp-oauth/exchange` : `${issuer}/exchange`, {
         method: 'POST',
         redirect: 'error',
         signal: AbortSignal.timeout(10000),
@@ -255,13 +284,7 @@ export function createOAuthHttpServer(options: OAuthHttpOptions): Server {
       ) {
         throw new Error('Invalid delegation response');
       }
-      // The configured broker authenticates the tenant and supplies its pinned installation
-      // URL. Installation responses and caller headers cannot choose the API receiving a delegation.
-      const brokered = token.startsWith('tj_oauth_at_hosted1_');
-      if (brokered !== (typeof credentials.hosted_instance_url === 'string') || (team && !brokered))
-        throw new Error('Invalid hosted instance binding');
-      const targetUrl = brokered ? checkedUrl(credentials.hosted_instance_url as string, 'hosted_instance_url') : apiUrl;
-      const browserUrl = brokered ? targetUrl : typeof credentials.browser_url === 'string'
+      const browserUrl = typeof credentials.browser_url === 'string'
         ? checkedUrl(credentials.browser_url, 'browser_url')
         : appUrl;
       verifiedExchanges.remember(token, canonicalResource);
@@ -284,9 +307,9 @@ export function createOAuthHttpServer(options: OAuthHttpOptions): Server {
         workspaceId: credentials.organization_id,
         workspaceSlug:
           typeof credentials.organization_slug === 'string' ? credentials.organization_slug : undefined,
-        apiUrl: targetUrl,
+        apiUrl,
         appUrl: browserUrl,
-        viewerUrl: brokered ? targetUrl : appUrl,
+        viewerUrl: appUrl,
       });
       const transport = new StreamableHTTPServerTransport({
         sessionIdGenerator: undefined,
@@ -305,6 +328,7 @@ export function createOAuthHttpServer(options: OAuthHttpOptions): Server {
       else res.end();
     });
   });
+  relay?.attach(httpServer);
   httpServer.requestTimeout = 60_000;
   httpServer.headersTimeout = 15_000;
   return httpServer;
