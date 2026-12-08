@@ -93,9 +93,12 @@ describe('workspace theme formats', () => {
     for (const duplicate of [{ ...entry, id: 'other', name: ' RIM ' }, { ...entry, name: 'Other' }]) {
       expect(themeDefinition.safeParse({ ...def, borderRadius: [entry, duplicate] }).success).toBe(false);
     }
-    for (const changed of [{ ...entry, name: 'Rim II' }, { ...entry, id: 'different' }]) {
-      expect(() => themeForWrite({ ...def, borderRadius: [changed] }, hosts, legacy, { definition: def })).toThrow(/rename|belongs/);
-    }
+    expect(() => themeForWrite({ ...def, borderRadius: [{ ...entry, name: 'Rim II' }] }, hosts, legacy, { definition: def }))
+      .toThrow(/rename/);
+    // Replacing the list deletes an omitted custom item, so its name may be reused.
+    const replacement = { ...entry, id: 'rim2' };
+    expect(themeForWrite({ ...def, borderRadius: [replacement] }, hosts, legacy, { definition: def }).borderRadius)
+      .toEqual([replacement]);
     expect(themeForWrite({ ...def, borderRadius: [{ ...entry, value: 7 }] }, hosts, legacy, { definition: def }))
       .toMatchObject({ borderRadius: [{ ...entry, value: 7 }] });
   });

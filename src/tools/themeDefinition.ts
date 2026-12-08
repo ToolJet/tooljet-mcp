@@ -79,7 +79,8 @@ const builtInNames = {
 
 function itemListError(key: keyof typeof builtInNames, incoming?: NamedItem[], stored?: unknown): string | undefined {
   if (!incoming) return;
-  const namesById = new Map<string, string>(builtInNames[key].map(name => [name.toLowerCase(), name]));
+  const builtIns = builtInNames[key];
+  const namesById = new Map<string, string>(builtIns.map(name => [name.toLowerCase(), name]));
   if (Array.isArray(stored)) {
     for (const entry of stored) {
       if (typeof entry?.id === 'string' && typeof entry.name === 'string' && !namesById.has(entry.id)) {
@@ -88,12 +89,8 @@ function itemListError(key: keyof typeof builtInNames, incoming?: NamedItem[], s
     }
   }
   const normalize = (name: string) => name.trim().toLowerCase();
-  const reservedNames = new Map<string, string>();
-  for (const [id, name] of namesById) {
-    const normalized = normalize(name);
-    // Keep the canonical built-in when repairing a stored list that reused its name.
-    if (!reservedNames.has(normalized)) reservedNames.set(normalized, id);
-  }
+  // Omitted built-ins are restored by the server. Omitted custom items are deleted.
+  const builtInIdsByName = new Map<string, string>(builtIns.map(name => [normalize(name), name.toLowerCase()]));
   const seenIds = new Set<string>();
   const seenNames = new Set<string>();
   for (const { id, name } of incoming) {
@@ -102,7 +99,8 @@ function itemListError(key: keyof typeof builtInNames, incoming?: NamedItem[], s
     if (seenIds.has(id)) return `Duplicate id "${id}" in ${key}.`;
     if (seenNames.has(normalized)) return `Duplicate name "${name.trim()}" in ${key}.`;
     if (namesById.has(id) && namesById.get(id) !== name) return `Cannot rename ${key} item "${namesById.get(id)}" (id "${id}").`;
-    if (reservedNames.has(normalized) && reservedNames.get(normalized) !== id) return `The ${key} name "${name}" belongs to id "${reservedNames.get(normalized)}".`;
+    const builtInId = builtInIdsByName.get(normalized);
+    if (builtInId && builtInId !== id) return `The ${key} name "${name}" belongs to built-in id "${builtInId}".`;
     seenIds.add(id);
     seenNames.add(normalized);
   }

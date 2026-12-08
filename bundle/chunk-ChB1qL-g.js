@@ -3895,7 +3895,8 @@ var builtInNames = {
 function itemListError(key, incoming, stored) {
   if (!incoming)
     return;
-  const namesById = new Map(builtInNames[key].map((name) => [name.toLowerCase(), name]));
+  const builtIns = builtInNames[key];
+  const namesById = new Map(builtIns.map((name) => [name.toLowerCase(), name]));
   if (Array.isArray(stored)) {
     for (const entry of stored) {
       if (typeof entry?.id === "string" && typeof entry.name === "string" && !namesById.has(entry.id)) {
@@ -3904,12 +3905,7 @@ function itemListError(key, incoming, stored) {
     }
   }
   const normalize = (name) => name.trim().toLowerCase();
-  const reservedNames = /* @__PURE__ */ new Map();
-  for (const [id2, name] of namesById) {
-    const normalized2 = normalize(name);
-    if (!reservedNames.has(normalized2))
-      reservedNames.set(normalized2, id2);
-  }
+  const builtInIdsByName = new Map(builtIns.map((name) => [normalize(name), name.toLowerCase()]));
   const seenIds = /* @__PURE__ */ new Set();
   const seenNames = /* @__PURE__ */ new Set();
   for (const { id: id2, name } of incoming) {
@@ -3922,8 +3918,9 @@ function itemListError(key, incoming, stored) {
       return `Duplicate name "${name.trim()}" in ${key}.`;
     if (namesById.has(id2) && namesById.get(id2) !== name)
       return `Cannot rename ${key} item "${namesById.get(id2)}" (id "${id2}").`;
-    if (reservedNames.has(normalized2) && reservedNames.get(normalized2) !== id2)
-      return `The ${key} name "${name}" belongs to id "${reservedNames.get(normalized2)}".`;
+    const builtInId = builtInIdsByName.get(normalized2);
+    if (builtInId && builtInId !== id2)
+      return `The ${key} name "${name}" belongs to built-in id "${builtInId}".`;
     seenIds.add(id2);
     seenNames.add(normalized2);
   }
