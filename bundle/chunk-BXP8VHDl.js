@@ -1,5 +1,5 @@
 import { createRequire } from "node:module";
-import { h as hasNonEmptyDefinition, b as bodyParentId, i as isFlexContainerType, a as batchChildOrders, c as childOrderProperty, d as appendedChildOrders, p as packDefaultDefinition, e as definition, f as codeCliProblem, n as nodeCatalog, v as validateGraph, s as specSchema, g as compileGraph, j as assertWorkflowJavaScript, k as controlFlowEdges, l as humanConfigurationErrors } from "./chunk-CqiacJcc.js";
+import { h as hasNonEmptyDefinition, b as bodyParentId, i as isFlexContainerType, a as batchChildOrders, c as childOrderProperty, d as appendedChildOrders, e as isCodeModeApp, p as packDefaultDefinition, f as definition, g as codeCliProblem, n as nodeCatalog, v as validateGraph, s as specSchema, j as compileGraph, k as assertWorkflowJavaScript, l as controlFlowEdges, m as humanConfigurationErrors } from "./chunk-BcoTL-Jp.js";
 import { e5 as tableQuotaError, eb as staticBooleanBinding, ec as TableQuotaError, ed as booleanBindingValue, ee as isCanonicalStaticBooleanBinding, ef as paintsDarkCanvasInLightMode } from "./chunk-ClD2P6QX.js";
 import { b3 as external_exports, bk as downgradeFlexForLibrary, bl as resolveComponentLibrary, bj as componentLibraryChoices, bm as toLibraryComponent, bn as missingLibraryPins, bo as libraryTypeOf, bd as fail, bf as ok, bp as savedComponentLibrary, bq as checkedLibrarySelection, b8 as defaultPack, br as COMPONENT_PACK_DESCRIPTION, bs as exposeActions } from "./chunk-Dz3lem1Y.js";
 import { e as encodeComponentParent, d as decodeComponentParent, i as isPackContainerType, n as assertPageIcon, o as isMisplacedStyleKey } from "./chunk-BfiE0R2n.js";
@@ -1967,6 +1967,42 @@ function createClient(auth, config) {
     });
     await assertOk(res, `${action}WorkspaceUser`);
   }
+  let lastAppVersion;
+  async function getQueryAppSummary(versionId, appId) {
+    if (!appId && lastAppVersion?.versionId === versionId)
+      appId = lastAppVersion.appId;
+    if (appId)
+      return getAppSummary(appId, versionId);
+    const candidates = /* @__PURE__ */ new Set();
+    for (const type of ["front-end", "module", "workflow"]) {
+      const res = await auth.authedFetch(`/api/apps?all=true&type=${type}`);
+      if (res.status === 403)
+        continue;
+      await assertOk(res, "find app for script query");
+      const { apps } = await res.json();
+      for (const app of apps) {
+        if (app.editing_version?.id === versionId || app.current_version_id === versionId || app.app_versions?.some((version) => version.id === versionId))
+          return getAppSummary(app.id, versionId);
+        candidates.add(app.id);
+      }
+    }
+    for (const id2 of candidates) {
+      const res = await auth.authedFetch(`/api/apps/${encodeURIComponent(id2)}/versions?includeDefaultBranchVersions=true`);
+      if (res.status === 403 || res.status === 404)
+        continue;
+      await assertOk(res, "find target app version");
+      const { versions } = await res.json();
+      if (versions.some((version) => version.id === versionId))
+        return getAppSummary(id2, versionId);
+    }
+    throw new Error("Cannot find the target version in your accessible apps. Pass its app_id to check it directly.");
+  }
+  async function codeAppsRefuseScripts() {
+    const res = await auth.authedFetch("/api/config");
+    await assertOk(res, "get code-mode isolation settings");
+    const settings = await res.json();
+    return settings.CODE_MODE_ISOLATION !== "off" && settings.CODE_MODE_STRICT_BINDINGS !== "false";
+  }
   async function getApp(appId) {
     const res = await auth.authedFetch(`/api/apps/${appId}`);
     await assertOk(res, "getApp");
@@ -2025,6 +2061,9 @@ function createClient(auth, config) {
     } else {
       full = await getApp(appId);
     }
+    const editingId = full.editing_version?.id ?? full.editingVersion?.id;
+    if (editingId && full.id)
+      lastAppVersion = { appId: full.id, versionId: editingId };
     const pages = (full.pages ?? []).map((p) => ({
       id: p.id,
       name: p.name,
@@ -2056,7 +2095,8 @@ function createClient(auth, config) {
     return {
       app_id: full.id,
       name: full.name,
-      version_id: full.editing_version?.id,
+      version_id: editingId,
+      build_mode: full.build_mode ?? full.buildMode ?? (isCodeModeApp(full) ? "code" : "visual"),
       component_library: componentLibrary,
       component_libraries: componentLibraryChoices(),
       ...full.should_freeze_editor === true ? { editor_frozen: true } : {},
@@ -3733,6 +3773,8 @@ function createClient(auth, config) {
     codeSourceAccess,
     codeSourceFiles,
     getAppSummary,
+    getQueryAppSummary,
+    codeAppsRefuseScripts,
     listAppPermissionSubjects,
     getLicenseFeatureAccess,
     getAppPermission,

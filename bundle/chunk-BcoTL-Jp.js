@@ -883,6 +883,40 @@ function getComponentCatalogTool(client) {
   };
 }
 createRequire(import.meta.url);
+var BROWSER_USER = /\{\{[^}]*?\bglobals\s*\.\s*currentUser\b/;
+function browserUserBindings(options, path = []) {
+  if (typeof options === "string")
+    return BROWSER_USER.test(options) ? [path.join(".") || "options"] : [];
+  if (Array.isArray(options))
+    return options.flatMap((value, index) => browserUserBindings(value, [...path, String(index)]));
+  if (options && typeof options === "object") {
+    return Object.entries(options).flatMap(([key, value]) => browserUserBindings(value, [...path, key]));
+  }
+  return [];
+}
+function browserUserMessage(queryName, paths) {
+  return `Query "${queryName}": ${paths.join(", ")} ${paths.length > 1 ? "read" : "reads"} {{globals.currentUser.*}}, which the viewer's browser resolves and sends with the run, so anyone can send another user's email. In a Code mode app use {{globals.server.currentUser.*}} (email, id, firstName, groups), which ToolJet resolves on the server, for own-row filters and every "who" column (requester, approver, actor).`;
+}
+var CODE_PAGE_TRUE = /* @__PURE__ */ new Set([true, "true", "{{true}}"]);
+function isCodeModeApp(app) {
+  if (app?.build_mode === "code" || app?.buildMode === "code")
+    return true;
+  for (const page of Array.isArray(app?.pages) ? app.pages : []) {
+    for (const entry of Object.values(page?.components ?? {})) {
+      if (CODE_PAGE_TRUE.has(entry?.component?.definition?.properties?.codePage?.value))
+        return true;
+    }
+  }
+  return false;
+}
+function browserUserQueryProblems(app) {
+  const queries = Array.isArray(app?.data_queries) ? app.data_queries : [];
+  return queries.flatMap((query2) => {
+    const paths = browserUserBindings(query2?.options ?? {});
+    return paths.length ? [browserUserMessage(String(query2?.name ?? query2?.id ?? "query"), paths)] : [];
+  });
+}
+createRequire(import.meta.url);
 var positive = (name2, fallback) => {
   const value = Number(process.env[name2]);
   return Number.isInteger(value) && value > 0 ? value : fallback;
@@ -1012,39 +1046,6 @@ function cleanOldProjects(root2) {
   }
 }
 var CLI_HOME_PREFIX = HOME_PREFIX;
-var BROWSER_USER = /\{\{[^}]*?\bglobals\s*\.\s*currentUser\b/;
-function browserUserBindings(options, path = []) {
-  if (typeof options === "string")
-    return BROWSER_USER.test(options) ? [path.join(".") || "options"] : [];
-  if (Array.isArray(options))
-    return options.flatMap((value, index) => browserUserBindings(value, [...path, String(index)]));
-  if (options && typeof options === "object") {
-    return Object.entries(options).flatMap(([key, value]) => browserUserBindings(value, [...path, key]));
-  }
-  return [];
-}
-function browserUserMessage(queryName, paths) {
-  return `Query "${queryName}": ${paths.join(", ")} ${paths.length > 1 ? "read" : "reads"} {{globals.currentUser.*}}, which the viewer's browser resolves and sends with the run, so anyone can send another user's email. In a Code mode app use {{globals.server.currentUser.*}} (email, id, firstName, groups), which ToolJet resolves on the server, for own-row filters and every "who" column (requester, approver, actor).`;
-}
-var CODE_PAGE_TRUE = /* @__PURE__ */ new Set([true, "true", "{{true}}"]);
-function isCodeModeApp(app) {
-  if (app?.build_mode === "code" || app?.buildMode === "code")
-    return true;
-  for (const page of Array.isArray(app?.pages) ? app.pages : []) {
-    for (const entry of Object.values(page?.components ?? {})) {
-      if (CODE_PAGE_TRUE.has(entry?.component?.definition?.properties?.codePage?.value))
-        return true;
-    }
-  }
-  return false;
-}
-function browserUserQueryProblems(app) {
-  const queries = Array.isArray(app?.data_queries) ? app.data_queries : [];
-  return queries.flatMap((query2) => {
-    const paths = browserUserBindings(query2?.options ?? {});
-    return paths.length ? [browserUserMessage(String(query2?.name ?? query2?.id ?? "query"), paths)] : [];
-  });
-}
 var TS_LINE = /^(\S+?):(\d+):(\d+) - error (TS\d+): (.*)$/;
 var ESBUILD_LINE = /^(\S+?):(\d+):(\d+): ERROR: (.*)$/;
 var CSS_IN_PLUGIN = /^\[plugin: [\w-]+\] (?:.*\/frontend\/)?(\S+?\.css):(\d+):(\d+): (.*)$/;
@@ -3281,42 +3282,42 @@ var nodeCatalog = {
   limitations: ["Publishing uses release_app; management tools configure schedules and webhooks", "No concurrent-edit protection", "No automatic execution during authoring", "Unknown node types are preserved but not authored"]
 };
 export {
-  codeAppReadFilesTool as A,
-  codeAppWriteFilesTool as B,
-  codeAppBuildTool as C,
-  codeAppInstallTool as D,
-  codeAppAddDependencyTool as E,
+  codeAppScaffoldTool as A,
+  codeAppReadFilesTool as B,
+  codeAppWriteFilesTool as C,
+  codeAppBuildTool as D,
+  codeAppInstallTool as E,
   FLEX_MIN_WIDTH_PX_DESCRIPTION as F,
-  getComponentCatalogTool as G,
-  updateLayoutTool as H,
-  noCodeIdentity as I,
-  browserUserBindings as J,
-  isCodeModeApp as K,
+  codeAppAddDependencyTool as G,
+  getComponentCatalogTool as H,
+  updateLayoutTool as I,
+  noCodeIdentity as J,
+  browserUserBindings as K,
   browserUserMessage as L,
   batchChildOrders as a,
   bodyParentId as b,
   childOrderProperty as c,
   appendedChildOrders as d,
-  definition as e,
-  codeCliProblem as f,
-  compileGraph as g,
+  isCodeModeApp as e,
+  definition as f,
+  codeCliProblem as g,
   hasNonEmptyDefinition as h,
   isFlexContainerType as i,
-  assertWorkflowJavaScript as j,
-  controlFlowEdges as k,
-  humanConfigurationErrors as l,
-  strictEntry as m,
+  compileGraph as j,
+  assertWorkflowJavaScript as k,
+  controlFlowEdges as l,
+  humanConfigurationErrors as m,
   nodeCatalog as n,
-  reparentAdditions as o,
+  strictEntry as o,
   packDefaultDefinition as p,
-  FLEX_GROW_DESCRIPTION as q,
+  reparentAdditions as q,
   resolveAuthoredChildOrder as r,
   specSchema as s,
-  FLEX_WIDTH_PX_DESCRIPTION as t,
-  FLEX_FILL_WIDTH_DESCRIPTION as u,
+  FLEX_GROW_DESCRIPTION as t,
+  FLEX_WIDTH_PX_DESCRIPTION as u,
   validateGraph as v,
-  mapKeyRefusal as w,
-  nodeSchema as x,
-  loadInstalledPacks as y,
-  codeAppScaffoldTool as z
+  FLEX_FILL_WIDTH_DESCRIPTION as w,
+  mapKeyRefusal as x,
+  nodeSchema as y,
+  loadInstalledPacks as z
 };

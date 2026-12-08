@@ -1,5 +1,6 @@
+import { checkQueryScripts, enablesTransformation } from '../codeAppQueryScripts.js';
 import { z } from 'zod';
-import { PartialWriteError, type ToolJetClient } from '../tooljetClient.js';
+import { PartialWriteError, type AppSummary, type ToolJetClient } from '../tooljetClient.js';
 import { prepareQueryOptionsForWrite } from '../queryPersistence.js';
 import { ok, fail, type ToolDef } from './types.js';
 import { resolveRef } from '../refResolution.js';
@@ -27,7 +28,7 @@ export function updateQueryTool(client: ToolJetClient): ToolDef {
     inputSchema: {
       query_id: z.string().optional().describe('the query id, or its name; with only name given, name picks the query'),
       version_id: z.string(),
-      app_id: z.string().optional(),
+      app_id: z.string().optional().describe("The owning app for script queries or transformations on a pinned version"),
       datasource_id: z.string().optional(),
       kind: z.string().optional(),
       options: z.record(z.string(), z.any()),
@@ -51,13 +52,14 @@ export function updateQueryTool(client: ToolJetClient): ToolDef {
           return fail(new Error('Changing datasource_id requires app_id so MCP can validate and roll back safely.'));
         }
         const resolutionWarnings: string[] = [];
+        let summary: AppSummary | undefined;
+        let stored: AppSummary['queries'][number] | undefined;
         let currentDatasourceId: string | undefined;
         let originalDatasourceAvailable = false;
         let kind = args.kind;
         if (args.app_id || !input.query_id) {
-          const queries = args.app_id
-            ? (await client.getAppSummary(args.app_id)).queries
-            : await client.getQueries(args.version_id);
+          if (args.app_id) summary = await client.getAppSummary(args.app_id, args.version_id);
+          const queries = summary?.queries ?? await client.getQueries(args.version_id);
           // Accept a query NAME as query_id: the name is the handle the model authored and what every
           // binding uses ({{queries.createVehicle.data}}). Matching on id alone produced a FALSE
           // "was not found" for a query that plainly exists — observed live, where the model then tried
@@ -68,6 +70,7 @@ export function updateQueryTool(client: ToolJetClient): ToolDef {
           if (!resolution.ok) return fail(new Error(resolution.error));
           if (resolution.warning) resolutionWarnings.push(resolution.warning);
           const query = resolution.target;
+          stored = query;
           args = { ...args, query_id: query.id };
           currentDatasourceId = query.data_source_id;
           kind = query.kind ?? kind;
@@ -97,6 +100,12 @@ export function updateQueryTool(client: ToolJetClient): ToolDef {
         const { options, validation } = prepared;
         if (!kind) warnings.push('Query options were not contract-validated; pass app_id or kind on update_query.');
 
+        if (!stored && enablesTransformation(options)) stored = await client.getQuery(args.query_id, args.version_id);
+        const errors = await checkQueryScripts(client, args.version_id, args.app_id, [{
+          name: args.name ?? stored?.name ?? args.query_id, kind: args.datasource_id ? kind : undefined,
+          dataSourceId: args.datasource_id, options, stored,
+        }], summary);
+        if (errors.length) return fail(new Error(errors.join(' ')));
         warnings.push(...await inspectUpdateCompatibility(client, [{ name: args.name ?? args.query_id, kind, options }]));
         if (args.datasource_id && args.datasource_id !== currentDatasourceId) {
           await client.updateQueryDatasource({
