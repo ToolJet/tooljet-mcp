@@ -65,6 +65,15 @@ describe('workspace theme formats', () => {
     expect(themeDefinition.parse(written)).toEqual(written);
   });
 
+  it('maps the legacy radius scale on v2 creates and preserves named items on legacy edits', () => {
+    const expected = [['none', 0], ['small', 9], ['medium', 11], ['large', 15]];
+    const created = themeForWrite(legacy, hosts, legacy);
+    expect((created.borderRadius as Array<{id: string; value: number}>).map(r => [r.id, r.value])).toEqual(expected);
+    expect(themeForWrite(legacy, hosts, legacy, hosts[0])).toBe(legacy);
+    const explicit = { ...modern, border: { radius: legacy.border.radius }, borderRadius: [] };
+    expect(themeForWrite(explicit, hosts, legacy).borderRadius).toEqual([]);
+  });
+
   it('keeps legacy writes unchanged and rejects lossy v2 writes on a legacy workspace', () => {
     const old = [{ definition: legacy }];
     expect(themeForWrite(legacy, old, legacy)).toBe(legacy);

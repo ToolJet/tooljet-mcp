@@ -3822,8 +3822,8 @@ function pageOrderIndex(page2) {
 }
 createRequire(import.meta.url);
 var colorPair = external_exports.object({
-  light: external_exports.string().trim().min(1).max(100).describe("Color used in light mode; hex is recommended."),
-  dark: external_exports.string().trim().min(1).max(100).describe("Color used in dark mode; hex is recommended.")
+  light: external_exports.string().trim().min(1).max(100),
+  dark: external_exports.string().trim().min(1).max(100)
 }).strict();
 var legacyThemeDefinition = external_exports.object({
   brand: external_exports.object({
@@ -3888,29 +3888,45 @@ var lists = {
   borderRadius: external_exports.array(item.extend({ value: size })).max(100).optional(),
   shadows: external_exports.array(item.extend({ x: offset, y: offset, blur: size, spread: offset, color: colorPair })).max(100).optional()
 };
-var themeDefinition = external_exports.union([
-  legacyThemeDefinition.extend({ version: external_exports.literal(2).optional(), ...lists }),
-  legacyThemeDefinition.partial().extend({
-    version: external_exports.literal(2).optional(),
-    colors,
-    ...lists,
-    text: legacy.text.partial().optional(),
-    border: legacy.border.partial().optional()
-  })
-]);
+var themeDefinition = legacyThemeDefinition.partial().extend({
+  version: external_exports.literal(2).optional(),
+  colors: colors.optional(),
+  text: legacy.text.partial().optional(),
+  border: legacy.border.partial().optional(),
+  ...lists
+}).superRefine((definition2, ctx) => {
+  if (definition2.colors)
+    return;
+  const { version, colors: colors2, borderRadius, shadows, ...groups } = definition2;
+  const parsed = legacyThemeDefinition.safeParse(groups);
+  if (!parsed.success) {
+    for (const issue of parsed.error.issues)
+      ctx.addIssue({ code: "custom", path: issue.path, message: issue.message });
+  }
+}).describe("Supply complete legacy brand, text, border, systemStatus and surface groups, or a complete v2 colors palette. Colors are literal light/dark pairs.");
 function themeLightColor(definition2, group, token) {
   const def = definition2;
   return (def?.colors?.[group] ?? def?.[group]?.colors)?.[token]?.light;
 }
 function themeForWrite(def, themes2, defaults, stored) {
-  if (!("colors" in def) && !def.borderRadius && !def.shadows && !def.version)
+  const supportsV2 = themes2.some((theme) => theme.definition?.version === 2 || theme.definition?.colors);
+  const scale = def.border?.radius;
+  if (supportsV2 && !stored && !def.borderRadius && scale && Object.values(scale).every((value) => value <= 999)) {
+    def = { ...def, borderRadius: [
+      { id: "none", name: "None", value: 0 },
+      { id: "small", name: "Small", value: scale.small },
+      { id: "medium", name: "Medium", value: scale.default },
+      { id: "large", name: "Large", value: scale.large }
+    ] };
+  }
+  if (!def.colors && !def.borderRadius && !def.shadows && !def.version)
     return def;
-  const oldServer = themes2.some((t) => t.definition?.brand) && !themes2.some((t) => t.definition?.colors || t.definition?.version === 2);
-  if (oldServer && (def.borderRadius || def.shadows || "colors" in def && def.colors.text.onSolid)) {
+  const oldServer = !supportsV2;
+  if (oldServer && (def.borderRadius || def.shadows || def.colors?.text.onSolid)) {
     throw new Error("This workspace exposes legacy themes. Named border radii, shadows and onSolid require theme v2.");
   }
   const { version, borderRadius, shadows, ...rest } = def;
-  if (!("colors" in rest))
+  if (!rest.colors)
     return oldServer ? rest : def;
   const { colors: palette } = rest;
   const before = stored?.definition;

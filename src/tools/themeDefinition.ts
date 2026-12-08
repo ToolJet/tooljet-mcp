@@ -1,8 +1,8 @@
 import { z } from 'zod';
 
 const colorPair = z.object({
-  light: z.string().trim().min(1).max(100).describe('Color used in light mode; hex is recommended.'),
-  dark: z.string().trim().min(1).max(100).describe('Color used in dark mode; hex is recommended.'),
+  light: z.string().trim().min(1).max(100),
+  dark: z.string().trim().min(1).max(100),
 }).strict();
 
 export const legacyThemeDefinition = z.object({
@@ -71,14 +71,20 @@ const lists = {
   shadows: z.array(item.extend({ x: offset, y: offset, blur: size, spread: offset, color: colorPair })).max(100).optional(),
 };
 
-export const themeDefinition = z.union([
-  legacyThemeDefinition.extend({ version: z.literal(2).optional(), ...lists }),
-  legacyThemeDefinition.partial().extend({
-    version: z.literal(2).optional(), colors, ...lists,
-    text: legacy.text.partial().optional(),
-    border: legacy.border.partial().optional(),
-  }),
-]);
+export const themeDefinition = legacyThemeDefinition.partial().extend({
+  version: z.literal(2).optional(),
+  colors: colors.optional(),
+  text: legacy.text.partial().optional(),
+  border: legacy.border.partial().optional(),
+  ...lists,
+}).superRefine((definition, ctx) => {
+  if (definition.colors) return;
+  const { version, colors, borderRadius, shadows, ...groups } = definition;
+  const parsed = legacyThemeDefinition.safeParse(groups);
+  if (!parsed.success) {
+    for (const issue of parsed.error.issues) ctx.addIssue({ code: 'custom', path: issue.path, message: issue.message });
+  }
+}).describe('Supply complete legacy brand, text, border, systemStatus and surface groups, or a complete v2 colors palette. Colors are literal light/dark pairs.');
 
 type Definition = z.infer<typeof themeDefinition>;
 type Legacy = z.infer<typeof legacyThemeDefinition>;
@@ -93,13 +99,24 @@ export function themeLightColor(definition: unknown, group: string, token: strin
 /** Legacy calls keep their exact payload. When v2 colours are supplied, retain the typography and
  * pack radius scale on update, and materialize their legacy groups for older consumers. */
 export function themeForWrite(def: Definition, themes: Stored[], defaults: Legacy, stored?: Stored): Record<string, unknown> {
-  if (!('colors' in def) && !def.borderRadius && !def.shadows && !def.version) return def;
-  const oldServer = themes.some(t => t.definition?.brand) && !themes.some(t => t.definition?.colors || t.definition?.version === 2);
-  if (oldServer && (def.borderRadius || def.shadows || ('colors' in def && def.colors.text.onSolid))) {
+  const supportsV2 = themes.some(theme => theme.definition?.version === 2 || theme.definition?.colors);
+  const scale = def.border?.radius;
+  // Only new themes inherit the pack scale. Legacy edits to an existing theme must keep its named items.
+  if (supportsV2 && !stored && !def.borderRadius && scale && Object.values(scale).every(value => value <= 999)) {
+    def = { ...def, borderRadius: [
+      { id: 'none', name: 'None', value: 0 },
+      { id: 'small', name: 'Small', value: scale.small },
+      { id: 'medium', name: 'Medium', value: scale.default },
+      { id: 'large', name: 'Large', value: scale.large },
+    ] };
+  }
+  if (!def.colors && !def.borderRadius && !def.shadows && !def.version) return def;
+  const oldServer = !supportsV2;
+  if (oldServer && (def.borderRadius || def.shadows || def.colors?.text.onSolid)) {
     throw new Error('This workspace exposes legacy themes. Named border radii, shadows and onSolid require theme v2.');
   }
   const { version, borderRadius, shadows, ...rest } = def;
-  if (!('colors' in rest)) return oldServer ? rest : def;
+  if (!rest.colors) return oldServer ? rest : def;
   const { colors: palette } = rest;
   const before = stored?.definition as Partial<Legacy> | undefined;
   const { onSolid, ...textColors } = palette.text;
