@@ -6,7 +6,7 @@ Use `manage_theme` to manage workspace theme objects. The available actions are 
 `update_definition`, `rename`, and `delete`. Theme deletion requires `confirm:true` after the user approves the
 exact theme. ToolJet still enforces the active workspace, permissions, validation, and license gates.
 
-Creating a workspace theme does not apply it to an app. After creating or selecting a theme, call
+Both builders accept a theme name, id or definition and an optional `app_mode` in `create_app`. For an existing app, after creating or selecting a workspace theme, call
 `update_app_settings({ app_id, version_id, theme_id })` to apply it to that app's current editing version.
 
 ## Theme definition
@@ -68,7 +68,7 @@ inside the panels (a gym front-desk build, 2026-09-29).
 
 ## The standard theme (applied by default)
 
-`create_app` applies the skill's standard theme, **"ToolJet Modern"**, to every new app unless told otherwise. It is
+`create_app` applies the skill's standard theme, **"ToolJet Modern"**, to a new Visual app by default. A new Code app uses the workspace default unless you pass a theme. It is
 created once per workspace (matched by name, from `data/default-theme.json`) and is never set as the workspace
 default, so hand-built apps are unaffected. The result of `create_app` reports `theme.mode` and any `theme.warning`;
 if the theme could not be created (for example a licence gate on custom themes) the app is on the workspace default
@@ -241,4 +241,7 @@ In v2 bindings use `{{globals.theme.colors.brand.primary.current}}`, `{{globals.
 and `{{globals.theme.shadows['300'].value}}`. The current mode is `globals.theme.mode` (legacy alias `name`);
 `themeName` is the theme's display name. In CSS, use `var(--cc-onSolid-text, var(--cc-on-primary-brand))`,
 `var(--cc-border-radius-medium, 4px)`, or `var(--cc-box-shadow-300, none)`. Strong borders keep
-`--cc-default-border`. In Code mode the frame provides `tj-rounded-<id>` and `tj-shadow-<id>` utilities.
+`--cc-default-border`. In React Code mode, use semantic Tailwind classes such as `bg-primary text-primary-foreground`.
+Use `tj-rounded-<id>` and `tj-shadow-<id>` with exact ids from the selected v2 theme, or their
+`var(--tj-rounded-<id>)` and `var(--tj-shadow-<id>)` forms inside CSS. Visual widgets use `--cc-*` and `globals.theme.*`. The `tj-*` theme classes live in the React frame.
+Wire Ant Design and MUI through `useToolJetTheme()`.

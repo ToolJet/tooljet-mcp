@@ -82,7 +82,7 @@ function textOf(result: { content: Array<{ type: string; text: string }> }): unk
 }
 
 describe('create_app tool', () => {
-  it('creates a Code mode app with build_mode "code", without the visual build\'s theme or library settings', async () => {
+  it('creates a Code mode app with build_mode "code", on the workspace default without a widget library', async () => {
     const client = makeClient();
     client.createApp.mockResolvedValue({ ...createdApp, build_mode: 'code' });
 
@@ -99,10 +99,77 @@ describe('create_app tool', () => {
     expect(textOf(result)).toEqual({
       ...createdApp,
       build_mode: 'code',
-      note: expect.stringMatching(/Not applied to a Code mode app: theme, component_pack/),
+      note: expect.stringContaining('component_pack'),
+      theme: { mode: 'workspace_default' },
       next: 'code_app_scaffold with this app_id.',
     });
     expect(result.isError).toBeUndefined();
+  });
+
+  it('sets the requested workspace theme and mode on the new React version', async () => {
+    const client = makeClient();
+    const theme = { id: 'my-theme', name: 'Cedar Lab', definition: {} };
+    client.createApp.mockResolvedValue({ ...createdApp, build_mode: 'code' });
+    client.listAppThemes.mockResolvedValue([theme]);
+    const result = await createAppTool(client as unknown as ToolJetClient).handler({
+      name: 'Lab', build_mode: 'code', theme: theme.name, app_mode: 'dark',
+    });
+    expect(client.updateAppSettings).toHaveBeenCalledWith({ appId: 'app1', versionId: 'v1', globalSettings: { theme, appMode: 'dark' } });
+    expect(textOf(result)).toMatchObject({ theme: { mode: 'named', name: theme.name, app_mode: 'dark' }, next: expect.any(String) });
+  });
+
+  it('sets dark mode alone without creating a theme, and returns the app on a theme failure', async () => {
+    const client = makeClient();
+    client.createApp.mockResolvedValue({ ...createdApp, build_mode: 'code' });
+    const tool = createAppTool(client as unknown as ToolJetClient);
+    await tool.handler({ name: 'Draft', build_mode: 'code', app_mode: 'dark' });
+    expect(client.updateAppSettings).toHaveBeenCalledWith({ appId: 'app1', versionId: 'v1', globalSettings: { appMode: 'dark' } });
+    expect(client.listAppThemes).not.toHaveBeenCalled();
+    client.listAppThemes.mockResolvedValue([]);
+    const failed = await tool.handler({ name: 'Draft Two', build_mode: 'code', theme: 'Missing Theme', app_mode: 'dark' });
+    expect(textOf(failed)).toMatchObject({ app_id: 'app1', next: expect.any(String), theme: { mode: 'workspace_default', app_mode: 'dark', warning: expect.stringContaining('Missing Theme') } });
+  });
+
+  it.each([true, false])('preserves Visual settings after theme assignment fails (retry succeeds: %s)', async retrySucceeds => {
+    const client = makeClient();
+    client.createApp.mockResolvedValue(createdApp);
+    const theme = { name: 'Estuary', id: 'theme-estuary' };
+    client.listAppThemes.mockResolvedValue([theme]);
+    client.updateAppSettings.mockRejectedValueOnce(new Error('theme write failed'));
+    if (!retrySucceeds) client.updateAppSettings.mockRejectedValueOnce(new Error('mode write failed'));
+
+    const result = textOf(await createAppTool(client as unknown as ToolJetClient).handler({
+      name: 'Trail Log', theme: theme.id, component_library: 'ui1', app_mode: 'dark',
+    }));
+    expect(client.updateAppSettings).toHaveBeenNthCalledWith(2, {
+      appId: 'app1', versionId: 'v1', globalSettings: { componentLibrary: 'ui1', appMode: 'dark' },
+    });
+    expect(result.theme.warning).toContain(theme.id);
+    if (retrySucceeds) {
+      expect(result.theme.app_mode).toBe('dark');
+      expect(result.component_library_warning).toBeUndefined();
+    } else {
+      expect(result.theme.warning).toMatch(/theme write failed.*mode write failed/);
+      expect(result.component_library_warning).toContain('mode write failed');
+      expect(result.theme.app_mode).toBeUndefined();
+    }
+  });
+
+  it('does not force an inferred dark mode when a derived theme cannot be assigned', async () => {
+    const client = makeClient();
+    client.createApp.mockResolvedValue(createdApp);
+    client.listAppThemes.mockResolvedValue([]);
+    client.createAppTheme.mockResolvedValue({ id: 'sky', name: 'Night Sky' });
+    client.updateAppSettings.mockRejectedValueOnce(new Error('assignment failed'));
+    const base = loadStandardTheme().definition;
+    const definition = { ...base, surface: { colors: { ...base.surface.colors, appBackground: { light: '#10121a', dark: '#10121a' } } } };
+    const result = textOf(await createAppTool(client as unknown as ToolJetClient).handler({
+      name: 'Sky Journal', build_mode: 'code', theme: { name: 'Night Sky', definition },
+    }));
+    expect(client.updateAppSettings).toHaveBeenCalledOnce();
+    expect(client.updateAppSettings.mock.calls[0][0].globalSettings.appMode).toBe('dark');
+    expect(result.theme).toMatchObject({ mode: 'workspace_default', warning: expect.stringContaining('id "sky"') });
+    expect(result.theme.app_mode).toBeUndefined();
   });
 
   it('refuses a Code mode app before creating it when this machine has no ToolJet CLI', async () => {

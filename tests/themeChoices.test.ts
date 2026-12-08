@@ -83,6 +83,23 @@ describe('workspace theme formats', () => {
     expect(themeDefinition.safeParse({ ...modern, borderRadius: [{ id: 'arch', name: 'Arch', value: -1 }] }).success).toBe(false);
   });
 
+  it('rejects ambiguous names, repeated ids and changes to existing identities before writing', () => {
+    const entry = { id: 'rim', name: 'Rim', value: 3 };
+    const def = { ...modern, borderRadius: [entry] };
+    const large = { id: 'large', name: 'Large', value: 6 };
+    expect(themeDefinition.safeParse({ ...modern, borderRadius: [{ ...large, name: 'large' }] }).success).toBe(false);
+    const damaged = { definition: { ...modern, borderRadius: [large, { ...large, id: 'Large' }] } };
+    expect(themeForWrite({ ...modern, borderRadius: [large] }, hosts, legacy, damaged).borderRadius).toEqual([large]);
+    for (const duplicate of [{ ...entry, id: 'other', name: ' RIM ' }, { ...entry, name: 'Other' }]) {
+      expect(themeDefinition.safeParse({ ...def, borderRadius: [entry, duplicate] }).success).toBe(false);
+    }
+    for (const changed of [{ ...entry, name: 'Rim II' }, { ...entry, id: 'different' }]) {
+      expect(() => themeForWrite({ ...def, borderRadius: [changed] }, hosts, legacy, { definition: def })).toThrow(/rename|belongs/);
+    }
+    expect(themeForWrite({ ...def, borderRadius: [{ ...entry, value: 7 }] }, hosts, legacy, { definition: def }))
+      .toMatchObject({ borderRadius: [{ ...entry, value: 7 }] });
+  });
+
   it('uses the active v2 palette for canvas mode and accent inspection', () => {
     const definition = { ...legacy, colors: { ...colors, brand: { primary: { light: '#222222' } },
       surface: { appBackground: { light: '#151118' } } } };

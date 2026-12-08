@@ -49,8 +49,10 @@ export type CreateAppThemeChoice = 'standard' | 'workspace_default' | string | D
 
 export interface CreateAppToolResult extends CreateAppResult {
   /** The library the app is built in, saved on the app: "ui2" (ToolJet UI 2.0) unless the call asked for "ui1". */
-  component_library: ComponentLibrary;
+  component_library?: ComponentLibrary;
   library_selection?: string;
+  next?: string;
+  note?: string;
   /** The component pack a UI 2.0 app is built with (its UI 2.0 widgets draw as that pack's). */
   component_pack?: string;
   /** Set when the library could not be saved; the app still exists. */
@@ -73,13 +75,13 @@ export interface CreateAppToolResult extends CreateAppResult {
  * Find (or create) the theme to apply. Themes are matched by name so repeated builds in one workspace reuse a
  * single object; the workspace default is never changed here.
  */
-async function resolveTheme(client: ToolJetClient, choice: CreateAppThemeChoice): Promise<AppTheme> {
+async function resolveTheme(client: ToolJetClient, choice: CreateAppThemeChoice, visual: boolean): Promise<AppTheme> {
   const themes = await client.listAppThemes();
   // Experiment (exp/packs-platform): an app built on a component pack in its own design system (Ant, MUI) keeps the
   // basic theme, so the pack draws in its stock colours; any theme takes over its tokens (frontend LibraryComponent).
   // A theme the request asked for (a definition or a name) is still applied: forcing basic for those too dropped
   // every Ant/MUI create_app.theme without a warning (a playful kitchen app's derived theme drew stock blue).
-  if (process.env.MCP_AGENT_PACK_LOOK === 'own' && (choice === 'standard' || choice === 'workspace_default')) {
+  if (visual && process.env.MCP_AGENT_PACK_LOOK === 'own' && (choice === 'standard' || choice === 'workspace_default')) {
     const basic = themes.find((theme) => theme.isBasic && !theme.isDisabled);
     if (basic) return basic;
   }
@@ -118,8 +120,9 @@ export function createAppTool(client: ToolJetClient): ToolDef {
       'theme warning. New apps are built in ToolJet UI 2.0 (component_library "ui2": types starting with Shad, laid out ' +
       'in FlexContainers); pass component_library "ui1" only when the user asks for the classic ToolJet widgets. ' +
       'For a Code mode app (React code, built with the code_app_* tools) pass build_mode "code": the build mode is fixed ' +
-      'when the app is created, so an app created without it stays visual. A Code mode app takes no theme, ' +
-      'component_library or component_pack (its look lives in its code); call code_app_scaffold with its app_id next.',
+      'when the app is created, so an app created without it stays visual. Code mode uses the workspace default unless ' +
+      'you pass a theme. Invalid theme definitions are rejected before app creation. You can also set app_mode. Widget library and pack settings apply only to Visual mode. ' +
+      'Call code_app_scaffold with the Code mode app_id next.',
     inputSchema: {
       name: z.string().min(1),
       theme: z.union([z.string().min(1), derivedThemeSchema]).optional(),
@@ -138,74 +141,75 @@ export function createAppTool(client: ToolJetClient): ToolDef {
     },
     async handler(args: { name: string; theme?: string | DerivedTheme; app_mode?: 'light' | 'dark'; component_library?: ComponentLibrary; component_pack?: string; library_selection?: string; build_mode?: 'visual' | 'code' }) {
       try {
-        if (args.build_mode === 'code') {
-          // Checked before the app exists: without the CLI the app could never be scaffolded.
+        const code = args.build_mode === 'code';
+        if (code) {
           const cliProblem = await codeCliProblem();
           if (cliProblem) return fail(new Error(cliProblem));
-          // The visual build's settings (theme, component library, the published pack's pin) do not apply: a Code mode
-          // app draws from its own code, and a pin to any library but its own would hold its release.
-          const created = await client.createApp(args.name, { buildMode: 'code' });
-          const ignored = (['theme', 'app_mode', 'component_library', 'component_pack', 'library_selection'] as const).filter((k) => args[k] !== undefined);
-          return ok({
-            ...created,
-            ...(ignored.length ? { note: `Not applied to a Code mode app: ${ignored.join(', ')}. Its look is set in its code (frontend/styles/theme.css).` } : {}),
-            next: 'code_app_scaffold with this app_id.',
-          });
         }
-        // Internal callers can bypass MCP input validation. Reject incomplete themes before creating
-        // even an empty app; a theme name alone does not prove that its requested palette was applied.
-        if (typeof args.theme === 'object') derivedThemeSchema.parse(args.theme);
-        const savedLibrary = args.library_selection === undefined
-          ? savedComponentLibrary(args.component_library ?? 'ui2', args.component_pack)
-          : checkedLibrarySelection(args.library_selection, args.component_library, args.component_pack);
-        const created = await client.createApp(args.name);
-        const componentLibrary: ComponentLibrary = args.component_library ?? 'ui2';
-        const choice: CreateAppThemeChoice = args.theme ?? 'standard';
-        const result: CreateAppToolResult = {
-          ...created,
-          component_library: componentLibrary,
-          ...(args.library_selection ? { library_selection: args.library_selection } : {}),
-          ...(!args.library_selection && componentLibrary === 'ui2' && (args.component_pack || defaultPack()) ? { component_pack: (args.component_pack || defaultPack())!.toLowerCase() } : {}),
-          theme: { mode: 'workspace_default' },
-        };
-        // What the app saves: a pack's "pack:<id>" for UI 2.0, so the components panel and later builds use that pack.
-        // Saved explicitly, not left to the server's default for new apps: older ToolJet servers create apps without it.
-        // A failure never fails the call: the app exists, and a retried create_app would make a second one.
-        const saveLibrary = () => Promise.resolve().then(() => client.updateAppSettings({
-          appId: created.app_id,
-          versionId: created.version_id,
-          globalSettings: { componentLibrary: savedLibrary },
-        })).catch((libraryErr: unknown) => {
-          result.component_library_warning = `Could not save component_library "${savedLibrary}": ` +
-            `${libraryErr instanceof Error ? libraryErr.message : String(libraryErr)}. ` +
-            (args.library_selection ? 'Retry update_app_settings on this version before placing components.' : 'Build in it anyway.');
+        const requestedTheme = typeof args.theme === 'object' ? derivedThemeSchema.parse(args.theme) : args.theme;
+        const componentLibrary = args.component_library ?? 'ui2';
+        let savedLibrary: string | undefined;
+        if (!code) {
+          savedLibrary = args.library_selection === undefined
+            ? savedComponentLibrary(componentLibrary, args.component_pack)
+            : checkedLibrarySelection(args.library_selection, args.component_library, args.component_pack);
+        }
+        const created = code ? await client.createApp(args.name, { buildMode: 'code' }) : await client.createApp(args.name);
+        const choice = requestedTheme ?? (code ? 'workspace_default' : 'standard');
+        const result: CreateAppToolResult = { ...created, theme: { mode: 'workspace_default' } };
+        if (code) {
+          result.next = 'code_app_scaffold with this app_id.';
+          const ignored = (['component_library', 'component_pack', 'library_selection'] as const)
+            .filter(key => args[key] !== undefined);
+          if (ignored.length) result.note = `Only Visual apps use these settings: ${ignored.join(', ')}.`;
+        } else {
+          result.component_library = componentLibrary;
+          if (args.library_selection) result.library_selection = args.library_selection;
+          else if (componentLibrary === 'ui2') result.component_pack = (args.component_pack || defaultPack())?.toLowerCase();
+        }
+        const librarySettings = savedLibrary === undefined ? {} : { componentLibrary: savedLibrary };
+        const saveSettings = (settings: Record<string, unknown>) => client.updateAppSettings({
+          appId: created.app_id, versionId: created.version_id, globalSettings: settings,
         });
+        const saveIndependentSettings = async () => {
+          if (savedLibrary === undefined && !args.app_mode) return;
+          try {
+            await saveSettings({ ...librarySettings, ...(args.app_mode ? { appMode: args.app_mode } : {}) });
+            if (args.app_mode) result.theme.app_mode = args.app_mode;
+          } catch (error) {
+            const message = error instanceof Error ? error.message : String(error);
+            if (savedLibrary !== undefined) {
+              result.component_library_warning = `Could not save component_library "${savedLibrary}": ${message}. ` +
+                (args.library_selection ? 'Retry update_app_settings on this version before placing components.' : 'Build in it anyway.');
+            }
+            if (args.app_mode) result.theme.warning = [result.theme.warning, `Could not apply app_mode "${args.app_mode}": ${message}`].filter(Boolean).join(' ');
+          }
+        };
         if (choice === 'workspace_default') {
-          await saveLibrary();
+          await saveIndependentSettings();
           return ok(result);
         }
         const label = typeof choice === 'object' ? choice.name : choice;
+        let resolvedTheme: AppTheme | undefined;
         try {
-          const theme = await resolveTheme(client, choice);
+          const theme = await resolveTheme(client, choice, !code);
+          resolvedTheme = theme;
           const appMode =
             args.app_mode ??
             (typeof choice === 'object' && paintsDarkCanvasInLightMode(choice.definition) ? 'dark' : undefined);
-          await client.updateAppSettings({
-            appId: created.app_id,
-            versionId: created.version_id,
-            globalSettings: { theme, componentLibrary: savedLibrary, ...(appMode ? { appMode } : {}) },
-          });
+          await saveSettings({ theme, ...librarySettings, ...(appMode ? { appMode } : {}) });
           const mode = choice === 'standard' ? 'standard' : typeof choice === 'object' ? 'derived' : 'named';
           const accentNote = mode === 'standard' ? accentWarning(STANDARD_PRIMARY) : mode === 'derived' ? accentWarning((choice as DerivedTheme).definition) : null;
           result.theme = { mode, id: theme.id, name: theme.name, ...(appMode ? { app_mode: appMode } : {}), ...(accentNote ? { accent_note: accentNote } : {}) };
         } catch (themeErr) {
-          await saveLibrary();
           result.theme = {
             mode: 'workspace_default',
             warning:
               `Could not apply theme "${label}": ${themeErr instanceof Error ? themeErr.message : String(themeErr)}. ` +
-              'The app was created on the workspace default theme.',
+              'The app was created on the workspace default theme.' +
+              (resolvedTheme ? ` Reuse workspace theme "${resolvedTheme.name}" (id "${resolvedTheme.id}") when retrying update_app_settings.` : ''),
           };
+          await saveIndependentSettings();
         }
         return ok(result);
       } catch (err) {
