@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 import type { AppTheme, CreateAppResult, ToolJetClient } from '../tooljetClient.js';
 import { ok, fail, type ToolDef } from './types.js';
-import { themeDefinition } from './themeDefinition.js';
+import { legacyThemeDefinition, themeDefinition, themeForWrite } from './themeDefinition.js';
 import { accentWarning } from '../themeAccent.js';
 import { checkedLibrarySelection, COMPONENT_PACK_DESCRIPTION, defaultPack, savedComponentLibrary, type ComponentLibrary } from '../componentLibrary.js';
 import { codeCliProblem } from './codeApp.js';
@@ -16,7 +16,7 @@ export { paintsDarkCanvasInLightMode } from '../appSettings.js';
 
 interface StandardThemeFile {
   name: string;
-  definition: Record<string, unknown>;
+  definition: z.infer<typeof legacyThemeDefinition>;
 }
 
 // Resolves to <repo>/data/default-theme.json from src/tools (tsx), dist/tools (tsc) or bundle/ (esbuild).
@@ -88,7 +88,7 @@ async function resolveTheme(client: ToolJetClient, choice: CreateAppThemeChoice)
   if (wanted) {
     const existing = themes.find((theme) => theme.name === wanted.name && !theme.isDisabled);
     if (existing) return existing;
-    return client.createAppTheme({ name: wanted.name, definition: wanted.definition, isDefault: false });
+    return client.createAppTheme({ name: wanted.name, definition: themeForWrite(wanted.definition, themes, loadStandardTheme().definition), isDefault: false });
   }
   const named = themes.find((theme) => theme.name === choice || theme.id === choice);
   if (!named) throw new Error(`Theme "${String(choice)}" is not available in the active workspace.`);
@@ -110,7 +110,7 @@ export function createAppTool(client: ToolJetClient): ToolDef {
       'home_page_id, editor_url, viewer_url, datasources_url, app_url (a backward-compatible alias for editor_url), ' +
       'and the theme that was applied. Honor explicit or selected themes first. Otherwise derive a theme from a brand, ' +
       'industry or customer type (see references/themes.md) and pass theme:{name, definition}; include complete brand, ' +
-      'text, border, systemStatus and surface tokens with light/dark values, not a font-only or partial definition. It is created ' +
+      'text, border, systemStatus and surface tokens (legacy groups or v2 colors with optional borderRadius and shadows) with light/dark values, not a font-only or partial definition. It is created ' +
       'once per workspace by name and applied. Otherwise the app gets the standard theme ("ToolJet Modern": neutral ' +
       'greys, hairline borders, 8/6/12 radii, blue primary). Pass theme:"workspace_default" to leave the app on the ' +
       'workspace default, or an existing theme name/id to reuse one. No theme is ever set as the workspace default. ' +

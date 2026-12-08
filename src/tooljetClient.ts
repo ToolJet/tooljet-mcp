@@ -1,3 +1,4 @@
+import { splitThemeStyles } from './catalog.js';
 import { runpyReturnError } from './runpyReturn.js';
 import { resolveWorkflowReference } from './workflowReference.js';
 import { componentRef, indexComponentReferences } from './componentReferences.js';
@@ -786,6 +787,7 @@ export interface UpdateComponentSpec {
     validation?: Record<string, unknown>;
     general?: Record<string, unknown>;
     general_styles?: Record<string, unknown>;
+    generalStyles?: Record<string, unknown>;
     others?: Record<string, unknown>;
   };
   name?: string;
@@ -1345,7 +1347,8 @@ export function createClient(auth: Auth, config: Config): ToolJetClient {
       type: libraryTypeOf({ type: c.component, properties: def.properties }) ?? c.component,
       layouts: entry?.layouts,
       properties: def.properties,
-      styles: def.styles,
+      styles: def.generalStyles?.boxShadowStyle !== undefined
+        ? { ...def.styles, boxShadowStyle: def.generalStyles.boxShadowStyle } : def.styles,
       ...(def.validation !== undefined ? { validation: def.validation } : {}),
       others: def.others,
       ...(persistedParent ? { parent: persistedParent } : {}),
@@ -2823,6 +2826,7 @@ export function createClient(auth: Auth, config: Config): ToolJetClient {
     }
     // A component of the published library (Lib_*): stored as LibraryComponent with the library named (libraryPack.ts).
     spec = downgradeFlexForLibrary(toLibraryComponent(spec));
+    const split = splitThemeStyles(spec.type, spec.styles);
     const dto: Record<string, unknown> = {
       name: spec.name,
       type: spec.type,
@@ -2844,7 +2848,7 @@ export function createClient(auth: Auth, config: Config): ToolJetClient {
       styles:
         spec.type === 'FlexContainer'
           ? { backgroundColor: { value: 'transparent' }, borderColor: { value: 'transparent' }, ...(spec.styles ?? {}) }
-          : spec.styles ?? {},
+          : split.styles ?? {},
       validation: spec.validation ?? {},
       // Device visibility defaults, as a drag and drop sets them. The server fills these for its own widget types but
       // not for types it has no defaults for, which then count as hidden on desktop.
@@ -2852,7 +2856,7 @@ export function createClient(auth: Auth, config: Config): ToolJetClient {
       // The editor always sends these two sections. For a widget type the server has no defaults for (for example
       // the UI 2.0 widgets) an omitted section is stored as null, and one null section stops the page loading.
       general: {},
-      generalStyles: { boxShadow: { value: '0px 0px 0px 0px #00000040' } },
+      generalStyles: { boxShadow: { value: '0px 0px 0px 0px #00000040' }, ...split.generalStyles },
     };
     // layouts are keyed by resolution type (desktop/mobile) — a flat {top,left,...} returns 422
     // "invalid input value for enum layout_type". Explicit per-resolution `layouts` wins; otherwise

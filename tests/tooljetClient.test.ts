@@ -1051,6 +1051,21 @@ describe('createClient', () => {
   });
 
   describe('createComponents (batch)', () => {
+    it('persists named shadows in the owning widget or canvas section', async () => {
+      auth.authedFetch.mockResolvedValueOnce(mockResponse({ status: 201 }));
+      const selected = { value: 'raisedCard' };
+      await createClient(auth, config).createComponents({
+        appId: 'studio', versionId: 'draft', pageId: 'board',
+        components: ['Chart', 'Button'].map(type => ({
+          type, name: type.toLowerCase(), properties: {}, styles: { boxShadowStyle: selected },
+        })),
+      });
+      const rows = JSON.parse(auth.authedFetch.mock.calls[0][1].body).diff;
+      expect(rows['component-uuid-1'].generalStyles.boxShadowStyle).toEqual(selected);
+      expect(rows['component-uuid-1'].styles).not.toHaveProperty('boxShadowStyle');
+      expect(rows['component-uuid-2'].styles.boxShadowStyle).toEqual(selected);
+    });
+
     it('sends all components in ONE request as a diff keyed by unique ids', async () => {
       auth.authedFetch.mockResolvedValueOnce(mockResponse({ status: 201, json: { success: true } }));
 

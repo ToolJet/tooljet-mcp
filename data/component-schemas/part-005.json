@@ -1337,6 +1337,12 @@
         "key": "cssClass",
         "label": "CSS class",
         "default": ""
+      },
+      {
+        "key": "boxShadowStyle",
+        "valueType": "string",
+        "themeTokens": "shadows",
+        "definitionSection": "generalStyles"
       }
     ],
     "events": [],
@@ -1548,6 +1554,11 @@
         "key": "cssClass",
         "label": "CSS class",
         "default": ""
+      },
+      {
+        "key": "boxShadowStyle",
+        "valueType": "string",
+        "themeTokens": "shadows"
       }
     ],
     "events": [
@@ -1871,6 +1882,16 @@
         "key": "cssClass",
         "label": "CSS class",
         "default": ""
+      },
+      {
+        "key": "borderRadiusStyle",
+        "valueType": "string",
+        "themeTokens": "borderRadius"
+      },
+      {
+        "key": "boxShadowStyle",
+        "valueType": "string",
+        "themeTokens": "shadows"
       }
     ],
     "events": [],
@@ -2257,6 +2278,12 @@
         "key": "cssClass",
         "label": "CSS class",
         "default": ""
+      },
+      {
+        "key": "boxShadowStyle",
+        "valueType": "string",
+        "themeTokens": "shadows",
+        "definitionSection": "generalStyles"
       }
     ],
     "events": [],
@@ -2800,6 +2827,16 @@
         "key": "cssClass",
         "label": "CSS class",
         "default": ""
+      },
+      {
+        "key": "borderRadiusStyle",
+        "valueType": "string",
+        "themeTokens": "borderRadius"
+      },
+      {
+        "key": "boxShadowStyle",
+        "valueType": "string",
+        "themeTokens": "shadows"
       }
     ],
     "events": [
@@ -3530,6 +3567,16 @@
         "key": "cssClass",
         "label": "CSS class",
         "default": ""
+      },
+      {
+        "key": "borderRadiusStyle",
+        "valueType": "string",
+        "themeTokens": "borderRadius"
+      },
+      {
+        "key": "boxShadowStyle",
+        "valueType": "string",
+        "themeTokens": "shadows"
       }
     ],
     "events": [
@@ -3879,6 +3926,16 @@
         "key": "cssClass",
         "label": "CSS class",
         "default": ""
+      },
+      {
+        "key": "borderRadiusStyle",
+        "valueType": "string",
+        "themeTokens": "borderRadius"
+      },
+      {
+        "key": "boxShadowStyle",
+        "valueType": "string",
+        "themeTokens": "shadows"
       }
     ],
     "events": [],
@@ -4145,6 +4202,16 @@
         "key": "cssClass",
         "label": "CSS class",
         "default": ""
+      },
+      {
+        "key": "borderRadiusStyle",
+        "valueType": "string",
+        "themeTokens": "borderRadius"
+      },
+      {
+        "key": "boxShadowStyle",
+        "valueType": "string",
+        "themeTokens": "shadows"
       }
     ],
     "events": [
@@ -4431,6 +4498,16 @@
         "key": "cssClass",
         "label": "CSS class",
         "default": ""
+      },
+      {
+        "key": "borderRadiusStyle",
+        "valueType": "string",
+        "themeTokens": "borderRadius"
+      },
+      {
+        "key": "boxShadowStyle",
+        "valueType": "string",
+        "themeTokens": "shadows"
       }
     ],
     "events": [
@@ -4773,6 +4850,16 @@
         "key": "cssClass",
         "label": "CSS class",
         "default": ""
+      },
+      {
+        "key": "borderRadiusStyle",
+        "valueType": "string",
+        "themeTokens": "borderRadius"
+      },
+      {
+        "key": "boxShadowStyle",
+        "valueType": "string",
+        "themeTokens": "shadows"
       }
     ],
     "events": [
@@ -4977,6 +5064,11 @@
         "key": "cssClass",
         "label": "CSS class",
         "default": ""
+      },
+      {
+        "key": "boxShadowStyle",
+        "valueType": "string",
+        "themeTokens": "shadows"
       }
     ],
     "events": [],
@@ -5199,6 +5291,16 @@
         "key": "cssClass",
         "label": "CSS class",
         "default": ""
+      },
+      {
+        "key": "fieldBorderRadiusStyle",
+        "valueType": "string",
+        "themeTokens": "borderRadius"
+      },
+      {
+        "key": "boxShadowStyle",
+        "valueType": "string",
+        "themeTokens": "shadows"
       }
     ],
     "events": [
@@ -5369,6 +5471,12 @@
         "key": "cssClass",
         "label": "CSS class",
         "default": ""
+      },
+      {
+        "key": "boxShadowStyle",
+        "valueType": "string",
+        "themeTokens": "shadows",
+        "definitionSection": "generalStyles"
       }
     ],
     "events": [
@@ -5603,6 +5711,11 @@
         "key": "cssClass",
         "label": "CSS class",
         "default": ""
+      },
+      {
+        "key": "boxShadowStyle",
+        "valueType": "string",
+        "themeTokens": "shadows"
       }
     ],
     "events": [
@@ -6048,6 +6161,11 @@
         "key": "cssClass",
         "label": "CSS class",
         "default": ""
+      },
+      {
+        "key": "boxShadowStyle",
+        "valueType": "string",
+        "themeTokens": "shadows"
       }
     ],
     "events": [
@@ -6242,6 +6360,11 @@
         "key": "cssClass",
         "label": "CSS class",
         "default": ""
+      },
+      {
+        "key": "boxShadowStyle",
+        "valueType": "string",
+        "themeTokens": "shadows"
       }
     ],
     "events": [],
