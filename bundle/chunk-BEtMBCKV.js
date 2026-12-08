@@ -1,13 +1,12 @@
 import { createRequire } from "node:module";
-import { s as strictEntry, l as specSchema, o as nodeSchema, q as loadInstalledPacks, r as listWorkspaceAppsTool, t as listWorkspaceFoldersTool, u as listWorkspaceUsersTool, v as manageWorkspaceUsersTool, w as inspectDatasourceSchemaTool, x as getComponentCatalogTool, y as updateComponentsTool, z as updateLayoutTool, A as datasourceMetadataTools, B as nodeCatalog, D as capabilityRequestSchema, E as getWorkflowCapabilities, G as lint, H as apply, I as deleteNode, J as validateGraph, K as editContractSchema, L as generateEditContract, n as normalizeComponentSpec, m as mapKeyRefusal, C as COMPONENT_FX_GUIDANCE, M as workspaceUserActionTools } from "./chunk-B_QQ_yEu.js";
-import { f as loadConfig, g as createClient, h as createAppTool, m as manageThemeTool, R as ReleaseScanTimeout, p as projectJavascriptRuntime, j as projectAppSettings, k as compactTheme, o as pageSettingProperties, v as validateTableBatch, q as ToolJetHttpError, l as literalCanvasColor, P as PartialWriteError, t as themeActionTools, r as workflowOperations, s as branchIdFor, u as withBranchContext } from "./chunk-DPANHZWM.js";
-import { W as WebStandardStreamableHTTPServerTransport, O as getRequestListener, Q as manageAppPermissionsTool, U as listWorkspaceGroupsTool, V as manageWorkspaceGroupsTool, a as autoReadPreflight, X as workspaceGroupActionTools, Y as appPermissionActionTools } from "./chunk-Brb1f9hL.js";
-import { a as codeAppScaffoldTool, b as codeAppReadFilesTool, d as codeAppWriteFilesTool, e as codeAppBuildTool, f as codeAppInstallTool, g as codeAppAddDependencyTool, n as noCodeIdentity, h as browserUserBindings, i as isCodeModeApp, j as browserUserMessage } from "./chunk-CroQHJzZ.js";
-import { g as verifyPageRenderTool, h as containsExactValue, a as prepareQueryOptionsForWrite, i as containsNamedBinding, c as normalizePlannedLayouts, d as materializeRequiredDefaultChildren, v as validateEvents, e as expandQueryLifecycles, b as persistedEventSpecs, j as persistedEventIds } from "./chunk-sRNmXtKg.js";
-import { d as dbColumnTypeSchema, c as componentInputSchema, l as lintAppSpecTool, a as applyAppPhaseTool, r as runQueryTool, b as renameAppTool, p as plannedTableSchema, v as validatePersistedAppSummary, e as libraryPinErrors, i as inspectUpdateCompatibility, n as normalizePlanBindingAliases, f as containsComponentBinding, g as runUnattended, q as queryResultBindingHint, h as failureRecovery, j as failureVerification, s as schemaNameHint, k as redactRunResult, m as capUnattendedOutput, o as redactQueryText, t as prepareComponentBatch } from "./chunk-DA8h0Rj0.js";
+import { s as strictEntry, q as specSchema, r as nodeSchema, t as loadInstalledPacks, u as listWorkspaceAppsTool, v as listWorkspaceFoldersTool, w as listWorkspaceUsersTool, x as manageWorkspaceUsersTool, y as inspectDatasourceSchemaTool, z as getComponentCatalogTool, A as updateComponentsTool, B as updateLayoutTool, D as datasourceMetadataTools, E as nodeCatalog, G as capabilityRequestSchema, H as getWorkflowCapabilities, I as lint, J as apply, K as deleteNode, L as validateGraph, M as editContractSchema, N as generateEditContract, n as normalizeComponentSpec, o as mapKeyRefusal, C as COMPONENT_FX_GUIDANCE, O as workspaceUserActionTools, P as browserUserBindings, i as isCodeModeApp, Q as browserUserMessage } from "./chunk-C99rgpXN.js";
+import { f as loadConfig, g as createClient, h as createAppTool, m as manageThemeTool, R as ReleaseScanTimeout, p as projectJavascriptRuntime, j as projectAppSettings, k as compactTheme, o as pageSettingProperties, v as validateTableBatch, q as ToolJetHttpError, l as literalCanvasColor, P as PartialWriteError, t as themeActionTools, r as workflowOperations, s as branchIdFor, u as withBranchContext } from "./chunk-PpgiJvx2.js";
+import { M as McpServer, W as WebStandardStreamableHTTPServerTransport, m as manageAppPermissionsTool, a as appPermissionActionTools } from "./chunk-DMFZmpsy.js";
+import { g as getRequestListener, h as listWorkspaceGroupsTool, i as manageWorkspaceGroupsTool, j as containsExactValue, a as prepareQueryOptionsForWrite, k as containsNamedBinding, c as normalizePlannedLayouts, d as materializeRequiredDefaultChildren, v as validateEvents, e as expandQueryLifecycles, b as persistedEventSpecs, o as persistedEventIds, w as workspaceGroupActionTools } from "./chunk-pfiwO5Lf.js";
+import { a as codeAppScaffoldTool, b as codeAppReadFilesTool, d as codeAppWriteFilesTool, e as codeAppBuildTool, f as codeAppInstallTool, g as codeAppAddDependencyTool, n as noCodeIdentity } from "./chunk-CsfGe05x.js";
+import { d as dbColumnTypeSchema, c as componentInputSchema, v as verifyPageRenderTool, l as lintAppSpecTool, a as applyAppPhaseTool, r as runQueryTool, b as renameAppTool, p as plannedTableSchema, e as validatePersistedAppSummary, f as libraryPinErrors, g as checkQueryScripts, i as inspectUpdateCompatibility, n as normalizePlanBindingAliases, h as enablesTransformation, j as autoReadPreflight, k as containsComponentBinding, m as runUnattended, q as queryResultBindingHint, o as failureRecovery, s as failureVerification, t as schemaNameHint, u as redactRunResult, w as capUnattendedOutput, x as redactQueryText, y as prepareComponentBatch } from "./chunk-vrUiHiXE.js";
 import { e9 as resolveRef } from "./chunk-BSIUjP8l.js";
 import { ax as external_exports, az as ok, ay as fail } from "./chunk-BjPiAByC.js";
-import { M as McpServer } from "./chunk-Dua2ikp9.js";
 import { D as pageIconSchema, p as componentNameSchema, y as lintComponents, r as resolveParentRef, a as applyResolvedParent, b as introducedLintFindings, l as lintComponentSlots, G as lintRenderedGeometryBlocking, H as lintRenderedGeometryAdvisory, d as decodeComponentParent, I as FORM_SCHEMA_FIELD_TYPE_SET, J as SAFE_GENERATED_FORM_FIELD_TYPE_SET } from "./chunk-D82B7yRZ.js";
 import { Z as inPackSet, I as activePackSet, _ as newPackSet, V as checkedLibrarySelection, U as savedComponentLibrary, W as COMPONENT_PACK_DESCRIPTION, $ as verifyLibrarySelection, a0 as readCatalogBytes, a1 as allComponentSchemas } from "./chunk-DoFIUO2V.js";
 import { b as resolveStaticBindings, g as emptyViewerOnlyParams, h as emptyParamsNote, u as unresolvedNote } from "./chunk-ZM2Fbxze.js";
@@ -1241,7 +1240,7 @@ function addQueriesTool(client) {
     description: "Save query definitions in the ToolJet app editor; this is an authoring operation. It never executes the SQL, code, API requests, or datasource operations described by options. Options are stored configuration for later app use, not commands invoked during this call. Create MANY queries in a single call (all share version_id). Prefer this over repeated add_query when building an app. Each query names its own datasource_id and options. Call get_datasource_query_schema for the operations you use before constructing those options. The batch resolves datasource kinds once, contract-validates every query before any writes, and returns {queries,warnings,validation}. ToolJet has no query bulk transaction: a rare partial failure names every persisted query; do not retry the whole batch. Creates are serialized per version within this MCP client. Optional client_ref aliases declared in this batch are resolved in its query bindings/RunJS when unambiguous; existing runtime names take precedence. Pass app_id for a Code mode app: its queries must read the signed-in user as {{globals.server.currentUser.*}} (resolved on the server), and {{globals.currentUser.*}} (resolved in the browser) is refused.",
     inputSchema: {
       version_id: external_exports.string(),
-      app_id: external_exports.string().optional().describe("the app's id; in a Code mode app it enables the signed-in-user check"),
+      app_id: external_exports.string().optional().describe("the owning app; use with script queries or transformations on a pinned version"),
       queries: external_exports.array(querySchema).min(1)
     },
     async handler(args) {
@@ -1282,6 +1281,9 @@ function addQueriesTool(client) {
           });
           return { query: { ...query, options: options2 }, kind: datasource.kind };
         });
+        const errors = await checkQueryScripts(client, args.version_id, args.app_id, resolved.map(({ query, kind }) => ({ name: query.name, options: query.options, kind })));
+        if (errors.length)
+          return fail(new Error(errors.join(" ")));
         warnings.push(...await inspectUpdateCompatibility(client, resolved.map(({ query, kind }) => ({
           name: query.name,
           kind,
@@ -2702,6 +2704,7 @@ function addQueryTool(client) {
     description: "Create a query on an app version's datasource (ANY datasource \u2014 ToolJet DB, Postgres, RunJS, ServiceNow, \u2026). The query kind is resolved from datasource_id. Options are contract-validated before the write; known-invalid operations/missing required fields block, while unknown keys are returned in `warnings` because ToolJet may silently drop them. Call get_datasource_query_schema with datasource_id + version_id + operation first.",
     inputSchema: {
       version_id: external_exports.string(),
+      app_id: external_exports.string().optional().describe("The owning app for checking script queries and transformations"),
       datasource_id: external_exports.string(),
       name: external_exports.string(),
       options: external_exports.record(external_exports.string(), external_exports.any()),
@@ -2721,6 +2724,9 @@ function addQueryTool(client) {
         if (args.kind && args.kind !== datasource.kind) {
           warnings.push(`Caller kind "${args.kind}" was ignored; datasource "${args.datasource_id}" is kind "${datasource.kind}".`);
         }
+        const errors = await checkQueryScripts(client, args.version_id, args.app_id, [{ name: args.name, kind: datasource.kind, options: options2 }]);
+        if (errors.length)
+          return fail(new Error(errors.join(" ")));
         warnings.push(...await inspectUpdateCompatibility(client, [{ name: args.name, kind: datasource.kind, options: options2 }]));
         const result = await client.createQuery({
           versionId: args.version_id,
@@ -3266,7 +3272,7 @@ function updateQueryTool(client) {
     inputSchema: {
       query_id: external_exports.string().optional().describe("the query id, or its name; with only name given, name picks the query"),
       version_id: external_exports.string(),
-      app_id: external_exports.string().optional(),
+      app_id: external_exports.string().optional().describe("The owning app for script queries or transformations on a pinned version"),
       datasource_id: external_exports.string().optional(),
       kind: external_exports.string().optional(),
       options: external_exports.record(external_exports.string(), external_exports.any()),
@@ -3281,11 +3287,15 @@ function updateQueryTool(client) {
           return fail(new Error("Changing datasource_id requires app_id so MCP can validate and roll back safely."));
         }
         const resolutionWarnings = [];
+        let summary;
+        let stored;
         let currentDatasourceId;
         let originalDatasourceAvailable = false;
         let kind = args.kind;
         if (args.app_id || !input.query_id) {
-          const queries = args.app_id ? (await client.getAppSummary(args.app_id)).queries : await client.getQueries(args.version_id);
+          if (args.app_id)
+            summary = await client.getAppSummary(args.app_id, args.version_id);
+          const queries = summary?.queries ?? await client.getQueries(args.version_id);
           const scope = args.app_id ? `in app "${args.app_id}"` : `in version "${args.version_id}"`;
           const resolution = resolveRef(queries, args.query_id, "Query", scope);
           if (!resolution.ok)
@@ -3293,6 +3303,7 @@ function updateQueryTool(client) {
           if (resolution.warning)
             resolutionWarnings.push(resolution.warning);
           const query = resolution.target;
+          stored = query;
           args = { ...args, query_id: query.id };
           currentDatasourceId = query.data_source_id;
           kind = query.kind ?? kind;
@@ -3317,6 +3328,17 @@ function updateQueryTool(client) {
         const { options: options2, validation } = prepared;
         if (!kind)
           warnings.push("Query options were not contract-validated; pass app_id or kind on update_query.");
+        if (!stored && enablesTransformation(options2))
+          stored = await client.getQuery(args.query_id, args.version_id);
+        const errors = await checkQueryScripts(client, args.version_id, args.app_id, [{
+          name: args.name ?? stored?.name ?? args.query_id,
+          kind: args.datasource_id ? kind : void 0,
+          dataSourceId: args.datasource_id,
+          options: options2,
+          stored
+        }], summary);
+        if (errors.length)
+          return fail(new Error(errors.join(" ")));
         warnings.push(...await inspectUpdateCompatibility(client, [{ name: args.name ?? args.query_id, kind, options: options2 }]));
         if (args.datasource_id && args.datasource_id !== currentDatasourceId) {
           await client.updateQueryDatasource({

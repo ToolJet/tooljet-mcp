@@ -1,17 +1,16 @@
 #!/usr/bin/env node
 import { createRequire } from "node:module";
-import { b as buildServer, a as buildUnconfiguredServer, p as packsReady, o as oauthHttpOptionsFromEnv, c as createOAuthHttpServer, S as StreamableHTTPServerTransport } from "./chunk-C0E4Bvby.js";
-import "./chunk-B_QQ_yEu.js";
-import { x as allowedApiOrigins, A as ALLOWED_API_ORIGINS_VAR, y as identityFromHeaders, S as SESSION_TOKEN_HEADER, B as BASE_URL_HEADER, z as PAT_HEADER } from "./chunk-DPANHZWM.js";
-import { Z as JSONRPCMessageSchema } from "./chunk-Brb1f9hL.js";
-import "./chunk-CroQHJzZ.js";
-import "./chunk-sRNmXtKg.js";
-import "./chunk-DA8h0Rj0.js";
+import { b as buildServer, a as buildUnconfiguredServer, p as packsReady, o as oauthHttpOptionsFromEnv, c as createOAuthHttpServer, S as StreamableHTTPServerTransport } from "./chunk-BEtMBCKV.js";
+import "./chunk-C99rgpXN.js";
+import { x as allowedApiOrigins, A as ALLOWED_API_ORIGINS_VAR, y as identityFromHeaders, S as SESSION_TOKEN_HEADER, B as BASE_URL_HEADER, z as PAT_HEADER } from "./chunk-PpgiJvx2.js";
+import "./chunk-DMFZmpsy.js";
+import { $ as JSONRPCMessageSchema } from "./chunk-X_biMDit.js";
+import "./chunk-pfiwO5Lf.js";
+import "./chunk-CsfGe05x.js";
+import "./chunk-vrUiHiXE.js";
 import "./chunk-BSIUjP8l.js";
 import "./chunk-BjPiAByC.js";
-import "./chunk-Dua2ikp9.js";
-import "./chunk-BZ8y4gyV.js";
-import "./chunk-V8vqlkBZ.js";
+import "./chunk-gSMshm7O.js";
 import "./chunk-D82B7yRZ.js";
 import "./chunk-DoFIUO2V.js";
 import "./chunk-oJ9NoDkD.js";

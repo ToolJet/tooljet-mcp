@@ -43,6 +43,7 @@ function textOf(result: { content: Array<{ text: string }> }): any {
 function fakeClient() {
   const written: Array<Record<string, unknown>> = [];
   const client = {
+    getQueryAppSummary: vi.fn().mockResolvedValue({ build_mode: 'visual' }),
     listDatasources: vi.fn().mockResolvedValue([{ id: 'js', name: 'runjsdefault', kind: 'runjs' }]),
     listTables: vi.fn().mockResolvedValue([]),
     getQueries: vi.fn().mockResolvedValue([{ id: 'q1', name: 'compute', kind: 'runjs' }]),
