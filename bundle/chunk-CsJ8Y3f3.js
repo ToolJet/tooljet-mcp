@@ -1,1353 +1,13 @@
 import { createRequire } from "node:module";
-import { ax as external_exports, az as ok, ay as fail, aA as exposeActions } from "./chunk-BjPiAByC.js";
-import { W as WORKSPACE_ACCESS_KEYS, a as WORKSPACE_PERMISSION_KEYS, w as workspaceAccessKeys, v as validateTableBatch, i as indexComponentReferences, c as componentRef, n as normalizeType } from "./chunk-PpgiJvx2.js";
-import "node:http";
-import { Http2ServerRequest, constants } from "node:http2";
-import { Readable } from "node:stream";
-import { j as plannedCurrency, n as normalizeComponentSpec, p as packDefaultDefinition } from "./chunk-C99rgpXN.js";
-import { e9 as resolveRef } from "./chunk-BSIUjP8l.js";
-import { x as pageIconError, y as lintComponents, e as encodeComponentParent, b as introducedLintFindings, l as lintComponentSlots, z as validateAppStructure, A as isModalV2Type, d as decodeComponentParent, B as minimumTextHeight, C as unifyChartAccents, s as slotFindingKey } from "./chunk-D82B7yRZ.js";
-import { z as lintComponentStateBindings, o as getComponentSchema, w as retiredUi2Name } from "./chunk-DoFIUO2V.js";
-import { e as normalizeQueryToggles, t as toggleRewriteWarning, i as issueMessages, q as queryToggleIssues, n as normalizeQueryOptions, v as validateQueryOptions } from "./chunk-oJ9NoDkD.js";
-import { p as parseExpression } from "./chunk-tj2BrYhx.js";
-createRequire(import.meta.url);
-var listWorkspaceGroupsInput = external_exports.object({
-  group_id: external_exports.string().uuid().optional(),
-  include_permissions: external_exports.boolean().optional(),
-  resource_type: external_exports.enum(["app", "module", "workflow", "data_source"]).optional()
-}).strict();
-function listWorkspaceGroupsTool(client) {
-  return {
-    name: "list_workspace_groups",
-    title: "List Workspace Groups",
-    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
-    description: "List groups in the workspace pinned to the current connection. OAuth connections require the workspace_users scope. Supply group_id to list its non-archived members with group_user_id (membership id, distinct from user_id and organization_user_id). Use include_permissions:true with group_id to read permission switches and granular access rules. Use resource_type (app/module/workflow/data_source) to discover selectable resources and their names/IDs. Use exact returned ids for group changes. Requires ToolJet admin permissions.",
-    inputSchema: listWorkspaceGroupsInput.shape,
-    async handler(input) {
-      try {
-        const args = listWorkspaceGroupsInput.parse(input);
-        if (args.include_permissions && !args.group_id)
-          throw new Error("group_id is required with include_permissions.");
-        const resources = args.resource_type ? { resources: await client.listWorkspaceGroupResources(args.resource_type) } : {};
-        if (!args.group_id)
-          return ok({ ...args.resource_type ? {} : { groups: await client.listWorkspaceGroups() }, ...resources });
-        const group = await client.getWorkspaceGroup(args.group_id);
-        return ok({
-          group,
-          members: await client.listWorkspaceGroupMembers(args.group_id),
-          ...resources,
-          ...args.include_permissions ? { access_rules: await client.listWorkspaceGroupAccess(args.group_id) } : {}
-        });
-      } catch (error) {
-        return fail(error);
-      }
-    }
-  };
-}
-var manageWorkspaceGroupsInput = external_exports.object({
-  action: external_exports.enum(["create", "rename", "delete", "remove_member", "duplicate", "update_permissions", "create_access", "update_access", "delete_access"]),
-  group_id: external_exports.string().uuid().optional(),
-  name: external_exports.string().trim().min(1).max(50).optional(),
-  group_user_id: external_exports.string().uuid().optional(),
-  confirm: external_exports.boolean().optional(),
-  permissions: external_exports.object(Object.fromEntries(WORKSPACE_PERMISSION_KEYS.map((key2) => [key2, external_exports.boolean().optional()]))).strict().optional(),
-  copy: external_exports.object({
-    permissions: external_exports.boolean().optional(),
-    members: external_exports.boolean().optional(),
-    apps: external_exports.boolean().optional(),
-    modules: external_exports.boolean().optional(),
-    workflows: external_exports.boolean().optional(),
-    data_sources: external_exports.boolean().optional()
-  }).strict().optional(),
-  rule_id: external_exports.string().uuid().optional(),
-  resource_type: external_exports.enum(["app", "module", "workflow", "data_source"]).optional(),
-  access: external_exports.object({
-    name: external_exports.string().trim().min(1).max(255).optional(),
-    is_all: external_exports.boolean().optional(),
-    actions: external_exports.object(Object.fromEntries(WORKSPACE_ACCESS_KEYS.map((key2) => [key2, external_exports.boolean().optional()]))).strict().optional(),
-    resource_ids: external_exports.array(external_exports.string().uuid()).max(1e3).optional(),
-    add_resource_ids: external_exports.array(external_exports.string().uuid()).min(1).max(1e3).optional(),
-    remove_resource_ids: external_exports.array(external_exports.string().uuid()).min(1).max(1e3).optional()
-  }).strict().optional(),
-  allow_role_change: external_exports.boolean().optional()
-}).strict();
-function manageWorkspaceGroupsTool(client) {
-  return {
-    name: "manage_workspace_groups",
-    title: "Manage Workspace Groups",
-    strictInput: true,
-    annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
-    description: "Create, rename, delete custom groups or remove a member in the workspace pinned to the current connection. OAuth connections require the workspace_users scope. All actions require confirm:true after reviewing the exact change. create needs name; rename needs group_id and name; delete needs group_id; remove_member needs group_id and group_user_id from list_workspace_groups. Removing membership does not delete the workspace user. Deleting a group removes its memberships and permissions. duplicate needs group_id and at least one true copy flag (permissions/members/apps/modules/workflows/data_sources; omitted flags false); ToolJet assigns the copy name. update_permissions needs group_id and permissions (only supplied switches change). create_access needs group_id, resource_type and access {name,is_all,actions,resource_ids}; update_access needs group_id, rule_id and access (only supplied fields change); delete_access needs group_id and rule_id. For update/delete access, optional resource_type must match the existing rule. Read include_permissions:true first to resolve rule IDs; resource_type discovers selectable resource IDs. On update_access, use access.add_resource_ids/remove_resource_ids to change only those resources and preserve the rest. access.resource_ids is only for an explicitly requested replacement of the entire rule selection; do not combine it with add/remove_resource_ids. Resource additions/removals require a selected-resource rule; is_all:true applies to ALL current and future resources of its type. On create_access, omitted action switches are disabled. App actions: canEdit/canView/hideFromDashboard/canAccessDevelopment/canAccessStaging/canAccessProduction/canAccessReleased. Module actions: canEdit/canView/hideFromDashboard. Workflow actions: canEdit/canView. Data source actions: canConfigure/canUse. canEdit/canView and canConfigure/canUse are exclusive pairs: enabling one disables the other, including on partial updates. Disabled groups and read_only rules are not editable under the current license/plan. allow_role_change is only for permission updates and access updates, and only with explicit consent to change affected member roles. Admin permissions cannot be changed; default group names/memberships cannot be changed here. To add members use manage_workspace_users with group_ids. ToolJet admin and license checks apply.",
-    inputSchema: manageWorkspaceGroupsInput.shape,
-    async handler(input) {
-      try {
-        const args = manageWorkspaceGroupsInput.parse(input);
-        if (args.confirm !== true)
-          throw new Error(`${args.action} requires confirm:true after reviewing the exact change.`);
-        const needsName = args.action === "create" || args.action === "rename";
-        if (needsName !== (args.name !== void 0))
-          throw new Error(needsName ? "name is required." : "name must be omitted.");
-        if (args.action !== "create" !== (args.group_id !== void 0)) {
-          throw new Error(args.action === "create" ? "group_id must be omitted for create." : "group_id is required.");
-        }
-        if (args.action === "remove_member" !== (args.group_user_id !== void 0)) {
-          throw new Error(args.action === "remove_member" ? "group_user_id is required." : "group_user_id must be omitted.");
-        }
-        const expected = {
-          duplicate: ["copy"],
-          update_permissions: ["permissions", "allow_role_change"],
-          create_access: ["resource_type", "access"],
-          update_access: ["rule_id", "access", "allow_role_change", "resource_type"],
-          delete_access: ["rule_id", "resource_type"]
-        };
-        for (const key2 of ["copy", "permissions", "resource_type", "access", "rule_id", "allow_role_change"]) {
-          if (args[key2] !== void 0 && !expected[args.action]?.includes(key2))
-            throw new Error(`${key2} must be omitted for ${args.action}.`);
-        }
-        for (const key2 of expected[args.action] ?? []) {
-          if (key2 !== "allow_role_change" && !(key2 === "resource_type" && args.action !== "create_access") && args[key2] === void 0)
-            throw new Error(`${key2} is required.`);
-        }
-        if (args.permissions && !Object.keys(args.permissions).length)
-          throw new Error("permissions must contain at least one switch.");
-        if (args.access && !Object.keys(args.access).length)
-          throw new Error("access must contain at least one change.");
-        if (args.action === "create")
-          return ok({ group: await client.createWorkspaceGroup(args.name) });
-        const group = await client.getWorkspaceGroup(args.group_id);
-        if (group.disabled === true)
-          throw new Error(`Group "${group.name}" is read-only under the current license/plan.`);
-        const permissionAction = ["update_permissions", "create_access", "update_access", "delete_access"].includes(args.action);
-        if (group.type !== "custom" && args.action !== "duplicate" && !(permissionAction && group.name !== "admin")) {
-          throw new Error("Only custom groups can be changed with this tool.");
-        }
-        if (args.action === "duplicate") {
-          const copy = args.copy;
-          if (!Object.values(copy).some((value) => value === true))
-            throw new Error("Select at least one category to duplicate.");
-          return ok({ group: await client.duplicateWorkspaceGroup(group.id, {
-            addPermission: copy.permissions ?? false,
-            addUsers: copy.members ?? false,
-            addApps: copy.apps ?? false,
-            addModules: copy.modules ?? false,
-            addWorkflows: copy.workflows ?? false,
-            addDataSource: copy.data_sources ?? false
-          }) });
-        }
-        if (args.action === "update_permissions") {
-          await client.updateWorkspaceGroupPermissions(group.id, args.permissions, args.allow_role_change);
-          return ok({ group: await client.getWorkspaceGroup(group.id), updated: true });
-        }
-        if (["create_access", "update_access", "delete_access"].includes(args.action)) {
-          const rules = await client.listWorkspaceGroupAccess(group.id);
-          const rule = args.rule_id ? rules.find((item) => item.id === args.rule_id) : void 0;
-          if (args.rule_id && !rule)
-            throw new Error("Access rule not found in this group. Read include_permissions:true again.");
-          if (rule?.read_only)
-            throw new Error(rule.read_only_reason || "This access rule is read-only under the current license/plan.");
-          if (rule && args.resource_type && args.resource_type !== rule.type)
-            throw new Error("resource_type does not match this access rule.");
-          const type = rule?.type ?? args.resource_type;
-          if (args.action === "delete_access") {
-            await client.writeWorkspaceGroupAccess("DELETE", group.id, type, rule.id);
-            return ok({ group_id: group.id, name: group.name, rule_id: rule.id, rule_name: rule.name, deleted: true });
-          }
-          const access = args.access;
-          const creating = args.action === "create_access";
-          const delta = access.add_resource_ids !== void 0 || access.remove_resource_ids !== void 0;
-          if (delta && (creating || access.resource_ids !== void 0 || access.is_all !== void 0)) {
-            throw new Error("Resource additions/removals only update an existing selected-resource rule; do not combine them with resource_ids or is_all.");
-          }
-          if (creating && (!access.name || access.is_all === void 0 || !access.actions)) {
-            throw new Error("create_access requires access.name, is_all and actions.");
-          }
-          const actionKeys = workspaceAccessKeys(type);
-          if (access.actions && (!Object.keys(access.actions).length || Object.keys(access.actions).some((key2) => !actionKeys.includes(key2)))) {
-            throw new Error(`Invalid actions for ${type}. Use ${actionKeys.join(", ")}.`);
-          }
-          const all = access.is_all ?? rule.is_all;
-          const currentIds = rule?.resources.map((item) => item.id) ?? [];
-          if (delta && all)
-            throw new Error("An all-resource rule cannot add/remove individual resources. Explicitly choose a replacement selected-resource scope instead.");
-          if (delta && (new Set(access.add_resource_ids).size !== (access.add_resource_ids?.length ?? 0) || new Set(access.remove_resource_ids).size !== (access.remove_resource_ids?.length ?? 0) || access.add_resource_ids?.some((id) => access.remove_resource_ids?.includes(id)) || access.remove_resource_ids?.some((id) => !currentIds.includes(id)))) {
-            throw new Error("Use unique, non-overlapping resource additions/removals; removed resources must belong to this rule.");
-          }
-          const selected = delta ? [.../* @__PURE__ */ new Set([...currentIds.filter((id) => !access.remove_resource_ids?.includes(id)), ...access.add_resource_ids ?? []])] : access.resource_ids ?? (all ? [] : currentIds);
-          if (new Set(selected).size !== selected.length || all && selected.length || !all && !selected.length) {
-            throw new Error("Use unique resource_ids for a selected-resource rule; omit them or use [] for is_all:true.");
-          }
-          if (access.resource_ids || access.add_resource_ids || creating || rule?.is_all && !all) {
-            const available = await client.listWorkspaceGroupResources(type);
-            if (selected.some((id) => !available.some((item) => item.id === id)))
-              throw new Error("Resource not found in this workspace/resource type.");
-          }
-          const resourceKey = type === "data_source" ? "dataSourceId" : "appId";
-          const actions = { ...creating ? Object.fromEntries(actionKeys.map((key2) => [key2, false])) : rule.actions, ...access.actions };
-          const [primary, secondary] = type === "data_source" ? ["canConfigure", "canUse"] : ["canEdit", "canView"];
-          if (access.actions?.[primary] === true && access.actions?.[secondary] === void 0)
-            actions[secondary] = false;
-          if (access.actions?.[secondary] === true && access.actions?.[primary] === void 0)
-            actions[primary] = false;
-          if (actions[primary] && actions[secondary])
-            throw new Error(`${primary} and ${secondary} cannot both be enabled.`);
-          if (creating) {
-            await client.writeWorkspaceGroupAccess("POST", group.id, type, void 0, {
-              name: access.name,
-              type,
-              groupId: group.id,
-              isAll: all,
-              createResourcePermissionObject: {
-                ...type === "data_source" ? { action: actions } : actions,
-                resourcesToAdd: selected.map((id) => ({ [resourceKey]: id }))
-              }
-            });
-          } else {
-            const current = rule.resources;
-            await client.writeWorkspaceGroupAccess("PUT", group.id, type, rule.id, {
-              ...access.name !== void 0 ? { name: access.name } : {},
-              isAll: all,
-              actions,
-              resourcesToAdd: selected.filter((id) => !current.some((item) => item.id === id)).map((id) => ({ [resourceKey]: id })),
-              resourcesToDelete: current.filter((item) => !selected.includes(item.id)).map((item) => ({ id: item.membership_id })),
-              allowRoleChange: args.allow_role_change ?? false
-            });
-          }
-          return ok({ group_id: group.id, name: group.name, access_rules: await client.listWorkspaceGroupAccess(group.id) });
-        }
-        if (args.action === "rename") {
-          await client.renameWorkspaceGroup(group.id, args.name);
-          return ok({ group_id: group.id, name: args.name, renamed: true });
-        }
-        if (args.action === "delete") {
-          await client.deleteWorkspaceGroup(group.id);
-          return ok({ group_id: group.id, name: group.name, deleted: true });
-        }
-        const members = await client.listWorkspaceGroupMembers(group.id);
-        if (!members.some((member2) => member2.group_user_id === args.group_user_id)) {
-          throw new Error("Membership not found in this group. Use list_workspace_groups with group_id for current member ids.");
-        }
-        await client.removeWorkspaceGroupMember(args.group_user_id);
-        return ok({ group_id: group.id, group_user_id: args.group_user_id, removed: true });
-      } catch (error) {
-        return fail(error);
-      }
-    }
-  };
-}
-var groupBoundary = " Requires confirm:true for the exact change, workspace_users OAuth scope, and ToolJet admin permissions. License restrictions apply.";
-var accessBehavior = " App actions: canEdit/canView/hideFromDashboard/canAccessDevelopment/canAccessStaging/canAccessProduction/canAccessReleased; module: canEdit/canView/hideFromDashboard; workflow: canEdit/canView; data_source: canConfigure/canUse. canEdit/canView and canConfigure/canUse are exclusive pairs; enabling one disables the other. is_all:true includes current and future resources.";
-var workspaceGroups = [
-  {
-    action: "create",
-    name: "create_workspace_group",
-    title: "Create Workspace Group",
-    description: "Create an empty custom group in the pinned workspace." + groupBoundary,
-    required: ["name", "confirm"],
-    annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false }
-  },
-  {
-    action: "rename",
-    name: "rename_workspace_group",
-    title: "Rename Workspace Group",
-    description: "Rename an existing custom group. Default group names cannot be changed." + groupBoundary,
-    required: ["group_id", "name", "confirm"],
-    annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false }
-  },
-  {
-    action: "delete",
-    name: "delete_workspace_group",
-    title: "Delete Workspace Group",
-    description: "Delete an existing custom group, including its memberships and permissions. Cannot delete default groups." + groupBoundary,
-    required: ["group_id", "confirm"],
-    annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false }
-  },
-  {
-    action: "remove_member",
-    name: "remove_workspace_group_member",
-    title: "Remove Workspace Group Member",
-    description: "Remove one membership from a custom group without deleting the workspace user. group_user_id is the membership ID returned by list_workspace_groups, not a user ID; membership must belong to this group." + groupBoundary,
-    required: ["group_id", "group_user_id", "confirm"],
-    annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false }
-  },
-  {
-    action: "duplicate",
-    name: "duplicate_workspace_group",
-    title: "Duplicate Workspace Group",
-    description: "Duplicate a group with selected categories: permissions, members, apps, modules, workflows, or data_sources. At least one copy flag must be true; omitted flags are false. ToolJet assigns the copy name. Copying members and permissions can grant access through the new group." + groupBoundary,
-    required: ["group_id", "copy", "confirm"],
-    annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false }
-  },
-  {
-    action: "update_permissions",
-    name: "update_workspace_group_permissions",
-    title: "Update Workspace Group Permissions",
-    description: "Update only supplied permission switches on a group. Admin permissions cannot be changed. allow_role_change requires explicit consent to change affected member roles." + groupBoundary,
-    required: ["group_id", "permissions", "confirm"],
-    optional: ["allow_role_change"],
-    annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false }
-  },
-  {
-    action: "create_access",
-    name: "create_workspace_group_access",
-    title: "Create Workspace Group Access Rule",
-    description: "Create a granular group access rule for the selected resource type. access requires name, is_all, and actions; selected-resource rules also need resource_ids from list_workspace_groups. Omitted action switches are disabled." + accessBehavior + groupBoundary,
-    required: ["group_id", "resource_type", "access", "confirm"],
-    annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false }
-  },
-  {
-    action: "update_access",
-    name: "update_workspace_group_access",
-    title: "Update Workspace Group Access Rule",
-    description: "Update an existing rule belonging to this group; read IDs with list_workspace_groups include_permissions:true. Only supplied fields change. add_resource_ids/remove_resource_ids preserve other selections and require a selected-resource rule; do not combine with resource_ids or is_all. resource_ids replaces the entire selection. Optional resource_type must match the rule. allow_role_change needs explicit role-change consent." + accessBehavior + groupBoundary,
-    required: ["group_id", "rule_id", "access", "confirm"],
-    optional: ["resource_type", "allow_role_change"],
-    annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false }
-  },
-  {
-    action: "delete_access",
-    name: "delete_workspace_group_access",
-    title: "Delete Workspace Group Access Rule",
-    description: "Delete a granular access rule belonging to this group. Read rule IDs with list_workspace_groups include_permissions:true. Optional resource_type must match. Read-only rules cannot be deleted." + groupBoundary,
-    required: ["group_id", "rule_id", "confirm"],
-    optional: ["resource_type"],
-    annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false }
-  }
-];
-function workspaceGroupActionTools(source) {
-  return exposeActions(source, workspaceGroups);
-}
-createRequire(import.meta.url);
-var X_ALREADY_SENT = "x-hono-already-sent";
-var RequestError = class extends Error {
-  constructor(message, options) {
-    super(message, options);
-    this.name = "RequestError";
-  }
-};
-var nonJoinedHeaders = /* @__PURE__ */ new Set([
-  "age",
-  "authorization",
-  "content-length",
-  "content-type",
-  "etag",
-  "expires",
-  "from",
-  "host",
-  "if-modified-since",
-  "if-unmodified-since",
-  "last-modified",
-  "location",
-  "max-forwards",
-  "proxy-authorization",
-  "referer",
-  "retry-after",
-  "server",
-  "user-agent"
-]);
-var validHeaderName = /^[!#$%&'*+\-.^_`|~\dA-Za-z]+$/;
-var isHttpWhitespace = (code) => code === 9 || code === 10 || code === 13 || code === 32;
-var normalizeHeaderValue = (value) => {
-  if (!isHttpWhitespace(value.charCodeAt(0)) && !isHttpWhitespace(value.charCodeAt(value.length - 1))) return value;
-  let start = 0;
-  let end = value.length;
-  while (start < end && isHttpWhitespace(value.charCodeAt(start))) start++;
-  while (end > start && isHttpWhitespace(value.charCodeAt(end - 1))) end--;
-  return value.slice(start, end);
-};
-var forbiddenHeaderValue = /[\0\r\n]/;
-var GlobalHeaders = globalThis.Headers;
-var materializeHeaders = (rawHeaders, HeadersCtor = GlobalHeaders) => {
-  const headers = new HeadersCtor();
-  for (let i = 0; i < rawHeaders.length; i += 2) {
-    const name = rawHeaders[i];
-    if (!name.startsWith(":")) headers.append(name, rawHeaders[i + 1]);
-  }
-  return headers;
-};
-var RequestHeaders = class {
-  #incoming;
-  #rawHeaders;
-  #headers;
-  #invalidValue;
-  constructor(incoming) {
-    this.#incoming = incoming;
-    if (incoming instanceof Http2ServerRequest) this.#rawHeaders = incoming.rawHeaders.slice();
-  }
-  get #lazyRawHeaders() {
-    return this.#rawHeaders ??= this.#incoming.rawHeaders.slice();
-  }
-  get #native() {
-    if (!this.#headers) {
-      this.#headers = materializeHeaders(this.#lazyRawHeaders);
-      this.#rawHeaders = void 0;
-    }
-    return this.#headers;
-  }
-  #normalizedName(name) {
-    if (typeof name !== "string") return;
-    if (!validHeaderName.test(name)) throw new TypeError(`Invalid header name: ${name}`);
-    return name.toLowerCase();
-  }
-  #lookupHttp1(lowerName) {
-    const headers = this.#incoming instanceof Http2ServerRequest ? void 0 : this.#incoming.headers;
-    if (!headers || nonJoinedHeaders.has(lowerName) || lowerName === "set-cookie" || lowerName === "__proto__") return;
-    if (!Object.hasOwn(headers, lowerName)) return null;
-    const rawValue = headers[lowerName];
-    if (typeof rawValue === "string") {
-      const value = normalizeHeaderValue(rawValue);
-      return forbiddenHeaderValue.test(value) ? void 0 : value;
-    }
-  }
-  #lookup(rawHeaders, lowerName) {
-    const separator = lowerName === "cookie" ? "; " : ", ";
-    let value = null;
-    for (let i = 0; i < rawHeaders.length; i += 2) {
-      const rawName = rawHeaders[i];
-      if (rawName.length === lowerName.length && rawName.toLowerCase() === lowerName) {
-        const rawValue = normalizeHeaderValue(rawHeaders[i + 1]);
-        if (forbiddenHeaderValue.test(rawValue)) {
-          this.#invalidValue = true;
-          return;
-        }
-        value = value === null ? rawValue : value + separator + rawValue;
-      }
-    }
-    return value;
-  }
-  append(name, value) {
-    this.#native.append(name, value);
-  }
-  delete(name) {
-    this.#native.delete(name);
-  }
-  get(name) {
-    const lowerName = this.#normalizedName(name);
-    if (lowerName && !this.#headers && !this.#invalidValue) {
-      const http1Value = this.#lookupHttp1(lowerName);
-      if (http1Value !== void 0) return http1Value;
-      const value = this.#lookup(this.#lazyRawHeaders, lowerName);
-      if (value !== void 0) return value;
-    }
-    return this.#native.get(name);
-  }
-  has(name) {
-    const lowerName = this.#normalizedName(name);
-    if (lowerName && !this.#headers && !this.#invalidValue) {
-      const http1Value = this.#lookupHttp1(lowerName);
-      if (http1Value !== void 0) return http1Value !== null;
-      const value = this.#lookup(this.#lazyRawHeaders, lowerName);
-      if (value !== void 0) return value !== null;
-    }
-    return this.#native.has(name);
-  }
-  set(name, value) {
-    this.#native.set(name, value);
-  }
-  getSetCookie() {
-    return this.#native.getSetCookie();
-  }
-  keys() {
-    return this.#native.keys();
-  }
-  values() {
-    return this.#native.values();
-  }
-  entries() {
-    return this.#native.entries();
-  }
-  forEach(callback, thisArg) {
-    this.#native.forEach((value, key2) => {
-      callback.call(thisArg, value, key2, this);
-    });
-  }
-  [Symbol.iterator]() {
-    return this.entries();
-  }
-};
-Object.defineProperty(RequestHeaders.prototype, /* @__PURE__ */ Symbol.for("nodejs.util.inspect.custom"), { value: function(depth, options, inspectFn) {
-  return `Headers (lightweight) ${inspectFn(Object.fromEntries(this), {
-    ...options,
-    depth: depth == null ? null : depth - 1
-  })}`;
-} });
-Object.setPrototypeOf(RequestHeaders.prototype, GlobalHeaders.prototype);
-var newHeadersFromIncoming = (incoming) => globalThis.Headers === GlobalHeaders ? new RequestHeaders(incoming) : materializeHeaders(incoming.rawHeaders, globalThis.Headers);
-var reValidRequestUrl = /^\/[!#$&-;=?-\[\]_a-z~]*$/;
-var reDotSegment = /\/\.\.?(?:[/?#]|$)/;
-var reValidHost = /^[a-z0-9._-]+(?::(?:[1-5]\d{3,4}|[6-9]\d{3}))?$/;
-var buildUrl = (scheme, host, incomingUrl) => {
-  const url = `${scheme}://${host}${incomingUrl}`;
-  if (!reValidHost.test(host)) {
-    const urlObj = new URL(url);
-    if (urlObj.hostname.length !== host.length && urlObj.hostname !== (host.includes(":") ? host.replace(/:\d+$/, "") : host).toLowerCase()) throw new RequestError("Invalid host header");
-    return urlObj.href;
-  } else if (incomingUrl.length === 0) return url + "/";
-  else {
-    if (incomingUrl.charCodeAt(0) !== 47) throw new RequestError("Invalid URL");
-    if (!reValidRequestUrl.test(incomingUrl) || reDotSegment.test(incomingUrl)) return new URL(url).href;
-    return url;
-  }
-};
-var toRequestError = (e) => {
-  if (e instanceof RequestError) return e;
-  return new RequestError(e.message, { cause: e });
-};
-var GlobalRequest = global.Request;
-var Request$1 = class extends GlobalRequest {
-  constructor(input, options) {
-    if (typeof input === "object" && getRequestCache in input) {
-      const hasReplacementBody = options !== void 0 && "body" in options && options.body != null;
-      if (input[bodyConsumedDirectlyKey] && !hasReplacementBody) throw new TypeError("Cannot construct a Request with a Request object that has already been used.");
-      input = input[getRequestCache]();
-    }
-    if (typeof options?.body?.getReader !== "undefined") options.duplex ??= "half";
-    super(input, options);
-  }
-};
-var wrapBodyStream = /* @__PURE__ */ Symbol("wrapBodyStream");
-var byteExactEncodings = /* @__PURE__ */ new Set([
-  "latin1",
-  "binary",
-  "hex",
-  "base64",
-  "base64url"
-]);
-var isByteExactEncoding = (encoding) => encoding === null || byteExactEncodings.has(encoding);
-var bodyBufferedBeforeDisconnectKey = /* @__PURE__ */ Symbol("bodyBufferedBeforeDisconnect");
-var bodyBufferedLengthBeforeDisconnectKey = /* @__PURE__ */ Symbol("bodyBufferedLengthBeforeDisconnect");
-var toBufferChunk = (chunk, encoding) => Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk, encoding ?? "utf8");
-var isRecoverableDisconnectedIncoming = (incoming) => !(incoming instanceof Http2ServerRequest) && !!incoming.complete && !!incoming.readableAborted && typeof incoming.read === "function" && isByteExactEncoding(incoming.readableEncoding);
-var recordBodyBufferedBeforeDisconnect = (incoming) => {
-  if (incoming.readableDidRead || !isRecoverableDisconnectedIncoming(incoming)) return;
-  const incomingWithRecovery = incoming;
-  incomingWithRecovery[bodyBufferedLengthBeforeDisconnectKey] ??= incoming.readableLength;
-};
-var readBodyBufferedBeforeDisconnect = (incoming, chunks) => {
-  if (incoming.readableDidRead && !chunks || !isRecoverableDisconnectedIncoming(incoming)) return;
-  const incomingWithRecovery = incoming;
-  if (incomingWithRecovery[bodyBufferedBeforeDisconnectKey] !== void 0) return incomingWithRecovery[bodyBufferedBeforeDisconnectKey];
-  let result;
-  const errored = incoming.errored;
-  if (errored && errored.code !== "ECONNRESET") result = errored;
-  else if (incomingWithRecovery[bodyBufferedLengthBeforeDisconnectKey] !== void 0 && incoming.readableLength !== incomingWithRecovery[bodyBufferedLengthBeforeDisconnectKey]) result = newBodyUnusableError();
-  else {
-    const bodyChunks = chunks ?? [];
-    const chunk = incoming.read();
-    if (chunk !== null) bodyChunks.push(toBufferChunk(chunk, incoming.readableEncoding));
-    const buffer = bodyChunks.length === 1 ? bodyChunks[0] : Buffer.concat(bodyChunks);
-    result = buffer;
-    const contentLength = incoming.headers["content-length"];
-    if (typeof contentLength === "string" && /^\d+$/.test(contentLength)) {
-      const expectedLength = Number(contentLength);
-      if (Number.isSafeInteger(expectedLength) && buffer.length !== expectedLength) result = newBodyUnusableError();
-    }
-  }
-  incomingWithRecovery[bodyBufferedBeforeDisconnectKey] = result;
-  return result;
-};
-var enqueueBufferedBody = (controller, buffered) => {
-  if (buffered instanceof Error) {
-    controller.error(buffered);
-    return;
-  }
-  if (buffered.length > 0) controller.enqueue(buffered);
-  controller.close();
-};
-var newRequestFromIncoming = (method, url, headers, incoming, abortController) => {
-  const init = {
-    method,
-    headers,
-    signal: abortController.signal
-  };
-  if (method === "TRACE") {
-    init.method = "GET";
-    const req = new Request$1(url, init);
-    Object.defineProperty(req, "method", { get() {
-      return "TRACE";
-    } });
-    return req;
-  }
-  if (!(method === "GET" || method === "HEAD")) if ("rawBody" in incoming && incoming.rawBody instanceof Buffer) init.body = new ReadableStream({ start(controller) {
-    controller.enqueue(incoming.rawBody);
-    controller.close();
-  } });
-  else if (incoming[wrapBodyStream]) {
-    let reader;
-    init.body = new ReadableStream({ async pull(controller) {
-      try {
-        if (!reader) {
-          const buffered = readBodyBufferedBeforeDisconnect(incoming);
-          if (buffered !== void 0) {
-            enqueueBufferedBody(controller, buffered);
-            return;
-          }
-        }
-        reader ||= Readable.toWeb(incoming).getReader();
-        const { done, value } = await reader.read();
-        if (done) controller.close();
-        else controller.enqueue(value);
-      } catch (error) {
-        controller.error(error);
-      }
-    } });
-  } else {
-    const buffered = readBodyBufferedBeforeDisconnect(incoming);
-    if (buffered !== void 0) init.body = new ReadableStream({ start(controller) {
-      enqueueBufferedBody(controller, buffered);
-    } });
-    else init.body = Readable.toWeb(incoming);
-  }
-  return new Request$1(url, init);
-};
-var getRequestCache = /* @__PURE__ */ Symbol("getRequestCache");
-var requestCache = /* @__PURE__ */ Symbol("requestCache");
-var incomingKey = /* @__PURE__ */ Symbol("incomingKey");
-var urlKey = /* @__PURE__ */ Symbol("urlKey");
-var methodKey = /* @__PURE__ */ Symbol("methodKey");
-var headersKey = /* @__PURE__ */ Symbol("headersKey");
-var abortControllerKey = /* @__PURE__ */ Symbol("abortControllerKey");
-var getAbortController = /* @__PURE__ */ Symbol("getAbortController");
-var abortRequest = /* @__PURE__ */ Symbol("abortRequest");
-var bodyBufferKey = /* @__PURE__ */ Symbol("bodyBuffer");
-var bodyReadPromiseKey = /* @__PURE__ */ Symbol("bodyReadPromise");
-var bodyConsumedDirectlyKey = /* @__PURE__ */ Symbol("bodyConsumedDirectly");
-var bodyLockReaderKey = /* @__PURE__ */ Symbol("bodyLockReader");
-var abortReasonKey = /* @__PURE__ */ Symbol("abortReason");
-var newBodyUnusableError = () => {
-  return /* @__PURE__ */ new TypeError("Body is unusable");
-};
-var rejectBodyUnusable = () => {
-  return Promise.reject(newBodyUnusableError());
-};
-var textDecoder = new TextDecoder();
-var consumeBodyDirectOnce = (request) => {
-  if (request[bodyConsumedDirectlyKey]) return rejectBodyUnusable();
-  request[bodyConsumedDirectlyKey] = true;
-};
-var toArrayBuffer = (buf) => {
-  return buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength);
-};
-var contentType = (request) => {
-  return (request[headersKey] ||= newHeadersFromIncoming(request[incomingKey])).get("content-type") || "";
-};
-var methodTokenRegExp = /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/;
-var normalizeIncomingMethod = (method) => {
-  if (typeof method !== "string" || method.length === 0) return "GET";
-  switch (method) {
-    case "DELETE":
-    case "GET":
-    case "HEAD":
-    case "OPTIONS":
-    case "PATCH":
-    case "POST":
-    case "PUT":
-    case "QUERY":
-      return method;
-  }
-  const upper = method.toUpperCase();
-  switch (upper) {
-    case "DELETE":
-    case "GET":
-    case "HEAD":
-    case "OPTIONS":
-    case "POST":
-    case "PUT":
-      return upper;
-    default:
-      return method;
-  }
-};
-var validateDirectReadMethod = (method) => {
-  if (!methodTokenRegExp.test(method)) return /* @__PURE__ */ new TypeError(`'${method}' is not a valid HTTP method.`);
-  const normalized = method.toUpperCase();
-  if (normalized === "CONNECT" || normalized === "TRACK" || normalized === "TRACE" && method !== "TRACE") return /* @__PURE__ */ new TypeError(`'${method}' HTTP method is unsupported.`);
-};
-var readBodyWithFastPath = (request, method, fromBuffer) => {
-  if (request[bodyConsumedDirectlyKey]) return rejectBodyUnusable();
-  const methodName = request.method;
-  if (methodName === "GET" || methodName === "HEAD") return request[getRequestCache]()[method]();
-  const methodValidationError = validateDirectReadMethod(methodName);
-  if (methodValidationError) return Promise.reject(methodValidationError);
-  if (request[requestCache]) {
-    if (methodName !== "TRACE") return request[requestCache][method]();
-  }
-  const alreadyUsedError = consumeBodyDirectOnce(request);
-  if (alreadyUsedError) return alreadyUsedError;
-  const raw = readRawBodyIfAvailable(request);
-  if (raw) {
-    const result = Promise.resolve(fromBuffer(raw, request));
-    request[bodyBufferKey] = void 0;
-    return result;
-  }
-  return readBodyDirect(request).then((buf) => {
-    const result = fromBuffer(buf, request);
-    request[bodyBufferKey] = void 0;
-    return result;
-  });
-};
-var readRawBodyIfAvailable = (request) => {
-  const incoming = request[incomingKey];
-  if ("rawBody" in incoming && incoming.rawBody instanceof Buffer) return incoming.rawBody;
-};
-var normalizeAbortError = (request, incoming) => {
-  if (incoming.errored) return incoming.errored;
-  const reason = request[abortReasonKey];
-  if (reason !== void 0) return reason instanceof Error ? reason : new Error(String(reason));
-  return /* @__PURE__ */ new Error("Client connection prematurely closed.");
-};
-var readBodyDirect = (request) => {
-  if (request[bodyBufferKey]) return Promise.resolve(request[bodyBufferKey]);
-  if (request[bodyReadPromiseKey]) return request[bodyReadPromiseKey];
-  const incoming = request[incomingKey];
-  if (incoming.readableDidRead) return rejectBodyUnusable();
-  const buffered = readBodyBufferedBeforeDisconnect(incoming);
-  if (buffered !== void 0) {
-    if (buffered instanceof Error) return Promise.reject(buffered);
-    request[bodyBufferKey] = buffered;
-    return Promise.resolve(buffered);
-  }
-  const promise = new Promise((resolve, reject) => {
-    const chunks = [];
-    let settled = false;
-    const finish = (callback) => {
-      if (settled) return;
-      settled = true;
-      cleanup();
-      callback();
-    };
-    const recoverCompleteBodyAfterDisconnect = (error) => {
-      const streamError = incoming.errored ?? error;
-      if (!isRecoverableDisconnectedIncoming(incoming) || streamError && streamError.code !== "ECONNRESET") return false;
-      finish(() => {
-        const recovered = readBodyBufferedBeforeDisconnect(incoming, chunks);
-        if (recovered instanceof Error) reject(recovered);
-        else if (recovered === void 0) reject(error ?? normalizeAbortError(request, incoming));
-        else {
-          request[bodyBufferKey] = recovered;
-          resolve(recovered);
-        }
-      });
-      return true;
-    };
-    const onData = (chunk) => {
-      chunks.push(toBufferChunk(chunk, incoming.readableEncoding));
-    };
-    const onEnd = () => {
-      finish(() => {
-        const buffer = chunks.length === 1 ? chunks[0] : Buffer.concat(chunks);
-        request[bodyBufferKey] = buffer;
-        resolve(buffer);
-      });
-    };
-    const onError = (error) => {
-      if (recoverCompleteBodyAfterDisconnect(error)) return;
-      finish(() => {
-        reject(error);
-      });
-    };
-    const onClose = () => {
-      if (incoming.readableEnded) {
-        onEnd();
-        return;
-      }
-      if (recoverCompleteBodyAfterDisconnect()) return;
-      finish(() => {
-        reject(normalizeAbortError(request, incoming));
-      });
-    };
-    const cleanup = () => {
-      incoming.off("data", onData);
-      incoming.off("end", onEnd);
-      incoming.off("error", onError);
-      incoming.off("close", onClose);
-      request[bodyReadPromiseKey] = void 0;
-    };
-    incoming.on("data", onData);
-    incoming.on("end", onEnd);
-    incoming.on("error", onError);
-    incoming.on("close", onClose);
-    queueMicrotask(() => {
-      if (settled) return;
-      if (incoming.readableEnded) onEnd();
-      else if (incoming.errored) onError(incoming.errored);
-      else if (incoming.destroyed) onClose();
-    });
-  });
-  request[bodyReadPromiseKey] = promise;
-  return promise;
-};
-var requestPrototype = {
-  get method() {
-    return this[methodKey];
-  },
-  get url() {
-    return this[urlKey];
-  },
-  get headers() {
-    return this[headersKey] ||= newHeadersFromIncoming(this[incomingKey]);
-  },
-  [abortRequest](reason) {
-    if (this[abortReasonKey] === void 0) this[abortReasonKey] = reason;
-    const abortController = this[abortControllerKey];
-    if (abortController && !abortController.signal.aborted) abortController.abort(reason);
-  },
-  [getAbortController]() {
-    this[abortControllerKey] ||= new AbortController();
-    if (this[abortReasonKey] !== void 0 && !this[abortControllerKey].signal.aborted) this[abortControllerKey].abort(this[abortReasonKey]);
-    return this[abortControllerKey];
-  },
-  [getRequestCache]() {
-    const abortController = this[getAbortController]();
-    if (this[requestCache]) return this[requestCache];
-    const method = this.method;
-    if (this[bodyConsumedDirectlyKey] && !(method === "GET" || method === "HEAD")) {
-      this[bodyBufferKey] = void 0;
-      const init = {
-        method: method === "TRACE" ? "GET" : method,
-        headers: this.headers,
-        signal: abortController.signal
-      };
-      if (method !== "TRACE") {
-        init.body = new ReadableStream({ start(c) {
-          c.close();
-        } });
-        init.duplex = "half";
-      }
-      const req = new Request$1(this[urlKey], init);
-      if (method === "TRACE") Object.defineProperty(req, "method", { get() {
-        return "TRACE";
-      } });
-      return this[requestCache] = req;
-    }
-    return this[requestCache] = newRequestFromIncoming(this.method, this[urlKey], this.headers, this[incomingKey], abortController);
-  },
-  get body() {
-    if (!this[bodyConsumedDirectlyKey]) return this[getRequestCache]().body;
-    const request = this[getRequestCache]();
-    if (!this[bodyLockReaderKey] && request.body) this[bodyLockReaderKey] = request.body.getReader();
-    return request.body;
-  },
-  get bodyUsed() {
-    if (this[bodyConsumedDirectlyKey]) return true;
-    if (this[requestCache]) return this[requestCache].bodyUsed;
-    return false;
-  }
-};
-Object.defineProperty(requestPrototype, "signal", { get() {
-  return this[getAbortController]().signal;
-} });
-[
-  "cache",
-  "credentials",
-  "destination",
-  "integrity",
-  "mode",
-  "redirect",
-  "referrer",
-  "referrerPolicy",
-  "keepalive"
-].forEach((k) => {
-  Object.defineProperty(requestPrototype, k, { get() {
-    return this[getRequestCache]()[k];
-  } });
-});
-["clone", "formData"].forEach((k) => {
-  Object.defineProperty(requestPrototype, k, { value: function() {
-    if (this[bodyConsumedDirectlyKey]) {
-      if (k === "clone") throw newBodyUnusableError();
-      return rejectBodyUnusable();
-    }
-    return this[getRequestCache]()[k]();
-  } });
-});
-Object.defineProperty(requestPrototype, "text", { value: function() {
-  return readBodyWithFastPath(this, "text", (buf) => textDecoder.decode(buf));
-} });
-Object.defineProperty(requestPrototype, "arrayBuffer", { value: function() {
-  return readBodyWithFastPath(this, "arrayBuffer", (buf) => toArrayBuffer(buf));
-} });
-Object.defineProperty(requestPrototype, "blob", { value: function() {
-  return readBodyWithFastPath(this, "blob", (buf, request) => {
-    const type = contentType(request);
-    const init = type ? { headers: { "content-type": type } } : void 0;
-    return new Response(buf, init).blob();
-  });
-} });
-Object.defineProperty(requestPrototype, "json", { value: function() {
-  if (this[bodyConsumedDirectlyKey]) return rejectBodyUnusable();
-  return this.text().then(JSON.parse);
-} });
-Object.defineProperty(requestPrototype, /* @__PURE__ */ Symbol.for("nodejs.util.inspect.custom"), { value: function(depth, options, inspectFn) {
-  return `Request (lightweight) ${inspectFn({
-    method: this.method,
-    url: this.url,
-    headers: this.headers,
-    nativeRequest: this[requestCache]
-  }, {
-    ...options,
-    depth: depth == null ? null : depth - 1
-  })}`;
-} });
-Object.setPrototypeOf(requestPrototype, Request$1.prototype);
-var newRequest = (incoming, defaultHostname) => {
-  const req = Object.create(requestPrototype);
-  req[incomingKey] = incoming;
-  req[methodKey] = normalizeIncomingMethod(incoming.method);
-  const incomingUrl = incoming.url || "";
-  if (incomingUrl[0] !== "/" && (incomingUrl.startsWith("http://") || incomingUrl.startsWith("https://"))) {
-    if (incoming instanceof Http2ServerRequest) throw new RequestError("Absolute URL for :path is not allowed in HTTP/2");
-    try {
-      req[urlKey] = new URL(incomingUrl).href;
-    } catch (e) {
-      throw new RequestError("Invalid absolute URL", { cause: e });
-    }
-    return req;
-  }
-  const host = (incoming instanceof Http2ServerRequest ? incoming.authority : incoming.headers.host) || defaultHostname;
-  if (!host) throw new RequestError("Missing host header");
-  let scheme;
-  if (incoming instanceof Http2ServerRequest) {
-    scheme = incoming.scheme;
-    if (!(scheme === "http" || scheme === "https")) throw new RequestError("Unsupported scheme");
-  } else scheme = incoming.socket && incoming.socket.encrypted ? "https" : "http";
-  try {
-    req[urlKey] = buildUrl(scheme, host, incomingUrl);
-  } catch (e) {
-    if (e instanceof RequestError) throw e;
-    else throw new RequestError("Invalid URL", { cause: e });
-  }
-  return req;
-};
-var defaultContentType = "text/plain; charset=UTF-8";
-var responseCache = /* @__PURE__ */ Symbol("responseCache");
-var getResponseCache = /* @__PURE__ */ Symbol("getResponseCache");
-var cacheKey = /* @__PURE__ */ Symbol("cache");
-var GlobalResponse = global.Response;
-var Response$1 = class Response$12 {
-  #body;
-  #init;
-  [getResponseCache]() {
-    const cache = this[cacheKey];
-    const liveHeaders = cache && cache[2] instanceof Headers ? cache[2] : void 0;
-    delete this[cacheKey];
-    return this[responseCache] ||= new GlobalResponse(this.#body, liveHeaders ? {
-      status: this.#init?.status,
-      statusText: this.#init?.statusText,
-      headers: liveHeaders
-    } : this.#init);
-  }
-  constructor(body, init) {
-    let headers;
-    this.#body = body;
-    if (init instanceof GlobalResponse) {
-      const cachedGlobalResponse = init[responseCache];
-      if (cachedGlobalResponse) {
-        this.#init = cachedGlobalResponse;
-        this[getResponseCache]();
-        return;
-      }
-      this.#init = init instanceof Response$12 ? init.#init : init;
-      headers = new Headers(init.headers);
-    } else this.#init = init;
-    if (body == null || typeof body === "string" || typeof body?.getReader !== "undefined" || body instanceof Blob || body instanceof Uint8Array) this[cacheKey] = [
-      init?.status || 200,
-      body ?? null,
-      headers || init?.headers
-    ];
-  }
-  get headers() {
-    const cache = this[cacheKey];
-    if (cache) {
-      if (!(cache[2] instanceof Headers)) cache[2] = new Headers(cache[2] || (cache[1] === null ? void 0 : { "content-type": defaultContentType }));
-      return cache[2];
-    }
-    return this[getResponseCache]().headers;
-  }
-  get status() {
-    return this[cacheKey]?.[0] ?? this[getResponseCache]().status;
-  }
-  get ok() {
-    const status = this.status;
-    return status >= 200 && status < 300;
-  }
-};
-[
-  "body",
-  "bodyUsed",
-  "redirected",
-  "statusText",
-  "trailers",
-  "type",
-  "url"
-].forEach((k) => {
-  Object.defineProperty(Response$1.prototype, k, { get() {
-    return this[getResponseCache]()[k];
-  } });
-});
-[
-  "arrayBuffer",
-  "blob",
-  "clone",
-  "formData",
-  "json",
-  "text"
-].forEach((k) => {
-  Object.defineProperty(Response$1.prototype, k, { value: function() {
-    return this[getResponseCache]()[k]();
-  } });
-});
-Object.defineProperty(Response$1.prototype, /* @__PURE__ */ Symbol.for("nodejs.util.inspect.custom"), { value: function(depth, options, inspectFn) {
-  return `Response (lightweight) ${inspectFn({
-    status: this.status,
-    headers: this.headers,
-    ok: this.ok,
-    nativeResponse: this[responseCache]
-  }, {
-    ...options,
-    depth: depth == null ? null : depth - 1
-  })}`;
-} });
-Object.setPrototypeOf(Response$1, GlobalResponse);
-Object.setPrototypeOf(Response$1.prototype, GlobalResponse.prototype);
-var validRedirectUrl = /^https?:\/\/[!#-;=?-[\]_a-z~A-Z]+$/;
-var parseRedirectUrl = (url) => {
-  if (url instanceof URL) return url.href;
-  if (validRedirectUrl.test(url)) return url;
-  return new URL(url).href;
-};
-var validRedirectStatuses = /* @__PURE__ */ new Set([
-  301,
-  302,
-  303,
-  307,
-  308
-]);
-Object.defineProperty(Response$1, "redirect", {
-  value: function redirect(url, status = 302) {
-    if (!validRedirectStatuses.has(status)) throw new RangeError("Invalid status code");
-    return new Response$1(null, {
-      status,
-      headers: { location: parseRedirectUrl(url) }
-    });
-  },
-  writable: true,
-  configurable: true
-});
-Object.defineProperty(Response$1, "json", {
-  value: function json(data, init) {
-    const body = JSON.stringify(data);
-    if (body === void 0) throw new TypeError("The data is not JSON serializable");
-    const initHeaders = init?.headers;
-    let headers;
-    if (initHeaders) {
-      headers = new Headers(initHeaders);
-      if (!headers.has("content-type")) headers.set("content-type", "application/json");
-    } else headers = { "content-type": "application/json" };
-    return new Response$1(body, {
-      status: init?.status ?? 200,
-      statusText: init?.statusText,
-      headers
-    });
-  },
-  writable: true,
-  configurable: true
-});
-async function readWithoutBlocking(readPromise) {
-  return Promise.race([readPromise, Promise.resolve().then(() => Promise.resolve(void 0))]);
-}
-function writeFromReadableStreamDefaultReader(reader, writable, currentReadPromise) {
-  const cancel = (error) => {
-    reader.cancel(error).catch(() => {
-    });
-  };
-  writable.on("close", cancel);
-  writable.on("error", cancel);
-  (currentReadPromise ?? reader.read()).then(flow, handleStreamError);
-  return reader.closed.finally(() => {
-    writable.off("close", cancel);
-    writable.off("error", cancel);
-  });
-  function handleStreamError(error) {
-    if (error) writable.destroy(error);
-  }
-  function onDrain() {
-    reader.read().then(flow, handleStreamError);
-  }
-  function flow({ done, value }) {
-    try {
-      if (done) writable.end();
-      else if (!writable.write(value)) writable.once("drain", onDrain);
-      else return reader.read().then(flow, handleStreamError);
-    } catch (e) {
-      handleStreamError(e);
-    }
-  }
-}
-function writeFromReadableStream(stream, writable) {
-  if (stream.locked) throw new TypeError("ReadableStream is locked.");
-  else if (writable.destroyed) return;
-  return writeFromReadableStreamDefaultReader(stream.getReader(), writable);
-}
-var buildOutgoingHttpHeaders = (headers, defaultContentType2) => {
-  const res = {};
-  if (!(headers instanceof Headers)) headers = new Headers(headers ?? void 0);
-  if (headers.has("set-cookie")) {
-    const cookies = [];
-    for (const [k, v] of headers) if (k === "set-cookie") cookies.push(v);
-    else res[k] = v;
-    if (cookies.length > 0) res["set-cookie"] = cookies;
-  } else for (const [k, v] of headers) res[k] = v;
-  if (defaultContentType2) res["content-type"] ??= defaultContentType2;
-  return res;
-};
-var outgoingEnded = /* @__PURE__ */ Symbol("outgoingEnded");
-var incomingDraining = /* @__PURE__ */ Symbol("incomingDraining");
-var DRAIN_TIMEOUT_MS = 500;
-var MAX_DRAIN_BYTES = 64 * 1024 * 1024;
-var drainIncoming = (incoming) => {
-  const incomingWithDrainState = incoming;
-  if (incoming.destroyed || incomingWithDrainState[incomingDraining]) return;
-  incomingWithDrainState[incomingDraining] = true;
-  if (incoming instanceof Http2ServerRequest) {
-    try {
-      incoming.stream?.close?.(constants.NGHTTP2_NO_ERROR);
-    } catch {
-    }
-    return;
-  }
-  let bytesRead = 0;
-  const cleanup = () => {
-    clearTimeout(timer);
-    incoming.off("data", onData);
-    incoming.off("end", cleanup);
-    incoming.off("error", cleanup);
-  };
-  const forceClose = () => {
-    cleanup();
-    const socket = incoming.socket;
-    if (socket && !socket.destroyed) {
-      if (typeof socket.destroySoon === "function") socket.destroySoon();
-      else if (typeof socket.destroy === "function") socket.destroy();
-    }
-  };
-  const timer = setTimeout(forceClose, DRAIN_TIMEOUT_MS);
-  timer.unref?.();
-  const onData = (chunk) => {
-    bytesRead += chunk.length;
-    if (bytesRead > MAX_DRAIN_BYTES) forceClose();
-  };
-  incoming.on("data", onData);
-  incoming.on("end", cleanup);
-  incoming.on("error", cleanup);
-  incoming.resume();
-};
-var makeCloseHandler = (req, incoming, outgoing, needsBodyCleanup) => () => {
-  if (incoming.errored) {
-    recordBodyBufferedBeforeDisconnect(incoming);
-    req[abortRequest](incoming.errored.toString());
-  } else if (!outgoing.writableFinished) {
-    recordBodyBufferedBeforeDisconnect(incoming);
-    req[abortRequest]("Client connection prematurely closed.");
-  }
-  if (needsBodyCleanup && !incoming.readableEnded) setTimeout(() => {
-    if (!incoming.readableEnded) setTimeout(() => {
-      drainIncoming(incoming);
-    });
-  });
-};
-var isImmediateCacheableResponse = (res) => {
-  if (!(cacheKey in res)) return false;
-  const body = res[cacheKey][1];
-  return body === null || typeof body === "string" || body instanceof Uint8Array;
-};
-var handleRequestError = () => new Response(null, { status: 400 });
-var handleFetchError = (e) => new Response(null, { status: e instanceof Error && (e.name === "TimeoutError" || e.constructor.name === "TimeoutError") ? 504 : 500 });
-var handleResponseError = (e, outgoing) => {
-  const err = e instanceof Error ? e : new Error("unknown error", { cause: e });
-  if (err.code === "ERR_STREAM_PREMATURE_CLOSE") console.info("The user aborted a request.");
-  else {
-    console.error(e);
-    if (!outgoing.headersSent) outgoing.writeHead(500, { "Content-Type": "text/plain" });
-    outgoing.end(`Error: ${err.message}`);
-    outgoing.destroy(err);
-  }
-};
-var flushHeaders = (outgoing) => {
-  if ("flushHeaders" in outgoing && outgoing.writable) outgoing.flushHeaders();
-};
-var responseViaCache = async (res, outgoing) => {
-  let [status, body, header] = res[cacheKey];
-  if (!header) {
-    if (body === null) {
-      outgoing.writeHead(status);
-      outgoing.end();
-    } else if (typeof body === "string") {
-      outgoing.writeHead(status, {
-        "Content-Type": defaultContentType,
-        "Content-Length": Buffer.byteLength(body)
-      });
-      outgoing.end(body);
-    } else if (body instanceof Uint8Array) {
-      outgoing.writeHead(status, {
-        "Content-Type": defaultContentType,
-        "Content-Length": body.byteLength
-      });
-      outgoing.end(body);
-    } else if (body instanceof Blob) {
-      outgoing.writeHead(status, {
-        "Content-Type": defaultContentType,
-        "Content-Length": body.size
-      });
-      outgoing.end(new Uint8Array(await body.arrayBuffer()));
-    } else {
-      outgoing.writeHead(status, { "Content-Type": defaultContentType });
-      flushHeaders(outgoing);
-      await writeFromReadableStream(body, outgoing)?.catch((e) => handleResponseError(e, outgoing));
-    }
-    outgoing[outgoingEnded]?.();
-    return;
-  }
-  let hasContentLength = false;
-  if (header instanceof Headers) {
-    hasContentLength = header.has("content-length");
-    header = buildOutgoingHttpHeaders(header, body === null ? void 0 : defaultContentType);
-  } else if (Array.isArray(header)) {
-    const headerObj = new Headers(header);
-    hasContentLength = headerObj.has("content-length");
-    header = buildOutgoingHttpHeaders(headerObj, body === null ? void 0 : defaultContentType);
-  } else for (const key2 in header) if (key2.length === 14 && key2.toLowerCase() === "content-length") {
-    hasContentLength = true;
-    break;
-  }
-  if (!hasContentLength) {
-    if (typeof body === "string") header["Content-Length"] = Buffer.byteLength(body);
-    else if (body instanceof Uint8Array) header["Content-Length"] = body.byteLength;
-    else if (body instanceof Blob) header["Content-Length"] = body.size;
-  }
-  outgoing.writeHead(status, header);
-  if (body == null) outgoing.end();
-  else if (typeof body === "string" || body instanceof Uint8Array) outgoing.end(body);
-  else if (body instanceof Blob) outgoing.end(new Uint8Array(await body.arrayBuffer()));
-  else {
-    flushHeaders(outgoing);
-    await writeFromReadableStream(body, outgoing)?.catch((e) => handleResponseError(e, outgoing));
-  }
-  outgoing[outgoingEnded]?.();
-};
-var isPromise = (res) => typeof res.then === "function";
-var responseViaResponseObject = async (res, outgoing, options = {}) => {
-  if (isPromise(res)) if (options.errorHandler) try {
-    res = await res;
-  } catch (err) {
-    const errRes = await options.errorHandler(err);
-    if (!errRes) return;
-    res = errRes;
-  }
-  else res = await res.catch(handleFetchError);
-  if (cacheKey in res) return responseViaCache(res, outgoing);
-  const resHeaderRecord = buildOutgoingHttpHeaders(res.headers, res.body === null ? void 0 : defaultContentType);
-  if (res.body) {
-    const reader = res.body.getReader();
-    const values = [];
-    let done = false;
-    let currentReadPromise = void 0;
-    if (resHeaderRecord["transfer-encoding"] !== "chunked") {
-      let maxReadCount = 2;
-      for (let i = 0; i < maxReadCount; i++) {
-        currentReadPromise ||= reader.read();
-        const chunk = await readWithoutBlocking(currentReadPromise).catch((e) => {
-          console.error(e);
-          done = true;
-        });
-        if (!chunk) {
-          if (i === 1) {
-            await new Promise((resolve) => setTimeout(resolve));
-            maxReadCount = 3;
-            continue;
-          }
-          break;
-        }
-        currentReadPromise = void 0;
-        if (chunk.value) values.push(chunk.value);
-        if (chunk.done) {
-          done = true;
-          break;
-        }
-      }
-      if (done && !("content-length" in resHeaderRecord)) resHeaderRecord["content-length"] = values.reduce((acc, value) => acc + value.length, 0);
-    }
-    outgoing.writeHead(res.status, resHeaderRecord);
-    values.forEach((value) => {
-      outgoing.write(value);
-    });
-    if (done) outgoing.end();
-    else {
-      if (values.length === 0) flushHeaders(outgoing);
-      await writeFromReadableStreamDefaultReader(reader, outgoing, currentReadPromise);
-    }
-  } else if (resHeaderRecord[X_ALREADY_SENT]) ;
-  else {
-    outgoing.writeHead(res.status, resHeaderRecord);
-    outgoing.end();
-  }
-  outgoing[outgoingEnded]?.();
-};
-var getRequestListener = (fetchCallback, options = {}) => {
-  const autoCleanupIncoming = options.autoCleanupIncoming ?? true;
-  if (options.overrideGlobalObjects !== false && global.Request !== Request$1) {
-    Object.defineProperty(global, "Request", { value: Request$1 });
-    Object.defineProperty(global, "Response", { value: Response$1 });
-  }
-  return async (incoming, outgoing) => {
-    let res, req;
-    let needsBodyCleanup = false;
-    let closeHandlerAttached = false;
-    const ensureCloseHandler = () => {
-      if (!req || closeHandlerAttached) return;
-      closeHandlerAttached = true;
-      outgoing.on("close", makeCloseHandler(req, incoming, outgoing, needsBodyCleanup));
-    };
-    try {
-      req = newRequest(incoming, options.hostname);
-      needsBodyCleanup = autoCleanupIncoming && !(incoming.method === "GET" || incoming.method === "HEAD");
-      if (needsBodyCleanup) {
-        incoming[wrapBodyStream] = true;
-        if (incoming instanceof Http2ServerRequest) outgoing[outgoingEnded] = () => {
-          if (!incoming.readableEnded) setTimeout(() => {
-            if (!incoming.readableEnded) setTimeout(() => {
-              incoming.destroy();
-              outgoing.destroy();
-            });
-          });
-        };
-      }
-      res = fetchCallback(req, {
-        incoming,
-        outgoing
-      });
-      if (!isPromise(res) && isImmediateCacheableResponse(res)) {
-        if (needsBodyCleanup && !incoming.readableEnded) outgoing.once("finish", () => {
-          if (!incoming.readableEnded) drainIncoming(incoming);
-        });
-        return responseViaCache(res, outgoing);
-      }
-      ensureCloseHandler();
-    } catch (e) {
-      if (!res) if (options.errorHandler) {
-        ensureCloseHandler();
-        res = await options.errorHandler(req ? e : toRequestError(e));
-        if (!res) return;
-      } else if (!req) res = handleRequestError();
-      else res = handleFetchError(e);
-      else return handleResponseError(e, outgoing);
-    }
-    try {
-      return await responseViaResponseObject(res, outgoing, options);
-    } catch (e) {
-      return handleResponseError(e, outgoing);
-    }
-  };
-};
+import { p as plannedCurrency, n as normalizeComponentSpec } from "./chunk-BtLOOUte.js";
+import { b0 as getComponentSchema, be as resolveRef } from "./chunk-Dz3lem1Y.js";
+import { v as validateTableBatch, i as indexComponentReferences, c as componentRef, n as normalizeType } from "./chunk-BXP8VHDl.js";
+import { p as packDefaultDefinition } from "./chunk-BcoTL-Jp.js";
+import { x as pageIconError, y as lintComponents, e as encodeComponentParent, b as introducedLintFindings, l as lintComponentSlots, z as validateAppStructure, A as isModalV2Type, d as decodeComponentParent, B as minimumTextHeight, C as unifyChartAccents, t as slotFindingKey } from "./chunk-BfiE0R2n.js";
+import { m as lintComponentStateBindings, i as retiredUi2Name } from "./chunk-D3RNxCc-.js";
+import { e as normalizeQueryToggles, t as toggleRewriteWarning, i as issueMessages, q as queryToggleIssues, d as normalizeQueryOptions, v as validateQueryOptions } from "./chunk-CMEY7gR7.js";
+import { p as parseExpression } from "./chunk-DDUVw980.js";
+import { a as assessQueryRead, r as resolvedReadRefusal, b as resolveStaticBindings, s as sqlConnectorPath, G as GUI_LIST_ROWS_KEYS, c as applyResolvedBindings, d as connectorLabel, S as SQL_DIALECT } from "./chunk-BgIzBF42.js";
 createRequire(import.meta.url);
 var lookOf = (c) => {
   const entry = c.styles?.tableLook;
@@ -1688,8 +348,8 @@ function drawnPackHeight(input) {
       const open = input.count("defaultOpen");
       if (open !== void 0 ? open > 0 : input.has("defaultOpen"))
         return void 0;
-      const items = input.count("items");
-      return items === void 0 || items === 0 ? void 0 : exact(53 * items + BOX);
+      const items2 = input.count("items");
+      return items2 === void 0 || items2 === 0 ? void 0 : exact(53 * items2 + BOX);
     }
     case "ShadKeyValue": {
       const n = input.count("data");
@@ -1804,7 +464,7 @@ var listCount = (raw) => {
     return Array.isArray(parsed) ? parsed.length : void 0;
   } catch {
     let depth = 0;
-    let items = 0;
+    let items2 = 0;
     let any = false;
     let quote = "";
     for (const ch of bare.slice(1, -1)) {
@@ -1820,11 +480,11 @@ var listCount = (raw) => {
       else if (")]}".includes(ch))
         depth -= 1;
       else if (ch === "," && depth === 0)
-        items += 1;
+        items2 += 1;
       if (!/\s/.test(ch))
         any = true;
     }
-    return any ? items + 1 : 0;
+    return any ? items2 + 1 : 0;
   }
 };
 function fitPackHeights(components) {
@@ -2974,17 +1634,17 @@ function navigationItemRef(source, ref) {
   let unknown = false;
   let found = false;
   let group = false;
-  const visit = (items) => {
-    if (typeof items === "string" && items.includes("{{")) {
+  const visit = (items2) => {
+    if (typeof items2 === "string" && items2.includes("{{")) {
       unknown = true;
       return;
     }
-    if (!Array.isArray(items)) {
-      if (items == null)
+    if (!Array.isArray(items2)) {
+      if (items2 == null)
         unknown = true;
       return;
     }
-    for (const item of items) {
+    for (const item of items2) {
       if (!isRecord(item))
         continue;
       if (item.id === ref) {
@@ -4402,23 +3062,593 @@ function dropUnprefixedDuplicates(values) {
   const stripped = new Set(distinct.map((value) => value.replace(/^Page "[^"]*": /, "")).filter((value, i) => value !== distinct[i]));
   return distinct.filter((value) => value.startsWith('Page "') || !stripped.has(value));
 }
+createRequire(import.meta.url);
+var MAX_AUTO_ROWS = 1e3;
+var PURE_FUNCTIONS = /* @__PURE__ */ new Set([
+  // aggregates
+  "count",
+  "sum",
+  "avg",
+  "min",
+  "max",
+  "bool_and",
+  "bool_or",
+  "every",
+  "string_agg",
+  "array_agg",
+  "group_concat",
+  "json_agg",
+  "jsonb_agg",
+  "json_object_agg",
+  "jsonb_object_agg",
+  "stddev",
+  "stddev_pop",
+  "stddev_samp",
+  "variance",
+  "var_pop",
+  "var_samp",
+  "percentile_cont",
+  "percentile_disc",
+  "mode",
+  // window ranking
+  "row_number",
+  "rank",
+  "dense_rank",
+  "percent_rank",
+  "cume_dist",
+  "ntile",
+  "lag",
+  "lead",
+  "first_value",
+  "last_value",
+  "nth_value",
+  // conditional and casts
+  "coalesce",
+  "nullif",
+  "greatest",
+  "least",
+  "cast",
+  "ifnull",
+  "isnull",
+  "nvl",
+  "iif",
+  // strings
+  "lower",
+  "upper",
+  "trim",
+  "ltrim",
+  "rtrim",
+  "btrim",
+  "length",
+  "char_length",
+  "character_length",
+  "octet_length",
+  "substring",
+  "substr",
+  "left",
+  "right",
+  "concat",
+  "concat_ws",
+  "replace",
+  "position",
+  "strpos",
+  "split_part",
+  "lpad",
+  "rpad",
+  "initcap",
+  "reverse",
+  "format",
+  "to_char",
+  // numbers
+  "abs",
+  "round",
+  "floor",
+  "ceil",
+  "ceiling",
+  "trunc",
+  "mod",
+  "power",
+  "sqrt",
+  "sign",
+  "to_number",
+  // dates and times
+  "now",
+  "current_timestamp",
+  "current_date",
+  "date_trunc",
+  "date_part",
+  "extract",
+  "age",
+  "to_date",
+  "to_timestamp",
+  "date",
+  "year",
+  "month",
+  "day",
+  "datediff",
+  "dateadd",
+  "date_add",
+  "date_sub",
+  "date_format",
+  "make_date",
+  "make_interval",
+  "justify_interval",
+  // json reads
+  "json_extract_path_text",
+  "jsonb_extract_path_text",
+  "json_array_length",
+  "jsonb_array_length"
+]);
+var PAREN_KEYWORDS = /* @__PURE__ */ new Set([
+  "select",
+  "from",
+  "where",
+  "in",
+  "exists",
+  "on",
+  "using",
+  "as",
+  "and",
+  "or",
+  "not",
+  "any",
+  "all",
+  "some",
+  "values",
+  "case",
+  "when",
+  "then",
+  "else",
+  "between",
+  "distinct",
+  "having",
+  "limit",
+  "offset",
+  "lateral",
+  "order",
+  "group",
+  "with",
+  "array",
+  "row"
+]);
+var AGGREGATES = /* @__PURE__ */ new Set([
+  "count",
+  "sum",
+  "avg",
+  "min",
+  "max",
+  "bool_and",
+  "bool_or",
+  "every",
+  "string_agg",
+  "array_agg",
+  "group_concat",
+  "json_agg",
+  "jsonb_agg"
+]);
+var TEXT_FUNCTIONS = /* @__PURE__ */ new Set([
+  "lower",
+  "upper",
+  "trim",
+  "ltrim",
+  "rtrim",
+  "btrim",
+  "length",
+  "char_length",
+  "character_length",
+  "octet_length",
+  "substring",
+  "substr",
+  "left",
+  "right",
+  "replace",
+  "position",
+  "strpos",
+  "split_part",
+  "lpad",
+  "rpad",
+  "initcap",
+  "reverse"
+]);
+var NUMERIC_FUNCTIONS = /* @__PURE__ */ new Set(["abs", "round", "floor", "ceil", "ceiling", "trunc", "mod", "power", "sqrt", "sign"]);
+var TEXT_TYPES = /* @__PURE__ */ new Set(["text", "varchar", "character", "char", "bpchar", "name", "citext", "nvarchar", "nchar"]);
+var NUMERIC_TYPES = /* @__PURE__ */ new Set([
+  "numeric",
+  "decimal",
+  "int",
+  "integer",
+  "int2",
+  "int4",
+  "int8",
+  "smallint",
+  "bigint",
+  "real",
+  "float",
+  "float4",
+  "float8",
+  "double"
+]);
+var READ_HINTS = /* @__PURE__ */ new Set(["nolock", "readuncommitted"]);
+function maskSql(sql, dialect, backslashEscapes) {
+  const mysqlRules = dialect === void 0 || dialect === "mysql";
+  let out = "";
+  for (let i = 0; i < sql.length; i++) {
+    const ch = sql[i];
+    if (ch === "{" && sql[i + 1] === "{") {
+      const end = sql.indexOf("}}", i + 2);
+      if (end < 0)
+        return { refusal: "its {{ }} bindings do not close" };
+      out += "''";
+      i = end + 1;
+    } else if (ch === "'") {
+      let closed = false;
+      while (++i < sql.length) {
+        if (sql[i] === "\\" && backslashEscapes) {
+          i++;
+          continue;
+        }
+        if (sql[i] === "'") {
+          if (sql[i + 1] === "'") {
+            i++;
+            continue;
+          }
+          closed = true;
+          break;
+        }
+      }
+      if (!closed)
+        return { refusal: "a string literal does not close" };
+      out += "''";
+    } else if (ch === '"' || ch === "`" || ch === "[" && dialect === "mssql") {
+      const close = ch === "[" ? "]" : ch;
+      const end = sql.indexOf(close, i + 1);
+      if (end < 0)
+        return { refusal: "a quoted identifier does not close" };
+      out += " _q ";
+      i = end;
+    } else if (ch === "-" && sql[i + 1] === "-") {
+      if (mysqlRules && !/^[\s\x00-\x1f]$/.test(sql[i + 2] ?? "")) {
+        return { refusal: "it has -- without a space after it, which MySQL does not read as a comment" };
+      }
+      while (i < sql.length && sql[i] !== "\n")
+        i++;
+      out += " ";
+    } else if (ch === "#" && mysqlRules) {
+      return { refusal: "it has a #, which starts a comment in MySQL" };
+    } else if (ch === "/" && sql[i + 1] === "*") {
+      if (/^\/\*\s*(?:!|M!|\+)/.test(sql.slice(i)))
+        return { refusal: "it has an executable comment or optimizer hint (/*! */, /*M! */, /*+ */)" };
+      const end = sql.indexOf("*/", i + 2);
+      if (end < 0)
+        return { refusal: "a comment does not close" };
+      out += " ";
+      i = end + 1;
+    } else if (ch === "$" && /^\$[A-Za-z_]*\$/.test(sql.slice(i))) {
+      return { refusal: "it uses dollar quoting" };
+    } else
+      out += ch;
+  }
+  return { text: out.replace(/\s+/g, " ").trim().replace(/;\s*$/, "").trim().toLowerCase() };
+}
+function maskBothWays(sql, dialect) {
+  const plain = maskSql(sql, dialect, false);
+  const escaped = maskSql(sql, dialect, true);
+  if ("refusal" in plain)
+    return plain;
+  if ("refusal" in escaped)
+    return escaped;
+  if (plain.text !== escaped.text)
+    return { refusal: "its string literals read differently with and without backslash escapes" };
+  return plain;
+}
+function topLevel(sql) {
+  let depth = 0;
+  let out = "";
+  for (const ch of sql) {
+    if (ch === "(") {
+      if (depth === 0)
+        out += "(";
+      depth++;
+    } else if (ch === ")") {
+      depth--;
+      if (depth < 0)
+        return void 0;
+      if (depth === 0)
+        out += ")";
+    } else if (depth === 0)
+      out += ch;
+  }
+  return depth === 0 ? out : void 0;
+}
+var FROM_END = /^(where|group|order|limit|having|window|union|intersect|except|fetch|offset|for|qualify|returning|on|using)\b/;
+function crossProduct(masked) {
+  const sql = masked.toLowerCase();
+  if (/\bcross\s+(join|apply)\b/.test(sql))
+    return "it has a CROSS JOIN";
+  if (/\bnatural\s+((left|right|full|inner)\s+)?(outer\s+)?join\b/.test(sql))
+    return "it has a NATURAL JOIN";
+  if (/\bon\s*\(?\s*(true|1\s*=\s*1|0\s*=\s*0)\s*\)?(?=\s|$|\))/.test(sql))
+    return "it joins ON a condition that is always true";
+  for (const match of sql.matchAll(/\bfrom\b/g)) {
+    let depth = 0;
+    for (let i = match.index + 4; i < sql.length; i++) {
+      const ch = sql[i];
+      if (ch === "(")
+        depth++;
+      else if (ch === ")") {
+        if (--depth < 0)
+          break;
+      } else if (depth === 0) {
+        if (ch === ",")
+          return "it lists tables separated by commas in FROM (an implicit cross join)";
+        if (ch === ";")
+          break;
+        if (/[a-z_]/.test(ch) && !/[a-z0-9_$]/.test(sql[i - 1] ?? " ") && FROM_END.test(sql.slice(i)))
+          break;
+      }
+    }
+  }
+  return void 0;
+}
+var items = (clause) => clause.split(",").map((item) => item.trim()).filter(Boolean);
+function closingParen(sql, open) {
+  let depth = 0;
+  for (let i = open; i < sql.length; i++) {
+    if (sql[i] === "(")
+      depth++;
+    else if (sql[i] === ")" && --depth === 0)
+      return i;
+  }
+  return -1;
+}
+function keywordCallAllowed(name, sql, at, dialect) {
+  const before = sql.slice(0, at).trimEnd();
+  if (name === "filter" || name === "over")
+    return before.endsWith(")");
+  if (name === "by")
+    return /\b(?:order|group|partition)$/.test(before);
+  if (name === "join")
+    return /^join\s*\(\s*select\b/.test(sql.slice(at));
+  if (name === "top")
+    return (dialect === "mssql" || dialect === void 0) && /^select(?:\s+(?:distinct|all))?$/.test(before);
+  return false;
+}
+function impureCall(sql, dialect) {
+  const calls = sql.matchAll(/([a-z_][\w$]*(?:\s*\.\s*[a-z_][\w$]*)*|_q)\s*\(/g);
+  for (const call of calls) {
+    const name = call[1].replace(/\s+/g, "");
+    if (name.includes(".") || name === "_q")
+      return name;
+    if (PAREN_KEYWORDS.has(name))
+      continue;
+    if (["filter", "over", "by", "join", "top"].includes(name)) {
+      if (keywordCallAllowed(name, sql, call.index, dialect))
+        continue;
+      return name;
+    }
+    if (!PURE_FUNCTIONS.has(name))
+      return name;
+  }
+  return void 0;
+}
+function overloadedCall(sql) {
+  for (const call of sql.matchAll(/\b([a-z_][\w$]*)\s*\(/g)) {
+    const name = call[1];
+    const family = TEXT_FUNCTIONS.has(name) ? TEXT_TYPES : NUMERIC_FUNCTIONS.has(name) ? NUMERIC_TYPES : void 0;
+    if (!family)
+      continue;
+    const open = call.index + call[0].length - 1;
+    const close = closingParen(sql, open);
+    const args = sql.slice(open + 1, close < 0 ? void 0 : close);
+    const casts = [...args.matchAll(/::\s*([a-z_][\w$]*)/g), ...args.matchAll(/\bcast\s*\([^]*?\bas\s+([a-z_][\w$]*)/g)];
+    const foreign = casts.map((cast) => cast[1]).find((type) => !family.has(type));
+    if (foreign)
+      return `${name}() with an argument cast to ${foreign === "_q" ? "a quoted type" : foreign}`;
+  }
+  return void 0;
+}
+function topBound(masked) {
+  const head = masked.match(/^select\s+(?:(?:distinct|all)\s+)?top\b\s*(.*)$/);
+  if (!head)
+    return void 0;
+  const count = head[1].match(/^(?:\(\s*(\d+)\s*\)|(\d+)\b)\s*(.*)$/);
+  if (!count)
+    return { refusal: "its TOP is not a fixed row count" };
+  if (/^percent\b/.test(count[3]))
+    return { refusal: "its TOP is a PERCENT of the rows, not a fixed row count" };
+  if (/^with\s+ties\b/.test(count[3]))
+    return { refusal: "its TOP ... WITH TIES can return more rows than its count" };
+  return { rows: Number(count[1] ?? count[2]) };
+}
+function autoReadSqlRefusal(sql, dialect) {
+  const read = maskBothWays(sql, dialect);
+  if ("refusal" in read)
+    return `its SQL cannot be read with certainty: ${read.refusal}`;
+  const masked = read.text;
+  if (!masked || masked.includes(";"))
+    return "it is empty or has more than one statement";
+  const top = topLevel(masked);
+  if (top === void 0)
+    return "its parentheses do not balance";
+  if (/^with\b/.test(top))
+    return "a statement with a WITH list (CTE) is not run automatically";
+  if (!/^select\b/.test(top))
+    return "only a single SELECT is run automatically";
+  if (/\b(union|intersect|except)\b/.test(top))
+    return "UNION, INTERSECT and EXCEPT are not run automatically";
+  if (/\b(insert|update|delete|merge|upsert|truncate|drop|alter|create|grant|revoke|copy|call|exec|execute|into|lock)\b/.test(masked)) {
+    return "it contains a statement that writes or runs code";
+  }
+  if (/\bfor\s+(update|share|no\s+key\s+update|key\s+share)\b/.test(top))
+    return "a locking SELECT is not run automatically";
+  if (/\bnext\s+value\s+for\b/.test(masked))
+    return "it takes NEXT VALUE FOR a sequence, which advances it";
+  if (/:=/.test(masked))
+    return "it assigns a variable (:=)";
+  if (/\b(updlock|xlock|holdlock|tablock|tablockx|paglock|rowlock|serializable|repeatableread|readcommittedlock)\b/.test(masked)) {
+    return "it has a table hint that takes or holds locks";
+  }
+  for (const hint of masked.matchAll(/\bwith\s*\(([^()]*)\)/g)) {
+    const names = hint[1].split(",").map((name) => name.trim()).filter(Boolean);
+    if (!names.length || names.some((name) => !READ_HINTS.has(name)))
+      return `it has the table hint WITH (${hint[1].trim()}), which is not a plain read`;
+  }
+  if (/\boption\s*\(/.test(masked))
+    return "it has a query hint (OPTION (...))";
+  if (/\bwith\s+ties\b/.test(masked))
+    return "WITH TIES can return more rows than its limit";
+  const product = crossProduct(masked);
+  if (product)
+    return `${product}, which can read the product of its tables however small its LIMIT; join on a condition`;
+  const fn = impureCall(masked, dialect);
+  if (fn)
+    return `it calls ${fn}(), which is not a well-known pure function`;
+  const overload = overloadedCall(masked);
+  if (overload)
+    return `it calls ${overload}, which is not the built-in function's signature (another overload would run)`;
+  const limit = top.match(/\blimit\s+(\d+)(?:\s*,\s*(\d+))?(?:\s+offset\s+\d+)?$/) ?? top.match(/\boffset\s+\d+(?:\s+rows?)?\s+limit\s+(\d+)$/);
+  const fetch = top.match(/\bfetch\s+(?:first|next)\s+(\d+)\s+rows?\s+only$/);
+  const topN = topBound(masked);
+  if (topN && "refusal" in topN)
+    return topN.refusal;
+  const bounds = [limit ? Number(limit[2] ?? limit[1]) : void 0, fetch ? Number(fetch[1]) : void 0, topN?.rows].filter((n) => n !== void 0);
+  const bound = bounds.length ? Math.min(...bounds) : void 0;
+  if (bound !== void 0) {
+    return bound <= MAX_AUTO_ROWS ? void 0 : `its LIMIT ${bound} is above the ${MAX_AUTO_ROWS}-row automatic bound`;
+  }
+  if (/\b(limit|fetch|top)\b/.test(masked)) {
+    return "its row limit is not the final clause of the outer SELECT (a LIMIT in a subquery bounds nothing it returns)";
+  }
+  const from = top.search(/\bfrom\b/);
+  if (from < 0)
+    return void 0;
+  const projection = items(top.slice("select".length, from).replace(/^\s*distinct\b/, ""));
+  const aggregateOnly = projection.length > 0 && projection.every((item) => {
+    const m = item.match(/^([a-z_][\w$]*)\s*\(\)(?:\s+(?:as\s+)?[a-z_][\w$]*)?$/);
+    return !!m && AGGREGATES.has(m[1]);
+  });
+  if (aggregateOnly && !/\b(group\s+by|over)\b/.test(top.slice(from)))
+    return void 0;
+  return "it has no row limit on the outer SELECT";
+}
+var sqlDialectOf = (kind) => kind ? SQL_DIALECT[kind.toLowerCase()] : void 0;
+function batchSafeRead(query) {
+  const assessment = assessQueryRead(query);
+  if (assessment.provenRead && assessment.directSafe && !assessment.selectStar) {
+    const refusal = resolvedReadRefusal(query, assessment, resolveStaticBindings(query.options).resolved);
+    return refusal ? { safe: false, reason: refusal } : { safe: true };
+  }
+  if (assessment.provenRead && assessment.requiresRemoteReadConfirmation) {
+    return {
+      safe: false,
+      reason: `${assessment.reason ?? "remote read"} run_queries cannot run remote reads at all. Use singular run_query for this one: tell the user which saved query will run, and once they approve, call run_query with user_confirmed_remote_read:true. Do not retry run_queries with it.`
+    };
+  }
+  return {
+    safe: false,
+    reason: assessment.reason ?? (assessment.requiresCountPreflight ? "read requires a count-first preflight through singular run_query" : "query is not a proven bounded read")
+  };
+}
+var NOT_CHECKED_AUTOMATICALLY = "not checked automatically, run it explicitly with run_query: ";
+var AUTO_SQL_KINDS = /* @__PURE__ */ new Set(["postgresql", "mysql", "mariadb", "mssql", "oracledb"]);
+var MODE_REQUIRED = /* @__PURE__ */ new Set(["postgresql", "mysql", "mssql"]);
+var TOOLJETDB_LIST_ROWS_KEYS = /* @__PURE__ */ new Set(["limit", "offset", "where_filters", "order_filters", "aggregates", "group_by"]);
+var record = (value) => value && typeof value === "object" && !Array.isArray(value) ? value : void 0;
+var hasText = (value) => typeof value === "string" && !!value.trim();
+function sqlRefusal(kind, options, sql) {
+  if (!sql)
+    return "its SQL text is empty";
+  const dialect = sqlDialectOf(kind);
+  const saved = autoReadSqlRefusal(sql, dialect);
+  if (saved)
+    return saved;
+  let resolvedOptions;
+  try {
+    resolvedOptions = applyResolvedBindings(options, resolveStaticBindings(options).resolved);
+  } catch {
+    return "its bindings cannot be resolved without a browser";
+  }
+  const resolved = kind === "tooljetdb" ? record(resolvedOptions.sql_execution)?.sqlQuery : (() => {
+    const path = sqlConnectorPath(kind, resolvedOptions);
+    return path?.path === "sql" ? path.sql : void 0;
+  })();
+  if (typeof resolved !== "string")
+    return "its SQL text is not text once its bindings resolve";
+  if (resolved === sql)
+    return void 0;
+  const after = autoReadSqlRefusal(resolved, dialect);
+  return after ? `once its {{ }} bindings resolve, ${after}` : void 0;
+}
+function connectorRefusal(query) {
+  const kind = query.kind?.toLowerCase();
+  const options = record(query.options);
+  if (!kind || !options)
+    return "its datasource kind or options are unavailable";
+  if (kind === "tooljetdb") {
+    if (options.operation === "list_rows") {
+      if (options.limit !== void 0 || options.offset !== void 0) {
+        return "it has a top-level limit or offset, which ToolJet Database ignores (it reads list_rows.limit and list_rows.offset)";
+      }
+      const stray = Object.keys(record(options.list_rows) ?? {}).filter((key2) => !TOOLJETDB_LIST_ROWS_KEYS.has(key2));
+      return stray.length ? `its list_rows carries ${stray.join(", ")}, which ToolJet Database does not read` : void 0;
+    }
+    if (options.operation === "sql_execution")
+      return sqlRefusal(kind, options, record(options.sql_execution)?.sqlQuery);
+    return `ToolJet Database operation "${String(options.operation ?? "<missing>")}" is not one the automatic check runs`;
+  }
+  if (!AUTO_SQL_KINDS.has(kind)) {
+    return `automatic checks run only ToolJet Database, PostgreSQL, MySQL, MariaDB, SQL Server and Oracle queries, whose read and write branches are known; this is a ${kind} query`;
+  }
+  const label2 = connectorLabel(kind);
+  const mode = options.mode;
+  if (MODE_REQUIRED.has(kind) && mode !== "sql" && mode !== "gui") {
+    return `its mode is ${mode === void 0 ? "missing" : `"${String(mode)}"`}: ${label2} runs a query only in mode "sql" or "gui"`;
+  }
+  if (mode !== void 0 && mode !== "sql" && mode !== "gui")
+    return `its mode "${String(mode)}" is neither "sql" nor "gui"`;
+  const path = sqlConnectorPath(kind, options);
+  if (path.path === "not_read")
+    return path.reason;
+  if (path.path === "gui_list_rows") {
+    if (hasText(options.query))
+      return "it is a GUI query that also carries SQL text in query; remove the one that is not meant to run";
+    const stray = Object.keys(record(options.list_rows) ?? {}).filter((key2) => !GUI_LIST_ROWS_KEYS.has(key2));
+    if (stray.includes("limit") || stray.includes("offset")) {
+      return `its row bound is in list_rows, which ${label2} ignores (it applies only the top-level limit and offset), so it is unbounded`;
+    }
+    if (stray.length)
+      return `its list_rows carries ${stray.join(", ")}, which ${label2} does not read`;
+    if (options.limit === void 0)
+      return `it has no top-level limit, which is where ${label2} applies the row limit`;
+    return void 0;
+  }
+  if (hasText(options.operation)) {
+    return `it is a SQL query that also names the GUI operation "${String(options.operation)}"; remove the one that is not meant to run`;
+  }
+  return sqlRefusal(kind, options, path.sql);
+}
+function autoReadPreflight(query) {
+  const general = batchSafeRead(query);
+  if (!general.safe)
+    return { run: false, reason: String(general.reason ?? "not a proven bounded read") };
+  const refusal = connectorRefusal(query);
+  return refusal ? { run: false, reason: `${NOT_CHECKED_AUTOMATICALLY}${refusal}` } : { run: true };
+}
 export {
+  NOT_CHECKED_AUTOMATICALLY as N,
   prepareQueryOptionsForWrite as a,
   persistedEventSpecs as b,
   normalizePlannedLayouts as c,
   materializeRequiredDefaultChildren as d,
   expandQueryLifecycles as e,
   polishFlexRows as f,
-  getRequestListener as g,
-  listWorkspaceGroupsTool as h,
-  manageWorkspaceGroupsTool as i,
-  containsExactValue as j,
-  containsNamedBinding as k,
+  autoReadPreflight as g,
+  containsExactValue as h,
+  containsNamedBinding as i,
+  persistedEventIds as j,
   lintPlannedApp as l,
   matchPlannedPage as m,
   navigationReorders as n,
-  persistedEventIds as o,
   pagesUsingQuery as p,
-  validateEvents as v,
-  workspaceGroupActionTools as w
+  validateEvents as v
 };

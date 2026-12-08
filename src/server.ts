@@ -56,14 +56,14 @@ function scopeHandlers(server: McpServer, packs: PackSet, ready: Promise<unknown
  */
 export function buildServer(
   identity?: RequestIdentity,
-  { hosted = false, requireIdentity = false }: { hosted?: boolean; requireIdentity?: boolean } = {}
+  { hosted = false, requireIdentity = false, apiToolsOnly = false }: { hosted?: boolean; requireIdentity?: boolean; apiToolsOnly?: boolean } = {}
 ): McpServer {
   // requireIdentity: a shared server's request with no identity must never fall back to this process's credential.
   if (requireIdentity && !identity) throw new Error('This request names no user, and this server never acts with its own credential.');
   const config = loadConfig(identity);
   return createConfiguredServer(config, hosted
     ? { sessionToken: identity?.sessionToken, pat: identity?.pat }
-    : { sessionToken: config.sessionToken, pat: config.pat });
+    : { sessionToken: config.sessionToken, pat: config.pat }, apiToolsOnly);
 }
 
 /** Claude supplies a complete configuration without reading ambient credentials. */
@@ -71,7 +71,7 @@ export function buildConfiguredServer(config: Config): McpServer {
   return createConfiguredServer(config, { sessionToken: config.sessionToken, pat: config.pat });
 }
 
-function createConfiguredServer(config: Config, credential: { sessionToken?: string; pat?: string }): McpServer {
+function createConfiguredServer(config: Config, credential: { sessionToken?: string; pat?: string }, apiToolsOnly = false): McpServer {
   const auth = createAuth(config);
   const client = createClient(auth, config);
   // The workspace's component packs join this server's catalogue once read (packCatalog.ts, packScope.ts); index.ts
@@ -102,7 +102,7 @@ function createConfiguredServer(config: Config, credential: { sessionToken?: str
     credential,
     apiUrl: config.apiUrl,
     appUrl: config.appUrl,
-  });
+  }, apiToolsOnly);
   inPackSet(packSet, () => registerCatalogResources(server));
 
   return server;
