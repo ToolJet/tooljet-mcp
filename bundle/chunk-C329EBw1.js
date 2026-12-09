@@ -1,17 +1,16 @@
 import { createRequire } from "node:module";
-import { e8 as __toESM, e7 as __commonJS, e9 as __require, eh as inPackSet, e6 as activePackSet, ei as newPackSet, ej as prepareSqlDiscoveryQueries, ek as readCatalogBytes, el as allComponentSchemas } from "./chunk-CruMdgYp.js";
-import { b3 as external_exports, bk as listWorkspaceAppsTool, bl as listWorkspaceFoldersTool, bm as listWorkspaceUsersTool, bn as manageWorkspaceUsersTool, ba as ok, b8 as fail, bo as editContractSchema, bp as generateEditContract, b9 as resolveRef, bq as workspaceUserActionTools } from "./chunk-Cmv1qx1Q.js";
-import { u as strictEntry, m as specSchema, D as nodeSchema, E as loadInstalledPacks, G as codeAppScaffoldTool, H as codeAppReadFilesTool, I as codeAppWriteFilesTool, J as codeAppBuildTool, K as codeAppInstallTool, L as codeAppAddDependencyTool, M as updateAppSettingsTool, N as getComponentCatalogTool, O as updateLayoutTool, P as noCodeIdentity, n as nodeCatalog, v as validateGraph, Q as projectJavascriptRuntime, R as projectAppSettings, S as compactTheme, C as literalCanvasColor, B as mapKeyRefusal, T as browserUserBindings, e as isCodeModeApp, U as browserUserMessage } from "./chunk-BU_KifWy.js";
-import { l as loadConfig, f as createClient, g as createAppTool, m as manageThemeTool, h as capabilityRequestSchema, j as getWorkflowCapabilities, k as lint, o as apply, p as deleteNode, R as ReleaseScanTimeout, v as validateTableBatch, q as ToolJetHttpError, P as PartialWriteError, t as themeActionTools, r as workflowOperations, s as branchIdFor, u as withBranchContext } from "./chunk-CSaziMar.js";
-import { r as require_extension, a as require_permessage_deflate, b as require_receiver, c as require_sender, d as require_subprotocol, e as require_websocket, f as require_websocket_server, m as manageAppPermissionsTool, i as inspectDatasourceSchemaTool, u as updateComponentsTool, g as datasourceMetadataTools, n as normalizeComponentSpec, C as COMPONENT_FX_GUIDANCE, h as appPermissionActionTools } from "./chunk-BshNPq8K.js";
-import { K as require_ipaddr, W as WebStandardStreamableHTTPServerTransport, N as getRequestListener, O as listWorkspaceGroupsTool, Q as manageWorkspaceGroupsTool, U as workspaceGroupActionTools } from "./chunk-COnWkYih.js";
-import { d as dbColumnTypeSchema, c as componentInputSchema, v as verifyPageRenderTool, l as lintAppSpecTool, a as applyAppPhaseTool, r as runQueryTool, b as renameAppTool, p as plannedTableSchema, e as validatePersistedAppSummary, f as libraryPinErrors, g as checkQueryScripts, i as inspectUpdateCompatibility, n as normalizePlanBindingAliases, h as enablesTransformation, j as containsComponentBinding, k as runUnattended, q as queryResultBindingHint, m as failureRecovery, o as failureVerification, s as schemaNameHint, t as redactRunResult, u as capUnattendedOutput, w as redactQueryText, x as prepareComponentBatch } from "./chunk-DhoQcX6q.js";
-import { h as containsExactValue, a as prepareQueryOptionsForWrite, i as containsNamedBinding, g as autoReadPreflight, c as normalizePlannedLayouts, d as materializeRequiredDefaultChildren, v as validateEvents, e as expandQueryLifecycles, b as persistedEventSpecs, j as persistedEventIds } from "./chunk-CHPPpzTn.js";
-import { M as McpServer } from "./chunk-DROBq6_I.js";
-import { D as pageIconSchema, q as componentNameSchema, y as lintComponents, r as resolveParentRef, a as applyResolvedParent, b as introducedLintFindings, l as lintComponentSlots, G as lintRenderedGeometryBlocking, H as lintRenderedGeometryAdvisory, d as decodeComponentParent, I as FORM_SCHEMA_FIELD_TYPE_SET, J as SAFE_GENERATED_FORM_FIELD_TYPE_SET } from "./chunk-6MggGUUW.js";
-import { I as verifyLibrarySelection } from "./chunk-BG6jajlg.js";
-import { b as resolveStaticBindings, g as emptyViewerOnlyParams, h as emptyParamsNote, u as unresolvedNote } from "./chunk-GPguqlid.js";
-import { k as connectableDatasourceNames, m as getDatasourceCatalog, n as selectDatasourceQuerySchema, g as getDatasourceQuerySchema } from "./chunk-BRfy8syP.js";
+import { b3 as external_exports, bv as inPackSet, bw as listWorkspaceAppsTool, bx as listWorkspaceFoldersTool, by as listWorkspaceUsersTool, bz as manageWorkspaceUsersTool, bA as updateAppSettingsTool, bg as activePackSet, bB as newPackSet, bf as ok, bd as fail, bC as editContractSchema, bD as generateEditContract, bE as verifyLibrarySelection, be as resolveRef, bF as workspaceUserActionTools, bG as readCatalogBytes, bH as allComponentSchemas } from "./chunk-Dz3lem1Y.js";
+import { o as strictEntry, s as specSchema, y as nodeSchema, z as loadInstalledPacks, A as codeAppScaffoldTool, B as codeAppReadFilesTool, C as codeAppWriteFilesTool, D as codeAppBuildTool, E as codeAppInstallTool, G as codeAppAddDependencyTool, H as getComponentCatalogTool, I as updateLayoutTool, J as noCodeIdentity, n as nodeCatalog, v as validateGraph, x as mapKeyRefusal, K as browserUserBindings, e as isCodeModeApp, L as browserUserMessage } from "./chunk-BcoTL-Jp.js";
+import { l as loadConfig, f as createClient, g as createAppTool, m as manageThemeTool, h as capabilityRequestSchema, j as getWorkflowCapabilities, k as lint, o as apply, p as deleteNode, R as ReleaseScanTimeout, v as validateTableBatch, q as ToolJetHttpError, P as PartialWriteError, t as themeActionTools, r as workflowOperations, s as branchIdFor, u as withBranchContext } from "./chunk-BXP8VHDl.js";
+import { r as require_extension, a as require_permessage_deflate, b as require_receiver, c as require_sender, d as require_subprotocol, e as require_websocket, f as require_websocket_server, m as manageAppPermissionsTool, i as inspectDatasourceSchemaTool, u as updateComponentsTool, g as datasourceMetadataTools, n as normalizeComponentSpec, C as COMPONENT_FX_GUIDANCE, h as appPermissionActionTools } from "./chunk-BtLOOUte.js";
+import { K as require_ipaddr, W as WebStandardStreamableHTTPServerTransport, N as getRequestListener, O as listWorkspaceGroupsTool, Q as manageWorkspaceGroupsTool, U as workspaceGroupActionTools } from "./chunk-CDwLJz_3.js";
+import { d as dbColumnTypeSchema, c as componentInputSchema, v as verifyPageRenderTool, l as lintAppSpecTool, a as applyAppPhaseTool, r as runQueryTool, b as renameAppTool, p as plannedTableSchema, e as validatePersistedAppSummary, f as libraryPinErrors, g as checkQueryScripts, i as inspectUpdateCompatibility, n as normalizePlanBindingAliases, h as enablesTransformation, j as containsComponentBinding, k as runUnattended, q as queryResultBindingHint, m as failureRecovery, o as failureVerification, s as schemaNameHint, t as redactRunResult, u as capUnattendedOutput, w as redactQueryText, x as prepareComponentBatch } from "./chunk-CPOCBl5v.js";
+import { h as containsExactValue, a as prepareQueryOptionsForWrite, i as containsNamedBinding, g as autoReadPreflight, c as normalizePlannedLayouts, d as materializeRequiredDefaultChildren, v as validateEvents, e as expandQueryLifecycles, b as persistedEventSpecs, j as persistedEventIds } from "./chunk-CsJ8Y3f3.js";
+import { e9 as __toESM, e8 as __commonJS, ea as __require, ej as projectJavascriptRuntime, e7 as projectAppSettings, ek as compactTheme, eg as literalCanvasColor } from "./chunk-ClD2P6QX.js";
+import { M as McpServer } from "./chunk-grWbH26w.js";
+import { D as pageIconSchema, q as componentNameSchema, y as lintComponents, r as resolveParentRef, a as applyResolvedParent, b as introducedLintFindings, l as lintComponentSlots, G as lintRenderedGeometryBlocking, H as lintRenderedGeometryAdvisory, d as decodeComponentParent, I as FORM_SCHEMA_FIELD_TYPE_SET, J as SAFE_GENERATED_FORM_FIELD_TYPE_SET } from "./chunk-BfiE0R2n.js";
+import { b as resolveStaticBindings, g as emptyViewerOnlyParams, h as emptyParamsNote, u as unresolvedNote } from "./chunk-BgIzBF42.js";
+import { k as connectableDatasourceNames, m as getDatasourceCatalog, n as selectDatasourceQuerySchema, g as getDatasourceQuerySchema } from "./chunk-C1n9Vet_.js";
 import { createHash, randomUUID } from "node:crypto";
 import { isIP } from "node:net";
 import { createServer } from "node:http";
@@ -40,10 +39,10 @@ var require_stream = __commonJS({
         this.emit("error", err);
       }
     }
-    function createWebSocketStream2(ws, options) {
+    function createWebSocketStream2(ws, options2) {
       let terminateOnDestroy = true;
       const duplex = new Duplex({
-        ...options,
+        ...options2,
         autoDestroy: false,
         emitClose: false,
         objectMode: false,
@@ -193,34 +192,6 @@ function createVerifiedExchangeCache(ttlMs = 6e4, capacity = 1e4) {
     }
   };
 }
-async function verifyPrivateEnrollment(enrollment) {
-  const gateway = process.env.MCP_GATEWAY_URL;
-  const token = process.env.MCP_GATEWAY_TOKEN;
-  if (!gateway || !token)
-    return "unavailable";
-  try {
-    const endpoint = new URL("/internal/mcp/verify-enrollment", gateway);
-    if (endpoint.protocol !== "https:" && !(endpoint.protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(endpoint.hostname)))
-      return "unavailable";
-    const response = await fetch(endpoint, {
-      method: "POST",
-      redirect: "error",
-      signal: AbortSignal.timeout(3e3),
-      headers: { authorization: token, "content-type": "application/json" },
-      body: JSON.stringify(enrollment)
-    });
-    if (response.status === 403)
-      return (await response.json())?.expiresAt === 0 ? "denied" : "unavailable";
-    if (!response.ok) {
-      await response.body?.cancel();
-      return "unavailable";
-    }
-    const { expiresAt } = await response.json();
-    return Number.isSafeInteger(expiresAt) ? Math.min(expiresAt, Date.now() + 15 * 6e4) : "unavailable";
-  } catch {
-    return "unavailable";
-  }
-}
 function privateResourceId(issuer, installationCredential) {
   return createHash("sha256").update("tooljet-mcp-relay-v1\0" + issuer + "\0" + installationCredential).digest("hex");
 }
@@ -236,33 +207,13 @@ function privateAccessTokenFor(token, resource) {
 var RELAY_FRAME_LIMIT = 24 * 1024 * 1024;
 var RELAY_REPLY_LIMIT = 4 * 1024 * 1024;
 var RELAY_CALL_TIMEOUT = 12e4;
-function createPrivateOAuthRelay(resource, trustedProxyHops = 0, verify = verifyPrivateEnrollment) {
-  const customerPeers = /* @__PURE__ */ new Map();
+function createPrivateOAuthRelay(resource, trustedProxyHops = 0) {
+  const addressCounts = /* @__PURE__ */ new Map();
   const peers = /* @__PURE__ */ new Map();
   const server = new import_websocket_server.default({ noServer: true, maxPayload: RELAY_REPLY_LIMIT + 41, perMessageDeflate: false });
+  const reservations = /* @__PURE__ */ new Map();
   const callerSlots = /* @__PURE__ */ new Map();
-  const customerSlots = /* @__PURE__ */ new Map();
-  function verificationPool(total, perGroup) {
-    const pending = /* @__PURE__ */ new Map();
-    let active = 0;
-    return async (enrollment, group) => {
-      const count = pending.get(group) || 0;
-      if (count >= perGroup || active >= total)
-        return "unavailable";
-      pending.set(group, count + 1);
-      active++;
-      try {
-        return await verify(enrollment);
-      } catch {
-        return "unavailable";
-      } finally {
-        active--;
-        releaseSlot(pending, group);
-      }
-    };
-  }
-  const checkAdmission = verificationPool(32, 4);
-  const checkRenewal = verificationPool(16, 2);
+  const connectorSlots = /* @__PURE__ */ new Map();
   let reserved = 0;
   function releaseSlot(pool, key) {
     const remaining = pool.get(key) - 1;
@@ -272,24 +223,27 @@ function createPrivateOAuthRelay(resource, trustedProxyHops = 0, verify = verify
       pool.delete(key);
   }
   function reserve(id, address, recentlyVerified) {
-    const peer = peers.get(id)?.find((candidate) => candidate.expiresAt > Date.now() && candidate.socket.readyState === import_websocket.default.OPEN && candidate.socket.bufferedAmount < RELAY_FRAME_LIMIT);
+    const count = reservations.get(id) || 0;
+    const peer = peers.get(id)?.find((candidate) => candidate.socket.readyState === import_websocket.default.OPEN && candidate.socket.bufferedAmount < RELAY_FRAME_LIMIT);
     if (!peer)
       return;
-    const caller = peer.customerId + ":" + address;
-    const callers = callerSlots.get(caller) || 0;
-    const customer = customerSlots.get(peer.customerId) || 0;
-    if (customer >= 3 || reserved >= 16 || callers >= 2)
+    const publisher = peer.address;
+    const callers = callerSlots.get(address) || 0;
+    const publishers = connectorSlots.get(publisher) || 0;
+    if (count >= 3 || reserved >= 8 || callers >= 2 || publishers >= 3)
       return;
-    if (!recentlyVerified && (reserved >= 14 || customer >= 2))
+    if (!recentlyVerified && (reserved >= 6 || count >= 2 || publishers >= 2))
       return;
-    callerSlots.set(caller, callers + 1);
-    customerSlots.set(peer.customerId, customer + 1);
+    callerSlots.set(address, callers + 1);
+    connectorSlots.set(publisher, publishers + 1);
+    reservations.set(id, count + 1);
     reserved++;
     return {
-      call: (request, signal) => call(peer, request, signal, recentlyVerified ? RELAY_CALL_TIMEOUT : 3e4),
+      call: (request, signal) => call(peer, request, signal),
       release() {
-        releaseSlot(callerSlots, caller);
-        releaseSlot(customerSlots, peer.customerId);
+        releaseSlot(reservations, id);
+        releaseSlot(callerSlots, address);
+        releaseSlot(connectorSlots, publisher);
         reserved--;
       }
     };
@@ -307,23 +261,17 @@ function createPrivateOAuthRelay(resource, trustedProxyHops = 0, verify = verify
           }
         }
     }, 3e4).unref();
-    let closed = false;
     http.once("close", () => {
-      closed = true;
       clearInterval(heartbeat);
       for (const socket of server.clients)
         socket.terminate();
       server.close();
     });
-    http.on("upgrade", async (req, socket, head) => {
+    http.on("upgrade", (req, socket, head) => {
       const path = resource.pathname.replace(/\/$/, "") + "/instances/";
       const id = req.url?.startsWith(path) && /^([a-f0-9]{64})\/connect$/.exec(req.url.slice(path.length))?.[1];
       const credential = /^Bearer ([A-Za-z0-9_-]{43})$/.exec(req.headers.authorization || "")?.[1];
       const issuer = req.headers["x-tooljet-issuer"];
-      const customerId = req.headers["x-tooljet-enrollment-customer"];
-      const proof = req.headers["x-tooljet-enrollment-proof"];
-      if (typeof customerId !== "string" || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(customerId) || typeof proof !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(proof))
-        return socket.destroy();
       if (!id || !credential || req.headers.origin || typeof issuer !== "string" || issuer.length > 2048 || privateResourceId(issuer, credential) !== id)
         return socket.destroy();
       let endpoint;
@@ -335,48 +283,13 @@ function createPrivateOAuthRelay(resource, trustedProxyHops = 0, verify = verify
       const local = resource.protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(endpoint.hostname);
       if (endpoint.protocol !== "https:" && !(local && endpoint.protocol === "http:") || endpoint.username || endpoint.password || endpoint.search || endpoint.hash || endpoint.href !== issuer || !endpoint.pathname.endsWith("/api/mcp-oauth"))
         return socket.destroy();
-      const address = callerAddress(req, trustedProxyHops);
-      const enrollment = { customerId, proof, resource: resource.href.replace(/\/$/, "") + "/instances/" + id, issuer };
-      const onError = () => socket.destroy();
-      socket.on("error", onError);
-      const expiresAt = await checkAdmission(enrollment, address);
-      socket.removeListener("error", onError);
-      if (closed || socket.destroyed || typeof expiresAt !== "number" || expiresAt <= Date.now())
-        return socket.destroy();
       const set = peers.get(id) || [];
-      if (server.clients.size >= 1024 || set.length >= 8 || (customerPeers.get(customerId) || 0) >= 16)
+      const address = callerAddress(req, trustedProxyHops);
+      if (server.clients.size >= 1024 || set.length >= 8 || (addressCounts.get(address) || 0) >= 32)
         return socket.destroy();
       server.handleUpgrade(req, socket, head, (ws) => {
-        const peer = { socket: ws, issuer, customerId, expiresAt, alive: true, pending: /* @__PURE__ */ new Map() };
-        let renew;
-        let deadline;
-        function expire() {
-          peer.expiresAt = 0;
-          ws.terminate();
-        }
-        function scheduleRenewal(retry = false) {
-          const remaining = peer.expiresAt - Date.now();
-          if (remaining <= 0)
-            return expire();
-          clearTimeout(deadline);
-          deadline = setTimeout(expire, remaining).unref();
-          const delay = retry ? 3e3 + Math.floor(Math.random() * 2e3) : Math.max(5e3, Math.floor(remaining * 0.75));
-          if (delay >= remaining)
-            return;
-          renew = setTimeout(async () => {
-            const result = await checkRenewal(enrollment, peer.customerId);
-            if (ws.readyState !== import_websocket.default.OPEN)
-              return;
-            const now = Date.now();
-            if (peer.expiresAt <= now || result === "denied" || typeof result === "number" && result <= now)
-              return expire();
-            if (typeof result === "number")
-              peer.expiresAt = result;
-            scheduleRenewal(result === "unavailable");
-          }, delay).unref();
-        }
-        scheduleRenewal();
-        customerPeers.set(customerId, (customerPeers.get(customerId) || 0) + 1);
+        const peer = { socket: ws, issuer, address, alive: true, pending: /* @__PURE__ */ new Map() };
+        addressCounts.set(address, (addressCounts.get(address) || 0) + 1);
         set.push(peer);
         peers.set(id, set);
         ws.on("error", () => ws.terminate());
@@ -384,9 +297,11 @@ function createPrivateOAuthRelay(resource, trustedProxyHops = 0, verify = verify
           peer.alive = true;
         });
         ws.on("close", () => {
-          clearTimeout(renew);
-          clearTimeout(deadline);
-          releaseSlot(customerPeers, customerId);
+          const remaining = addressCounts.get(address) - 1;
+          if (remaining)
+            addressCounts.set(address, remaining);
+          else
+            addressCounts.delete(address);
           set.splice(set.indexOf(peer), 1);
           if (!set.length)
             peers.delete(id);
@@ -408,8 +323,8 @@ function createPrivateOAuthRelay(resource, trustedProxyHops = 0, verify = verify
       });
     });
   }
-  async function call(peer, request, signal, timeout) {
-    if (peer.expiresAt <= Date.now() || peer.socket.readyState !== import_websocket.default.OPEN || peer.socket.bufferedAmount >= RELAY_FRAME_LIMIT || signal.aborted)
+  async function call(peer, request, signal) {
+    if (peer.socket.readyState !== import_websocket.default.OPEN || peer.socket.bufferedAmount >= RELAY_FRAME_LIMIT || signal.aborted)
       return unavailable;
     const correlation = randomUUID();
     const frame = JSON.stringify({ id: correlation, ...request });
@@ -421,7 +336,7 @@ function createPrivateOAuthRelay(resource, trustedProxyHops = 0, verify = verify
           peer.socket.send(JSON.stringify({ cancel: correlation }));
         finish({ status: 504 });
       };
-      const timer = setTimeout(cancel, timeout).unref();
+      const timer = setTimeout(cancel, RELAY_CALL_TIMEOUT).unref();
       function finish(reply) {
         if (!peer.pending.delete(correlation))
           return;
@@ -437,12 +352,12 @@ function createPrivateOAuthRelay(resource, trustedProxyHops = 0, verify = verify
       });
     });
   }
-  return { attach, reserve, issuer: (id) => peers.get(id)?.find((peer) => peer.expiresAt > Date.now())?.issuer };
+  return { attach, reserve, issuer: (id) => peers.get(id)?.[0]?.issuer };
 }
 var StreamableHTTPServerTransport = class {
-  constructor(options = {}) {
+  constructor(options2 = {}) {
     this._requestContext = /* @__PURE__ */ new WeakMap();
-    this._webStandardTransport = new WebStandardStreamableHTTPServerTransport(options);
+    this._webStandardTransport = new WebStandardStreamableHTTPServerTransport(options2);
     this._requestListener = getRequestListener(async (webRequest) => {
       const context = this._requestContext.get(webRequest);
       return this._webStandardTransport.handleRequest(webRequest, {
@@ -500,8 +415,8 @@ var StreamableHTTPServerTransport = class {
   /**
    * Sends a JSON-RPC message through the transport.
    */
-  async send(message, options) {
-    return this._webStandardTransport.send(message, options);
+  async send(message, options2) {
+    return this._webStandardTransport.send(message, options2);
   }
   /**
    * Handles an incoming HTTP request, whether GET or POST.
@@ -1462,7 +1377,7 @@ function addQueriesTool(client) {
           if (prepared.errors.length)
             throw new Error(prepared.errors.join(" "));
           warnings.push(...prepared.warnings);
-          const { options } = prepared;
+          const { options: options2 } = prepared;
           const validation = prepared.validation;
           if (query.kind && query.kind !== datasource.kind) {
             warnings.push(`Query "${query.name}": caller kind "${query.kind}" was ignored; datasource kind is "${datasource.kind}".`);
@@ -1473,7 +1388,7 @@ function addQueriesTool(client) {
             operation: validation.operation,
             schema_found: validation.schemaFound
           });
-          return { query: { ...query, options }, kind: datasource.kind };
+          return { query: { ...query, options: options2 }, kind: datasource.kind };
         });
         const errors = await checkQueryScripts(client, args.version_id, args.app_id, resolved.map(({ query, kind }) => ({ name: query.name, options: query.options, kind })));
         if (errors.length)
@@ -1572,7 +1487,7 @@ function codeAppDataTool(client) {
         if (queries?.length) {
           await refuseBrowserUser(client, args.app_id, queries);
           const datasources = await client.listDatasources(versionId);
-          const tooljetDb = datasources.find((source) => source.kind === "tooljetdb");
+          const tooljetDb = datasources.find((source2) => source2.kind === "tooljetdb");
           queries = queries.map(({ datasource_name, datasource_id, ...query }) => {
             if (datasource_id || datasource_name)
               return { ...query, ...datasource_id ? { datasource_id } : { datasource_name } };
@@ -1964,6 +1879,147 @@ function testDatasourceConnectionTool(client) {
     }
   };
 }
+var DIALECTS = {
+  postgresql: { quote: "double", limit: "limit", metadata: "postgresql" },
+  mysql: { quote: "backtick", limit: "limit", metadata: "mysql" },
+  mssql: { quote: "bracket", limit: "top", metadata: "mssql" },
+  snowflake: { quote: "double", limit: "limit" },
+  bigquery: { quote: "backtick", limit: "limit" },
+  oracledb: { quote: "double", limit: "fetch" }
+};
+function assertIdentifier(identifier, label) {
+  if (!identifier.trim() || identifier.length > 256 || /[\0-\x1f\x7f;`"\[\]\\]/.test(identifier)) {
+    throw new Error(`${label} contains unsupported or unsafe identifier characters.`);
+  }
+}
+function quote(kind, identifier) {
+  assertIdentifier(identifier, "SQL identifier");
+  const style = DIALECTS[kind].quote;
+  if (style === "backtick")
+    return `\`${identifier}\``;
+  if (style === "bracket")
+    return `[${identifier}]`;
+  return `"${identifier}"`;
+}
+function literal(value) {
+  return `'${value.replaceAll("'", "''")}'`;
+}
+function source(kind, schema, table) {
+  return schema ? `${quote(kind, schema)}.${quote(kind, table)}` : quote(kind, table);
+}
+function boundedSelect(kind, projection, from, limit, distinct = false) {
+  const prefix = `SELECT ${distinct ? "DISTINCT " : ""}`;
+  if (DIALECTS[kind].limit === "top")
+    return `${prefix}TOP (${limit}) ${projection} FROM ${from}`;
+  if (DIALECTS[kind].limit === "fetch")
+    return `${prefix}${projection} FROM ${from} FETCH FIRST ${limit} ROWS ONLY`;
+  return `${prefix}${projection} FROM ${from} LIMIT ${limit}`;
+}
+function options(kind, query) {
+  return {
+    mode: "sql",
+    query,
+    ...!["snowflake"].includes(kind) ? { query_params: [] } : {},
+    runOnPageLoad: false
+  };
+}
+function metadataSql(kind, purpose, schema, table) {
+  const metadata = "metadata" in DIALECTS[kind] ? DIALECTS[kind].metadata : void 0;
+  if (!metadata)
+    return void 0;
+  if (purpose !== "views" && !table)
+    throw new Error(`${purpose} discovery requires table.`);
+  if (metadata !== "mysql" && !schema)
+    throw new Error(`${purpose} discovery for ${kind} requires schema.`);
+  const schemaFilter = metadata === "mysql" && !schema ? "DATABASE()" : literal(schema);
+  const tableFilter = table ? literal(table) : void 0;
+  if (metadata === "postgresql") {
+    if (purpose === "primary_keys")
+      return `SELECT kcu.column_name, kcu.ordinal_position, tc.constraint_name FROM information_schema.table_constraints tc JOIN information_schema.key_column_usage kcu ON tc.constraint_catalog = kcu.constraint_catalog AND tc.constraint_schema = kcu.constraint_schema AND tc.constraint_name = kcu.constraint_name WHERE tc.constraint_type = 'PRIMARY KEY' AND tc.table_schema = ${schemaFilter} AND tc.table_name = ${tableFilter} ORDER BY kcu.ordinal_position`;
+    if (purpose === "foreign_keys")
+      return `SELECT kcu.constraint_name, kcu.column_name, ccu.table_schema AS referenced_schema, ccu.table_name AS referenced_table, ccu.column_name AS referenced_column FROM information_schema.table_constraints tc JOIN information_schema.key_column_usage kcu ON tc.constraint_catalog = kcu.constraint_catalog AND tc.constraint_schema = kcu.constraint_schema AND tc.constraint_name = kcu.constraint_name JOIN information_schema.constraint_column_usage ccu ON ccu.constraint_catalog = tc.constraint_catalog AND ccu.constraint_schema = tc.constraint_schema AND ccu.constraint_name = tc.constraint_name WHERE tc.constraint_type = 'FOREIGN KEY' AND tc.table_schema = ${schemaFilter} AND tc.table_name = ${tableFilter} ORDER BY kcu.constraint_name, kcu.ordinal_position`;
+    if (purpose === "indexes")
+      return `SELECT indexname AS index_name, indexdef AS definition FROM pg_indexes WHERE schemaname = ${schemaFilter} AND tablename = ${tableFilter} ORDER BY indexname`;
+    return `SELECT table_schema, table_name AS view_name FROM information_schema.views WHERE table_schema = ${schemaFilter} ORDER BY table_name`;
+  }
+  if (metadata === "mysql") {
+    if (purpose === "primary_keys")
+      return `SELECT column_name, ordinal_position, constraint_name FROM information_schema.key_column_usage WHERE table_schema = ${schemaFilter} AND table_name = ${tableFilter} AND constraint_name = 'PRIMARY' ORDER BY ordinal_position`;
+    if (purpose === "foreign_keys")
+      return `SELECT constraint_name, column_name, referenced_table_schema AS referenced_schema, referenced_table_name AS referenced_table, referenced_column_name AS referenced_column FROM information_schema.key_column_usage WHERE table_schema = ${schemaFilter} AND table_name = ${tableFilter} AND referenced_table_name IS NOT NULL ORDER BY constraint_name, ordinal_position`;
+    if (purpose === "indexes")
+      return `SELECT index_name, column_name, non_unique, seq_in_index FROM information_schema.statistics WHERE table_schema = ${schemaFilter} AND table_name = ${tableFilter} ORDER BY index_name, seq_in_index`;
+    return `SELECT table_schema, table_name AS view_name FROM information_schema.views WHERE table_schema = ${schemaFilter} ORDER BY table_name`;
+  }
+  if (purpose === "primary_keys")
+    return `SELECT kcu.COLUMN_NAME AS column_name, kcu.ORDINAL_POSITION AS ordinal_position, tc.CONSTRAINT_NAME AS constraint_name FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS tc JOIN INFORMATION_SCHEMA.KEY_COLUMN_USAGE kcu ON tc.CONSTRAINT_NAME = kcu.CONSTRAINT_NAME AND tc.TABLE_SCHEMA = kcu.TABLE_SCHEMA AND tc.TABLE_NAME = kcu.TABLE_NAME WHERE tc.CONSTRAINT_TYPE = 'PRIMARY KEY' AND tc.TABLE_SCHEMA = ${schemaFilter} AND tc.TABLE_NAME = ${tableFilter} ORDER BY kcu.ORDINAL_POSITION`;
+  if (purpose === "foreign_keys")
+    return `SELECT fk.name AS constraint_name, pc.name AS column_name, rs.name AS referenced_schema, rt.name AS referenced_table, rc.name AS referenced_column FROM sys.foreign_key_columns fkc JOIN sys.foreign_keys fk ON fk.object_id = fkc.constraint_object_id JOIN sys.tables pt ON pt.object_id = fkc.parent_object_id JOIN sys.schemas ps ON ps.schema_id = pt.schema_id JOIN sys.columns pc ON pc.object_id = pt.object_id AND pc.column_id = fkc.parent_column_id JOIN sys.tables rt ON rt.object_id = fkc.referenced_object_id JOIN sys.schemas rs ON rs.schema_id = rt.schema_id JOIN sys.columns rc ON rc.object_id = rt.object_id AND rc.column_id = fkc.referenced_column_id WHERE ps.name = ${schemaFilter} AND pt.name = ${tableFilter} ORDER BY fk.name, fkc.constraint_column_id`;
+  if (purpose === "indexes")
+    return `SELECT i.name AS index_name, c.name AS column_name, i.is_unique, ic.key_ordinal FROM sys.indexes i JOIN sys.tables t ON t.object_id = i.object_id JOIN sys.schemas s ON s.schema_id = t.schema_id JOIN sys.index_columns ic ON ic.object_id = i.object_id AND ic.index_id = i.index_id JOIN sys.columns c ON c.object_id = ic.object_id AND c.column_id = ic.column_id WHERE s.name = ${schemaFilter} AND t.name = ${tableFilter} AND i.is_hypothetical = 0 ORDER BY i.name, ic.key_ordinal`;
+  return `SELECT TABLE_SCHEMA AS table_schema, TABLE_NAME AS view_name FROM INFORMATION_SCHEMA.VIEWS WHERE TABLE_SCHEMA = ${schemaFilter} ORDER BY TABLE_NAME`;
+}
+function boundMetadata(kind, sql) {
+  if (DIALECTS[kind].limit === "top")
+    return sql.replace(/^SELECT\s+/i, "SELECT TOP (100) ");
+  if (DIALECTS[kind].limit === "fetch")
+    return `${sql} FETCH FIRST 100 ROWS ONLY`;
+  return `${sql} LIMIT 100`;
+}
+function safeName(value) {
+  return value.replace(/[^A-Za-z0-9_]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 40) || "table";
+}
+function prepareSqlDiscoveryQueries(args) {
+  if (!(args.kind in DIALECTS))
+    throw new Error(`Datasource kind "${args.kind}" is not supported by SQL discovery.`);
+  const kind = args.kind;
+  if (args.schema)
+    assertIdentifier(args.schema, "schema");
+  if (args.table)
+    assertIdentifier(args.table, "table");
+  for (const column of [...args.columns ?? [], ...args.distinctColumns ?? []])
+    assertIdentifier(column, "column");
+  const tablePurposes = args.purposes.filter((purpose) => purpose !== "views");
+  if (tablePurposes.length && !args.table)
+    throw new Error("Table-scoped SQL discovery requires table.");
+  if (args.purposes.includes("preview") && !args.columns?.length) {
+    throw new Error("Preview discovery requires one or more explicit columns; SELECT * is never generated.");
+  }
+  if (args.purposes.includes("distinct") && !args.distinctColumns?.length) {
+    throw new Error("Distinct discovery requires one or more explicit distinct_columns.");
+  }
+  const from = args.table ? source(kind, args.schema, args.table) : void 0;
+  const prefix = safeName(args.namePrefix ?? args.table ?? args.schema ?? "schema");
+  const queries = [];
+  const unsupported = [];
+  for (const purpose of [...new Set(args.purposes)]) {
+    let sql;
+    if (purpose === "count")
+      sql = `SELECT COUNT(*) AS row_count FROM ${from}`;
+    else if (purpose === "preview") {
+      sql = boundedSelect(kind, args.columns.map((column) => quote(kind, column)).join(", "), from, args.limit);
+    } else if (purpose === "distinct") {
+      sql = boundedSelect(kind, args.distinctColumns.map((column) => quote(kind, column)).join(", "), from, args.limit, true);
+    } else {
+      sql = metadataSql(kind, purpose, args.schema, args.table);
+      if (!sql) {
+        unsupported.push({
+          purpose,
+          reason: `${args.kind} does not expose a verified ${purpose} selector and MCP has no curated read-only SQL contract for it yet.`
+        });
+        continue;
+      }
+      sql = boundMetadata(kind, sql);
+    }
+    queries.push({
+      purpose,
+      name: `${prefix}_${purpose}`,
+      datasource_id: args.datasourceId,
+      options: options(kind, sql)
+    });
+  }
+  return { queries, unsupported };
+}
 var purposes = ["count", "preview", "distinct", "primary_keys", "foreign_keys", "indexes", "views"];
 function prepareSqlDiscoveryQueriesTool(client) {
   return {
@@ -2076,12 +2132,12 @@ function bindingValue(prefix, column) {
   const access = `${prefix}[${JSON.stringify(column.name)}]`;
   return column.type.toLowerCase().includes("json") ? `{{JSON.stringify(${access})}}` : `{{${access}}}`;
 }
-function generateFormSchema(columns, options) {
-  const exclude = new Set(options.exclude ?? []);
+function generateFormSchema(columns, options2) {
+  const exclude = new Set(options2.exclude ?? []);
   const omitted = [];
   const byName = new Map(columns.map((column) => [column.name, column]));
   const seen = /* @__PURE__ */ new Set();
-  const ordered = options.include ? options.include.flatMap((name) => {
+  const ordered = options2.include ? options2.include.flatMap((name) => {
     if (seen.has(name))
       return [];
     seen.add(name);
@@ -2093,7 +2149,7 @@ function generateFormSchema(columns, options) {
   const selected = ordered.filter((column) => {
     if (exclude.has(column.name))
       return false;
-    if (options.mode === "create" && column.type.toLowerCase() === "serial") {
+    if (options2.mode === "create" && column.type.toLowerCase() === "serial") {
       omitted.push({ name: column.name, reason: "generated serial column omitted from create form" });
       return false;
     }
@@ -2107,11 +2163,11 @@ function generateFormSchema(columns, options) {
       Object.assign(field, { values: choices, displayValues: choices.map(String) });
     if (type === "datepicker")
       Object.assign(field, { enableDate: true, enableTime: true });
-    if (options.mode === "edit" && column.isPrimaryKey)
+    if (options2.mode === "edit" && column.isPrimaryKey)
       field.styles = { disabled: true };
-    if (options.initialValuesBinding) {
-      field.value = bindingValue(options.initialValuesBinding, column);
-    } else if (options.mode === "create" && column.defaultValue !== void 0) {
+    if (options2.initialValuesBinding) {
+      field.value = bindingValue(options2.initialValuesBinding, column);
+    } else if (options2.mode === "create" && column.defaultValue !== void 0) {
       if (column.type.toLowerCase().includes("json"))
         field.value = JSON.stringify(column.defaultValue);
       else if (type === "checkbox" && booleanDefault(column.defaultValue) !== void 0) {
@@ -2120,10 +2176,10 @@ function generateFormSchema(columns, options) {
         field.value = "{{0}}";
       else
         field.value = column.defaultValue;
-    } else if (options.mode === "create" && type === "datepicker") {
+    } else if (options2.mode === "create" && type === "datepicker") {
       field.value = "{{null}}";
     }
-    field = mergeField(field, options.fieldOverrides?.[column.name]);
+    field = mergeField(field, options2.fieldOverrides?.[column.name]);
     const finalType = field.type;
     if (typeof finalType !== "string" || !FORM_SCHEMA_FIELD_TYPE_SET.has(finalType)) {
       throw new Error(`Form field "${column.name}" has unsupported type "${String(finalType)}".`);
@@ -2141,9 +2197,9 @@ function generateFormSchema(columns, options) {
     throw new Error(`Generated ToolJet Form is not layout-safe for ${standaloneFields.join(", ")}. FormUtils does not pass label alignment through to generated fields; Dropdown/Multiselect labels do not align with inputs, and TextArea retains a literal "Label" and can render as a single-line control. Build the entire form from standalone components in one add_components call, set styles.alignment.value="top" on every labelled input, use a consistent two-column grid for compact fields, and make TextArea fields full-width. Generated Form is approved only for textinput, number, emailinput, password, datepicker, and checkbox fields.`);
   }
   const schema = {
-    title: options.title ?? `${options.mode === "create" ? "Create" : "Edit"} ${humanize(options.tableName)}`,
+    title: options2.title ?? `${options2.mode === "create" ? "Create" : "Edit"} ${humanize(options2.tableName)}`,
     properties: fields,
-    submitButton: { value: options.submitLabel ?? (options.mode === "create" ? "Create" : "Save changes") }
+    submitButton: { value: options2.submitLabel ?? (options2.mode === "create" ? "Create" : "Save changes") }
   };
   const recommendedCanvasHeight = Math.max(300, selected.length * 70);
   const recommendedFormHeight = recommendedCanvasHeight + 130;
@@ -2167,7 +2223,7 @@ function generateFormSchema(columns, options) {
       default_value: column.defaultValue,
       foreign_keys: column.foreignKeys,
       generated_type: fields[column.name].type,
-      overridden: !!options.fieldOverrides?.[column.name]
+      overridden: !!options2.fieldOverrides?.[column.name]
     })),
     omitted_fields: omitted,
     layout_guidance: {
@@ -2298,8 +2354,8 @@ function validatePaths(paths, roots, label) {
     }
   }
 }
-function readPath(source, segments) {
-  let cursor = source;
+function readPath(source2, segments) {
+  let cursor = source2;
   for (const segment of segments) {
     if (cursor === null || typeof cursor !== "object" || !Object.prototype.hasOwnProperty.call(cursor, segment)) {
       return { found: false };
@@ -2320,11 +2376,11 @@ function writePath(target2, segments, value) {
   }
   cursor[segments.at(-1)] = value;
 }
-function pickPaths(source, paths) {
+function pickPaths(source2, paths) {
   const result = {};
   for (const path of paths) {
     const segments = path.split(".");
-    const selected = readPath(source, segments);
+    const selected = readPath(source2, segments);
     if (selected.found)
       writePath(result, segments, selected.value);
   }
@@ -2772,20 +2828,20 @@ function addQueryTool(client) {
         const prepared = prepareQueryOptionsForWrite(datasource.kind, args.options);
         if (prepared.errors.length)
           return fail(new Error(prepared.errors.join(" ")));
-        const { options, warnings } = prepared;
+        const { options: options2, warnings } = prepared;
         const validation = prepared.validation;
         if (args.kind && args.kind !== datasource.kind) {
           warnings.push(`Caller kind "${args.kind}" was ignored; datasource "${args.datasource_id}" is kind "${datasource.kind}".`);
         }
-        const errors = await checkQueryScripts(client, args.version_id, args.app_id, [{ name: args.name, kind: datasource.kind, options }]);
+        const errors = await checkQueryScripts(client, args.version_id, args.app_id, [{ name: args.name, kind: datasource.kind, options: options2 }]);
         if (errors.length)
           return fail(new Error(errors.join(" ")));
-        warnings.push(...await inspectUpdateCompatibility(client, [{ name: args.name, kind: datasource.kind, options }]));
+        warnings.push(...await inspectUpdateCompatibility(client, [{ name: args.name, kind: datasource.kind, options: options2 }]));
         const result = await client.createQuery({
           versionId: args.version_id,
           dataSourceId: args.datasource_id,
           name: args.name,
-          options,
+          options: options2,
           kind: datasource.kind
         });
         return ok({
@@ -3378,21 +3434,21 @@ function updateQueryTool(client) {
         if (prepared.errors.length)
           return fail(new Error(prepared.errors.join(" ")));
         const warnings = [...resolutionWarnings, ...prepared.warnings];
-        const { options, validation } = prepared;
+        const { options: options2, validation } = prepared;
         if (!kind)
           warnings.push("Query options were not contract-validated; pass app_id or kind on update_query.");
-        if (!stored && enablesTransformation(options))
+        if (!stored && enablesTransformation(options2))
           stored = await client.getQuery(args.query_id, args.version_id);
         const errors = await checkQueryScripts(client, args.version_id, args.app_id, [{
           name: args.name ?? stored?.name ?? args.query_id,
           kind: args.datasource_id ? kind : void 0,
           dataSourceId: args.datasource_id,
-          options,
+          options: options2,
           stored
         }], summary);
         if (errors.length)
           return fail(new Error(errors.join(" ")));
-        warnings.push(...await inspectUpdateCompatibility(client, [{ name: args.name ?? args.query_id, kind, options }]));
+        warnings.push(...await inspectUpdateCompatibility(client, [{ name: args.name ?? args.query_id, kind, options: options2 }]));
         if (args.datasource_id && args.datasource_id !== currentDatasourceId) {
           await client.updateQueryDatasource({
             queryId: args.query_id,
@@ -3405,7 +3461,7 @@ function updateQueryTool(client) {
           result = await client.updateQuery({
             queryId: args.query_id,
             versionId: args.version_id,
-            options,
+            options: options2,
             name: args.name
           });
         } catch (error) {
@@ -3448,13 +3504,13 @@ function updateQueryTool(client) {
 }
 var escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 function codeReferences(files, name) {
-  const literal = new RegExp(`(['"\`])${escapeRegExp(name)}\\1`);
+  const literal2 = new RegExp(`(['"\`])${escapeRegExp(name)}\\1`);
   const found = [];
   for (const file of files) {
     if (/(^|\/)tooljet\.gen\.ts$/.test(file.path) || !/\.(tsx?|jsx?|mjs|cjs)$/.test(file.path))
       continue;
     file.content.split("\n").forEach((line, index) => {
-      if (literal.test(line))
+      if (literal2.test(line))
         found.push(`${file.path}:${index + 1}`);
     });
   }
@@ -3779,9 +3835,9 @@ var TOOLJET_MCP_VERSION = "1.1.0";
 function snapshot(path) {
   try {
     const stat = statSync(path);
-    const source = `${Math.round(stat.mtimeMs * 1e3)}:${stat.size}`;
+    const source2 = `${Math.round(stat.mtimeMs * 1e3)}:${stat.size}`;
     return {
-      buildId: createHash("sha256").update(source).digest("hex").slice(0, 12),
+      buildId: createHash("sha256").update(source2).digest("hex").slice(0, 12),
       modifiedMs: stat.mtimeMs,
       size: stat.size
     };
@@ -4359,7 +4415,7 @@ function managementActionTools(sources) {
     manage_workspace_groups: workspaceGroupActionTools,
     manage_theme: themeActionTools
   };
-  return sources.flatMap((source) => factories[source.name]?.(source) ?? []);
+  return sources.flatMap((source2) => factories[source2.name]?.(source2) ?? []);
 }
 var PREFACE = "Read-only catalog data, for clients that validate or build plans locally. ";
 var CATALOG_RESOURCES = [
@@ -4616,25 +4672,25 @@ async function readOAuthBody(req, maxBytes) {
   }
   return JSON.parse(Buffer.concat(chunks).toString("utf8"));
 }
-function createOAuthHttpServer(options) {
-  const issuer = checkedUrl(options.issuer, "issuer");
-  const resourceBase = checkedUrl(options.resourceUrl, "resourceUrl");
-  const apiUrl = checkedUrl(options.apiUrl, "apiUrl");
-  const appUrl = checkedUrl(options.appUrl, "appUrl");
-  if (options.exchangeSecret.length < 32)
+function createOAuthHttpServer(options2) {
+  const issuer = checkedUrl(options2.issuer, "issuer");
+  const resourceBase = checkedUrl(options2.resourceUrl, "resourceUrl");
+  const apiUrl = checkedUrl(options2.apiUrl, "apiUrl");
+  const appUrl = checkedUrl(options2.appUrl, "appUrl");
+  if (options2.exchangeSecret.length < 32)
     throw new Error("OAuth exchange secret must contain at least 32 characters");
-  const openaiAppsChallenge = options.openaiAppsChallenge?.trim();
+  const openaiAppsChallenge = options2.openaiAppsChallenge?.trim();
   const resource = new URL(resourceBase);
-  const factory = options.serverFactory ?? ((identity) => buildServer(identity, {
+  const factory = options2.serverFactory ?? ((identity) => buildServer(identity, {
     hosted: true,
     requireIdentity: true,
-    apiToolsOnly: options.privateWorker
+    apiToolsOnly: options2.privateWorker
   }));
-  const fetchImpl = options.fetchImpl ?? fetch;
-  const maxBodyBytes = options.maxBodyBytes ?? OAUTH_MAX_BODY_BYTES;
+  const fetchImpl = options2.fetchImpl ?? fetch;
+  const maxBodyBytes = options2.maxBodyBytes ?? OAUTH_MAX_BODY_BYTES;
   if (!Number.isSafeInteger(maxBodyBytes) || maxBodyBytes <= 0)
     throw new Error("Invalid OAuth request body limit");
-  const allowedOrigins = new Set((options.allowedOrigins || []).map((origin) => {
+  const allowedOrigins = new Set((options2.allowedOrigins || []).map((origin) => {
     const checked = checkedUrl(origin, "allowedOrigin");
     if (new URL(checked).origin !== checked)
       throw new Error("OAuth allowed origins must not include a path");
@@ -4649,7 +4705,7 @@ function createOAuthHttpServer(options) {
   const verifiedPrivateExchanges = createVerifiedExchangeCache();
   const privateFailures = createExchangeLimiter(Number(process.env.MCP_OAUTH_EXCHANGE_RATE_LIMIT ?? 300), trustedProxyHops);
   let exchangesInFlight = 0;
-  const relay = options.privateWorker ? void 0 : createPrivateOAuthRelay(resource, trustedProxyHops);
+  const relay = options2.privateWorker ? void 0 : createPrivateOAuthRelay(resource, trustedProxyHops);
   const httpServer = createServer((req, res) => {
     let exchangeFailure;
     void (async () => {
@@ -4723,7 +4779,7 @@ function createOAuthHttpServer(options) {
         return;
       }
       const bearer = /^Bearer ([A-Za-z0-9_-]+)$/i.exec(req.headers.authorization || "")?.[1];
-      const token = bearer && (team || options.privateWorker ? privateAccessTokenFor(bearer, canonicalResource) : /^tj_oauth_at_[A-Za-z0-9_-]+$/.test(bearer)) ? bearer : void 0;
+      const token = bearer && (team || options2.privateWorker ? privateAccessTokenFor(bearer, canonicalResource) : /^tj_oauth_at_[A-Za-z0-9_-]+$/.test(bearer)) ? bearer : void 0;
       const challenge = (error) => res.setHeader("www-authenticate", `Bearer resource_metadata="${metadataUrl}", scope="${INITIAL_SCOPES.join(" ")}"` + (error ? `, error="${error}"` : ""));
       if (!token || token.length > 4096 || url.searchParams.has("access_token")) {
         challenge(token ? "invalid_token" : void 0);
@@ -4732,7 +4788,7 @@ function createOAuthHttpServer(options) {
       }
       const limiter = team ? privateFailures : exchangeLimit;
       const recentlyVerified = (team ? verifiedPrivateExchanges : verifiedExchanges).has(token, canonicalResource);
-      const retryAfter = options.privateWorker || recentlyVerified ? 0 : limiter.retryAfter(req, Date.now(), team?.id);
+      const retryAfter = options2.privateWorker || recentlyVerified ? 0 : limiter.retryAfter(req, Date.now(), team?.id);
       if (retryAfter) {
         res.setHeader("retry-after", String(retryAfter));
         sendOAuthJson(res, 429, { error: "temporarily_unavailable" });
@@ -4797,11 +4853,11 @@ function createOAuthHttpServer(options) {
       let exchange;
       let exchangeBody;
       try {
-        exchange = await fetchImpl(options.privateWorker ? `${apiUrl}/api/mcp-oauth/exchange` : `${issuer}/exchange`, {
+        exchange = await fetchImpl(options2.privateWorker ? `${apiUrl}/api/mcp-oauth/exchange` : `${issuer}/exchange`, {
           method: "POST",
           redirect: "error",
           signal: AbortSignal.timeout(1e4),
-          headers: { authorization: `Bearer ${options.exchangeSecret}`, "content-type": "application/json" },
+          headers: { authorization: `Bearer ${options2.exchangeSecret}`, "content-type": "application/json" },
           body: JSON.stringify({
             grant_type: "urn:ietf:params:oauth:grant-type:token-exchange",
             subject_token_type: "urn:ietf:params:oauth:token-type:access_token",

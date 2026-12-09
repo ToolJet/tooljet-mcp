@@ -6,8 +6,7 @@ import { RELAY_CALL_TIMEOUT, RELAY_FRAME_LIMIT, RELAY_REPLY_LIMIT } from './priv
 
 // Only MCP POSTs to this process's loopback listener. No destination, method, session
 // header or filesystem path can be selected by the hosted service.
-export async function startPrivateConnector(options: OAuthHttpOptions, credential: string,
-  enrollment: { customerId: string; proof: string }) {
+export async function startPrivateConnector(options: OAuthHttpOptions, credential: string) {
   const resource = new URL(options.resourceUrl);
   if (!resource.pathname.endsWith('/instances/' + privateResourceId(options.issuer, credential))) {
     throw new Error('Private connector resource does not match its installation key');
@@ -75,10 +74,7 @@ export async function startPrivateConnector(options: OAuthHttpOptions, credentia
   function connect() {
     if (closed) return;
     const ws = socket = new WebSocket(remote, {
-      headers: {
-        authorization: 'Bearer ' + credential, 'x-tooljet-issuer': options.issuer,
-        'x-tooljet-enrollment-customer': enrollment.customerId, 'x-tooljet-enrollment-proof': enrollment.proof,
-      },
+      headers: { authorization: 'Bearer ' + credential, 'x-tooljet-issuer': options.issuer },
       followRedirects: false, handshakeTimeout: 10000, perMessageDeflate: false, maxPayload: RELAY_FRAME_LIMIT,
     });
     ws.on('open', () => { delay = 1000; });

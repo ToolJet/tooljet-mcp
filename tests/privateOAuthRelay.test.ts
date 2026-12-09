@@ -59,19 +59,6 @@ it('serves discovery, forwards a tool call to the private worker and rejects the
       return Response.json({access_token: 'cloud-delegation', organization_id: 'museum', grant_id: 'cloud-grant'});
     } });
   await new Promise<void>(ok => publicMcp.listen(Number(new URL(resource).port), '127.0.0.1', ok));
-  const customerId = '2ddaee76-3445-4eb9-925f-bccc7c16dc28';
-  const proof = randomBytes(32).toString('base64url');
-  const gateway = createServer(async (req, res) => {
-    const chunks: Buffer[] = [];
-    for await (const chunk of req) chunks.push(Buffer.from(chunk));
-    const enrollment = JSON.parse(Buffer.concat(chunks).toString());
-    const allowed = req.url === '/internal/mcp/verify-enrollment' && req.headers.authorization === 'synthetic-service-key' &&
-      enrollment.customerId === customerId && enrollment.issuer === issuer && enrollment.resource === team && enrollment.proof === proof;
-    res.writeHead(allowed ? 200 : 403, {'content-type':'application/json'}).end(JSON.stringify({expiresAt: allowed ? Date.now() + 60_000 : 0}));
-  });
-  await new Promise<void>(ok => gateway.listen(0, '127.0.0.1', ok));
-  vi.stubEnv('MCP_GATEWAY_URL', 'http://127.0.0.1:' + (gateway.address() as AddressInfo).port);
-  vi.stubEnv('MCP_GATEWAY_TOKEN', 'synthetic-service-key');
   let revoked = false;
   const stop = await startPrivateConnector({ ...settings, resourceUrl: team, fetchImpl: async (url, init) => {
     expect(url).toBe(settings.apiUrl + '/api/mcp-oauth/exchange');
@@ -80,7 +67,7 @@ it('serves discovery, forwards a tool call to the private worker and rejects the
     expect(body.resource).toBe(team);
     return revoked || body.subject_token !== token ? Response.json({ error: 'invalid_token' }, {status: 401}) :
       Response.json({access_token: 'local-delegation', organization_id: 'observatory', grant_id: 'private-grant'});
-  } }, credential, { customerId, proof });
+  } }, credential);
   try {
     const metadata = new URL(team);
     metadata.pathname = '/.well-known/oauth-protected-resource' + metadata.pathname;
@@ -116,7 +103,6 @@ it('serves discovery, forwards a tool call to the private worker and rejects the
     stop();
     await new Promise<void>(ok => publicMcp.close(() => ok()));
     await new Promise<void>(ok => api.close(() => ok()));
-    await new Promise<void>(ok => gateway.close(() => ok()));
   }
 });
 
@@ -126,18 +112,14 @@ it('limits admission before reading a private request and keeps a peer connected
   const { WebSocket } = await import('ws');
   const { once } = await import('node:events');
   const host = createServer();
-  const proof = randomBytes(32).toString('base64url');
-  const customer = 'f35fe7be-d2ea-4f6e-9dd5-6feb7a5793e1';
-  const enrollmentHeaders = { 'x-tooljet-enrollment-customer': customer, 'x-tooljet-enrollment-proof': proof };
-  const relay = createPrivateOAuthRelay(new URL('http://127.0.0.1/mcp'), 0,
-    async enrollment => enrollment.proof === proof ? Date.now() + 60_000 : 0);
+  const relay = createPrivateOAuthRelay(new URL('http://127.0.0.1/mcp'));
   relay.attach(host);
   await new Promise<void>(resolve => host.listen(0, '127.0.0.1', resolve));
   const issuer = 'https://orchard.example/api/mcp-oauth';
   const key = randomBytes(32).toString('base64url');
   const id = privateResourceId(issuer, key);
   const peer = new WebSocket('ws://127.0.0.1:' + (host.address() as AddressInfo).port + '/mcp/instances/' + id + '/connect', {
-    headers: { ...enrollmentHeaders, authorization: 'Bearer ' + key, 'x-tooljet-issuer': issuer },
+    headers: { authorization: 'Bearer ' + key, 'x-tooljet-issuer': issuer },
   });
   try {
     await once(peer, 'open');
@@ -152,27 +134,12 @@ it('limits admission before reading a private request and keeps a peer connected
     const secondKey = randomBytes(32).toString('base64url');
     const secondId = privateResourceId(issuer, secondKey);
     const other = new WebSocket('ws://127.0.0.1:' + (host.address() as AddressInfo).port + '/mcp/instances/' + secondId + '/connect', {
-      headers: { ...enrollmentHeaders, authorization: 'Bearer ' + secondKey, 'x-tooljet-issuer': issuer },
+      headers: { authorization: 'Bearer ' + secondKey, 'x-tooljet-issuer': issuer },
     });
     try {
       await once(other, 'open');
       expect(relay.reserve(secondId, 'synthetic-other-caller', true)).toBeUndefined();
     } finally { other.terminate(); }
-    const otherKey = randomBytes(32).toString('base64url');
-    const otherId = privateResourceId(issuer, otherKey);
-    const url = 'ws://127.0.0.1:' + (host.address() as AddressInfo).port + '/mcp/instances/' + otherId + '/connect';
-    const headers = { ...enrollmentHeaders, 'x-tooljet-enrollment-customer': '666c89e2-b906-4cd5-a88d-07b415420097',
-      authorization: 'Bearer ' + otherKey, 'x-tooljet-issuer': issuer };
-    const denied = new WebSocket(url, { headers: { ...headers, 'x-tooljet-enrollment-proof': randomBytes(32).toString('base64url') } });
-    await once(denied, 'error');
-    expect(relay.issuer(otherId)).toBeUndefined();
-    const independent = new WebSocket(url, { headers });
-    try {
-      await once(independent, 'open');
-      const separate = relay.reserve(otherId, 'synthetic-caller', false);
-      expect(separate).toBeDefined();
-      separate!.release();
-    } finally { independent.terminate(); }
     second!.release(); third!.release();
     const observed = once(peer, 'message');
     const pending = first!.call({ token: 'synthetic', workspace: '', body: {} }, new AbortController().signal);

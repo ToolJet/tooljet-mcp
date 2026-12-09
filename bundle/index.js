@@ -1,29 +1,29 @@
 #!/usr/bin/env node
 import { createRequire } from "node:module";
-import { o as oauthHttpOptionsFromEnv, b as buildServer, a as buildUnconfiguredServer, p as packsReady, c as privateResourceId, d as createOAuthHttpServer, i as import_websocket, R as RELAY_FRAME_LIMIT, S as StreamableHTTPServerTransport, e as privateAccessTokenFor, f as RELAY_REPLY_LIMIT, g as RELAY_CALL_TIMEOUT } from "./chunk-BE9jrtfk.js";
-import "./chunk-CruMdgYp.js";
-import "./chunk-Cmv1qx1Q.js";
-import "./chunk-BU_KifWy.js";
-import { x as allowedApiOrigins, A as ALLOWED_API_ORIGINS_VAR, y as identityFromHeaders, S as SESSION_TOKEN_HEADER, B as BASE_URL_HEADER, z as PAT_HEADER } from "./chunk-CSaziMar.js";
-import "./chunk-BshNPq8K.js";
-import { V as JSONRPCMessageSchema } from "./chunk-COnWkYih.js";
-import "./chunk-DhoQcX6q.js";
-import "./chunk-CHPPpzTn.js";
-import "./chunk-DROBq6_I.js";
-import "./chunk-DyQA3l1U.js";
-import "./chunk-C6pms6Hz.js";
-import "./chunk-6MggGUUW.js";
-import "./chunk-BG6jajlg.js";
-import "./chunk-CVn4neKE.js";
-import "./chunk-GPguqlid.js";
-import "./chunk-DnbbxAL-.js";
-import "./chunk-BRfy8syP.js";
-import "./chunk-8fn6rWOV.js";
+import { o as oauthHttpOptionsFromEnv, b as buildServer, a as buildUnconfiguredServer, p as packsReady, c as privateResourceId, d as createOAuthHttpServer, i as import_websocket, R as RELAY_FRAME_LIMIT, S as StreamableHTTPServerTransport, e as privateAccessTokenFor, f as RELAY_REPLY_LIMIT, g as RELAY_CALL_TIMEOUT } from "./chunk-C329EBw1.js";
+import "./chunk-Dz3lem1Y.js";
+import "./chunk-BcoTL-Jp.js";
+import { x as allowedApiOrigins, A as ALLOWED_API_ORIGINS_VAR, y as identityFromHeaders, S as SESSION_TOKEN_HEADER, B as BASE_URL_HEADER, z as PAT_HEADER } from "./chunk-BXP8VHDl.js";
+import "./chunk-BtLOOUte.js";
+import { V as JSONRPCMessageSchema } from "./chunk-CDwLJz_3.js";
+import "./chunk-CPOCBl5v.js";
+import "./chunk-CsJ8Y3f3.js";
+import "./chunk-ClD2P6QX.js";
+import "./chunk-grWbH26w.js";
+import "./chunk-CtuRqLLj.js";
+import "./chunk-BjzQQGZw.js";
+import "./chunk-BfiE0R2n.js";
+import "./chunk-D3RNxCc-.js";
+import "./chunk-CMEY7gR7.js";
+import "./chunk-BgIzBF42.js";
+import "./chunk-DDUVw980.js";
+import "./chunk-C1n9Vet_.js";
+import "./chunk-HLz1kqgC.js";
 import "./chunk-Biq-LW6M.js";
-import "./chunk-DXUJ6CHD.js";
-import "./chunk-BGea19m3.js";
-import "./chunk-CwxWQ3PW.js";
-import "./chunk-BQ-KmcKg.js";
+import "./chunk-Dvzp78cx.js";
+import "./chunk-BpGnscN6.js";
+import "./chunk-D4RJVTxL.js";
+import "./chunk-ChjON5wX.js";
 import { createServer } from "node:http";
 import { realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -286,7 +286,7 @@ function isLoopbackHost(host) {
   const h = host.trim().toLowerCase().replace(/^\[|\]$/g, "");
   return h === "localhost" || h === "::1" || /^127(\.\d{1,3}){3}$/.test(h) || /^::ffff:127(\.\d{1,3}){3}$/.test(h);
 }
-async function startPrivateConnector(options, credential, enrollment) {
+async function startPrivateConnector(options, credential) {
   const resource = new URL(options.resourceUrl);
   if (!resource.pathname.endsWith("/instances/" + privateResourceId(options.issuer, credential))) {
     throw new Error("Private connector resource does not match its installation key");
@@ -376,12 +376,7 @@ async function startPrivateConnector(options, credential, enrollment) {
     if (closed)
       return;
     const ws = socket = new import_websocket.default(remote, {
-      headers: {
-        authorization: "Bearer " + credential,
-        "x-tooljet-issuer": options.issuer,
-        "x-tooljet-enrollment-customer": enrollment.customerId,
-        "x-tooljet-enrollment-proof": enrollment.proof
-      },
+      headers: { authorization: "Bearer " + credential, "x-tooljet-issuer": options.issuer },
       followRedirects: false,
       handshakeTimeout: 1e4,
       perMessageDeflate: false,
@@ -586,11 +581,7 @@ async function main() {
     const credential = process.env.TOOLJET_MCP_INSTALLATION_KEY;
     if (!options || !credential)
       throw new Error("Private OAuth connector settings are missing");
-    const customerId = process.env.TOOLJET_MCP_ENROLLMENT_CUSTOMER;
-    const proof = process.env.TOOLJET_MCP_ENROLLMENT_PROOF;
-    if (!customerId || !proof)
-      throw new Error("Missing hosted MCP enrollment proof");
-    const close = await startPrivateConnector(options, credential, { customerId, proof });
+    const close = await startPrivateConnector(options, credential);
     const shutdown = () => {
       process.removeListener("disconnect", shutdown);
       close();
