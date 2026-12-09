@@ -3910,6 +3910,8 @@ function itemListError(key, incoming, stored) {
   const seenNames = /* @__PURE__ */ new Set();
   for (const { id: id2, name } of incoming) {
     const normalized2 = normalize(name);
+    if (id2 === "custom" || normalized2 === "custom")
+      return `"Custom" is reserved for a widget's own ${key} value.`;
     if (!normalized2 || !id2.trim())
       return `${key} items need a nonempty id and name.`;
     if (seenIds.has(id2))
@@ -3924,9 +3926,13 @@ function itemListError(key, incoming, stored) {
     seenIds.add(id2);
     seenNames.add(normalized2);
   }
+  const missingBuiltIns = builtIns.filter((name) => !seenIds.has(name.toLowerCase())).length;
+  if (incoming.length + missingBuiltIns > 100)
+    return `${key} accepts at most 100 items including built-ins.`;
 }
 var themeDefinition = legacyThemeDefinition.partial().extend({
   version: external_exports.literal(2).optional(),
+  typography: external_exports.strictObject({ fontFamily: legacy.text.shape.font }).optional(),
   colors: colors.optional(),
   text: legacy.text.partial().optional(),
   border: legacy.border.partial().optional(),
@@ -3939,7 +3945,7 @@ var themeDefinition = legacyThemeDefinition.partial().extend({
   }
   if (definition2.colors)
     return;
-  const { version, colors: colors2, borderRadius, shadows, ...groups } = definition2;
+  const { version, colors: colors2, typography, borderRadius, shadows, ...groups } = definition2;
   const parsed = legacyThemeDefinition.safeParse(groups);
   if (!parsed.success) {
     for (const issue of parsed.error.issues)
@@ -3957,6 +3963,22 @@ function themeForWrite(def, themes2, defaults, stored) {
       throw new Error(error);
   }
   const supportsV2 = themes2.some((theme) => theme.definition?.version === 2 || theme.definition?.colors);
+  const before = stored?.definition;
+  const storedFamily = before?.typography?.fontFamily ?? before?.text?.font;
+  if (def.typography) {
+    const family = def.typography.fontFamily;
+    const inherited = family === storedFamily;
+    const nativeTypography = themes2.some((theme) => theme.definition?.typography) || !!before?.typography;
+    if (!nativeTypography && !inherited && family !== "IBM Plex Sans") {
+      throw new Error("This workspace does not advertise typography. Use text.font for a legacy font choice.");
+    }
+    const { typography, ...rest2 } = def;
+    def = {
+      ...rest2,
+      text: { ...rest2.text, font: family },
+      ...nativeTypography && !inherited ? { typography } : {}
+    };
+  }
   const scale = def.border?.radius;
   if (supportsV2 && !stored && !def.borderRadius && scale && Object.values(scale).every((value) => value <= 999)) {
     def = { ...def, borderRadius: [
@@ -3976,12 +3998,11 @@ function themeForWrite(def, themes2, defaults, stored) {
   if (!rest.colors)
     return oldServer ? rest : def;
   const { colors: palette } = rest;
-  const before = stored?.definition;
   const { onSolid, ...textColors } = palette.text;
   const { strong, ...borderColors } = palette.border;
   const groups = {
     brand: { colors: palette.brand },
-    text: { font: rest.text?.font ?? before?.text?.font ?? defaults.text.font, colors: textColors },
+    text: { font: rest.text?.font ?? storedFamily ?? defaults.text.font, colors: textColors },
     border: {
       radius: rest.border?.radius ?? before?.border?.radius ?? defaults.border.radius,
       colors: { default: strong, ...borderColors }

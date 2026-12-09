@@ -12,12 +12,14 @@ Both builders accept a theme name, id or definition and an optional `app_mode` i
 Read one theme with `manage_theme({action:"list", theme_id})`. A v2 workspace exposes `definition.colors` or `version: 2`.
 Use the five color groups under `colors`: brand, text, border, systemStatus and surface. Pairs hold light/dark
 literal colors. Use `colors.border.strong` for the legacy default border and optional `colors.text.onSolid` for
-text on solid fills. The legacy disabled colors have no v2 entries. Font and pack radius remain in `text.font`
-and `border.radius`. The legacy layout below works on both generations.
+text on solid fills. The legacy disabled colors have no v2 entries. On hosts with the typography picker, read `typography.fontFamily`; the picker currently accepts
+`IBM Plex Sans`. The server validates new picker choices. When both fields are supplied, `typography.fontFamily` wins.
+Use `text.font` for legacy fonts on workspaces whose theme list does not expose typography. The pack radius scale lives in `border.radius`. The legacy layout below works on both generations.
 
 V2 also accepts up to 100 items in each of `borderRadius` and `shadows`. A radius entry has `id`, `name` and
 numeric pixel `value` (0–999). A shadow entry has `id`, `name`, numeric `x`, `y`, `blur`, `spread` and a
-`color: {light, dark}` pair. Read the saved list before editing: a supplied list replaces its custom items.
+`color: {light, dark}` pair of hex colors on current hosts. Read the saved list before editing: a supplied list replaces its custom items.
+The 100-item cap includes restored built-ins. The id `custom` and name `Custom` are reserved for the widget's own style.
 Keep stable ids, existing names and locked built-ins. Use unique names and ids for new items.
 
 Legacy theme definitions use this layout:

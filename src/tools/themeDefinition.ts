@@ -95,6 +95,7 @@ function itemListError(key: keyof typeof builtInNames, incoming?: NamedItem[], s
   const seenNames = new Set<string>();
   for (const { id, name } of incoming) {
     const normalized = normalize(name);
+    if (id === 'custom' || normalized === 'custom') return `"Custom" is reserved for a widget's own ${key} value.`;
     if (!normalized || !id.trim()) return `${key} items need a nonempty id and name.`;
     if (seenIds.has(id)) return `Duplicate id "${id}" in ${key}.`;
     if (seenNames.has(normalized)) return `Duplicate name "${name.trim()}" in ${key}.`;
@@ -104,10 +105,13 @@ function itemListError(key: keyof typeof builtInNames, incoming?: NamedItem[], s
     seenIds.add(id);
     seenNames.add(normalized);
   }
+  const missingBuiltIns = builtIns.filter(name => !seenIds.has(name.toLowerCase())).length;
+  if (incoming.length + missingBuiltIns > 100) return `${key} accepts at most 100 items including built-ins.`;
 }
 
 export const themeDefinition = legacyThemeDefinition.partial().extend({
   version: z.literal(2).optional(),
+  typography: z.strictObject({ fontFamily: legacy.text.shape.font }).optional(),
   colors: colors.optional(),
   text: legacy.text.partial().optional(),
   border: legacy.border.partial().optional(),
@@ -118,7 +122,7 @@ export const themeDefinition = legacyThemeDefinition.partial().extend({
     if (error) ctx.addIssue({ code: 'custom', path: [key], message: error });
   }
   if (definition.colors) return;
-  const { version, colors, borderRadius, shadows, ...groups } = definition;
+  const { version, colors, typography, borderRadius, shadows, ...groups } = definition;
   const parsed = legacyThemeDefinition.safeParse(groups);
   if (!parsed.success) {
     for (const issue of parsed.error.issues) ctx.addIssue({ code: 'custom', path: issue.path, message: issue.message });
@@ -143,6 +147,25 @@ export function themeForWrite(def: Definition, themes: Stored[], defaults: Legac
     if (error) throw new Error(error);
   }
   const supportsV2 = themes.some(theme => theme.definition?.version === 2 || theme.definition?.colors);
+  const before = stored?.definition as (Partial<Legacy> & Pick<Definition, 'typography'>) | undefined;
+  const storedFamily = before?.typography?.fontFamily ?? before?.text?.font;
+  if (def.typography) {
+    const family = def.typography.fontFamily;
+    const inherited = family === storedFamily;
+    const nativeTypography = themes.some(theme => theme.definition?.typography) || !!before?.typography;
+    // The first typography picker exposes this family. An older or unidentified host can
+    // represent it through text.font. Other new picker selections need native validation.
+    if (!nativeTypography && !inherited && family !== 'IBM Plex Sans') {
+      throw new Error('This workspace does not advertise typography. Use text.font for a legacy font choice.');
+    }
+    const { typography, ...rest } = def;
+    // Old rows may contain a family outside the current picker. Preserve the existing family
+    // through the legacy mirror on an unrelated edit; let the server validate new selections.
+    def = {
+      ...rest, text: { ...rest.text, font: family },
+      ...(nativeTypography && !inherited ? { typography } : {}),
+    };
+  }
   const scale = def.border?.radius;
   // Only new themes inherit the pack scale. Legacy edits to an existing theme must keep its named items.
   if (supportsV2 && !stored && !def.borderRadius && scale && Object.values(scale).every(value => value <= 999)) {
@@ -161,12 +184,11 @@ export function themeForWrite(def: Definition, themes: Stored[], defaults: Legac
   const { version, borderRadius, shadows, ...rest } = def;
   if (!rest.colors) return oldServer ? rest : def;
   const { colors: palette } = rest;
-  const before = stored?.definition as Partial<Legacy> | undefined;
   const { onSolid, ...textColors } = palette.text;
   const { strong, ...borderColors } = palette.border;
   const groups = {
     brand: { colors: palette.brand },
-    text: { font: rest.text?.font ?? before?.text?.font ?? defaults.text.font, colors: textColors },
+    text: { font: rest.text?.font ?? storedFamily ?? defaults.text.font, colors: textColors },
     border: { radius: rest.border?.radius ?? before?.border?.radius ?? defaults.border.radius,
       colors: { default: strong, ...borderColors } },
     systemStatus: { colors: palette.systemStatus },

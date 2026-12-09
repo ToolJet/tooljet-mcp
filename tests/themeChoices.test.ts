@@ -103,6 +103,41 @@ describe('workspace theme formats', () => {
       .toMatchObject({ borderRadius: [{ ...entry, value: 7 }] });
   });
 
+  it('round-trips typography and mirrors the family for servers with the earlier schema', () => {
+    const picked = { ...modern, typography: { fontFamily: 'IBM Plex Sans' } };
+    expect(themeDefinition.parse(picked)).toEqual(picked);
+    expect(themeForWrite(modern, [{ definition: picked }], legacy, { definition: picked }).text)
+      .toMatchObject({ font: 'IBM Plex Sans' });
+    const latest = [{ definition: picked }];
+    expect(themeForWrite(picked, latest, legacy)).toMatchObject({
+      typography: picked.typography, text: { font: 'IBM Plex Sans' },
+    });
+    for (const rows of [hosts, [{ definition: legacy }]]) {
+      const saved = themeForWrite(picked, rows, legacy);
+      expect(saved).not.toHaveProperty('typography');
+      expect(saved.text).toMatchObject({ font: 'IBM Plex Sans' });
+    }
+    const historical = { ...picked, typography: { fontFamily: 'Georgia' } };
+    expect(themeForWrite(historical, latest, legacy)).toHaveProperty('typography.fontFamily', 'Georgia');
+    expect(() => themeForWrite(historical, [], legacy)).toThrow(/does not advertise typography/);
+    const prePicker = themeForWrite(historical, latest, legacy, { definition: legacy });
+    expect(prePicker).not.toHaveProperty('typography');
+    expect(prePicker.text).toMatchObject({ font: 'Georgia' });
+    const edit = themeForWrite(historical, latest, legacy, { definition: historical });
+    expect(edit).not.toHaveProperty('typography');
+    expect(edit.text).toMatchObject({ font: 'Georgia' });
+  });
+
+  it('reserves Custom and counts omitted built-ins towards the saved list limit', () => {
+    const entry = { id: 'arch', name: 'Arch', value: 8 };
+    for (const item of [{ ...entry, id: 'custom' }, { ...entry, name: ' CUSTOM ' }]) {
+      expect(themeDefinition.safeParse({ ...modern, borderRadius: [item] }).success).toBe(false);
+    }
+    const radii = Array.from({ length: 97 }, (_, i) => ({ id: 'r' + i, name: 'R ' + i, value: i }));
+    expect(themeDefinition.safeParse({ ...modern, borderRadius: radii.slice(1) }).success).toBe(true);
+    expect(themeDefinition.safeParse({ ...modern, borderRadius: radii }).success).toBe(false);
+  });
+
   it('uses the active v2 palette for canvas mode and accent inspection', () => {
     const definition = { ...legacy, colors: { ...colors, brand: { primary: { light: '#222222' } },
       surface: { appBackground: { light: '#151118' } } } };
