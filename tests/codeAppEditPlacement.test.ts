@@ -138,10 +138,31 @@ describe('placeEdit', () => {
     expect(refusal(placeEdit('X\nX\na\nX\n', { path: 'x', find: 'X', replace: 'Y', near_line: 3 }))).toMatch(/could mean lines 2 and 4, equally near line 3/);
   });
 
-  it('refuses near_line where an earlier edit of the call changed the file, unless the find means one place', () => {
+  it('refuses near_line where an earlier edit of the call changed the file, unless the find means one place there and as read', () => {
     const edit = { path: 'x', find: '<button onClick={save}>Save</button>', replace: '<button>Go</button>', near_line: 6 };
-    expect(refusal(placeEdit(file, edit, { nearLineUsable: false }))).toMatch(/an earlier edit of this call already changed it/);
-    expect(content(placeEdit(file, { ...edit, find: '<h1>Orders</h1>' }, { nearLineUsable: false }))).toContain('<button>Go</button>');
+    expect(refusal(placeEdit(file, edit, { asRead: file }))).toMatch(/an earlier edit of this call already changed it/);
+    expect(content(placeEdit(file, { ...edit, find: '<h1>Orders</h1>' }, { asRead: file }))).toContain('<button>Go</button>');
+    // As read, log(); was on lines 2 and 5; an earlier edit took line 2's. near_line 2 does not land on line 5.
+    const asRead = 'a\nlog();\nb\nc\nlog();\n';
+    const now = 'a\ntrace();\nb\nc\nlog();\n';
+    expect(refusal(placeEdit(now, { path: 'x', find: 'log();', replace: 'warn();', near_line: 2 }, { asRead }))).toMatch(/near_line counts lines of the file as you read it/);
+  });
+
+  it('refuses near_line together with replace_all', () => {
+    expect(refusal(placeEdit(file, { path: 'x', find: 'Save', replace: 'Store', near_line: 6, replace_all: true }))).toMatch(/send one of them/);
+  });
+
+  it('keeps a trailing space the replace adds, and moves lines shallower than the find by the same offset', () => {
+    expect(content(placeEdit('x = 1;\r\nreturn\r\nvalue;\r\n', { path: 'x', find: 'x = 1;\nreturn\n', replace: 'x = 1;\nreturn ' }))).toBe('x = 1;\r\nreturn value;\r\n');
+    expect(content(placeEdit('    head\n  tail\n', { path: 'x', find: '  head\ntail', replace: '  head\nTAIL' }))).toBe('    head\n  TAIL\n');
+  });
+
+  it('refuses a replace_all that would make the file huge, and a loose edit too long to align', () => {
+    const many = 'x;\n'.repeat(50_000);
+    expect(refusal(placeEdit(many, { path: 'x', find: 'x;', replace: 'y'.repeat(100), replace_all: true }))).toMatch(/make the file \d+ characters long/);
+    const long = Array.from({ length: 1_100 }, (_, i) => `  line${i};`).join('\n');
+    const find = Array.from({ length: 1_100 }, (_, i) => `line${i};`).join('\n');
+    expect(refusal(placeEdit(long, { path: 'x', find, replace: `${find}\nmore();` }))).toMatch(/too long to place that way/);
   });
 
   it('refuses a loose edit whose replace changes nothing but whitespace', () => {
@@ -153,7 +174,7 @@ describe('placeEdit', () => {
     const text = 'a();\nb();\nif (x) {\n  a();\n  b();\n}\n';
     const placed = placeEdit(text, { path: 'x', find: 'a();\nb();', replace: 'c();', replace_all: true });
     expect(content(placed)).toBe('c();\nif (x) {\n  a();\n  b();\n}\n');
-    expect(placed).toMatchObject({ note: expect.stringMatching(/left the same lines with other indentation at line 4 as they are/) });
+    expect(placed).toMatchObject({ note: expect.stringMatching(/left the same lines with other indentation as they are .* now at line 3:/) });
     expect(refusal(placeEdit(content(placed), { path: 'x', find: 'a();\nb();', replace: 'c();', replace_all: true }))).toMatch(/replace_all changes the places the find occurs exactly, and it occurs 0 times/);
   });
 
@@ -174,7 +195,7 @@ describe('placeEdit', () => {
 
   it('lets the replace take away the line break a find ends with', () => {
     const text = 'function f() {\n  return  \n    x;\n}\n';
-    expect(content(placeEdit(text, { path: 'x', find: 'return\n', replace: 'return ' }))).toBe('function f() {\n  return      x;\n}\n');
+    expect(content(placeEdit(text, { path: 'x', find: 'return\n', replace: 'return ' }))).toBe('function f() {\n  return     x;\n}\n');
   });
 
   it('finds the nearest of many matches in a large file quickly', () => {
