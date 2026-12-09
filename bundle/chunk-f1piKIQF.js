@@ -416,6 +416,13 @@ function getComponentSchema(type) {
 function getLegacyComponentReplacement(type) {
   return loadLegacyReplacements()[type] ?? null;
 }
+function splitThemeStyles(type, styles) {
+  if (styles?.boxShadowStyle === void 0 || !getComponentSchema(type)?.styles.some((field) => field.key === "boxShadowStyle" && field.definitionSection === "generalStyles")) {
+    return { styles };
+  }
+  const { boxShadowStyle, ...widgetStyles } = styles;
+  return { styles: widgetStyles, generalStyles: { boxShadowStyle } };
+}
 createRequire(import.meta.url);
 var offline;
 function libraryPacksAll() {
@@ -3208,7 +3215,7 @@ function verifyLibrarySelection(library, pages, expected, existingIds) {
   return [];
 }
 export {
-  verifyLibrarySelection as $,
+  newPackSet as $,
   lintEmptyDateWrites as A,
   BARE_QUERY_DATA_BINDING as B,
   lintUntriggeredDataQueries as C,
@@ -3223,22 +3230,23 @@ export {
   packSlotsFromManifest as L,
   describePackSlots as M,
   suggestedHtmlHeight as N,
-  componentLibraryChoices as O,
-  downgradeFlexForLibrary as P,
-  resolveComponentLibrary as Q,
-  toLibraryComponent as R,
-  missingLibraryPins as S,
-  libraryTypeOf as T,
-  savedComponentLibrary as U,
-  checkedLibrarySelection as V,
-  COMPONENT_PACK_DESCRIPTION as W,
-  componentLibraryWarnings as X,
-  unpinnedLibraries as Y,
-  inPackSet as Z,
-  newPackSet as _,
+  splitThemeStyles as O,
+  componentLibraryChoices as P,
+  downgradeFlexForLibrary as Q,
+  resolveComponentLibrary as R,
+  toLibraryComponent as S,
+  missingLibraryPins as T,
+  libraryTypeOf as U,
+  savedComponentLibrary as V,
+  checkedLibrarySelection as W,
+  COMPONENT_PACK_DESCRIPTION as X,
+  componentLibraryWarnings as Y,
+  unpinnedLibraries as Z,
+  inPackSet as _,
   require_lib as a,
-  readCatalogBytes as a0,
-  allComponentSchemas as a1,
+  verifyLibrarySelection as a0,
+  readCatalogBytes as a1,
+  allComponentSchemas as a2,
   packSlotOnOwnId as b,
   lintOversizedWidths as c,
   lintHtmlContentHeight as d,

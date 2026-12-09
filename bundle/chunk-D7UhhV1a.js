@@ -1,10 +1,10 @@
 import { createRequire } from "node:module";
 import { c as codeCliProblem } from "./chunk-CroQHJzZ.js";
-import { h as hasNonEmptyDefinition, b as bodyParentId, i as isFlexContainerType, a as batchChildOrders, c as childOrderProperty, d as appendedChildOrders, p as packDefaultDefinition, e as definition } from "./chunk-B_QQ_yEu.js";
+import { h as hasNonEmptyDefinition, b as bodyParentId, i as isFlexContainerType, a as batchChildOrders, c as childOrderProperty, d as appendedChildOrders, p as packDefaultDefinition, e as definition } from "./chunk-t-J7ubdw.js";
 import { e5 as tableQuotaError, ea as TableQuotaError } from "./chunk-BSIUjP8l.js";
-import { e as encodeComponentParent, d as decodeComponentParent, i as isPackContainerType, w as assertPageIcon, n as isMisplacedStyleKey } from "./chunk-D82B7yRZ.js";
-import { P as downgradeFlexForLibrary, n as resolvePackSlot, Q as resolveComponentLibrary, O as componentLibraryChoices, R as toLibraryComponent, S as missingLibraryPins, T as libraryTypeOf, U as savedComponentLibrary, V as checkedLibrarySelection, t as defaultPack, W as COMPONENT_PACK_DESCRIPTION } from "./chunk-DoFIUO2V.js";
-import { a as assertPersistableQueryToggles, r as runpyReturnError, c as normalizeWorkflowQueryOptions, d as assertWorkflowQueryOptions, w as workflowMappingMatches } from "./chunk-oJ9NoDkD.js";
+import { e as encodeComponentParent, d as decodeComponentParent, i as isPackContainerType, w as assertPageIcon, n as isMisplacedStyleKey } from "./chunk-CRFH6tNv.js";
+import { Q as downgradeFlexForLibrary, n as resolvePackSlot, R as resolveComponentLibrary, P as componentLibraryChoices, S as toLibraryComponent, O as splitThemeStyles, T as missingLibraryPins, U as libraryTypeOf, V as savedComponentLibrary, W as checkedLibrarySelection, t as defaultPack, X as COMPONENT_PACK_DESCRIPTION } from "./chunk-f1piKIQF.js";
+import { a as assertPersistableQueryToggles, r as runpyReturnError, c as normalizeWorkflowQueryOptions, d as assertWorkflowQueryOptions, w as workflowMappingMatches } from "./chunk-BcG7ios_.js";
 import { ax as external_exports, ay as fail, az as ok, aA as exposeActions } from "./chunk-BjPiAByC.js";
 import { randomUUID, createHash } from "node:crypto";
 import { AsyncLocalStorage } from "node:async_hooks";
@@ -90,12 +90,12 @@ async function resolveWorkflowReference(auth, raw, consumer) {
     } else
       selected = latest(defaultVersions.filter((version) => versionType(version) === "VERSION" && version.status === "DRAFT"), "createdAt");
   } else if (pin) {
-    const legacy = versions.find((version) => version.id === pin);
-    if (legacy) {
-      selected = named(legacy.name);
-      if (selected?.id !== legacy.id)
+    const legacy2 = versions.find((version) => version.id === pin);
+    if (legacy2) {
+      selected = named(legacy2.name);
+      if (selected?.id !== legacy2.id)
         throw new Error("Workflow UUID cannot be translated without changing its version. Use a native named version or branch pin.");
-      pin = legacy.name;
+      pin = legacy2.name;
     } else
       selected = named(pin);
   } else {
@@ -1789,10 +1789,10 @@ function createClient(auth, config) {
     if (!Array.isArray(items))
       throw new Error("Unexpected group resources response.");
     const appType = { app: "front-end", module: "module", workflow: "workflow" };
-    return items.filter((item) => type === "data_source" || item.type === appType[type]).map((item) => {
-      if (typeof item.id !== "string" || typeof item.name !== "string")
+    return items.filter((item2) => type === "data_source" || item2.type === appType[type]).map((item2) => {
+      if (typeof item2.id !== "string" || typeof item2.name !== "string")
         throw new Error("Unexpected group resource.");
-      return { id: item.id, name: item.name };
+      return { id: item2.id, name: item2.name };
     });
   }
   async function listWorkspaceGroupAccess(groupId) {
@@ -1801,23 +1801,23 @@ function createClient(auth, config) {
     const items = await res.json();
     if (!Array.isArray(items))
       throw new Error("Unexpected granular permissions response.");
-    return items.map((item) => {
-      if (!item || item.id != null && typeof item.id !== "string" || typeof item.name !== "string" || typeof item.isAll !== "boolean" || !["app", "module", "workflow", "data_source"].includes(item.type))
+    return items.map((item2) => {
+      if (!item2 || item2.id != null && typeof item2.id !== "string" || typeof item2.name !== "string" || typeof item2.isAll !== "boolean" || !["app", "module", "workflow", "data_source"].includes(item2.type))
         throw new Error("Unexpected granular permission.");
-      const synthetic = item.id == null;
-      if (synthetic && !item.isAll)
+      const synthetic = item2.id == null;
+      if (synthetic && !item2.isAll)
         throw new Error("Unexpected granular permission without a persisted ID.");
-      const ds = item.type === "data_source";
-      const detail = ds ? item.dataSourcesGroupPermission : item.appsGroupPermissions;
+      const ds = item2.type === "data_source";
+      const detail = ds ? item2.dataSourcesGroupPermission : item2.appsGroupPermissions;
       return {
         ...synthetic ? {
           read_only: true,
           read_only_reason: "These effective permissions are supplied by the current license/plan and cannot be edited."
-        } : { id: item.id },
-        name: item.name,
-        type: item.type,
-        is_all: item.isAll,
-        actions: booleanFields(detail, workspaceAccessKeys(item.type)),
+        } : { id: item2.id },
+        name: item2.name,
+        type: item2.type,
+        is_all: item2.isAll,
+        actions: booleanFields(detail, workspaceAccessKeys(item2.type)),
         resources: (detail?.[ds ? "groupDataSources" : "groupApps"] ?? []).map((link) => {
           const resource = link[ds ? "dataSource" : "app"];
           if (!resource || typeof resource.id !== "string" || typeof resource.name !== "string" || typeof link.id !== "string") {
@@ -1921,7 +1921,7 @@ function createClient(auth, config) {
     async function readUser() {
       for (let page2 = 1; ; page2++) {
         const result = await listWorkspaceUsers({ page: page2 });
-        const user = result.users.find((item) => item.id === organizationUserId);
+        const user = result.users.find((item2) => item2.id === organizationUserId);
         if (user)
           return user;
         if (page2 >= result.meta.total_pages)
@@ -2023,7 +2023,7 @@ function createClient(auth, config) {
       type: libraryTypeOf({ type: c.component, properties: def.properties }) ?? c.component,
       layouts: entry?.layouts,
       properties: def.properties,
-      styles: def.styles,
+      styles: def.generalStyles?.boxShadowStyle !== void 0 ? { ...def.styles, boxShadowStyle: def.generalStyles.boxShadowStyle } : def.styles,
       ...def.validation !== void 0 ? { validation: def.validation } : {},
       others: def.others,
       ...persistedParent ? { parent: persistedParent } : {},
@@ -2548,7 +2548,7 @@ function createClient(auth, config) {
     const existingHandles = new Set((app.pages ?? []).map((page2) => String(page2.handle).toLowerCase()));
     const seenNames = /* @__PURE__ */ new Set();
     const seenHandles = /* @__PURE__ */ new Set();
-    const entries = params.pages.map((page2, offset) => {
+    const entries = params.pages.map((page2, offset2) => {
       const nameKey = page2.name.toLowerCase();
       if (existingNames.has(nameKey) || seenNames.has(nameKey)) {
         throw new Error(`ToolJet createPages failed: duplicate page name "${page2.name}".`);
@@ -2561,7 +2561,7 @@ function createClient(auth, config) {
       }
       seenNames.add(nameKey);
       seenHandles.add(handle);
-      return { ...page2, id: randomUUID(), handle, index: startIndex + offset };
+      return { ...page2, id: randomUUID(), handle, index: startIndex + offset2 };
     });
     const createSettled = await Promise.allSettled(entries.map(async (page2) => {
       const res = await auth.authedFetch(`/api/v2/apps/${params.appId}/versions/${params.versionId}/pages`, {
@@ -3212,6 +3212,7 @@ function createClient(auth, config) {
       };
     }
     spec = downgradeFlexForLibrary(toLibraryComponent(spec));
+    const split = splitThemeStyles(spec.type, spec.styles);
     const dto = {
       name: spec.name,
       type: spec.type,
@@ -3227,7 +3228,7 @@ function createClient(auth, config) {
       } : spec.properties,
       // A FlexContainer is layout: invisible unless the author gives it a surface (cardStyle 'shadcnCard', or a
       // background or border). ToolJet's own default draws every row and column as a bordered box.
-      styles: spec.type === "FlexContainer" ? { backgroundColor: { value: "transparent" }, borderColor: { value: "transparent" }, ...spec.styles ?? {} } : spec.styles ?? {},
+      styles: spec.type === "FlexContainer" ? { backgroundColor: { value: "transparent" }, borderColor: { value: "transparent" }, ...spec.styles ?? {} } : split.styles ?? {},
       validation: spec.validation ?? {},
       // Device visibility defaults, as a drag and drop sets them. The server fills these for its own widget types but
       // not for types it has no defaults for, which then count as hidden on desktop.
@@ -3235,7 +3236,7 @@ function createClient(auth, config) {
       // The editor always sends these two sections. For a widget type the server has no defaults for (for example
       // the UI 2.0 widgets) an omitted section is stored as null, and one null section stops the page loading.
       general: {},
-      generalStyles: { boxShadow: { value: "0px 0px 0px 0px #00000040" } }
+      generalStyles: { boxShadow: { value: "0px 0px 0px 0px #00000040" }, ...split.generalStyles }
     };
     const desktop = spec.layouts?.desktop ?? spec.layout;
     const mobile = spec.layouts?.mobile ?? spec.layout;
@@ -3820,6 +3821,206 @@ function pageOrderIndex(page2) {
   return typeof page2?.index === "number" ? page2.index : void 0;
 }
 createRequire(import.meta.url);
+var colorPair = external_exports.object({
+  light: external_exports.string().trim().min(1).max(100),
+  dark: external_exports.string().trim().min(1).max(100)
+}).strict();
+var legacyThemeDefinition = external_exports.object({
+  brand: external_exports.object({
+    colors: external_exports.object({
+      primary: colorPair,
+      secondary: colorPair.optional(),
+      tertiary: colorPair.optional()
+    }).strict()
+  }).strict(),
+  text: external_exports.object({
+    font: external_exports.string().trim().min(1).max(200),
+    colors: external_exports.object({
+      primary: colorPair,
+      placeholder: colorPair.optional(),
+      disabled: colorPair.optional()
+    }).strict()
+  }).strict(),
+  border: external_exports.object({
+    radius: external_exports.object({
+      default: external_exports.number().nonnegative(),
+      small: external_exports.number().nonnegative(),
+      large: external_exports.number().nonnegative()
+    }).strict(),
+    colors: external_exports.object({
+      default: colorPair,
+      weak: colorPair.optional(),
+      disabled: colorPair.optional()
+    }).strict()
+  }).strict(),
+  systemStatus: external_exports.object({
+    colors: external_exports.object({
+      success: colorPair,
+      error: colorPair.optional(),
+      warning: colorPair.optional()
+    }).strict()
+  }).strict(),
+  surface: external_exports.object({
+    colors: external_exports.object({
+      appBackground: colorPair,
+      surface1: colorPair,
+      surface2: colorPair,
+      surface3: colorPair
+    }).strict()
+  }).strict()
+}).strict();
+var legacy = legacyThemeDefinition.shape;
+var colors = external_exports.strictObject({
+  brand: legacy.brand.shape.colors,
+  text: legacy.text.shape.colors.omit({ disabled: true }).extend({ onSolid: colorPair.optional() }),
+  border: legacy.border.shape.colors.omit({ default: true, disabled: true }).extend({ strong: colorPair }),
+  systemStatus: legacy.systemStatus.shape.colors,
+  surface: legacy.surface.shape.colors
+});
+var item = external_exports.strictObject({
+  id: external_exports.string().min(1).max(64),
+  name: external_exports.string().min(1).max(50),
+  locked: external_exports.boolean().optional()
+});
+var offset = external_exports.number().min(-999).max(999);
+var size = external_exports.number().min(0).max(999);
+var lists = {
+  borderRadius: external_exports.array(item.extend({ value: size })).max(100).optional(),
+  shadows: external_exports.array(item.extend({ x: offset, y: offset, blur: size, spread: offset, color: colorPair })).max(100).optional()
+};
+var builtInNames = {
+  borderRadius: ["None", "Small", "Medium", "Large"],
+  shadows: ["None", "100", "200", "300", "400", "500"]
+};
+function itemListError(key, incoming, stored) {
+  if (!incoming)
+    return;
+  const builtIns = builtInNames[key];
+  const namesById = new Map(builtIns.map((name) => [name.toLowerCase(), name]));
+  if (Array.isArray(stored)) {
+    for (const entry of stored) {
+      if (typeof entry?.id === "string" && typeof entry.name === "string" && !namesById.has(entry.id)) {
+        namesById.set(entry.id, entry.name);
+      }
+    }
+  }
+  const normalize = (name) => name.trim().toLowerCase();
+  const builtInIdsByName = new Map(builtIns.map((name) => [normalize(name), name.toLowerCase()]));
+  const seenIds = /* @__PURE__ */ new Set();
+  const seenNames = /* @__PURE__ */ new Set();
+  for (const { id: id2, name } of incoming) {
+    const normalized2 = normalize(name);
+    if (id2 === "custom" || normalized2 === "custom")
+      return `"Custom" is reserved for a widget's own ${key} value.`;
+    if (!normalized2 || !id2.trim())
+      return `${key} items need a nonempty id and name.`;
+    if (seenIds.has(id2))
+      return `Duplicate id "${id2}" in ${key}.`;
+    if (seenNames.has(normalized2))
+      return `Duplicate name "${name.trim()}" in ${key}.`;
+    if (namesById.has(id2) && namesById.get(id2) !== name)
+      return `Cannot rename ${key} item "${namesById.get(id2)}" (id "${id2}").`;
+    const builtInId = builtInIdsByName.get(normalized2);
+    if (builtInId && builtInId !== id2)
+      return `The ${key} name "${name}" belongs to built-in id "${builtInId}".`;
+    seenIds.add(id2);
+    seenNames.add(normalized2);
+  }
+  const missingBuiltIns = builtIns.filter((name) => !seenIds.has(name.toLowerCase())).length;
+  if (incoming.length + missingBuiltIns > 100)
+    return `${key} accepts at most 100 items including built-ins.`;
+}
+var themeDefinition = legacyThemeDefinition.partial().extend({
+  version: external_exports.literal(2).optional(),
+  typography: external_exports.strictObject({ fontFamily: legacy.text.shape.font }).optional(),
+  colors: colors.optional(),
+  text: legacy.text.partial().optional(),
+  border: legacy.border.partial().optional(),
+  ...lists
+}).superRefine((definition2, ctx) => {
+  for (const key of ["borderRadius", "shadows"]) {
+    const error = itemListError(key, definition2[key]);
+    if (error)
+      ctx.addIssue({ code: "custom", path: [key], message: error });
+  }
+  if (definition2.colors)
+    return;
+  const { version, colors: colors2, typography, borderRadius, shadows, ...groups } = definition2;
+  const parsed = legacyThemeDefinition.safeParse(groups);
+  if (!parsed.success) {
+    for (const issue of parsed.error.issues)
+      ctx.addIssue({ code: "custom", path: issue.path, message: issue.message });
+  }
+}).describe("Supply complete legacy brand, text, border, systemStatus and surface groups, or a complete v2 colors palette. Colors are literal light/dark pairs.");
+function themeLightColor(definition2, group, token) {
+  const def = definition2;
+  return (def?.colors?.[group] ?? def?.[group]?.colors)?.[token]?.light;
+}
+function themeForWrite(def, themes2, defaults, stored) {
+  for (const key of ["borderRadius", "shadows"]) {
+    const error = itemListError(key, def[key], stored?.definition?.[key]);
+    if (error)
+      throw new Error(error);
+  }
+  const supportsV2 = themes2.some((theme) => theme.definition?.version === 2 || theme.definition?.colors);
+  const before = stored?.definition;
+  const storedFamily = before?.typography?.fontFamily ?? before?.text?.font;
+  if (def.typography) {
+    const family = def.typography.fontFamily;
+    const inherited = family === storedFamily;
+    const nativeTypography = themes2.some((theme) => theme.definition?.typography) || !!before?.typography;
+    if (!nativeTypography && !inherited && family !== "IBM Plex Sans") {
+      throw new Error("This workspace does not advertise typography. Use text.font for a legacy font choice.");
+    }
+    const { typography, ...rest2 } = def;
+    def = {
+      ...rest2,
+      text: { ...rest2.text, font: family },
+      ...nativeTypography && !inherited ? { typography } : {}
+    };
+  }
+  const scale = def.border?.radius;
+  if (supportsV2 && !stored && !def.borderRadius && scale && Object.values(scale).every((value) => value <= 999)) {
+    def = { ...def, borderRadius: [
+      { id: "none", name: "None", value: 0 },
+      { id: "small", name: "Small", value: scale.small },
+      { id: "medium", name: "Medium", value: scale.default },
+      { id: "large", name: "Large", value: scale.large }
+    ] };
+  }
+  if (!def.colors && !def.borderRadius && !def.shadows && !def.version)
+    return def;
+  const oldServer = !supportsV2;
+  if (oldServer && (def.borderRadius || def.shadows || def.colors?.text.onSolid)) {
+    throw new Error("This workspace exposes legacy themes. Named border radii, shadows and onSolid require theme v2.");
+  }
+  const { version, borderRadius, shadows, ...rest } = def;
+  if (!rest.colors)
+    return oldServer ? rest : def;
+  const { colors: palette } = rest;
+  const { onSolid, ...textColors } = palette.text;
+  const { strong, ...borderColors } = palette.border;
+  const groups = {
+    brand: { colors: palette.brand },
+    text: { font: rest.text?.font ?? storedFamily ?? defaults.text.font, colors: textColors },
+    border: {
+      radius: rest.border?.radius ?? before?.border?.radius ?? defaults.border.radius,
+      colors: { default: strong, ...borderColors }
+    },
+    systemStatus: { colors: palette.systemStatus },
+    surface: { colors: palette.surface }
+  };
+  if (oldServer)
+    return groups;
+  return {
+    ...def,
+    brand: rest.brand ?? groups.brand,
+    text: { ...groups.text, ...rest.text },
+    border: { ...groups.border, ...rest.border },
+    systemStatus: rest.systemStatus ?? groups.systemStatus,
+    surface: rest.surface ?? groups.surface
+  };
+}
 function asRecord(value) {
   return value && typeof value === "object" && !Array.isArray(value) ? value : {};
 }
@@ -3927,7 +4128,7 @@ async function literalCanvasColor(client, appId, versionId) {
   }
 }
 function paintsDarkCanvasInLightMode(definition2) {
-  const light = definition2?.surface?.colors?.appBackground?.light;
+  const light = themeLightColor(definition2, "surface", "appBackground");
   const hex2 = typeof light === "string" ? /^#([0-9a-f]{6})$/i.exec(light.trim())?.[1] : void 0;
   if (!hex2)
     return false;
@@ -3938,54 +4139,6 @@ function paintsDarkCanvasInLightMode(definition2) {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b < 0.18;
 }
 createRequire(import.meta.url);
-var colorPair = external_exports.object({
-  light: external_exports.string().trim().min(1).max(100).describe("Color used in light mode; hex is recommended."),
-  dark: external_exports.string().trim().min(1).max(100).describe("Color used in dark mode; hex is recommended.")
-}).strict();
-var themeDefinition = external_exports.object({
-  brand: external_exports.object({
-    colors: external_exports.object({
-      primary: colorPair,
-      secondary: colorPair.optional(),
-      tertiary: colorPair.optional()
-    }).strict()
-  }).strict(),
-  text: external_exports.object({
-    font: external_exports.string().trim().min(1).max(200),
-    colors: external_exports.object({
-      primary: colorPair,
-      placeholder: colorPair.optional(),
-      disabled: colorPair.optional()
-    }).strict()
-  }).strict(),
-  border: external_exports.object({
-    radius: external_exports.object({
-      default: external_exports.number().nonnegative(),
-      small: external_exports.number().nonnegative(),
-      large: external_exports.number().nonnegative()
-    }).strict(),
-    colors: external_exports.object({
-      default: colorPair,
-      weak: colorPair.optional(),
-      disabled: colorPair.optional()
-    }).strict()
-  }).strict(),
-  systemStatus: external_exports.object({
-    colors: external_exports.object({
-      success: colorPair,
-      error: colorPair.optional(),
-      warning: colorPair.optional()
-    }).strict()
-  }).strict(),
-  surface: external_exports.object({
-    colors: external_exports.object({
-      appBackground: colorPair,
-      surface1: colorPair,
-      surface2: colorPair,
-      surface3: colorPair
-    }).strict()
-  }).strict()
-}).strict();
 var ACCENT_MENU = [
   { name: "Indigo", hex: "#4F46E5", fits: "software, analytics, internal tools" },
   { name: "Violet", hex: "#7C3AED", fits: "creative, education, product teams" },
@@ -4015,7 +4168,7 @@ var hsl = (hex2) => {
   return { h: (h * 60 + 360) % 360, s, l };
 };
 var accentWarning = (definition2) => {
-  const light = definition2?.brand?.colors?.primary?.light;
+  const light = themeLightColor(definition2, "brand", "primary");
   if (typeof light !== "string")
     return null;
   const c = hsl(light);
@@ -4047,9 +4200,9 @@ var derivedThemeSchema = external_exports.object({
   name: external_exports.string().trim().min(5).max(100),
   definition: themeDefinition
 }).strict();
-async function resolveTheme(client, choice) {
+async function resolveTheme(client, choice, visual) {
   const themes2 = await client.listAppThemes();
-  if (process.env.MCP_AGENT_PACK_LOOK === "own" && (choice === "standard" || choice === "workspace_default")) {
+  if (visual && process.env.MCP_AGENT_PACK_LOOK === "own" && (choice === "standard" || choice === "workspace_default")) {
     const basic = themes2.find((theme) => theme.isBasic && !theme.isDisabled);
     if (basic)
       return basic;
@@ -4059,7 +4212,7 @@ async function resolveTheme(client, choice) {
     const existing = themes2.find((theme) => theme.name === wanted.name && !theme.isDisabled);
     if (existing)
       return existing;
-    return client.createAppTheme({ name: wanted.name, definition: wanted.definition, isDefault: false });
+    return client.createAppTheme({ name: wanted.name, definition: themeForWrite(wanted.definition, themes2, loadStandardTheme().definition), isDefault: false });
   }
   const named = themes2.find((theme) => theme.name === choice || theme.id === choice);
   if (!named)
@@ -4077,7 +4230,7 @@ function createAppTool(client) {
       destructiveHint: false,
       openWorldHint: false
     },
-    description: 'Create a new ToolJet app with a first version and home page. Returns app_id, version_id, home_page_id, editor_url, viewer_url, datasources_url, app_url (a backward-compatible alias for editor_url), and the theme that was applied. Honor explicit or selected themes first. Otherwise derive a theme from a brand, industry or customer type (see references/themes.md) and pass theme:{name, definition}; include complete brand, text, border, systemStatus and surface tokens with light/dark values, not a font-only or partial definition. It is created once per workspace by name and applied. Otherwise the app gets the standard theme ("ToolJet Modern": neutral greys, hairline borders, 8/6/12 radii, blue primary). Pass theme:"workspace_default" to leave the app on the workspace default, or an existing theme name/id to reuse one. No theme is ever set as the workspace default. If a theme cannot be created (for example a licence gate) the app is still created and the result carries a theme warning. New apps are built in ToolJet UI 2.0 (component_library "ui2": types starting with Shad, laid out in FlexContainers); pass component_library "ui1" only when the user asks for the classic ToolJet widgets. For a Code mode app (React code, built with the code_app_* tools) pass build_mode "code": the build mode is fixed when the app is created, so an app created without it stays visual. A Code mode app takes no theme, component_library or component_pack (its look lives in its code); call code_app_scaffold with its app_id next.',
+    description: 'Create a new ToolJet app with a first version and home page. Returns app_id, version_id, home_page_id, editor_url, viewer_url, datasources_url, app_url (a backward-compatible alias for editor_url), and the theme that was applied. Honor explicit or selected themes first. Otherwise derive a theme from a brand, industry or customer type (see references/themes.md) and pass theme:{name, definition}; include complete brand, text, border, systemStatus and surface tokens (legacy groups or v2 colors with optional borderRadius and shadows) with light/dark values, not a font-only or partial definition. It is created once per workspace by name and applied. Otherwise the app gets the standard theme ("ToolJet Modern": neutral greys, hairline borders, 8/6/12 radii, blue primary). Pass theme:"workspace_default" to leave the app on the workspace default, or an existing theme name/id to reuse one. No theme is ever set as the workspace default. If a theme cannot be created (for example a licence gate) the app is still created and the result carries a theme warning. New apps are built in ToolJet UI 2.0 (component_library "ui2": types starting with Shad, laid out in FlexContainers); pass component_library "ui1" only when the user asks for the classic ToolJet widgets. For a Code mode app (React code, built with the code_app_* tools) pass build_mode "code": the build mode is fixed when the app is created, so an app created without it stays visual. Code mode uses the workspace default unless you pass a theme. Invalid theme definitions are rejected before app creation. You can also set app_mode. Widget library and pack settings apply only to Visual mode. Call code_app_scaffold with the Code mode app_id next.',
     inputSchema: {
       name: external_exports.string().min(1),
       theme: external_exports.union([external_exports.string().min(1), derivedThemeSchema]).optional(),
@@ -4089,60 +4242,75 @@ function createAppTool(client) {
     },
     async handler(args) {
       try {
-        if (args.build_mode === "code") {
+        const code = args.build_mode === "code";
+        if (code) {
           const cliProblem = await codeCliProblem();
           if (cliProblem)
             return fail(new Error(cliProblem));
-          const created2 = await client.createApp(args.name, { buildMode: "code" });
-          const ignored = ["theme", "app_mode", "component_library", "component_pack", "library_selection"].filter((k) => args[k] !== void 0);
-          return ok({
-            ...created2,
-            ...ignored.length ? { note: `Not applied to a Code mode app: ${ignored.join(", ")}. Its look is set in its code (frontend/styles/theme.css).` } : {},
-            next: "code_app_scaffold with this app_id."
-          });
         }
-        if (typeof args.theme === "object")
-          derivedThemeSchema.parse(args.theme);
-        const savedLibrary = args.library_selection === void 0 ? savedComponentLibrary(args.component_library ?? "ui2", args.component_pack) : checkedLibrarySelection(args.library_selection, args.component_library, args.component_pack);
-        const created = await client.createApp(args.name);
+        const requestedTheme = typeof args.theme === "object" ? derivedThemeSchema.parse(args.theme) : args.theme;
         const componentLibrary = args.component_library ?? "ui2";
-        const choice = args.theme ?? "standard";
-        const result = {
-          ...created,
-          component_library: componentLibrary,
-          ...args.library_selection ? { library_selection: args.library_selection } : {},
-          ...!args.library_selection && componentLibrary === "ui2" && (args.component_pack || defaultPack()) ? { component_pack: (args.component_pack || defaultPack()).toLowerCase() } : {},
-          theme: { mode: "workspace_default" }
-        };
-        const saveLibrary = () => Promise.resolve().then(() => client.updateAppSettings({
+        let savedLibrary;
+        if (!code) {
+          savedLibrary = args.library_selection === void 0 ? savedComponentLibrary(componentLibrary, args.component_pack) : checkedLibrarySelection(args.library_selection, args.component_library, args.component_pack);
+        }
+        const created = code ? await client.createApp(args.name, { buildMode: "code" }) : await client.createApp(args.name);
+        const choice = requestedTheme ?? (code ? "workspace_default" : "standard");
+        const result = { ...created, theme: { mode: "workspace_default" } };
+        if (code) {
+          result.next = "code_app_scaffold with this app_id.";
+          const ignored = ["component_library", "component_pack", "library_selection"].filter((key) => args[key] !== void 0);
+          if (ignored.length)
+            result.note = `Only Visual apps use these settings: ${ignored.join(", ")}.`;
+        } else {
+          result.component_library = componentLibrary;
+          if (args.library_selection)
+            result.library_selection = args.library_selection;
+          else if (componentLibrary === "ui2")
+            result.component_pack = (args.component_pack || defaultPack())?.toLowerCase();
+        }
+        const librarySettings = savedLibrary === void 0 ? {} : { componentLibrary: savedLibrary };
+        const saveSettings = (settings) => client.updateAppSettings({
           appId: created.app_id,
           versionId: created.version_id,
-          globalSettings: { componentLibrary: savedLibrary }
-        })).catch((libraryErr) => {
-          result.component_library_warning = `Could not save component_library "${savedLibrary}": ${libraryErr instanceof Error ? libraryErr.message : String(libraryErr)}. ` + (args.library_selection ? "Retry update_app_settings on this version before placing components." : "Build in it anyway.");
+          globalSettings: settings
         });
+        const saveIndependentSettings = async () => {
+          if (savedLibrary === void 0 && !args.app_mode)
+            return;
+          try {
+            await saveSettings({ ...librarySettings, ...args.app_mode ? { appMode: args.app_mode } : {} });
+            if (args.app_mode)
+              result.theme.app_mode = args.app_mode;
+          } catch (error) {
+            const message = error instanceof Error ? error.message : String(error);
+            if (savedLibrary !== void 0) {
+              result.component_library_warning = `Could not save component_library "${savedLibrary}": ${message}. ` + (args.library_selection ? "Retry update_app_settings on this version before placing components." : "Build in it anyway.");
+            }
+            if (args.app_mode)
+              result.theme.warning = [result.theme.warning, `Could not apply app_mode "${args.app_mode}": ${message}`].filter(Boolean).join(" ");
+          }
+        };
         if (choice === "workspace_default") {
-          await saveLibrary();
+          await saveIndependentSettings();
           return ok(result);
         }
         const label = typeof choice === "object" ? choice.name : choice;
+        let resolvedTheme;
         try {
-          const theme = await resolveTheme(client, choice);
+          const theme = await resolveTheme(client, choice, !code);
+          resolvedTheme = theme;
           const appMode = args.app_mode ?? (typeof choice === "object" && paintsDarkCanvasInLightMode(choice.definition) ? "dark" : void 0);
-          await client.updateAppSettings({
-            appId: created.app_id,
-            versionId: created.version_id,
-            globalSettings: { theme, componentLibrary: savedLibrary, ...appMode ? { appMode } : {} }
-          });
+          await saveSettings({ theme, ...librarySettings, ...appMode ? { appMode } : {} });
           const mode = choice === "standard" ? "standard" : typeof choice === "object" ? "derived" : "named";
           const accentNote = mode === "standard" ? accentWarning(STANDARD_PRIMARY) : mode === "derived" ? accentWarning(choice.definition) : null;
           result.theme = { mode, id: theme.id, name: theme.name, ...appMode ? { app_mode: appMode } : {}, ...accentNote ? { accent_note: accentNote } : {} };
         } catch (themeErr) {
-          await saveLibrary();
           result.theme = {
             mode: "workspace_default",
-            warning: `Could not apply theme "${label}": ${themeErr instanceof Error ? themeErr.message : String(themeErr)}. The app was created on the workspace default theme.`
+            warning: `Could not apply theme "${label}": ${themeErr instanceof Error ? themeErr.message : String(themeErr)}. The app was created on the workspace default theme.` + (resolvedTheme ? ` Reuse workspace theme "${resolvedTheme.name}" (id "${resolvedTheme.id}") when retrying update_app_settings.` : "")
           };
+          await saveIndependentSettings();
         }
         return ok(result);
       } catch (err) {
@@ -4226,7 +4394,7 @@ function manageThemeTool(client) {
       destructiveHint: true,
       openWorldHint: false
     },
-    description: "Manage workspace theme objects through ToolJet's typed theme API. Actions: list, create, set_default, update_definition, rename, delete. Definitions contain brand, text, border, systemStatus, and surface tokens with light/dark values. create with app_id and version_id also applies the theme to that app (in app_mode, else in dark mode when its light-mode canvas is dark), so a new app needs no update_app_settings call; create reuses a theme of the same name, so there is no need to list themes first. Delete requires confirm:true after exact-target approval. list returns id, name and flags only; pass include_definitions:true (or theme_id) to get a definition.",
+    description: "Manage workspace theme objects through ToolJet's typed theme API. Actions: list, create, set_default, update_definition, rename, delete. Definitions contain brand, text, border, systemStatus, and surface tokens with light/dark values. V2 definitions use colors.<group>.<token>, borderRadius and shadows. create with app_id and version_id also applies the theme to that app (in app_mode, else in dark mode when its light-mode canvas is dark), so a new app needs no update_app_settings call; create reuses a theme of the same name, so there is no need to list themes first. Delete requires confirm:true after exact-target approval. list returns id, name and flags only; pass include_definitions:true (or theme_id) to get a definition.",
     inputSchema: {
       action: external_exports.enum(["list", "create", "set_default", "update_definition", "rename", "delete"]),
       theme_id: external_exports.string().uuid().optional(),
@@ -4245,15 +4413,15 @@ function manageThemeTool(client) {
     async handler(args) {
       try {
         if (args.action === "list") {
-          const themes2 = await client.listAppThemes();
+          const themes3 = await client.listAppThemes();
           if (args.include_definitions)
-            return ok({ themes: themes2 });
+            return ok({ themes: themes3 });
           if (args.theme_id) {
-            const one = themes2.find((theme) => theme.id === args.theme_id);
+            const one = themes3.find((theme) => theme.id === args.theme_id);
             return one ? ok({ themes: [one] }) : fail(new Error(`Theme "${args.theme_id}" not found.`));
           }
           return ok({
-            themes: themes2.map(({ id: id2, name, isDefault, isBasic, isDisabled }) => ({ id: id2, name, isDefault, isBasic, isDisabled })),
+            themes: themes3.map(({ id: id2, name, isDefault, isBasic, isDisabled }) => ({ id: id2, name, isDefault, isBasic, isDisabled })),
             note: "Definitions omitted; pass include_definitions:true or theme_id to read one."
           });
         }
@@ -4269,7 +4437,8 @@ function manageThemeTool(client) {
             throw new Error("Theme name must contain at least 5 characters.");
           if (name === "ToolJet")
             throw new Error('The reserved theme name "ToolJet" cannot be used.');
-          const existing = (await client.listAppThemes()).find((theme) => theme.name === name && !theme.isDisabled);
+          const themes3 = await client.listAppThemes();
+          const existing = themes3.find((theme) => theme.name === name && !theme.isDisabled);
           if (existing) {
             const applied = await applyToApp(client, existing, args, existing.definition ?? args.definition);
             return ok({
@@ -4285,7 +4454,7 @@ function manageThemeTool(client) {
             const definition2 = requireValue(args.definition ?? definitionFromChoices(args), "primary (a hex colour; font and radius are optional)");
             const created = await client.createAppTheme({
               name,
-              definition: definition2,
+              definition: themeForWrite(definition2, themes3, loadStandardTheme().definition),
               isDefault: args.is_default ?? false
             });
             const applied = await applyToApp(client, created, args, definition2);
@@ -4306,13 +4475,17 @@ function manageThemeTool(client) {
           }
         }
         const themeId = requireValue(args.theme_id, "theme_id");
-        await readTheme(client, themeId);
+        const themes2 = await client.listAppThemes();
+        const stored = themes2.find((theme) => theme.id === themeId);
+        if (!stored)
+          throw new Error(`Theme "${themeId}" is not available in the active workspace.`);
         if (args.action === "set_default") {
           await client.setDefaultAppTheme(themeId, args.is_default ?? true);
           return ok({ theme: await readTheme(client, themeId) });
         }
         if (args.action === "update_definition") {
-          await client.updateAppThemeDefinition(themeId, requireValue(args.definition, "definition"));
+          const definition2 = requireValue(args.definition, "definition");
+          await client.updateAppThemeDefinition(themeId, themeForWrite(definition2, themes2, loadStandardTheme().definition, stored));
           const accent = accentWarning(args.definition);
           return ok({ theme: await readTheme(client, themeId), ...accent ? { warnings: [accent] } : {} });
         }
@@ -4363,7 +4536,7 @@ var themes = [
     action: "update_definition",
     name: "update_workspace_theme_definition",
     title: "Update Workspace Theme Definition",
-    description: "Replace the full token definition of an existing workspace theme, affecting apps using it. Definitions require brand, text, border, systemStatus, and surface tokens with light/dark colors. License gates apply.",
+    description: "Replace the full token definition of an existing workspace theme, affecting apps using it. Supply legacy groups or v2 colors, with optional named borderRadius and shadows lists. License gates apply.",
     required: ["theme_id", "definition"],
     annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false }
   },

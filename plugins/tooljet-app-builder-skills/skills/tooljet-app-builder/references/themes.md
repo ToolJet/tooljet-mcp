@@ -6,12 +6,25 @@ Use `manage_theme` to manage workspace theme objects. The available actions are 
 `update_definition`, `rename`, and `delete`. Theme deletion requires `confirm:true` after the user approves the
 exact theme. ToolJet still enforces the active workspace, permissions, validation, and license gates.
 
-Creating a workspace theme does not apply it to an app. After creating or selecting a theme, call
+Both builders accept a theme name, id or definition and an optional `app_mode` in `create_app`. For an existing app, after creating or selecting a workspace theme, call
 `update_app_settings({ app_id, version_id, theme_id })` to apply it to that app's current editing version.
 
 ## Theme definition
 
-A theme definition uses literal values and follows this structure:
+Read one theme with `manage_theme({action:"list", theme_id})`. A v2 workspace exposes `definition.colors` or `version: 2`.
+Use the five color groups under `colors`: brand, text, border, systemStatus and surface. Pairs hold light/dark
+literal colors. Use `colors.border.strong` for the legacy default border and optional `colors.text.onSolid` for
+text on solid fills. The legacy disabled colors have no v2 entries. On hosts with the typography picker, read `typography.fontFamily`; the picker currently accepts
+`IBM Plex Sans`. The server validates new picker choices. When both fields are supplied, `typography.fontFamily` wins.
+Use `text.font` for legacy fonts on workspaces whose theme list does not expose typography. The pack radius scale lives in `border.radius`. The legacy layout below works on both generations.
+
+V2 also accepts up to 100 items in each of `borderRadius` and `shadows`. A radius entry has `id`, `name` and
+numeric pixel `value` (0–999). A shadow entry has `id`, `name`, numeric `x`, `y`, `blur`, `spread` and a
+`color: {light, dark}` pair of hex colors on current hosts. Read the saved list before editing: a supplied list replaces its custom items.
+The 100-item cap includes restored built-ins. The id `custom` and name `Custom` are reserved for the widget's own style.
+Keep stable ids, existing names and locked built-ins. Use unique names and ids for new items.
+
+Legacy theme definitions use this layout:
 
 ```text
 brand.colors
@@ -57,7 +70,7 @@ inside the panels (a gym front-desk build, 2026-09-29).
 
 ## The standard theme (applied by default)
 
-`create_app` applies the skill's standard theme, **"ToolJet Modern"**, to every new app unless told otherwise. It is
+`create_app` applies the skill's standard theme, **"ToolJet Modern"**, to a new Visual app by default. A new Code app uses the workspace default unless you pass a theme. It is
 created once per workspace (matched by name, from `data/default-theme.json`) and is never set as the workspace
 default, so hand-built apps are unaffected. The result of `create_app` reports `theme.mode` and any `theme.warning`;
 if the theme could not be created (for example a licence gate on custom themes) the app is on the workspace default
@@ -220,3 +233,17 @@ Pass these as raw style values, for example
 token names. Literal hex or RGB values remain appropriate for deliberate one-off accents, chart series, or contrast
 corrections when no semantic token fits. Repeated foundational colors should remain token-backed so theme and
 light/dark changes continue to propagate.
+
+For v2 visual widgets, inspect the component catalog's style keys with `themeTokens`. Set the listed selector
+to the theme item's id (for example `styles.borderRadiusStyle.value = "medium"`), or `"custom"` to use the
+widget's literal value. Keep the literal fallback for older hosts. Some inputs use `fieldBorderRadiusStyle`;
+Chat uses `boxShadowContainerStyle`. The MCP routes canvas shadows to the widget's general styles.
+
+In v2 bindings use `{{globals.theme.colors.brand.primary.current}}`, `{{globals.theme.borderRadius.medium.value}}`
+and `{{globals.theme.shadows['300'].value}}`. The current mode is `globals.theme.mode` (legacy alias `name`);
+`themeName` is the theme's display name. In CSS, use `var(--cc-onSolid-text, var(--cc-on-primary-brand))`,
+`var(--cc-border-radius-medium, 4px)`, or `var(--cc-box-shadow-300, none)`. Strong borders keep
+`--cc-default-border`. In React Code mode, use semantic Tailwind classes such as `bg-primary text-primary-foreground`.
+Use `tj-rounded-<id>` and `tj-shadow-<id>` with exact ids from the selected v2 theme, or their
+`var(--tj-rounded-<id>)` and `var(--tj-shadow-<id>)` forms inside CSS. Visual widgets use `--cc-*` and `globals.theme.*`. The `tj-*` theme classes live in the React frame.
+Wire Ant Design and MUI through `useToolJetTheme()`.
