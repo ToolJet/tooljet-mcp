@@ -2293,19 +2293,17 @@ function findHint(content, find, showLines = false, nearLine = true) {
   return `${closest} Lines ${top}-${bottom} as the file has them now:
 ${stretch.join("\n")}`;
 }
+var REPLACE_ALL_LIMIT = 2e6;
+function placesIn(text, find) {
+  const exactLines = new Set(startsOf(text, find).map(lineFinder(text)));
+  return exactLines.size + looseStarts(text.split("\n"), find).filter((i) => !exactLines.has(i + 1)).length;
+}
 var spliceAt = (text, at, length, insert) => text.slice(0, at) + insert + text.slice(at + length);
 var indentOf = (line) => /^[ \t]*/.exec(line)[0];
+var ALIGN_LIMIT = 1e6;
 function sameLines(a, b) {
   const pairs = /* @__PURE__ */ new Map();
   const [n, m] = [a.length, b.length];
-  if (n * m > 1e6) {
-    let head = 0;
-    for (; head < n && head < m && a[head] === b[head]; head++)
-      pairs.set(head, head);
-    for (let t = 0; t < n - head && t < m - head && a[n - 1 - t] === b[m - 1 - t]; t++)
-      pairs.set(m - 1 - t, n - 1 - t);
-    return pairs;
-  }
   const longest = Array.from({ length: n + 1 }, () => new Uint32Array(m + 1));
   for (let i = n - 1; i >= 0; i--)
     for (let j = m - 1; j >= 0; j--)
@@ -2325,6 +2323,8 @@ function placeLooselyAt(before, lines, start, edit) {
   const matched = lines.slice(start, start + findLines.length);
   const span = matched.length > 1 ? `lines ${start + 1}-${start + matched.length}` : `line ${start + 1}`;
   const replaceLines = edit.replace === "" ? [] : linesOf(edit.replace);
+  if (findLines.length * replaceLines.length > ALIGN_LIMIT)
+    return { refusal: `the find matches ${span} only with other whitespace, and it is too long to place that way: copy it exactly as the file has it, or send a smaller edit.` };
   const kept = sameLines(findLines.map((l) => l.trim()), replaceLines.map((l) => l.trim()));
   if (kept.size === findLines.length && kept.size === replaceLines.length && endsWithBreak(edit.find) === endsWithBreak(edit.replace))
     return { refusal: `the find matches ${span} only with other whitespace, and the replace changes nothing but whitespace: copy the find exactly as the file has it.` };
@@ -2333,6 +2333,14 @@ function placeLooselyAt(before, lines, start, edit) {
   const to = indentOf(matched[first]);
   const flat = findLines.filter((l) => l.trim()).every((l) => indentOf(l) === from) && new Set(matched.filter((l) => l.trim()).map(indentOf)).size > 1;
   const bare = (l) => l.replace(/\r$/, "");
+  const moved = (l, base2) => {
+    const own = indentOf(l);
+    if (l.startsWith(from))
+      return base2 + l.slice(from.length);
+    if (from.startsWith(own))
+      return base2.slice(0, Math.max(0, base2.length - (from.length - own.length))) + l.slice(own.length);
+    return l;
+  };
   const nextKept = [];
   for (let j = replaceLines.length - 1, upcoming = findLines.length; j >= 0; j--) {
     if (kept.has(j))
@@ -2345,21 +2353,20 @@ function placeLooselyAt(before, lines, start, edit) {
     const k = kept.get(j);
     if (k !== void 0) {
       [lastJ, lastK] = [j, k];
-      if (indentOf(l) === indentOf(findLines[k])) {
+      if (l === findLines[k]) {
         if (matched[k].trim())
           previous = indentOf(matched[k]);
         return bare(matched[k]);
       }
     }
-    if (!l.trim() || !l.startsWith(from))
+    if (!l.trim())
       return l;
     if (!flat)
-      return to + l.slice(from.length);
+      return moved(l, to);
     if (k !== void 0)
-      return indentOf(matched[k]) + l.slice(from.length);
+      return moved(l, indentOf(matched[k]));
     const replaced = Math.min(lastK + 1 + (j - lastJ - 1), nextKept[j] - 1);
-    const base2 = replaced > lastK && matched[replaced].trim() ? indentOf(matched[replaced]) : previous;
-    return base2 + l.slice(from.length);
+    return moved(l, replaced > lastK && matched[replaced].trim() ? indentOf(matched[replaced]) : previous);
   });
   const eol = start < lines.length - 1 ? matched[0].endsWith("\r") ? "\r\n" : "\n" : /\r?\n/.exec(before)?.[0] ?? "\n";
   const insert = out.join(eol) + (endsWithBreak(edit.replace) ? eol : "");
@@ -2374,7 +2381,9 @@ function placeLooselyAt(before, lines, start, edit) {
   };
 }
 function placeEdit(before, edit, options = {}) {
-  const usable = options.nearLineUsable ?? true;
+  if (edit.near_line && edit.replace_all)
+    return { refusal: "near_line picks one place and replace_all changes every one: send one of them." };
+  const usable = options.asRead === void 0;
   const exact = startsOf(before, edit.find);
   const splice = (at) => ({ content: spliceAt(before, at, edit.find.length, edit.replace) });
   if (exact.length === 1 && !edit.near_line && !edit.replace_all)
@@ -2388,16 +2397,23 @@ function placeEdit(before, edit, options = {}) {
     if (!exact.length)
       return { refusal: `replace_all changes the places the find occurs exactly, and it occurs 0 times (copy it from the file as it is now).${findHint(before, edit.find, options.showLines, usable)}` };
     const count = before.split(edit.find).length - 1;
+    const size = before.length + count * (edit.replace.length - edit.find.length);
+    if (size > REPLACE_ALL_LIMIT)
+      return { refusal: `replace_all would change ${count} places and make the file ${size} characters long: send a narrower find.` };
+    const content = before.split(edit.find).join(edit.replace);
+    const after = content.split("\n");
+    const exactAfter = new Set(startsOf(content, edit.find).map(lineFinder(content)));
+    const left = looseOnly.length ? looseStarts(after, edit.find).map((i) => i + 1).filter((n) => !exactAfter.has(n)) : [];
     const notes = [
       ...count > 1 ? [`replaced all ${count} places the find occurs`] : [],
-      ...looseOnly.length ? [`left the same lines with other indentation at line${looseOnly.length > 1 ? "s" : ""} ${looseOnly.slice(0, 5).join(", ")} as they are (replace_all changes exact copies): send an edit for those if they should change too`] : []
+      ...left.length ? [`left the same lines with other indentation as they are (replace_all changes exact copies); they are now at line${left.length > 1 ? "s" : ""} ${left.slice(0, 5).join(", ")}: send an edit for those if they should change too`] : []
     ];
-    return { content: before.split(edit.find).join(edit.replace), ...notes.length ? { note: notes.join("; ") } : {} };
+    return { content, ...notes.length ? { note: notes.join("; ") } : {} };
   }
   if (edit.near_line) {
     const candidates = [...exact.map((at) => ({ exact: true, at, line: lineAt(at) })), ...looseOnly.map((line) => ({ exact: false, at: line - 1, line }))];
-    if (candidates.length > 1 && !usable)
-      return { refusal: `the find could mean ${candidates.length} places, and near_line counts lines of the file as you read it while an earlier edit of this call already changed it: add a neighbouring line to the find so it matches one place, or send this edit in a call of its own.` };
+    if (!usable && (candidates.length > 1 || placesIn(options.asRead, edit.find) > 1))
+      return { refusal: "the find could mean several places, and near_line counts lines of the file as you read it while an earlier edit of this call already changed it: add a neighbouring line to the find so it matches one place, or send this edit in a call of its own." };
     if (candidates.length) {
       const { pick, tied } = nearest(candidates, edit.near_line);
       if (!pick) {
@@ -2534,7 +2550,10 @@ function codeAppWriteFilesTool(context) {
               refusals.push(`${rel}: the find text appears 0 times now: this call's own earlier change to the file already took these lines away. Make the two one edit, or take this find from what that change wrote.`);
               continue;
             }
-            const placed = placeEdit(before, edit, { showLines: stretches < 3, nearLineUsable: !next.has(rel) });
+            const placed = placeEdit(before, edit, {
+              showLines: stretches < 3,
+              ...next.has(rel) && existsSync(full) ? { asRead: readFileSync(full, "utf8") } : {}
+            });
             if ("refusal" in placed) {
               if (placed.refusal.includes(" as the file has them now:"))
                 stretches++;
