@@ -196,16 +196,17 @@ describe('Code mode edits start from the stored code', () => {
     expect(readFileSync(join(project(), queue), 'utf8')).toBe(QUEUE('bg-card', 'Report an issue').replace('<h1>Queue</h1>', '<h1>Requests</h1>'));
   });
 
-  it('takes a call sent again as already written', async () => {
-    await write({ files: [{ path: queue, content: QUEUE('bg-card', 'Report an issue') }] });
+  it('counts near_line in the file as it was read, past the lines an earlier edit of the call added', async () => {
+    // As read: <p>Same</p> on lines 2 and 4. The first edit adds two lines after line 3, so line 4 is line 6 by then;
+    // counted as sent, line 4 would be equally near both.
+    await write({ files: [{ path: queue, content: ['// top', '<p>Same</p>', '<div>', '<p>Same</p>', '</div>', ''].join('\n') }] });
     await read([queue]);
-    const edits = [{ path: queue, find: '<button>Report an issue</button>', replace: '<button>Report a problem</button>' }];
-    expect((await write({ edits })).isError).toBeFalsy();
-    const again = await write({ edits });
-    expect(again.isError).toBeFalsy();
-    expect(json(again).written).toEqual([]);
-    expect(json(again).notes[0]).toMatch(/applied earlier in this build/);
-    expect(readFileSync(join(project(), queue), 'utf8')).toBe(QUEUE('bg-card', 'Report a problem'));
+    const result = await write({ edits: [
+      { path: queue, find: '<div>\n', replace: '<div>\n<h1>T</h1>\n<h2>S</h2>\n' },
+      { path: queue, find: '<p>Same</p>', replace: '<p>Second</p>', near_line: 4 },
+    ] });
+    expect(result.isError).toBeFalsy();
+    expect(readFileSync(join(project(), queue), 'utf8')).toBe(['// top', '<p>Same</p>', '<div>', '<h1>T</h1>', '<h2>S</h2>', '<p>Second</p>', '</div>', ''].join('\n'));
   });
 
   it('says when an earlier edit of the same call took the find away', async () => {
