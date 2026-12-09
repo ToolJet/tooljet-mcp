@@ -1,7 +1,7 @@
 import { createRequire } from "node:module";
-import { b0 as getComponentSchema, b1 as isLibraryPackType } from "./chunk-Dz3lem1Y.js";
-import { p as parseExpression, a as parse } from "./chunk-DDUVw980.js";
-import { e8 as __commonJS, e9 as __toESM } from "./chunk-ClD2P6QX.js";
+import { e5 as getComponentSchema, e7 as __commonJS, e8 as __toESM } from "./chunk-CruMdgYp.js";
+import { b0 as isLibraryPackType, b1 as serverLibraryPacks, b2 as libraryPacksAll } from "./chunk-Cmv1qx1Q.js";
+import { p as parseExpression, a as parse } from "./chunk-DnbbxAL-.js";
 createRequire(import.meta.url);
 var UI2_COMMON_RENAMES = {
   actions: { visibility: "setVisibility", disable: "setDisable", loading: "setLoading" }
@@ -1847,6 +1847,120 @@ function resolvePackSlot(parent, slotName, child, options = {}) {
     ok: false,
     error: `Component "${child}": ${where} has no slot "${slotName}" (its slots: ${listed.join(", ")}), so the component would be saved and never shown. Use one of those slots, or add the item it should go in to the widget first.`
   };
+}
+createRequire(import.meta.url);
+function componentLibraryChoices() {
+  return serverLibraryPacks().map((p) => ({
+    value: p.kind === "builtin" ? `pack:${p.pack}` : `lib:${p.libraryId}`,
+    name: p.kind === "builtin" && p.pack === "shadcn" ? "Rocket 2.0" : p.libraryName,
+    ...p.kind === "builtin" && p.pack === "shadcn" && p.libraryName !== "Rocket 2.0" && { aliases: [p.libraryName] },
+    pack: p.prefix.slice(4, -1)
+  }));
+}
+function checkedLibrarySelection(value, library, pack) {
+  if (library !== void 0 || pack !== void 0)
+    throw new Error("Provide only one library selection.");
+  if (!componentLibraryChoices().some((choice) => choice.value === value)) {
+    throw new Error(`Component library "${value}" is unavailable in this workspace. Read get_app_summary for the available choices.`);
+  }
+  return value;
+}
+var defaultPack = () => {
+  const raw = process.env.MCP_AGENT_PACK;
+  return (raw === void 0 ? "shadcn" : raw).trim().toLowerCase() || void 0;
+};
+var savedComponentLibrary = (library, pack) => {
+  const chosen = pack?.trim().toLowerCase() || defaultPack();
+  return library === "ui2" && chosen ? `pack:${chosen}` : library;
+};
+var COMPONENT_PACK_DESCRIPTION = "A shipped component pack ID for UI 2.0. For named libraries use library_selection with a value from the workspace catalog.";
+var COMPONENT_LIBRARY_NAMES = {
+  ui1: "ToolJet UI 1.0",
+  ui2: "ToolJet UI 2.0"
+};
+var isUi2Type = (type) => typeof type === "string" && /^Shad[A-Z]/.test(type);
+var isPackType = (type) => typeof type === "string" && /^Lib_[a-z0-9]+_/i.test(type);
+function resolveComponentLibrary(globalSettings, componentTypes) {
+  const settings = globalSettings;
+  const saved = settings?.componentLibrary ?? settings?.component_library;
+  if (saved === "ui1" || saved === "ui2")
+    return { library: saved, source: "saved" };
+  if (typeof saved === "string" && saved.startsWith("pack:") && saved.length > 5) {
+    const id2 = saved.slice(5);
+    const catalogId = componentLibraryChoices().find((choice) => choice.value === saved)?.pack ?? id2;
+    return { library: "ui2", source: "saved", pack: catalogId, ...id2 !== catalogId && { selection: saved } };
+  }
+  if (typeof saved === "string" && saved.startsWith("lib:")) {
+    const choice = componentLibraryChoices().find((item) => item.value === saved);
+    return { library: "ui2", source: "saved", selection: saved, ...choice && { pack: choice.pack } };
+  }
+  for (const type of componentTypes)
+    if (isUi2Type(type) || isPackType(type))
+      return { library: "ui2", source: "inferred" };
+  return { library: "ui1", source: "inferred" };
+}
+var styleValue = (styles, key3) => {
+  const entry = styles?.[key3];
+  return entry && typeof entry === "object" && "value" in entry ? entry.value : entry;
+};
+function nativeFitsUi2(component) {
+  if (component.type === "FlexContainer" || component.type === "Map")
+    return true;
+  return component.type === "Table" && styleValue(component.styles, "tableLook") !== "default";
+}
+function buildPack(library) {
+  if (library.pack)
+    return library.pack;
+  return serverLibraryPacks().length ? defaultPack() : void 0;
+}
+function packFix(pack) {
+  const components = libraryPacksAll().find((p) => p.prefix === `Lib_${pack}_`)?.components ?? {};
+  const first = (...names) => names.find((name) => components[name]);
+  const dialog = first("Dialog", "Modal");
+  const sheet = first("Drawer", "Sheet");
+  return `Build with the app's component pack instead: types whose names start with Lib_${pack}_ (get_component_catalog lists them), laid out in FlexContainers; ` + (dialog ? `Lib_${pack}_${dialog} for dialogs; ` : "") + (sheet ? `Lib_${pack}_${sheet} for side sheets; ` : "") + `for tables ToolJet's Table (styles.tableLook "shadcn").`;
+}
+function componentLibraryWarnings(library, pages, request) {
+  if (request?.trim())
+    return [];
+  const selectedPack = "pack" in library ? library.pack : void 0;
+  const off = /* @__PURE__ */ new Map();
+  for (const page of pages ?? []) {
+    for (const component of page.components ?? []) {
+      const type = String(component.type ?? "");
+      const ui2Side = isUi2Type(type) || isPackType(type);
+      const mismatch = library.library === "ui1" ? ui2Side : selectedPack ? !type.startsWith(`Lib_${selectedPack}_`) && !nativeFitsUi2(component) && type !== "ModalV2" : !ui2Side && !nativeFitsUi2(component);
+      if (!mismatch)
+        continue;
+      off.set(type, [...off.get(type) ?? [], component.name ?? type]);
+    }
+  }
+  if (!off.size)
+    return [];
+  const listed = [...off].map(([type, names]) => `${type} (${names.slice(0, 3).join(", ")}${names.length > 3 ? ", ..." : ""})`).join("; ");
+  const how = library.source === "saved" ? "its saved library" : library.source === "inferred" ? "the library its widgets imply" : "new apps are; pass app_id to check the plan against an existing app";
+  const appName = COMPONENT_LIBRARY_NAMES[library.library];
+  const pack = library.library === "ui2" ? buildPack(library) : void 0;
+  const fix = library.library === "ui1" ? "Build with the native ToolJet types instead (Table, Chart, TextInput, DropdownV2, ModalV2, Container, ...)." : pack ? packFix(pack) : `Build with the UI 2.0 types instead: types whose names start with Shad, laid out in FlexContainers; ShadDialog for dialogs and side sheets; for tables ToolJet's Table (styles.tableLook "shadcn").`;
+  return [
+    `This app is built in ${appName} (${how}), and the plan adds widgets from the other library: ${listed}. ${fix} If the user asked for the other library in this request, keep the plan and put their words in component_library_request.`
+  ];
+}
+function verifyLibrarySelection(library, pages, expected, existingIds) {
+  const choice = componentLibraryChoices().find((item) => item.value === expected);
+  const saved = library?.selection ?? (library?.pack ? `pack:${library.pack}` : void 0);
+  if (!choice || saved !== expected)
+    return ["The app version does not have the requested component library selected and available."];
+  const existing = new Set(existingIds);
+  const added = pages.flatMap((page) => page.components).filter((component) => !existing.has(component.id));
+  const prefix = `Lib_${choice.pack}_`;
+  const mismatches = added.filter((c) => !c.type?.startsWith(prefix) && !nativeFitsUi2(c) && c.type !== "ModalV2");
+  if (mismatches.length)
+    return [`Use ${choice.name} components for: ${mismatches.map((c) => c.name ?? c.id).join(", ")} (expected ${prefix}*).`];
+  if (!existing.size && added.length && !added.some((c) => c.type?.startsWith(prefix))) {
+    return [`The new UI contains no components from ${choice.name}.`];
+  }
+  return [];
 }
 createRequire(import.meta.url);
 var VOID_TAGS = /* @__PURE__ */ new Set(["br", "img", "hr", "input", "meta", "link", "source", "wbr", "col"]);
@@ -6150,9 +6264,15 @@ function getSpecializer(spec) {
   return spec.get;
 }
 export {
+  COMPONENT_PACK_DESCRIPTION as A,
   BARE_QUERY_DATA_BINDING as B,
   ContextTracker as C,
+  componentLibraryChoices as D,
   ExternalTokenizer as E,
+  resolveComponentLibrary as F,
+  suggestedHtmlHeight as G,
+  componentLibraryWarnings as H,
+  verifyLibrarySelection as I,
   LRParser as L,
   NodeProp as N,
   lintOversizedWidths as a,
@@ -6163,20 +6283,22 @@ export {
   lintChartDataShape as f,
   lintUnguardedSelectionText as g,
   resolvePackSlot as h,
-  retiredUi2Name as i,
-  lintTextFormat as j,
-  lintTableColumnsShape as k,
+  defaultPack as i,
+  retiredUi2Name as j,
+  lintTextFormat as k,
   lintSelectedRowProjections as l,
-  lintComponentStateBindings as m,
-  lintEmptyDateWrites as n,
-  lintUntriggeredDataQueries as o,
+  lintTableColumnsShape as m,
+  lintComponentStateBindings as n,
+  lintEmptyDateWrites as o,
   packSlotsOfType as p,
-  lintAutomaticWrites as q,
+  lintUntriggeredDataQueries as q,
   require_lib as r,
   surfaceAroundResolver as s,
-  parseHtml as t,
-  stripHtmlBindings as u,
-  packSlotsFromManifest as v,
-  describePackSlots as w,
-  suggestedHtmlHeight as x
+  lintAutomaticWrites as t,
+  parseHtml as u,
+  stripHtmlBindings as v,
+  packSlotsFromManifest as w,
+  describePackSlots as x,
+  checkedLibrarySelection as y,
+  savedComponentLibrary as z
 };

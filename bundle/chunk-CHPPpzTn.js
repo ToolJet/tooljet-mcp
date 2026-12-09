@@ -1,13 +1,14 @@
 import { createRequire } from "node:module";
-import { p as plannedCurrency, n as normalizeComponentSpec } from "./chunk-BtLOOUte.js";
-import { b0 as getComponentSchema, be as resolveRef } from "./chunk-Dz3lem1Y.js";
-import { v as validateTableBatch, i as indexComponentReferences, c as componentRef, n as normalizeType } from "./chunk-BXP8VHDl.js";
-import { p as packDefaultDefinition } from "./chunk-BcoTL-Jp.js";
-import { x as pageIconError, y as lintComponents, e as encodeComponentParent, b as introducedLintFindings, l as lintComponentSlots, z as validateAppStructure, A as isModalV2Type, d as decodeComponentParent, B as minimumTextHeight, C as unifyChartAccents, t as slotFindingKey } from "./chunk-BfiE0R2n.js";
-import { m as lintComponentStateBindings, i as retiredUi2Name } from "./chunk-D3RNxCc-.js";
-import { e as normalizeQueryToggles, t as toggleRewriteWarning, i as issueMessages, q as queryToggleIssues, d as normalizeQueryOptions, v as validateQueryOptions } from "./chunk-CMEY7gR7.js";
-import { p as parseExpression } from "./chunk-DDUVw980.js";
-import { a as assessQueryRead, r as resolvedReadRefusal, b as resolveStaticBindings, s as sqlConnectorPath, G as GUI_LIST_ROWS_KEYS, c as applyResolvedBindings, d as connectorLabel, S as SQL_DIALECT } from "./chunk-BgIzBF42.js";
+import { p as plannedCurrency, n as normalizeComponentSpec } from "./chunk-BshNPq8K.js";
+import { b9 as resolveRef } from "./chunk-Cmv1qx1Q.js";
+import { v as validateTableBatch, i as indexComponentReferences, c as componentRef, n as normalizeType } from "./chunk-CSaziMar.js";
+import { p as packDefaultDefinition } from "./chunk-BU_KifWy.js";
+import { x as pageIconError, y as lintComponents, e as encodeComponentParent, b as introducedLintFindings, l as lintComponentSlots, z as validateAppStructure, A as isModalV2Type, d as decodeComponentParent, B as minimumTextHeight, C as unifyChartAccents, t as slotFindingKey } from "./chunk-6MggGUUW.js";
+import { n as lintComponentStateBindings, j as retiredUi2Name } from "./chunk-BG6jajlg.js";
+import { e5 as getComponentSchema } from "./chunk-CruMdgYp.js";
+import { e as normalizeQueryToggles, t as toggleRewriteWarning, i as issueMessages, q as queryToggleIssues, d as normalizeQueryOptions, v as validateQueryOptions } from "./chunk-CVn4neKE.js";
+import { p as parseExpression } from "./chunk-DnbbxAL-.js";
+import { a as assessQueryRead, r as resolvedReadRefusal, b as resolveStaticBindings, s as sqlConnectorPath, G as GUI_LIST_ROWS_KEYS, c as applyResolvedBindings, d as connectorLabel, S as SQL_DIALECT } from "./chunk-GPguqlid.js";
 createRequire(import.meta.url);
 var lookOf = (c) => {
   const entry = c.styles?.tableLook;

@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { Server } from 'node:http';
 import { WebSocket, WebSocketServer } from 'ws';
 import { callerAddress } from './oauthExchangeLimiter.js';
+import { verifyPrivateEnrollment, type PrivateEnrollment } from './privateOAuthEnrollment.js';
 import { privateResourceId } from './privateOAuthResource.js';
 
 export const RELAY_FRAME_LIMIT = 24 * 1024 * 1024;
@@ -17,20 +18,32 @@ export interface RelayReply { status: number; rawBody?: Buffer }
 interface Peer {
   socket: WebSocket;
   issuer: string;
-  address: string;
+  customerId: string;
+  expiresAt: number;
   alive: boolean;
   pending: Map<string, (reply: RelayReply) => void>;
 }
 
 // A route is a fingerprint of the installation credential and issuer. Knowing a team URL
 // never grants a connector the ability to subscribe to that team, even after a restart.
-export function createPrivateOAuthRelay(resource: URL, trustedProxyHops = 0) {
-  const addressCounts = new Map<string, number>();
+export function createPrivateOAuthRelay(resource: URL, trustedProxyHops = 0, verify = verifyPrivateEnrollment) {
+  const customerPeers = new Map<string, number>();
   const peers = new Map<string, Peer[]>();
   const server = new WebSocketServer({ noServer: true, maxPayload: RELAY_REPLY_LIMIT + 41, perMessageDeflate: false });
-  const reservations = new Map<string, number>();
   const callerSlots = new Map<string, number>();
-  const connectorSlots = new Map<string, number>();
+  const customerSlots = new Map<string, number>();
+  const pendingChecks = new Map<string, number>();
+  let verifying = 0;
+  // Bound incomplete handshakes, including slow gateway responses. Renewals use the same bound.
+  async function check(enrollment: PrivateEnrollment, address: string) {
+    const count = pendingChecks.get(address) || 0;
+    if (count >= 4 || verifying >= 32) return 0;
+    pendingChecks.set(address, count + 1);
+    verifying++;
+    try { return await verify(enrollment); }
+    catch { return 0; }
+    finally { verifying--; releaseSlot(pendingChecks, address); }
+  }
   let reserved = 0;
   function releaseSlot(pool: Map<string, number>, key: string) {
     const remaining = pool.get(key)! - 1;
@@ -39,26 +52,24 @@ export function createPrivateOAuthRelay(resource: URL, trustedProxyHops = 0) {
   }
   // Reserve before reading any HTTP body. Private tenants have their own bounded budget.
   function reserve(id: string, address: string, recentlyVerified: boolean) {
-    const count = reservations.get(id) || 0;
-    const peer = peers.get(id)?.find(candidate => candidate.socket.readyState === WebSocket.OPEN &&
+    const peer = peers.get(id)?.find(candidate => candidate.expiresAt > Date.now() && candidate.socket.readyState === WebSocket.OPEN &&
       candidate.socket.bufferedAmount < RELAY_FRAME_LIMIT);
     if (!peer) return;
-    const publisher = peer.address;
-    const callers = callerSlots.get(address) || 0;
-    const publishers = connectorSlots.get(publisher) || 0;
-    if (count >= 3 || reserved >= 8 || callers >= 2 || publishers >= 3) return;
-    // Keep room for established clients while first-time credentials await private validation.
-    if (!recentlyVerified && (reserved >= 6 || count >= 2 || publishers >= 2)) return;
-    callerSlots.set(address, callers + 1);
-    connectorSlots.set(publisher, publishers + 1);
-    reservations.set(id, count + 1);
+    const caller = peer.customerId + ':' + address;
+    const callers = callerSlots.get(caller) || 0;
+    const customer = customerSlots.get(peer.customerId) || 0;
+    // Cloned or re-enrolled installations share their verified customer's three slots.
+    // The replica ceiling bounds memory even when many licensed customers arrive together.
+    if (customer >= 3 || reserved >= 16 || callers >= 2) return;
+    if (!recentlyVerified && (reserved >= 14 || customer >= 2)) return;
+    callerSlots.set(caller, callers + 1);
+    customerSlots.set(peer.customerId, customer + 1);
     reserved++;
     return {
-      call: (request: RelayCall, signal: AbortSignal) => call(peer, request, signal),
+      call: (request: RelayCall, signal: AbortSignal) => call(peer, request, signal, recentlyVerified ? RELAY_CALL_TIMEOUT : 30_000),
       release() {
-        releaseSlot(reservations, id);
-        releaseSlot(callerSlots, address);
-        releaseSlot(connectorSlots, publisher);
+        releaseSlot(callerSlots, caller);
+        releaseSlot(customerSlots, peer.customerId);
         reserved--;
       },
     };
@@ -71,16 +82,22 @@ export function createPrivateOAuthRelay(resource: URL, trustedProxyHops = 0) {
         else { peer.alive = false; peer.socket.ping(); }
       }
     }, 30_000).unref();
+    let closed = false;
     http.once('close', () => {
+      closed = true;
       clearInterval(heartbeat);
       for (const socket of server.clients) socket.terminate();
       server.close();
     });
-    http.on('upgrade', (req, socket, head) => {
+    http.on('upgrade', async (req, socket, head) => {
       const path = resource.pathname.replace(/\/$/, '') + '/instances/';
       const id = req.url?.startsWith(path) && /^([a-f0-9]{64})\/connect$/.exec(req.url.slice(path.length))?.[1];
       const credential = /^Bearer ([A-Za-z0-9_-]{43})$/.exec(req.headers.authorization || '')?.[1];
       const issuer = req.headers['x-tooljet-issuer'];
+      const customerId = req.headers['x-tooljet-enrollment-customer'];
+      const proof = req.headers['x-tooljet-enrollment-proof'];
+      if (typeof customerId !== 'string' || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(customerId) ||
+          typeof proof !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(proof)) return socket.destroy();
       if (!id || !credential || req.headers.origin || typeof issuer !== 'string' || issuer.length > 2048 ||
           privateResourceId(issuer, credential) !== id) return socket.destroy();
       let endpoint: URL;
@@ -89,20 +106,39 @@ export function createPrivateOAuthRelay(resource: URL, trustedProxyHops = 0) {
       if ((endpoint.protocol !== 'https:' && !(local && endpoint.protocol === 'http:')) ||
           endpoint.username || endpoint.password || endpoint.search || endpoint.hash || endpoint.href !== issuer ||
           !endpoint.pathname.endsWith('/api/mcp-oauth')) return socket.destroy();
-      const set = peers.get(id) || [];
       const address = callerAddress(req, trustedProxyHops);
-      if (server.clients.size >= 1024 || set.length >= 8 || (addressCounts.get(address) || 0) >= 32) return socket.destroy();
+      const enrollment = { customerId, proof, resource: resource.href.replace(/\/$/, '') + '/instances/' + id, issuer };
+      const onError = () => socket.destroy();
+      socket.on('error', onError);
+      const expiresAt = await check(enrollment, address);
+      socket.removeListener('error', onError);
+      if (closed || socket.destroyed || expiresAt <= Date.now()) return socket.destroy();
+      // Read the current set after the asynchronous license verification.
+      const set = peers.get(id) || [];
+      if (server.clients.size >= 1024 || set.length >= 8 || (customerPeers.get(customerId) || 0) >= 16) return socket.destroy();
       server.handleUpgrade(req, socket, head, ws => {
-        const peer: Peer = { socket: ws, issuer, address, alive: true, pending: new Map() };
-        addressCounts.set(address, (addressCounts.get(address) || 0) + 1);
+        const peer: Peer = { socket: ws, issuer, customerId, expiresAt, alive: true, pending: new Map() };
+        let renew: NodeJS.Timeout;
+        function scheduleRenewal() {
+          const remaining = peer.expiresAt - Date.now();
+          if (remaining <= 0) return ws.terminate();
+          renew = setTimeout(async () => {
+            const expiry = await check(enrollment, address);
+            if (ws.readyState !== WebSocket.OPEN) return;
+            if (expiry <= Date.now()) return ws.terminate();
+            peer.expiresAt = expiry;
+            scheduleRenewal();
+          }, Math.min(remaining, Math.max(5000, remaining - 30_000))).unref();
+        }
+        scheduleRenewal();
+        customerPeers.set(customerId, (customerPeers.get(customerId) || 0) + 1);
         set.push(peer);
         peers.set(id, set);
         ws.on('error', () => ws.terminate());
         ws.on('pong', () => { peer.alive = true; });
         ws.on('close', () => {
-          const remaining = addressCounts.get(address)! - 1;
-          if (remaining) addressCounts.set(address, remaining);
-          else addressCounts.delete(address);
+          clearTimeout(renew);
+          releaseSlot(customerPeers, customerId);
           set.splice(set.indexOf(peer), 1);
           if (!set.length) peers.delete(id);
           for (const finish of peer.pending.values()) finish({ status: 504 });
@@ -120,7 +156,7 @@ export function createPrivateOAuthRelay(resource: URL, trustedProxyHops = 0) {
       });
     });
   }
-  async function call(peer: Peer, request: RelayCall, signal: AbortSignal): Promise<RelayReply> {
+  async function call(peer: Peer, request: RelayCall, signal: AbortSignal, timeout: number): Promise<RelayReply> {
     if (peer.socket.readyState !== WebSocket.OPEN || peer.socket.bufferedAmount >= RELAY_FRAME_LIMIT || signal.aborted) return unavailable;
     const correlation = randomUUID();
     const frame = JSON.stringify({ id: correlation, ...request });
@@ -130,7 +166,7 @@ export function createPrivateOAuthRelay(resource: URL, trustedProxyHops = 0) {
         if (peer.socket.readyState === WebSocket.OPEN) peer.socket.send(JSON.stringify({ cancel: correlation }));
         finish({ status: 504 });
       };
-      const timer = setTimeout(cancel, RELAY_CALL_TIMEOUT).unref();
+      const timer = setTimeout(cancel, timeout).unref();
       function finish(reply: RelayReply) {
         if (!peer.pending.delete(correlation)) return;
         clearTimeout(timer);
@@ -142,5 +178,5 @@ export function createPrivateOAuthRelay(resource: URL, trustedProxyHops = 0) {
       peer.socket.send(frame, err => { if (err) cancel(); });
     });
   }
-  return { attach, reserve, issuer: (id: string) => peers.get(id)?.[0]?.issuer };
+  return { attach, reserve, issuer: (id: string) => peers.get(id)?.find(peer => peer.expiresAt > Date.now())?.issuer };
 }

@@ -313,7 +313,10 @@ async function main(): Promise<void> {
     const options = oauthHttpOptionsFromEnv();
     const credential = process.env.TOOLJET_MCP_INSTALLATION_KEY;
     if (!options || !credential) throw new Error('Private OAuth connector settings are missing');
-    const close = await startPrivateConnector(options, credential);
+    const customerId = process.env.TOOLJET_MCP_ENROLLMENT_CUSTOMER;
+    const proof = process.env.TOOLJET_MCP_ENROLLMENT_PROOF;
+    if (!customerId || !proof) throw new Error('Missing hosted MCP enrollment proof');
+    const close = await startPrivateConnector(options, credential, { customerId, proof });
     const shutdown = () => {
       process.removeListener('disconnect', shutdown);
       close();
