@@ -170,6 +170,56 @@ describe('Code mode edits start from the stored code', () => {
     expect(readFileSync(join(project(), queue), 'utf8')).toBe(QUEUE('bg-card', 'Report an issue'));
   });
 
+  // 2026-11-26..12-09: 303 of 1,535 edits in refused calls had find equal to replace, and one that matched nothing
+  // refused the whole call.
+  it('skips an edit whose find is its replace, even one that matches nothing, and says so', async () => {
+    await write({ files: [{ path: queue, content: QUEUE('bg-card', 'Report an issue') }] });
+    await read([queue]);
+    const result = await write({ edits: [
+      { path: queue, find: 'Report an issue', replace: 'Report a problem' },
+      { path: queue, find: '<h1>Queue page</h1>', replace: '<h1>Queue page</h1>' },
+    ] });
+    expect(result.isError).toBeFalsy();
+    expect(json(result).notes).toContain(`${queue}: skipped an edit whose find and replace are the same (no change)`);
+    expect(readFileSync(join(project(), queue), 'utf8')).toBe(QUEUE('bg-card', 'Report a problem'));
+    const nothing = await write({ edits: [{ path: queue, find: 'px-4', replace: 'px-4' }] });
+    expect(nothing.isError).toBe(true);
+    expect(text(nothing)).toMatch(/every edit of this call has the same find and replace/);
+  });
+
+  it('writes an edit whose lines came with other indentation, and notes it', async () => {
+    await write({ files: [{ path: queue, content: QUEUE('bg-card', 'Report an issue') }] });
+    await read([queue]);
+    const result = await write({ edits: [{ path: queue, find: '<h1>Queue</h1>\n<button>Report an issue</button>', replace: '<h1>Requests</h1>\n<button>Report an issue</button>' }] });
+    expect(result.isError).toBeFalsy();
+    expect(json(result).notes[0]).toMatch(/lines 5-6 once indentation and trailing spaces were set aside/);
+    expect(readFileSync(join(project(), queue), 'utf8')).toBe(QUEUE('bg-card', 'Report an issue').replace('<h1>Queue</h1>', '<h1>Requests</h1>'));
+  });
+
+  it('takes a call sent again as already written', async () => {
+    await write({ files: [{ path: queue, content: QUEUE('bg-card', 'Report an issue') }] });
+    await read([queue]);
+    const edits = [{ path: queue, find: '<button>Report an issue</button>', replace: '<button>Report a problem</button>' }];
+    expect((await write({ edits })).isError).toBeFalsy();
+    const again = await write({ edits });
+    expect(again.isError).toBeFalsy();
+    expect(json(again).written).toEqual([]);
+    expect(json(again).notes[0]).toMatch(/applied before; nothing changed/);
+    expect(readFileSync(join(project(), queue), 'utf8')).toBe(QUEUE('bg-card', 'Report a problem'));
+  });
+
+  it('says when an earlier edit of the same call took the find away', async () => {
+    await write({ files: [{ path: queue, content: QUEUE('bg-card', 'Report an issue') }] });
+    await read([queue]);
+    const result = await write({ edits: [
+      { path: queue, find: '<h1>Queue</h1>', replace: '<h1>Requests</h1>' },
+      { path: queue, find: '<h1>Queue</h1>\n        <button>', replace: '<h1>Queue</h1>\n        <button type="button">' },
+    ] });
+    expect(result.isError).toBe(true);
+    expect(text(result)).toMatch(/This call's own earlier change to the file already took these lines away/);
+    expect(readFileSync(join(project(), queue), 'utf8')).toBe(QUEUE('bg-card', 'Report an issue'));
+  });
+
   it('pulls the stored code once per build, not before every call', async () => {
     writeFileSync(join(store(), 'store.json'), JSON.stringify({ revision: 1 }));
     mkdirSync(join(store(), 'frontend', 'src', 'App'), { recursive: true });
