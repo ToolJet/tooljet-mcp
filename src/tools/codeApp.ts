@@ -1115,6 +1115,7 @@ function placeLooselyAt(before: string, lines: string[], start: number, edit: Co
   const span = matched.length > 1 ? `lines ${start + 1}-${start + matched.length}` : `line ${start + 1}`;
   const replaceLines = edit.replace === '' ? [] : linesOf(edit.replace);
   const copy = ` only with other whitespace: copy it exactly as the file has it`;
+  if (start === 0 && before.startsWith('\uFEFF')) return { refusal: `the find matches ${span}${copy} (the file starts with a byte order mark).` };
   if (findLines.length * replaceLines.length > ALIGN_LIMIT) return { refusal: `the find matches ${span}${copy}, or send a smaller edit.` };
   const first = findLines.findIndex((l) => l.trim());
   const from = indentOf(findLines[first]);
@@ -1125,7 +1126,7 @@ function placeLooselyAt(before: string, lines: string[], start: number, edit: Co
   const shifted = (l: string): string | undefined => {
     const own = indentOf(l);
     if (own.startsWith(from)) return to + l.slice(from.length);
-    if (from.startsWith(own) && to.length >= from.length - own.length)
+    if (from.startsWith(own) && to.endsWith(from.slice(own.length)))
       return to.slice(0, to.length - (from.length - own.length)) + l.slice(own.length);
     return undefined;
   };
@@ -1172,10 +1173,12 @@ function placeLooselyAt(before: string, lines: string[], start: number, edit: Co
  * tie is refused. Without it, whole lines that differ only in whitespace land when that is one place. Refused whenever
  * none of those say which text to change: 652 of 2,164 write calls were refused in 2026-11-26..12-09 traces.
  */
-export function placeEdit(before: string, edit: CodeEdit, options: { showLines?: boolean; nearLineUsable?: boolean } = {}): PlacedEdit {
+export function placeEdit(before: string, edit: CodeEdit, options: { showLines?: boolean; changedInCall?: boolean } = {}): PlacedEdit {
   if (edit.near_line && edit.replace_all)
     return { refusal: 'near_line picks one place and replace_all changes every one: send one of them.' };
-  const usable = options.nearLineUsable ?? true;
+  // A file an earlier change of the call touched: its lines have moved and its text is no longer what was read, so only
+  // an exact match places an edit (no near_line, no match by whitespace alone).
+  const usable = !options.changedInCall;
   // near_line counts lines of the file as read; once an earlier change of the call moved them, which place it named
   // cannot be told.
   if (edit.near_line && !usable)
@@ -1188,7 +1191,8 @@ export function placeEdit(before: string, edit: CodeEdit, options: { showLines?:
   const lineAt = lineFinder(before);
   const lines = before.split('\n');
   const exactLines = new Set(exact.map(lineAt));
-  const loose = looseStarts(lines, edit.find);
+  // The loose scan costs file lines by find lines: for replace_all, whose note is all it feeds, only when that is small.
+  const loose = !usable || (edit.replace_all && lines.length * linesOf(edit.find).length > ALIGN_LIMIT) ? [] : looseStarts(lines, edit.find);
   const looseOnly = loose.filter((i) => !exactLines.has(i + 1)).map((i) => i + 1);
   if (edit.replace_all) {
     if (!exact.length)
@@ -1200,6 +1204,7 @@ export function placeEdit(before: string, edit: CodeEdit, options: { showLines?:
     const content = before.split(edit.find).join(edit.replace);
     const notes = [
       ...(count > 1 ? [`replaced all ${count} places the find occurs`] : []),
+      ...(count < exact.length ? [`matches that overlap were replaced once each: ${count} of ${exact.length}`] : []),
       ...(looseOnly.length ? ['replace_all changes exact copies only: lines that match it with other indentation were left as they are'] : []),
     ];
     return { content, ...(notes.length ? { note: notes.join('; ') } : {}) };
@@ -1369,7 +1374,7 @@ export function codeAppWriteFilesTool(context: CodeContext): ToolDef {
               refusals.push(`${rel}: the find text appears 0 times now: this call's own earlier change to the file already took these lines away. Make the two one edit, or take this find from what that change wrote.`);
               continue;
             }
-            const placed = placeEdit(before, edit, { showLines: stretches < 3, nearLineUsable: !next.has(rel) });
+            const placed = placeEdit(before, edit, { showLines: stretches < 3, changedInCall: next.has(rel) });
             if ('refusal' in placed) {
               if (placed.refusal.includes(' as the file has them now:')) stretches++;
               refusals.push(`${rel}: ${placed.refusal}`);

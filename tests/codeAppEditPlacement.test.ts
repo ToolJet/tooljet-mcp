@@ -141,11 +141,11 @@ describe('placeEdit', () => {
 
   it('refuses near_line on a file an earlier change of the call touched, even where the find now means one place', () => {
     const edit = { path: 'x', find: '<button onClick={save}>Save</button>', replace: '<button>Go</button>', near_line: 6 };
-    expect(refusal(placeEdit(file, edit, { nearLineUsable: false }))).toMatch(/an earlier change of this call already changed this file/);
+    expect(refusal(placeEdit(file, edit, { changedInCall: true }))).toMatch(/an earlier change of this call already changed this file/);
     // As read, log(); was on lines 2 and 5; an earlier edit took line 2's. near_line 2 must not land on line 5.
     const now = 'a\ntrace();\nb\nc\nlog();\n';
-    expect(refusal(placeEdit(now, { path: 'x', find: 'log();', replace: 'warn();', near_line: 2 }, { nearLineUsable: false }))).toMatch(/near_line counts lines of the file as you read it/);
-    expect(content(placeEdit(now, { path: 'x', find: 'log();', replace: 'warn();' }, { nearLineUsable: false }))).toContain('warn();');
+    expect(refusal(placeEdit(now, { path: 'x', find: 'log();', replace: 'warn();', near_line: 2 }, { changedInCall: true }))).toMatch(/near_line counts lines of the file as you read it/);
+    expect(content(placeEdit(now, { path: 'x', find: 'log();', replace: 'warn();' }, { changedInCall: true }))).toContain('warn();');
   });
 
   it('refuses a loose match whose lines are off by different amounts, a flat find over nested lines included', () => {
@@ -163,6 +163,22 @@ describe('placeEdit', () => {
     const placed = placeEdit(text, { path: 'x', find: block.join('\n'), replace: block.join('\n').replace('<Card>', '<Card highlighted>'), near_line: 4 });
     expect(content(placed).split('\n')[0]).toBe('<Card highlighted>');
     expect(content(placed).split('\n')[5]).toBe('<Card>');
+  });
+
+  it('places only exact matches in a file an earlier change of the call touched', () => {
+    const text = 'a();\nb();\nif (x) {\n  a();\n  b();\n}\n';
+    expect(content(placeEdit(text, { path: 'x', find: '  a();\n  b();', replace: '  c();' }))).toContain('  c();'); // exact
+    expect(content(placeEdit(text.replace('a();\nb();\n', 'z();\n'), { path: 'x', find: 'a();\nb();', replace: 'c();' }))).toContain('  c();'); // loose
+    expect(refusal(placeEdit(text.replace('a();\nb();\n', 'z();\n'), { path: 'x', find: 'a();\nb();', replace: 'c();' }, { changedInCall: true }))).toMatch(/appears 0 times/);
+  });
+
+  it('refuses a dedent across tabs and spaces, and a loose match over a byte order mark', () => {
+    expect(refusal(placeEdit('\thead\n\ttail\n', { path: 'x', find: '  head\n  tail', replace: '  head\n TAIL' }))).toMatch(/cannot be indented to fit/);
+    expect(refusal(placeEdit('\uFEFFimport a;\r\nimport b;\r\n', { path: 'x', find: 'import a;\nimport b;', replace: 'import c;\nimport b;' }))).toMatch(/byte order mark/);
+  });
+
+  it('says when replace_all replaced overlapping matches once each', () => {
+    expect(placeEdit('a\n\n\n\nb\n', { path: 'x', find: '\n\n', replace: '\n', replace_all: true })).toMatchObject({ note: expect.stringMatching(/overlap were replaced once each: 2 of 3/) });
   });
 
   it('refuses near_line together with replace_all', () => {
