@@ -197,11 +197,11 @@ async function verifyPrivateEnrollment(enrollment) {
   const gateway = process.env.MCP_GATEWAY_URL;
   const token = process.env.MCP_GATEWAY_TOKEN;
   if (!gateway || !token)
-    return 0;
+    return "unavailable";
   try {
     const endpoint = new URL("/internal/mcp/verify-enrollment", gateway);
     if (endpoint.protocol !== "https:" && !(endpoint.protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(endpoint.hostname)))
-      return 0;
+      return "unavailable";
     const response = await fetch(endpoint, {
       method: "POST",
       redirect: "error",
@@ -209,14 +209,16 @@ async function verifyPrivateEnrollment(enrollment) {
       headers: { authorization: token, "content-type": "application/json" },
       body: JSON.stringify(enrollment)
     });
+    if (response.status === 403)
+      return (await response.json())?.expiresAt === 0 ? "denied" : "unavailable";
     if (!response.ok) {
       await response.body?.cancel();
-      return 0;
+      return "unavailable";
     }
     const { expiresAt } = await response.json();
-    return Number.isSafeInteger(expiresAt) ? Math.min(expiresAt, Date.now() + 15 * 6e4) : 0;
+    return Number.isSafeInteger(expiresAt) ? Math.min(expiresAt, Date.now() + 15 * 6e4) : "unavailable";
   } catch {
-    return 0;
+    return "unavailable";
   }
 }
 function privateResourceId(issuer, installationCredential) {
@@ -240,23 +242,27 @@ function createPrivateOAuthRelay(resource, trustedProxyHops = 0, verify = verify
   const server = new import_websocket_server.default({ noServer: true, maxPayload: RELAY_REPLY_LIMIT + 41, perMessageDeflate: false });
   const callerSlots = /* @__PURE__ */ new Map();
   const customerSlots = /* @__PURE__ */ new Map();
-  const pendingChecks = /* @__PURE__ */ new Map();
-  let verifying = 0;
-  async function check(enrollment, address) {
-    const count = pendingChecks.get(address) || 0;
-    if (count >= 4 || verifying >= 32)
-      return 0;
-    pendingChecks.set(address, count + 1);
-    verifying++;
-    try {
-      return await verify(enrollment);
-    } catch {
-      return 0;
-    } finally {
-      verifying--;
-      releaseSlot(pendingChecks, address);
-    }
+  function verificationPool(total, perGroup) {
+    const pending = /* @__PURE__ */ new Map();
+    let active = 0;
+    return async (enrollment, group) => {
+      const count = pending.get(group) || 0;
+      if (count >= perGroup || active >= total)
+        return "unavailable";
+      pending.set(group, count + 1);
+      active++;
+      try {
+        return await verify(enrollment);
+      } catch {
+        return "unavailable";
+      } finally {
+        active--;
+        releaseSlot(pending, group);
+      }
+    };
   }
+  const checkAdmission = verificationPool(32, 4);
+  const checkRenewal = verificationPool(16, 2);
   let reserved = 0;
   function releaseSlot(pool, key) {
     const remaining = pool.get(key) - 1;
@@ -333,9 +339,9 @@ function createPrivateOAuthRelay(resource, trustedProxyHops = 0, verify = verify
       const enrollment = { customerId, proof, resource: resource.href.replace(/\/$/, "") + "/instances/" + id, issuer };
       const onError = () => socket.destroy();
       socket.on("error", onError);
-      const expiresAt = await check(enrollment, address);
+      const expiresAt = await checkAdmission(enrollment, address);
       socket.removeListener("error", onError);
-      if (closed || socket.destroyed || expiresAt <= Date.now())
+      if (closed || socket.destroyed || typeof expiresAt !== "number" || expiresAt <= Date.now())
         return socket.destroy();
       const set = peers.get(id) || [];
       if (server.clients.size >= 1024 || set.length >= 8 || (customerPeers.get(customerId) || 0) >= 16)
@@ -343,19 +349,31 @@ function createPrivateOAuthRelay(resource, trustedProxyHops = 0, verify = verify
       server.handleUpgrade(req, socket, head, (ws) => {
         const peer = { socket: ws, issuer, customerId, expiresAt, alive: true, pending: /* @__PURE__ */ new Map() };
         let renew;
-        function scheduleRenewal() {
+        let deadline;
+        function expire() {
+          peer.expiresAt = 0;
+          ws.terminate();
+        }
+        function scheduleRenewal(retry = false) {
           const remaining = peer.expiresAt - Date.now();
           if (remaining <= 0)
-            return ws.terminate();
+            return expire();
+          clearTimeout(deadline);
+          deadline = setTimeout(expire, remaining).unref();
+          const delay = retry ? 3e3 + Math.floor(Math.random() * 2e3) : Math.max(5e3, Math.floor(remaining * 0.75));
+          if (delay >= remaining)
+            return;
           renew = setTimeout(async () => {
-            const expiry = await check(enrollment, address);
+            const result = await checkRenewal(enrollment, peer.customerId);
             if (ws.readyState !== import_websocket.default.OPEN)
               return;
-            if (expiry <= Date.now())
-              return ws.terminate();
-            peer.expiresAt = expiry;
-            scheduleRenewal();
-          }, Math.min(remaining, Math.max(5e3, remaining - 3e4))).unref();
+            const now = Date.now();
+            if (peer.expiresAt <= now || result === "denied" || typeof result === "number" && result <= now)
+              return expire();
+            if (typeof result === "number")
+              peer.expiresAt = result;
+            scheduleRenewal(result === "unavailable");
+          }, delay).unref();
         }
         scheduleRenewal();
         customerPeers.set(customerId, (customerPeers.get(customerId) || 0) + 1);
@@ -367,6 +385,7 @@ function createPrivateOAuthRelay(resource, trustedProxyHops = 0, verify = verify
         });
         ws.on("close", () => {
           clearTimeout(renew);
+          clearTimeout(deadline);
           releaseSlot(customerPeers, customerId);
           set.splice(set.indexOf(peer), 1);
           if (!set.length)
@@ -390,7 +409,7 @@ function createPrivateOAuthRelay(resource, trustedProxyHops = 0, verify = verify
     });
   }
   async function call(peer, request, signal, timeout) {
-    if (peer.socket.readyState !== import_websocket.default.OPEN || peer.socket.bufferedAmount >= RELAY_FRAME_LIMIT || signal.aborted)
+    if (peer.expiresAt <= Date.now() || peer.socket.readyState !== import_websocket.default.OPEN || peer.socket.bufferedAmount >= RELAY_FRAME_LIMIT || signal.aborted)
       return unavailable;
     const correlation = randomUUID();
     const frame = JSON.stringify({ id: correlation, ...request });

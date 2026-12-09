@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { Server } from 'node:http';
 import { WebSocket, WebSocketServer } from 'ws';
 import { callerAddress } from './oauthExchangeLimiter.js';
-import { verifyPrivateEnrollment, type PrivateEnrollment } from './privateOAuthEnrollment.js';
+import { verifyPrivateEnrollment, type PrivateEnrollment, type EnrollmentCheck } from './privateOAuthEnrollment.js';
 import { privateResourceId } from './privateOAuthResource.js';
 
 export const RELAY_FRAME_LIMIT = 24 * 1024 * 1024;
@@ -32,18 +32,22 @@ export function createPrivateOAuthRelay(resource: URL, trustedProxyHops = 0, ver
   const server = new WebSocketServer({ noServer: true, maxPayload: RELAY_REPLY_LIMIT + 41, perMessageDeflate: false });
   const callerSlots = new Map<string, number>();
   const customerSlots = new Map<string, number>();
-  const pendingChecks = new Map<string, number>();
-  let verifying = 0;
-  // Bound incomplete handshakes, including slow gateway responses. Renewals use the same bound.
-  async function check(enrollment: PrivateEnrollment, address: string) {
-    const count = pendingChecks.get(address) || 0;
-    if (count >= 4 || verifying >= 32) return 0;
-    pendingChecks.set(address, count + 1);
-    verifying++;
-    try { return await verify(enrollment); }
-    catch { return 0; }
-    finally { verifying--; releaseSlot(pendingChecks, address); }
+  function verificationPool(total: number, perGroup: number) {
+    const pending = new Map<string, number>();
+    let active = 0;
+    return async (enrollment: PrivateEnrollment, group: string): Promise<EnrollmentCheck> => {
+      const count = pending.get(group) || 0;
+      if (count >= perGroup || active >= total) return 'unavailable';
+      pending.set(group, count + 1);
+      active++;
+      try { return await verify(enrollment); }
+      catch { return 'unavailable'; }
+      finally { active--; releaseSlot(pending, group); }
+    };
   }
+  // Unknown connectors cannot consume the capacity reserved for maintaining active leases.
+  const checkAdmission = verificationPool(32, 4);
+  const checkRenewal = verificationPool(16, 2);
   let reserved = 0;
   function releaseSlot(pool: Map<string, number>, key: string) {
     const remaining = pool.get(key)! - 1;
@@ -110,25 +114,36 @@ export function createPrivateOAuthRelay(resource: URL, trustedProxyHops = 0, ver
       const enrollment = { customerId, proof, resource: resource.href.replace(/\/$/, '') + '/instances/' + id, issuer };
       const onError = () => socket.destroy();
       socket.on('error', onError);
-      const expiresAt = await check(enrollment, address);
+      const expiresAt = await checkAdmission(enrollment, address);
       socket.removeListener('error', onError);
-      if (closed || socket.destroyed || expiresAt <= Date.now()) return socket.destroy();
+      if (closed || socket.destroyed || typeof expiresAt !== 'number' || expiresAt <= Date.now()) return socket.destroy();
       // Read the current set after the asynchronous license verification.
       const set = peers.get(id) || [];
       if (server.clients.size >= 1024 || set.length >= 8 || (customerPeers.get(customerId) || 0) >= 16) return socket.destroy();
       server.handleUpgrade(req, socket, head, ws => {
         const peer: Peer = { socket: ws, issuer, customerId, expiresAt, alive: true, pending: new Map() };
         let renew: NodeJS.Timeout;
-        function scheduleRenewal() {
+        let deadline: NodeJS.Timeout;
+        function expire() {
+          peer.expiresAt = 0;
+          ws.terminate();
+        }
+        function scheduleRenewal(retry = false) {
           const remaining = peer.expiresAt - Date.now();
-          if (remaining <= 0) return ws.terminate();
+          if (remaining <= 0) return expire();
+          clearTimeout(deadline);
+          deadline = setTimeout(expire, remaining).unref();
+          const delay = retry ? 3000 + Math.floor(Math.random() * 2000) : Math.max(5000, Math.floor(remaining * 0.75));
+          if (delay >= remaining) return;
           renew = setTimeout(async () => {
-            const expiry = await check(enrollment, address);
+            const result = await checkRenewal(enrollment, peer.customerId);
             if (ws.readyState !== WebSocket.OPEN) return;
-            if (expiry <= Date.now()) return ws.terminate();
-            peer.expiresAt = expiry;
-            scheduleRenewal();
-          }, Math.min(remaining, Math.max(5000, remaining - 30_000))).unref();
+            const now = Date.now();
+            if (peer.expiresAt <= now || result === 'denied' || (typeof result === 'number' && result <= now)) return expire();
+            // An inconclusive check can retry only within the previously granted lease.
+            if (typeof result === 'number') peer.expiresAt = result;
+            scheduleRenewal(result === 'unavailable');
+          }, delay).unref();
         }
         scheduleRenewal();
         customerPeers.set(customerId, (customerPeers.get(customerId) || 0) + 1);
@@ -138,6 +153,7 @@ export function createPrivateOAuthRelay(resource: URL, trustedProxyHops = 0, ver
         ws.on('pong', () => { peer.alive = true; });
         ws.on('close', () => {
           clearTimeout(renew);
+          clearTimeout(deadline);
           releaseSlot(customerPeers, customerId);
           set.splice(set.indexOf(peer), 1);
           if (!set.length) peers.delete(id);
@@ -157,7 +173,7 @@ export function createPrivateOAuthRelay(resource: URL, trustedProxyHops = 0, ver
     });
   }
   async function call(peer: Peer, request: RelayCall, signal: AbortSignal, timeout: number): Promise<RelayReply> {
-    if (peer.socket.readyState !== WebSocket.OPEN || peer.socket.bufferedAmount >= RELAY_FRAME_LIMIT || signal.aborted) return unavailable;
+    if (peer.expiresAt <= Date.now() || peer.socket.readyState !== WebSocket.OPEN || peer.socket.bufferedAmount >= RELAY_FRAME_LIMIT || signal.aborted) return unavailable;
     const correlation = randomUUID();
     const frame = JSON.stringify({ id: correlation, ...request });
     if (Buffer.byteLength(frame) > RELAY_FRAME_LIMIT) return { status: 413 };
