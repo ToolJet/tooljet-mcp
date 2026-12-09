@@ -2374,6 +2374,8 @@ function placeLooselyAt(before, lines, start, edit) {
   };
 }
 function placeEdit(before, edit, options = {}) {
+  if (!edit.find)
+    return { refusal: "the find is empty: send the text to change, copied from the file as it is now." };
   if (edit.near_line && edit.replace_all)
     return { refusal: "near_line picks one place and replace_all changes every one: send one of them." };
   const usable = !options.changedInCall;
@@ -2480,7 +2482,10 @@ function codeAppWriteFilesTool(context) {
       files: external_exports.array(external_exports.object({ path: external_exports.string(), content: external_exports.string() })).max(40).optional(),
       edits: external_exports.array(external_exports.object({
         path: external_exports.string(),
-        find: external_exports.string().min(1),
+        // No minLength: OpenRouter's Together host decodes a string with one under a grammar that has no escapes, so a
+        // find could hold no double quote or line break (0 of 2,796 Together finds did, 2026-11-26..12-09, against 24%
+        // and 43% on Wafer; an A/B call with the production schema reproduced it). placeEdit refuses an empty find.
+        find: external_exports.string(),
         replace: external_exports.string(),
         near_line: external_exports.number().int().positive().optional().describe("When the find occurs several times: the line of the one to change (the nearest is changed)"),
         replace_all: external_exports.boolean().optional().describe("Change every place the find occurs")
