@@ -64,6 +64,8 @@ describe('placeEdit', () => {
     expect(content(placeEdit(crlf, { path: 'x', find: 'const a = 1;\nconst b = 2;', replace: 'const a = 10;\nconst b = 20;' }))).toBe(
       'const a = 10;\r\nconst b = 20;\r\nconst c = 3;\r\n'
     );
+    // And a find sent with CRLF over a file with LF leaves no carriage return behind.
+    expect(content(placeEdit('a\n  b\n  c\n', { path: 'x', find: 'b\r\nc\r\n', replace: 'B\r\nc\r\n' }))).toBe('a\n  B\n  c\n');
   });
 
   it('removes the whole lines when the replace is empty', () => {

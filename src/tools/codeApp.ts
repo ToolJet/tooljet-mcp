@@ -1070,7 +1070,7 @@ function placeLoosely(before: string, edit: CodeEdit): PlacedEdit | undefined {
   const own = new Map<string, string>();
   findLines.forEach((l, k) => { if (l.trim() && !own.has(l.trim())) own.set(l.trim(), indentOf(matched[k])); });
   let previous = to;
-  let added = edit.replace === '' ? [] : replace.split('\n').map((l) => {
+  let added = edit.replace === '' ? [] : replace.split(/\r?\n/).map((l) => {
     if (!l.trim()) return l;
     if (flat) return (previous = own.get(l.trim()) ?? previous) + l.trim();
     return l.startsWith(from) ? to + l.slice(from.length) : l;
@@ -1078,7 +1078,7 @@ function placeLoosely(before: string, edit: CodeEdit): PlacedEdit | undefined {
   // A file with CRLF endings keeps them on the lines that take the place of its own.
   if (matched[0].endsWith('\r')) {
     const lastHadCr = matched[matched.length - 1].endsWith('\r');
-    added = added.map((l, i) => (i < added.length - 1 || lastHadCr ? `${l.replace(/\r$/, '')}\r` : l));
+    added = added.map((l, i) => (i < added.length - 1 || lastHadCr ? `${l}\r` : l));
   }
   const content = [...lines.slice(0, start), ...added, ...lines.slice(start + matched.length)].join('\n');
   const span = matched.length > 1 ? `lines ${start + 1}-${start + matched.length}` : `line ${start + 1}`;
