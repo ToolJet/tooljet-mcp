@@ -81,10 +81,10 @@ describe('placeEdit', () => {
   });
 
   it('refuses several places with other indentation, and takes the nearest with near_line', () => {
-    const edit = { path: 'x', find: '<button onClick={save}>Save</button>\n</section>', replace: '<button onClick={save}>Save changes</button>\n</section>' };
+    const edit = { path: 'x', find: '  <button onClick={save}>Save</button>\n</section>', replace: '  <button onClick={save}>Save changes</button>\n</section>' };
     expect(refusal(placeEdit(file, edit))).toMatch(/other indentation, are at lines 6, 13/);
     const placed = placeEdit(file, { ...edit, near_line: 12 });
-    // The find came flat, so each line keeps the file's own indentation: the button's 6 spaces, the section's 4.
+    // Every line was 4 spaces short: the changed one moves by 4, the kept one is the file's own.
     expect(content(placed).split('\n').slice(12, 14)).toEqual(['      <button onClick={save}>Save changes</button>', '    </section>']);
     expect(content(placed).split('\n')[5]).toBe('      <button onClick={save}>Save</button>');
   });
@@ -108,18 +108,19 @@ describe('placeEdit', () => {
 
   it('copies the lines a loose edit keeps from the file as they are, inside a template literal too', () => {
     const text = 'const t = `\n    first\n      second  \n`;\n';
-    expect(content(placeEdit(text, { path: 'x', find: 'first\nsecond', replace: 'FIRST\nsecond' }))).toBe('const t = `\n    FIRST\n      second  \n`;\n');
+    expect(content(placeEdit(text, { path: 'x', find: 'first\n  second', replace: 'FIRST\n  second' }))).toBe('const t = `\n    FIRST\n      second  \n`;\n');
   });
 
-  it('copies unchanged lines between changed ones from the file, and indents each changed line like the one it replaces', () => {
+  it('copies unchanged lines between changed ones from the file', () => {
     const text = 'const t = `\n    a\n      keep  \n    c\n`;\n';
-    expect(content(placeEdit(text, { path: 'x', find: 'a\nkeep\nc', replace: 'A\nkeep\nC' }))).toBe('const t = `\n    A\n      keep  \n    C\n`;\n');
+    expect(content(placeEdit(text, { path: 'x', find: 'a\n  keep\nc', replace: 'A\n  keep\nC' }))).toBe('const t = `\n    A\n      keep  \n    C\n`;\n');
   });
 
   it('counts overlapping matches as places the find could mean', () => {
-    const text = 'a\n\n\n\nb\n'; // two line breaks in a row start on lines 1, 2 and 3 (at each line's end)
+    const text = 'a\n\n\n\nb\n'; // two line breaks in a row span lines 1-2, 2-3 and 3-4
     expect(refusal(placeEdit(text, { path: 'x', find: '\n\n', replace: '\n' }))).toMatch(/appears 3 times/);
-    expect(content(placeEdit(text, { path: 'x', find: '\n\n', replace: '\nX\n', near_line: 2 }))).toBe('a\n\nX\n\nb\n');
+    expect(content(placeEdit(text, { path: 'x', find: '\n\n', replace: '\nX\n', near_line: 1 }))).toBe('a\nX\n\n\nb\n');
+    expect(refusal(placeEdit(text, { path: 'x', find: '\n\n', replace: '\nX\n', near_line: 2 }))).toMatch(/could mean lines 1 and 2, equally near line 2/);
   });
 
   it('matches a find that ends with a line break only where the file has one', () => {
@@ -147,14 +148,21 @@ describe('placeEdit', () => {
     expect(content(placeEdit(now, { path: 'x', find: 'log();', replace: 'warn();' }, { nearLineUsable: false }))).toContain('warn();');
   });
 
-  it('refuses a loose match whose lines are off by uneven indentation', () => {
+  it('refuses a loose match whose lines are off by different amounts, a flat find over nested lines included', () => {
     const yaml = 'spec: |\n  parent:\n      a: 1\n      b: 2\n';
-    expect(refusal(placeEdit(yaml, { path: 'x', find: 'parent:\n  a: 1', replace: 'parent:\n  a: 9' }))).toMatch(/indented unevenly/);
+    expect(refusal(placeEdit(yaml, { path: 'x', find: 'parent:\n  a: 1', replace: 'parent:\n  a: 9' }))).toMatch(/not all by the same amount/);
+    const nested = 'root:\n  parent:\n    key: 1\n';
+    expect(refusal(placeEdit(nested, { path: 'x', find: 'parent:\nkey: 1', replace: 'parent:\n  key: 0\n  sibling: 2' }))).toMatch(/not all by the same amount/);
+    // Lines the find has shallower than its first: no amount below none.
+    expect(refusal(placeEdit('a\nb\n', { path: 'x', find: '    a\n  b', replace: '    a\n  c' }))).toMatch(/not all by the same amount/);
   });
 
-  it('follows the nesting a replace gives its lines over a flat find', () => {
-    const text = 'root:\n  parent:\n    key: 1\n';
-    expect(content(placeEdit(text, { path: 'x', find: 'parent:\nkey: 1', replace: 'parent:\n  key: 0\n  sibling: 2' }))).toBe('root:\n  parent:\n    key: 0\n    sibling: 2\n');
+  it('takes the match that holds near_line over one that starts nearer', () => {
+    const block = ['<Card>', '  <Title />', '  <Body />', '  <Footer />', '</Card>'];
+    const text = [...block, ...block, ''].join('\n');
+    const placed = placeEdit(text, { path: 'x', find: block.join('\n'), replace: block.join('\n').replace('<Card>', '<Card highlighted>'), near_line: 4 });
+    expect(content(placed).split('\n')[0]).toBe('<Card highlighted>');
+    expect(content(placed).split('\n')[5]).toBe('<Card>');
   });
 
   it('refuses near_line together with replace_all', () => {
@@ -171,7 +179,7 @@ describe('placeEdit', () => {
     expect(refusal(placeEdit(many, { path: 'x', find: 'x;', replace: 'y'.repeat(100), replace_all: true }))).toMatch(/make the file \d+ characters long/);
     const long = Array.from({ length: 1_100 }, (_, i) => `  line${i};`).join('\n');
     const find = Array.from({ length: 1_100 }, (_, i) => `line${i};`).join('\n');
-    expect(refusal(placeEdit(long, { path: 'x', find, replace: `${find}\nmore();` }))).toMatch(/too long to place that way/);
+    expect(refusal(placeEdit(long, { path: 'x', find, replace: `${find}\nmore();` }))).toMatch(/or send a smaller edit/);
   });
 
   it('refuses a loose edit whose replace changes nothing but whitespace', () => {
@@ -183,23 +191,17 @@ describe('placeEdit', () => {
     const text = 'a();\nb();\nif (x) {\n  a();\n  b();\n}\n';
     const placed = placeEdit(text, { path: 'x', find: 'a();\nb();', replace: 'c();', replace_all: true });
     expect(content(placed)).toBe('c();\nif (x) {\n  a();\n  b();\n}\n');
-    expect(placed).toMatchObject({ note: expect.stringMatching(/left the same lines with other indentation as they are .* now at line 3:/) });
+    expect(placed).toMatchObject({ note: 'replace_all changes exact copies only: lines that match it with other indentation were left as they are' });
     expect(refusal(placeEdit(content(placed), { path: 'x', find: 'a();\nb();', replace: 'c();', replace_all: true }))).toMatch(/replace_all changes the places the find occurs exactly, and it occurs 0 times/);
   });
 
   it('takes near_line over a single exact match elsewhere when other-indentation lines are nearer', () => {
-    const text = ['function a() {', '  if (x) {', '    run();', '  }', '}', 'if (x) {', 'run();', '}', ''].join('\n');
-    const edit = { path: 'x', find: 'if (x) {\nrun();', replace: 'if (y) {\nrun();' };
-    expect(content(placeEdit(text, edit))).toContain('if (y) {\nrun();\n}'); // no near_line: the one exact match
+    const text = ['function a() {', '  if (x) {', '    run();', '  }', '}', 'if (x) {', '  run();', '}', ''].join('\n');
+    const edit = { path: 'x', find: 'if (x) {\n  run();', replace: 'if (y) {\n  run();' };
+    expect(content(placeEdit(text, edit))).toContain('if (y) {\n  run();\n}'); // no near_line: the one exact match
     const near = content(placeEdit(text, { ...edit, near_line: 2 }));
     expect(near).toContain('  if (y) {\n    run();');
-    expect(near).toContain('}\nif (x) {\nrun();');
-  });
-
-  it("keeps the replace's own relative indentation when the find came flat", () => {
-    const text = ['<ul>', '  <li>', '    <a>One</a>', '  </li>', '</ul>', ''].join('\n');
-    const placed = placeEdit(text, { path: 'x', find: '<li>\n<a>One</a>', replace: '<li>\n<a>One</a>\n  <span>new</span>' });
-    expect(content(placed)).toBe(['<ul>', '  <li>', '    <a>One</a>', '      <span>new</span>', '  </li>', '</ul>', ''].join('\n'));
+    expect(near).toContain('}\nif (x) {\n  run();');
   });
 
   it('lets the replace take away the line break a find ends with', () => {
