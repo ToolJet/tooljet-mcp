@@ -2079,8 +2079,6 @@ var nothingStored = /* @__PURE__ */ new Set();
 var scaffoldHashes = /* @__PURE__ */ new Map();
 var readHashes = /* @__PURE__ */ new Map();
 var ownWrites = /* @__PURE__ */ new Map();
-var appliedEdits = /* @__PURE__ */ new Map();
-var editKey = (edit) => sha(`${edit.find}\0${edit.replace}`);
 var lastSynced = /* @__PURE__ */ new Map();
 var readSyncWindowMs = () => Number(process.env.MCP_CODE_APP_READ_SYNC_MS ?? 2e4);
 var syncedRecently = (dir) => Date.now() - (lastSynced.get(dir) ?? -Infinity) < readSyncWindowMs();
@@ -2293,11 +2291,26 @@ function findHint(content, find, showLines = false) {
   return `${closest} Lines ${top}-${bottom} as the file has them now:
 ${stretch.join("\n")}`;
 }
+var shiftOf = (line, removed, inserted) => ({
+  from: line + breaks(removed) + (removed.endsWith("\n") ? 0 : 1),
+  delta: breaks(inserted) - breaks(removed)
+});
 var spliceAt = (text, at, length, insert) => text.slice(0, at) + insert + text.slice(at + length);
 var indentOf = (line) => /^[ \t]*/.exec(line)[0];
+var breaks = (text) => text.split("\n").length - 1;
 function placeLooselyAt(before, lines, start, edit) {
   const findLines = linesOf(edit.find);
   const matched = lines.slice(start, start + findLines.length);
+  const span = matched.length > 1 ? `lines ${start + 1}-${start + matched.length}` : `line ${start + 1}`;
+  const replaceLines = edit.replace === "" ? [] : linesOf(edit.replace);
+  let head = 0;
+  while (head < findLines.length && head < replaceLines.length && findLines[head].trim() === replaceLines[head].trim())
+    head++;
+  if (head === findLines.length && head === replaceLines.length && /\r?\n$/.test(edit.find) === /\r?\n$/.test(edit.replace))
+    return { refusal: `the find matches ${span} only with other whitespace, and the replace changes nothing but whitespace: copy the find exactly as the file has it.` };
+  let tail = 0;
+  while (tail < findLines.length - head && tail < replaceLines.length - head && findLines[findLines.length - 1 - tail].trim() === replaceLines[replaceLines.length - 1 - tail].trim())
+    tail++;
   const first = findLines.findIndex((l) => l.trim());
   const from = indentOf(findLines[first]);
   const to = indentOf(matched[first]);
@@ -2307,11 +2320,9 @@ function placeLooselyAt(before, lines, start, edit) {
     if (l.trim() && !own.has(l.trim()))
       own.set(l.trim(), indentOf(matched[k]));
   });
-  let previous = to;
-  const replaced = edit.replace.split(/\r?\n/).map((l) => {
-    if (!l.trim())
-      return l;
-    if (!l.startsWith(from))
+  let previous = head ? indentOf(matched[head - 1]) : to;
+  const changed = replaceLines.slice(head, replaceLines.length - tail).map((l) => {
+    if (!l.trim() || !l.startsWith(from))
       return l;
     if (!flat)
       return to + l.slice(from.length);
@@ -2320,51 +2331,64 @@ function placeLooselyAt(before, lines, start, edit) {
       previous = base2;
     return (base2 ?? previous) + l.slice(from.length);
   });
+  const bare = (l) => l.replace(/\r$/, "");
+  const out = [...matched.slice(0, head).map(bare), ...changed, ...matched.slice(matched.length - tail).map(bare)];
+  const eol = matched[0].endsWith("\r") ? "\r\n" : "\n";
+  const insert = out.join(eol) + (/\r?\n$/.test(edit.replace) ? eol : "");
   let offset = 0;
   for (let i = 0; i < start; i++)
     offset += lines[i].length + 1;
-  const last = start + matched.length - 1;
-  let length = matched.reduce((n, l) => n + l.length + 1, 0) - 1;
-  if (/\r?\n$/.test(edit.find) && last < lines.length - 1)
-    length += 1;
-  else if (matched[matched.length - 1].endsWith("\r"))
-    length -= 1;
-  const eol = matched[0].endsWith("\r") ? "\r\n" : "\n";
-  const content = spliceAt(before, offset, length, replaced.join(eol));
-  const span = matched.length > 1 ? `lines ${start + 1}-${start + matched.length}` : `line ${start + 1}`;
-  return { content, note: `the find matched ${span} once indentation and trailing spaces were set aside; the replace was indented to fit` };
+  const withBreak = /\r?\n$/.test(edit.find) && start + matched.length < lines.length;
+  const length = matched.reduce((n, l) => n + l.length + 1, 0) - 1 + (withBreak ? 1 : matched[matched.length - 1].endsWith("\r") ? -1 : 0);
+  const removed = before.slice(offset, offset + length);
+  return {
+    content: spliceAt(before, offset, length, insert),
+    note: `the find matched ${span} once indentation and trailing spaces were set aside; the changed lines were indented to fit`,
+    shifts: [shiftOf(start + 1, removed, insert)]
+  };
 }
-function placeEdit(before, edit, showLines = false, appliedBefore = false) {
+function placeEdit(before, edit, options = {}) {
+  const near = options.nearLine ?? edit.near_line;
+  const lineAt = lineFinder(before);
   const exact = startsOf(before, edit.find);
-  if (exact.length && edit.replace_all)
-    return { content: before.split(edit.find).join(edit.replace), ...exact.length > 1 ? { note: `replaced all ${exact.length} places the find occurs` } : {} };
+  const spliced = (at) => ({
+    content: spliceAt(before, at, edit.find.length, edit.replace),
+    shifts: [shiftOf(lineAt(at), edit.find, edit.replace)]
+  });
+  if (exact.length === 1 && !near && !edit.replace_all)
+    return spliced(exact[0]);
   const lines = before.split("\n");
   const loose = looseStarts(lines, edit.find);
-  const lineAt = lineFinder(before);
-  if (edit.near_line) {
-    const exactLines = new Set(exact.map(lineAt));
-    const candidates = [
-      ...exact.map((at) => ({ exact: true, at, line: lineAt(at) })),
-      ...loose.filter((i) => !exactLines.has(i + 1)).map((i) => ({ exact: false, at: i, line: i + 1 }))
+  const exactLines = new Set(exact.map(lineAt));
+  const looseOnly = loose.filter((i) => !exactLines.has(i + 1)).map((i) => i + 1);
+  if (exact.length && edit.replace_all) {
+    const notes = [
+      ...exact.length > 1 ? [`replaced all ${exact.length} places the find occurs`] : [],
+      ...looseOnly.length ? [`left the same lines with other indentation at line${looseOnly.length > 1 ? "s" : ""} ${looseOnly.slice(0, 5).join(", ")} as they are (replace_all changes exact copies): send an edit for those if they should change too`] : []
     ];
+    return {
+      content: before.split(edit.find).join(edit.replace),
+      shifts: exact.map((at) => shiftOf(lineAt(at), edit.find, edit.replace)),
+      ...notes.length ? { note: notes.join("; ") } : {}
+    };
+  }
+  if (near) {
+    const candidates = [...exact.map((at) => ({ exact: true, at, line: lineAt(at) })), ...looseOnly.map((line) => ({ exact: false, at: line - 1, line }))];
     if (candidates.length) {
-      const pick = nearest(candidates, edit.near_line);
+      const pick = nearest(candidates, near);
       if (!pick)
-        return { refusal: `the find could mean ${candidates.length} places and two are equally near line ${edit.near_line} (lines ${candidates.map((c) => c.line).slice(0, 5).join(", ")}); send the line of the one to change.` };
+        return { refusal: `the find could mean ${candidates.length} places and two are equally near line ${near} (lines ${candidates.map((c) => c.line).slice(0, 5).join(", ")}); send the line of the one to change.` };
       if (!pick.exact)
         return placeLooselyAt(before, lines, pick.at, edit);
-      const content = spliceAt(before, pick.at, edit.find.length, edit.replace);
-      return candidates.length > 1 ? { content, note: `the find could mean ${candidates.length} places; changed the one at line ${pick.line}, nearest near_line ${edit.near_line}` } : { content };
+      return candidates.length > 1 ? { ...spliced(pick.at), note: `the find could mean ${candidates.length} places; changed the one at line ${pick.line}, nearest line ${near}` } : spliced(pick.at);
     }
   }
   if (exact.length === 1)
-    return { content: spliceAt(before, exact[0], edit.find.length, edit.replace) };
+    return spliced(exact[0]);
   if (!exact.length && loose.length === 1)
     return placeLooselyAt(before, lines, loose[0], edit);
-  if (!exact.length && !loose.length && appliedBefore && (edit.replace === "" || before.includes(edit.replace)))
-    return { content: before, note: "this edit was applied earlier in this build and its find is gone, so it was sent again; nothing changed" };
   return {
-    refusal: `the find text appears ${exact.length} times; it must match exactly once (copy it from the file as it is now).${findHint(before, edit.find, showLines)}`
+    refusal: `the find text appears ${exact.length} times; it must match exactly once (copy it from the file as it is now).${findHint(before, edit.find, options.showLines)}`
   };
 }
 var isRewrite = (before, after) => {
@@ -2461,7 +2485,7 @@ function codeAppWriteFilesTool(context) {
           const notes = [];
           const unchanged = /* @__PURE__ */ new Map();
           let stretches = 0;
-          const landed = [];
+          const moved = /* @__PURE__ */ new Map();
           for (const edit of args.edits ?? []) {
             const full = editable(dir, edit.path);
             const rel = relative(dir, full).split(sep).join("/");
@@ -2479,7 +2503,8 @@ function codeAppWriteFilesTool(context) {
               refusals.push(`${rel} does not exist: create it with files`);
               continue;
             }
-            const placed = placeEdit(before, edit, stretches < 3, appliedEdits.get(readKey(dir, rel))?.has(editKey(edit)));
+            const nearLine = edit.near_line && (moved.get(rel) ?? []).reduce((line, shifts) => line + shifts.reduce((d, s) => d + (line >= s.from ? s.delta : 0), 0), edit.near_line);
+            const placed = placeEdit(before, edit, { showLines: stretches < 3, nearLine: nearLine || void 0 });
             if ("refusal" in placed) {
               if (placed.refusal.includes(" as the file has them now:"))
                 stretches++;
@@ -2491,7 +2516,7 @@ function codeAppWriteFilesTool(context) {
               notes.push(`${rel}: ${placed.note}`);
             if (placed.content !== before)
               next.set(rel, { full, content: placed.content });
-            landed.push([rel, editKey(edit)]);
+            moved.set(rel, [...moved.get(rel) ?? [], placed.shifts]);
           }
           if (refusals.length)
             return fail(new Error("Not written:\n" + refusals.map((r) => `- ${r}`).join("\n")));
@@ -2518,8 +2543,6 @@ function codeAppWriteFilesTool(context) {
             ownWrites.set(readKey(dir, rel), sha(content));
             written.push(rel);
           }
-          for (const [rel, key] of landed)
-            appliedEdits.set(readKey(dir, rel), (appliedEdits.get(readKey(dir, rel)) ?? /* @__PURE__ */ new Set()).add(key));
           const types = await typeCheckAfterWrite(dir, written).catch(() => void 0);
           return ok({ project_dir: dir, ...sync, written, ...notes.length ? { notes } : {}, ...types ? { type_check: types } : {} });
         });
