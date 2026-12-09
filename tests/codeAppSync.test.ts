@@ -196,17 +196,26 @@ describe('Code mode edits start from the stored code', () => {
     expect(readFileSync(join(project(), queue), 'utf8')).toBe(QUEUE('bg-card', 'Report an issue').replace('<h1>Queue</h1>', '<h1>Requests</h1>'));
   });
 
-  it('counts near_line in the file as it was read, past the lines an earlier edit of the call added', async () => {
-    // As read: <p>Same</p> on lines 2 and 4. The first edit adds two lines after line 3, so line 4 is line 6 by then;
-    // counted as sent, line 4 would be equally near both.
+  it('takes near_line only in a call that has not changed the file yet', async () => {
     await write({ files: [{ path: queue, content: ['// top', '<p>Same</p>', '<div>', '<p>Same</p>', '</div>', ''].join('\n') }] });
     await read([queue]);
+    const second = { path: queue, find: '<p>Same</p>', replace: '<p>Second</p>', near_line: 4 };
+    const together = await write({ edits: [{ path: queue, find: '<div>\n', replace: '<div>\n<h1>T</h1>\n<h2>S</h2>\n' }, second] });
+    expect(together.isError).toBe(true);
+    expect(text(together)).toMatch(/an earlier edit of this call already changed it/);
+    expect((await write({ edits: [second] })).isError).toBeFalsy();
+    expect(readFileSync(join(project(), queue), 'utf8')).toBe(['// top', '<p>Same</p>', '<div>', '<p>Second</p>', '</div>', ''].join('\n'));
+  });
+
+  it('refuses an edit whose exact find an earlier edit of the call changed, though other lines match it loosely', async () => {
+    await write({ files: [{ path: queue, content: ['a();', 'b();', 'if (x) {', '  a();', '  b();', '}', ''].join('\n') }] });
+    await read([queue]);
     const result = await write({ edits: [
-      { path: queue, find: '<div>\n', replace: '<div>\n<h1>T</h1>\n<h2>S</h2>\n' },
-      { path: queue, find: '<p>Same</p>', replace: '<p>Second</p>', near_line: 4 },
+      { path: queue, find: 'a();\nb();', replace: 'c();' },
+      { path: queue, find: 'a();\nb();', replace: 'd();' },
     ] });
-    expect(result.isError).toBeFalsy();
-    expect(readFileSync(join(project(), queue), 'utf8')).toBe(['// top', '<p>Same</p>', '<div>', '<h1>T</h1>', '<h2>S</h2>', '<p>Second</p>', '</div>', ''].join('\n'));
+    expect(result.isError).toBe(true);
+    expect(text(result)).toMatch(/earlier change to the file already took these lines away/);
   });
 
   it('says when an earlier edit of the same call took the find away', async () => {
@@ -217,7 +226,7 @@ describe('Code mode edits start from the stored code', () => {
       { path: queue, find: '<h1>Queue</h1>\n        <button>', replace: '<h1>Queue</h1>\n        <button type="button">' },
     ] });
     expect(result.isError).toBe(true);
-    expect(text(result)).toMatch(/This call's own earlier change to the file already took these lines away/);
+    expect(text(result)).toMatch(/this call's own earlier change to the file already took these lines away/);
     expect(readFileSync(join(project(), queue), 'utf8')).toBe(QUEUE('bg-card', 'Report an issue'));
     // A find that is still in the text, twice, is not blamed on the earlier change.
     const twice = await write({ edits: [

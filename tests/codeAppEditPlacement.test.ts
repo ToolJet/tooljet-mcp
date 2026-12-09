@@ -111,16 +111,50 @@ describe('placeEdit', () => {
     expect(content(placeEdit(text, { path: 'x', find: 'first\nsecond', replace: 'FIRST\nsecond' }))).toBe('const t = `\n    FIRST\n      second  \n`;\n');
   });
 
+  it('copies unchanged lines between changed ones from the file, and indents each changed line like the one it replaces', () => {
+    const text = 'const t = `\n    a\n      keep  \n    c\n`;\n';
+    expect(content(placeEdit(text, { path: 'x', find: 'a\nkeep\nc', replace: 'A\nkeep\nC' }))).toBe('const t = `\n    A\n      keep  \n    C\n`;\n');
+  });
+
+  it('counts overlapping matches as places the find could mean', () => {
+    const text = 'a\n\n\n\nb\n'; // two line breaks in a row start on lines 1, 2 and 3 (at each line's end)
+    expect(refusal(placeEdit(text, { path: 'x', find: '\n\n', replace: '\n' }))).toMatch(/appears 3 times/);
+    expect(content(placeEdit(text, { path: 'x', find: '\n\n', replace: '\nX\n', near_line: 2 }))).toBe('a\n\nX\n\nb\n');
+  });
+
+  it('matches a find that ends with a line break only where the file has one', () => {
+    const text = 'last();  \nnext();\nlast();';
+    expect(content(placeEdit(text, { path: 'x', find: 'last();\n', replace: '' }))).toBe('next();\nlast();');
+  });
+
+  it("uses the file's line break when it turns an unterminated last line into several", () => {
+    expect(content(placeEdit('a();\r\n  b();', { path: 'x', find: '    b();', replace: '    b();\n    c();' }))).toBe('a();\r\n  b();\r\n  c();');
+    // A find that ends with a line break does not match a last line without one.
+    expect(refusal(placeEdit('a();\r\n  b();', { path: 'x', find: '    b();\n', replace: '' }))).toMatch(/appears 0 times/);
+  });
+
+  it('asks for a longer find when tied matches share a line, and names the tied lines otherwise', () => {
+    expect(refusal(placeEdit('x(); x();\n', { path: 'x', find: 'x();', replace: 'y();', near_line: 1 }))).toMatch(/2 times on line 1, and near_line cannot tell them apart: make the find longer/);
+    expect(refusal(placeEdit('X\nX\na\nX\n', { path: 'x', find: 'X', replace: 'Y', near_line: 3 }))).toMatch(/could mean lines 2 and 4, equally near line 3/);
+  });
+
+  it('refuses near_line where an earlier edit of the call changed the file, unless the find means one place', () => {
+    const edit = { path: 'x', find: '<button onClick={save}>Save</button>', replace: '<button>Go</button>', near_line: 6 };
+    expect(refusal(placeEdit(file, edit, { nearLineUsable: false }))).toMatch(/an earlier edit of this call already changed it/);
+    expect(content(placeEdit(file, { ...edit, find: '<h1>Orders</h1>' }, { nearLineUsable: false }))).toContain('<button>Go</button>');
+  });
+
   it('refuses a loose edit whose replace changes nothing but whitespace', () => {
     const placed = placeEdit(file, { path: 'x', find: '<h1>Orders</h1>\n<Field label="Address" value={order.address} />', replace: '    <h1>Orders</h1>\n    <Field label="Address" value={order.address} />' });
     expect(refusal(placed)).toMatch(/changes nothing but whitespace: copy the find exactly/);
   });
 
-  it('says which copies with other indentation replace_all left alone', () => {
+  it('says which copies with other indentation replace_all left alone, and never changes them on a retry', () => {
     const text = 'a();\nb();\nif (x) {\n  a();\n  b();\n}\n';
     const placed = placeEdit(text, { path: 'x', find: 'a();\nb();', replace: 'c();', replace_all: true });
     expect(content(placed)).toBe('c();\nif (x) {\n  a();\n  b();\n}\n');
     expect(placed).toMatchObject({ note: expect.stringMatching(/left the same lines with other indentation at line 4 as they are/) });
+    expect(refusal(placeEdit(content(placed), { path: 'x', find: 'a();\nb();', replace: 'c();', replace_all: true }))).toMatch(/replace_all changes the places the find occurs exactly, and it occurs 0 times/);
   });
 
   it('takes near_line over a single exact match elsewhere when other-indentation lines are nearer', () => {
