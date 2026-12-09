@@ -204,7 +204,7 @@ describe('Code mode edits start from the stored code', () => {
     const again = await write({ edits });
     expect(again.isError).toBeFalsy();
     expect(json(again).written).toEqual([]);
-    expect(json(again).notes[0]).toMatch(/applied before; nothing changed/);
+    expect(json(again).notes[0]).toMatch(/applied earlier in this build/);
     expect(readFileSync(join(project(), queue), 'utf8')).toBe(QUEUE('bg-card', 'Report a problem'));
   });
 
@@ -218,6 +218,13 @@ describe('Code mode edits start from the stored code', () => {
     expect(result.isError).toBe(true);
     expect(text(result)).toMatch(/This call's own earlier change to the file already took these lines away/);
     expect(readFileSync(join(project(), queue), 'utf8')).toBe(QUEUE('bg-card', 'Report an issue'));
+    // A find that is still in the text, twice, is not blamed on the earlier change.
+    const twice = await write({ edits: [
+      { path: queue, find: '<h1>Queue</h1>', replace: '<h1>Requests</h1>' },
+      { path: queue, find: '</', replace: '</ ' },
+    ] });
+    expect(text(twice)).toMatch(/appears \d+ times/);
+    expect(text(twice)).not.toMatch(/earlier change/);
   });
 
   it('pulls the stored code once per build, not before every call', async () => {

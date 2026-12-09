@@ -105,12 +105,43 @@ describe('placeEdit', () => {
     expect(placed).toMatchObject({ note: 'replaced all 2 places the find occurs' });
   });
 
-  it('takes an edit sent again as applied when its replace is in the file once', () => {
-    const once = content(placeEdit(file, { path: 'x', find: '<h1>Orders</h1>', replace: '<h1>All orders</h1>' }));
-    const again = placeEdit(once, { path: 'x', find: '<h1>Orders</h1>', replace: '<h1>All orders</h1>' });
-    expect(again).toEqual({ content: once, note: expect.stringMatching(/applied before; nothing changed/) });
-    // A short replace is too common to tell: still refused.
-    expect(refusal(placeEdit('a\nb\n', { path: 'x', find: 'c', replace: 'b' }))).toMatch(/appears 0 times/);
+  it('takes an edit this build applied, sent again, as applied: never one it did not apply, or an ambiguous one', () => {
+    const edit = { path: 'x', find: '<h1>Orders</h1>', replace: '<h1>All orders</h1>' };
+    const once = content(placeEdit(file, edit));
+    expect(placeEdit(once, edit, false, true)).toEqual({ content: once, note: expect.stringMatching(/applied earlier in this build/) });
+    expect(refusal(placeEdit(once, edit))).toMatch(/appears 0 times/); // not recorded as applied: refused as before
+    // Its find still means two places (with other indentation): refused, though it was applied and its replace is there.
+    const twice = `${file}<h1>All orders</h1>\n`;
+    const loose = { path: 'x', find: '<button onClick={save}>Save</button>\n</section>', replace: '<h1>All orders</h1>' };
+    expect(refusal(placeEdit(twice, loose, false, true))).toMatch(/other indentation, are at lines 6, 13/);
+  });
+
+  it('takes near_line over a single exact match elsewhere when other-indentation lines are nearer', () => {
+    const text = ['function a() {', '  if (x) {', '    run();', '  }', '}', 'if (x) {', 'run();', '}', ''].join('\n');
+    const edit = { path: 'x', find: 'if (x) {\nrun();', replace: 'if (y) {\nrun();' };
+    expect(content(placeEdit(text, edit))).toContain('if (y) {\nrun();\n}'); // no near_line: the one exact match
+    const near = content(placeEdit(text, { ...edit, near_line: 2 }));
+    expect(near).toContain('  if (y) {\n    run();');
+    expect(near).toContain('}\nif (x) {\nrun();');
+  });
+
+  it("keeps the replace's own relative indentation when the find came flat", () => {
+    const text = ['<ul>', '  <li>', '    <a>One</a>', '  </li>', '</ul>', ''].join('\n');
+    const placed = placeEdit(text, { path: 'x', find: '<li>\n<a>One</a>', replace: '<li>\n<a>One</a>\n  <span>new</span>' });
+    expect(content(placed)).toBe(['<ul>', '  <li>', '    <a>One</a>', '      <span>new</span>', '  </li>', '</ul>', ''].join('\n'));
+  });
+
+  it('lets the replace take away the line break a find ends with', () => {
+    const text = 'function f() {\n  return  \n    x;\n}\n';
+    expect(content(placeEdit(text, { path: 'x', find: 'return\n', replace: 'return ' }))).toBe('function f() {\n  return     x;\n}\n');
+  });
+
+  it('finds the nearest of many matches in a large file quickly', () => {
+    const big = Array.from({ length: 40_000 }, (_, i) => (i % 2 ? '}' : `const v${i} = {`)).join('\n');
+    const started = Date.now();
+    const placed = placeEdit(big, { path: 'x', find: '}', replace: '};', near_line: 30_000 });
+    expect(Date.now() - started).toBeLessThan(1_000);
+    expect(content(placed).split('\n')[29_999]).toBe('};');
   });
 
   it('shows the lines around the closest match, and says when the find dropped the double quotes', () => {
