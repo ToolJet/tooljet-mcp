@@ -1174,6 +1174,7 @@ function placeLooselyAt(before: string, lines: string[], start: number, edit: Co
  * none of those say which text to change: 652 of 2,164 write calls were refused in 2026-11-26..12-09 traces.
  */
 export function placeEdit(before: string, edit: CodeEdit, options: { showLines?: boolean; changedInCall?: boolean } = {}): PlacedEdit {
+  if (!edit.find) return { refusal: 'the find is empty: send the text to change, copied from the file as it is now.' };
   if (edit.near_line && edit.replace_all)
     return { refusal: 'near_line picks one place and replace_all changes every one: send one of them.' };
   // A file an earlier change of the call touched: its lines have moved and its text is no longer what was read, so only
@@ -1305,7 +1306,10 @@ export function codeAppWriteFilesTool(context: CodeContext): ToolDef {
         .array(
           z.object({
             path: z.string(),
-            find: z.string().min(1),
+            // No minLength: OpenRouter's Together host decodes a string with one under a grammar that has no escapes, so a
+            // find could hold no double quote or line break (0 of 2,796 Together finds did, 2026-11-26..12-09, against 24%
+            // and 43% on Wafer; an A/B call with the production schema reproduced it). placeEdit refuses an empty find.
+            find: z.string(),
             replace: z.string(),
             near_line: z.number().int().positive().optional()
               .describe('When the find occurs several times: the line of the one to change (the nearest is changed)'),

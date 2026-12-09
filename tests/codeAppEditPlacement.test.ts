@@ -181,6 +181,10 @@ describe('placeEdit', () => {
     expect(placeEdit('a\n\n\n\nb\n', { path: 'x', find: '\n\n', replace: '\n', replace_all: true })).toMatchObject({ note: expect.stringMatching(/overlap were replaced once each: 2 of 3/) });
   });
 
+  it('refuses an empty find, which the schema no longer does', () => {
+    expect(refusal(placeEdit('a\n', { path: 'x', find: '', replace: 'b' }))).toMatch(/the find is empty/);
+  });
+
   it('refuses near_line together with replace_all', () => {
     expect(refusal(placeEdit(file, { path: 'x', find: 'Save', replace: 'Store', near_line: 6, replace_all: true }))).toMatch(/send one of them/);
   });
