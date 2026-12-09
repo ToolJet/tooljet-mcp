@@ -2323,6 +2323,8 @@ function placeLooselyAt(before, lines, start, edit) {
   const span = matched.length > 1 ? `lines ${start + 1}-${start + matched.length}` : `line ${start + 1}`;
   const replaceLines = edit.replace === "" ? [] : linesOf(edit.replace);
   const copy = ` only with other whitespace: copy it exactly as the file has it`;
+  if (start === 0 && before.startsWith("\uFEFF"))
+    return { refusal: `the find matches ${span}${copy} (the file starts with a byte order mark).` };
   if (findLines.length * replaceLines.length > ALIGN_LIMIT)
     return { refusal: `the find matches ${span}${copy}, or send a smaller edit.` };
   const first = findLines.findIndex((l) => l.trim());
@@ -2332,7 +2334,7 @@ function placeLooselyAt(before, lines, start, edit) {
     const own = indentOf(l);
     if (own.startsWith(from))
       return to + l.slice(from.length);
-    if (from.startsWith(own) && to.length >= from.length - own.length)
+    if (from.startsWith(own) && to.endsWith(from.slice(own.length)))
       return to.slice(0, to.length - (from.length - own.length)) + l.slice(own.length);
     return void 0;
   };
@@ -2374,7 +2376,7 @@ function placeLooselyAt(before, lines, start, edit) {
 function placeEdit(before, edit, options = {}) {
   if (edit.near_line && edit.replace_all)
     return { refusal: "near_line picks one place and replace_all changes every one: send one of them." };
-  const usable = options.nearLineUsable ?? true;
+  const usable = !options.changedInCall;
   if (edit.near_line && !usable)
     return { refusal: "near_line counts lines of the file as you read it, and an earlier change of this call already changed this file: add a neighbouring line to the find so it matches one place, or send this edit in a call of its own." };
   const exact = startsOf(before, edit.find);
@@ -2386,7 +2388,7 @@ function placeEdit(before, edit, options = {}) {
   const lineAt = lineFinder(before);
   const lines = before.split("\n");
   const exactLines = new Set(exact.map(lineAt));
-  const loose = looseStarts(lines, edit.find);
+  const loose = !usable || edit.replace_all && lines.length * linesOf(edit.find).length > ALIGN_LIMIT ? [] : looseStarts(lines, edit.find);
   const looseOnly = loose.filter((i) => !exactLines.has(i + 1)).map((i) => i + 1);
   if (edit.replace_all) {
     if (!exact.length)
@@ -2398,6 +2400,7 @@ function placeEdit(before, edit, options = {}) {
     const content = before.split(edit.find).join(edit.replace);
     const notes = [
       ...count > 1 ? [`replaced all ${count} places the find occurs`] : [],
+      ...count < exact.length ? [`matches that overlap were replaced once each: ${count} of ${exact.length}`] : [],
       ...looseOnly.length ? ["replace_all changes exact copies only: lines that match it with other indentation were left as they are"] : []
     ];
     return { content, ...notes.length ? { note: notes.join("; ") } : {} };
@@ -2544,7 +2547,7 @@ function codeAppWriteFilesTool(context) {
               refusals.push(`${rel}: the find text appears 0 times now: this call's own earlier change to the file already took these lines away. Make the two one edit, or take this find from what that change wrote.`);
               continue;
             }
-            const placed = placeEdit(before, edit, { showLines: stretches < 3, nearLineUsable: !next.has(rel) });
+            const placed = placeEdit(before, edit, { showLines: stretches < 3, changedInCall: next.has(rel) });
             if ("refusal" in placed) {
               if (placed.refusal.includes(" as the file has them now:"))
                 stretches++;
