@@ -202,9 +202,19 @@ describe('Code mode edits start from the stored code', () => {
     const second = { path: queue, find: '<p>Same</p>', replace: '<p>Second</p>', near_line: 4 };
     const together = await write({ edits: [{ path: queue, find: '<div>\n', replace: '<div>\n<h1>T</h1>\n<h2>S</h2>\n' }, second] });
     expect(together.isError).toBe(true);
-    expect(text(together)).toMatch(/an earlier edit of this call already changed it/);
+    expect(text(together)).toMatch(/an earlier change of this call already changed this file/);
     expect((await write({ edits: [second] })).isError).toBeFalsy();
     expect(readFileSync(join(project(), queue), 'utf8')).toBe(['// top', '<p>Same</p>', '<div>', '<p>Second</p>', '</div>', ''].join('\n'));
+  });
+
+  it('refuses near_line on a file the same call sends whole', async () => {
+    await read([]);
+    const result = await write({
+      files: [{ path: 'frontend/src/App/New.tsx', content: 'a\nsave();\nb\nsave();\n' }],
+      edits: [{ path: 'frontend/src/App/New.tsx', find: 'save();', replace: 'retry();', near_line: 4 }],
+    });
+    expect(result.isError).toBe(true);
+    expect(text(result)).toMatch(/near_line counts lines of the file as you read it/);
   });
 
   it('refuses an edit whose exact find an earlier edit of the call changed, though other lines match it loosely', async () => {

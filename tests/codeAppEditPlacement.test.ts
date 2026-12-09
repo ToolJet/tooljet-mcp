@@ -138,14 +138,23 @@ describe('placeEdit', () => {
     expect(refusal(placeEdit('X\nX\na\nX\n', { path: 'x', find: 'X', replace: 'Y', near_line: 3 }))).toMatch(/could mean lines 2 and 4, equally near line 3/);
   });
 
-  it('refuses near_line where an earlier edit of the call changed the file, unless the find means one place there and as read', () => {
+  it('refuses near_line on a file an earlier change of the call touched, even where the find now means one place', () => {
     const edit = { path: 'x', find: '<button onClick={save}>Save</button>', replace: '<button>Go</button>', near_line: 6 };
-    expect(refusal(placeEdit(file, edit, { asRead: file }))).toMatch(/an earlier edit of this call already changed it/);
-    expect(content(placeEdit(file, { ...edit, find: '<h1>Orders</h1>' }, { asRead: file }))).toContain('<button>Go</button>');
-    // As read, log(); was on lines 2 and 5; an earlier edit took line 2's. near_line 2 does not land on line 5.
-    const asRead = 'a\nlog();\nb\nc\nlog();\n';
+    expect(refusal(placeEdit(file, edit, { nearLineUsable: false }))).toMatch(/an earlier change of this call already changed this file/);
+    // As read, log(); was on lines 2 and 5; an earlier edit took line 2's. near_line 2 must not land on line 5.
     const now = 'a\ntrace();\nb\nc\nlog();\n';
-    expect(refusal(placeEdit(now, { path: 'x', find: 'log();', replace: 'warn();', near_line: 2 }, { asRead }))).toMatch(/near_line counts lines of the file as you read it/);
+    expect(refusal(placeEdit(now, { path: 'x', find: 'log();', replace: 'warn();', near_line: 2 }, { nearLineUsable: false }))).toMatch(/near_line counts lines of the file as you read it/);
+    expect(content(placeEdit(now, { path: 'x', find: 'log();', replace: 'warn();' }, { nearLineUsable: false }))).toContain('warn();');
+  });
+
+  it('refuses a loose match whose lines are off by uneven indentation', () => {
+    const yaml = 'spec: |\n  parent:\n      a: 1\n      b: 2\n';
+    expect(refusal(placeEdit(yaml, { path: 'x', find: 'parent:\n  a: 1', replace: 'parent:\n  a: 9' }))).toMatch(/indented unevenly/);
+  });
+
+  it('follows the nesting a replace gives its lines over a flat find', () => {
+    const text = 'root:\n  parent:\n    key: 1\n';
+    expect(content(placeEdit(text, { path: 'x', find: 'parent:\nkey: 1', replace: 'parent:\n  key: 0\n  sibling: 2' }))).toBe('root:\n  parent:\n    key: 0\n    sibling: 2\n');
   });
 
   it('refuses near_line together with replace_all', () => {
@@ -212,6 +221,9 @@ describe('placeEdit', () => {
     expect(why).toMatch(/appears 0 times/);
     expect(why).toMatch(/double quotes on those lines and the find has none/);
     expect(why).toContain('Lines 3-7 as the file has them now:\n    <section>\n      <h1>Orders</h1>\n      <Field label="Address" value={order.address} />');
+    // A long find whose longest line comes last: the excerpt still holds that line.
+    const longFind = [...Array.from({ length: 20 }, (_, i) => `x${i}`), '<Field label=Address value={order.address} />'].join('\n');
+    expect(refusal(placeEdit(file, { path: 'x', find: longFind, replace: '' }, { showLines: true }))).toMatch(/as the file has them now:[\s\S]*<Field label="Address"/);
     expect(refusal(placeEdit(file, { path: 'x', find: '<Field label=Address value={order.address} />', replace: '' }))).not.toContain('as the file has them now');
   });
 });

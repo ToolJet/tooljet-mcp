@@ -1060,20 +1060,16 @@ export function findHint(content: string, find: string, showLines = false, nearL
   const closest = ` Closest: ${scored.map((x) => `line ${x.n}: "${clip(x.l)}"`).join('; ')}.${quotes}`;
   if (!showLines) return closest;
   // The stretch where the find would sit: its longest line on the closest line, two lines either side, at most 14.
-  const top = Math.max(1, scored[0].n - wanted.indexOf(key) - 2);
-  const bottom = Math.min(lines.length, top + Math.min(wanted.length + 4, 14) - 1);
+  const size = Math.min(wanted.length + 4, 14);
+  let top = Math.max(1, scored[0].n - wanted.indexOf(key) - 2);
+  if (scored[0].n > top + size - 3) top = Math.max(1, scored[0].n - size + 3); // the closest line, and two after it
+  const bottom = Math.min(lines.length, top + size - 1);
   const stretch = lines.slice(top - 1, bottom).map((l) => (l.length > 200 ? `${l.slice(0, 200)}...` : l));
   return `${closest} Lines ${top}-${bottom} as the file has them now:\n${stretch.join('\n')}`;
 }
 
 /** The most characters a replace_all may make a file: a bulk edit that grows a file past this is a mistake. */
 const REPLACE_ALL_LIMIT = 2_000_000;
-
-/** The places a find could mean in a text: exact starts, and lines that match only with other indentation. */
-function placesIn(text: string, find: string): number {
-  const exactLines = new Set(startsOf(text, find).map(lineFinder(text)));
-  return exactLines.size + looseStarts(text.split('\n'), find).filter((i) => !exactLines.has(i + 1)).length;
-}
 
 /** One targeted change of a code_app_write_files call. */
 export type CodeEdit = { path: string; find: string; replace: string; near_line?: number; replace_all?: boolean };
@@ -1123,19 +1119,27 @@ function placeLooselyAt(before: string, lines: string[], start: number, edit: Co
   const first = findLines.findIndex((l) => l.trim());
   const from = indentOf(findLines[first]);
   const to = indentOf(matched[first]);
-  // A find sent flat (one indentation on every line) over lines the file nests: a changed line takes the indentation of
-  // the line it replaces (the same place in the same run of changed lines), a new one that of the line before it, each
-  // plus its own indentation in the replace beyond the find's.
-  const flat = findLines.filter((l) => l.trim()).every((l) => indentOf(l) === from) && new Set(matched.filter((l) => l.trim()).map(indentOf)).size > 1;
   const bare = (l: string) => l.replace(/\r$/, '');
-  // A replace line moved from the find's indentation onto `base`: deeper lines keep their extra, shallower ones come off
-  // `base` by as much as they are short of the find's; any other indentation (tabs for spaces) is left as sent.
-  const moved = (l: string, base: string): string => {
+  // A line moved from indentation `own` (as sent) onto `base` (the file's) where `ref` (as sent) sits on `base`: deeper
+  // lines keep their extra, shallower ones come off `base` by as much as they are short; any other indentation (tabs for
+  // spaces) is left as sent.
+  const rebase = (l: string, ref: string, base: string): string => {
     const own = indentOf(l);
-    if (l.startsWith(from)) return base + l.slice(from.length);
-    if (from.startsWith(own)) return base.slice(0, Math.max(0, base.length - (from.length - own.length))) + l.slice(own.length);
+    if (own.startsWith(ref)) return base + l.slice(ref.length);
+    if (ref.startsWith(own)) return base.slice(0, Math.max(0, base.length - (ref.length - own.length))) + l.slice(own.length);
     return l;
   };
+  const moved = (l: string, base: string): string => rebase(l, from, base);
+  // A find sent flat (one indentation on every line) over lines the file nests. Otherwise the find must be off by the
+  // same indentation on every line: one off unevenly says nothing about where a changed line belongs.
+  const flat = findLines.filter((l) => l.trim()).every((l) => indentOf(l) === from) && new Set(matched.filter((l) => l.trim()).map(indentOf)).size > 1;
+  if (!flat && findLines.some((l, k) => l.trim() && matched[k].trim() && indentOf(moved(l, to)) !== indentOf(matched[k])))
+    return { refusal: `the find matches ${span} only with other whitespace, and its lines are indented unevenly against the file's: copy them exactly as the file has them.` };
+  // Over a flat find, a flat replace says nothing about nesting either: a changed line takes the indentation of the line
+  // it replaces (the same place in the same run of changed lines), a new one that of the line before it. A replace that
+  // nests its lines says where each goes: every line sits against the line before it as the replace has them.
+  const nests = flat && replaceLines.some((l) => l.trim() && indentOf(l) !== from);
+  let anchor = { sent: from, file: to };
   const nextKept: number[] = [];
   for (let j = replaceLines.length - 1, upcoming = findLines.length; j >= 0; j--) {
     if (kept.has(j)) upcoming = kept.get(j)!;
@@ -1148,12 +1152,17 @@ function placeLooselyAt(before: string, lines: string[], start: number, edit: Co
       [lastJ, lastK] = [j, k];
       // The line as the find had it, character for character: the file's own line, whitespace and all.
       if (l === findLines[k]) {
-        if (matched[k].trim()) previous = indentOf(matched[k]);
+        if (matched[k].trim()) [previous, anchor] = [indentOf(matched[k]), { sent: indentOf(l), file: indentOf(matched[k]) }];
         return bare(matched[k]);
       }
     }
     if (!l.trim()) return l;
     if (!flat) return moved(l, to);
+    if (nests) {
+      const line = rebase(l, anchor.sent, anchor.file);
+      anchor = { sent: indentOf(l), file: indentOf(line) };
+      return line;
+    }
     if (k !== undefined) return moved(l, indentOf(matched[k])); // the same line, changed or nested anew
     const replaced = Math.min(lastK + 1 + (j - lastJ - 1), nextKept[j] - 1);
     return moved(l, replaced > lastK && matched[replaced].trim() ? indentOf(matched[replaced]) : previous);
@@ -1180,13 +1189,19 @@ function placeLooselyAt(before: string, lines: string[], start: number, edit: Co
  * tie is refused. Without it, whole lines that differ only in whitespace land when that is one place. Refused whenever
  * none of those say which text to change: 652 of 2,164 write calls were refused in 2026-11-26..12-09 traces.
  */
-export function placeEdit(before: string, edit: CodeEdit, options: { showLines?: boolean; asRead?: string } = {}): PlacedEdit {
+export function placeEdit(before: string, edit: CodeEdit, options: { showLines?: boolean; nearLineUsable?: boolean } = {}): PlacedEdit {
   if (edit.near_line && edit.replace_all)
     return { refusal: 'near_line picks one place and replace_all changes every one: send one of them.' };
-  const usable = options.asRead === undefined;
+  const usable = options.nearLineUsable ?? true;
+  // near_line counts lines of the file as read; once an earlier change of the call moved them, which place it named
+  // cannot be told.
+  if (edit.near_line && !usable)
+    return { refusal: 'near_line counts lines of the file as you read it, and an earlier change of this call already changed this file: add a neighbouring line to the find so it matches one place, or send this edit in a call of its own.' };
   const exact = startsOf(before, edit.find);
   const splice = (at: number) => ({ content: spliceAt(before, at, edit.find.length, edit.replace) });
   if (exact.length === 1 && !edit.near_line && !edit.replace_all) return splice(exact[0]);
+  if (exact.length > 1 && !edit.near_line && !edit.replace_all)
+    return { refusal: `the find text appears ${exact.length} times; it must match exactly once (copy it from the file as it is now).${findHint(before, edit.find, options.showLines, usable)}` };
   const lineAt = lineFinder(before);
   const lines = before.split('\n');
   const exactLines = new Set(exact.map(lineAt));
@@ -1200,10 +1215,15 @@ export function placeEdit(before: string, edit: CodeEdit, options: { showLines?:
     if (size > REPLACE_ALL_LIMIT)
       return { refusal: `replace_all would change ${count} places and make the file ${size} characters long: send a narrower find.` };
     const content = before.split(edit.find).join(edit.replace);
-    // The copies with other indentation it left, at their lines in the file as it is now.
-    const after = content.split('\n');
-    const exactAfter = new Set(startsOf(content, edit.find).map(lineFinder(content)));
-    const left = looseOnly.length ? looseStarts(after, edit.find).map((i) => i + 1).filter((n) => !exactAfter.has(n)) : [];
+    // The copies with other indentation it left, moved to their lines in the file as it is now by the replaced places
+    // above them (a copy inside a replaced place is not one it left).
+    const replaced: { first: number; last: number }[] = [];
+    for (let i = before.indexOf(edit.find); i >= 0; i = before.indexOf(edit.find, i + edit.find.length))
+      replaced.push({ first: lineAt(i), last: lineAt(i + edit.find.length - 1) });
+    const grow = (edit.replace.split('\n').length - 1) - (edit.find.split('\n').length - 1);
+    const left = looseOnly
+      .filter((n) => !replaced.some((r) => n >= r.first && n <= r.last))
+      .map((n) => n + replaced.filter((r) => r.last < n).length * grow);
     const notes = [
       ...(count > 1 ? [`replaced all ${count} places the find occurs`] : []),
       ...(left.length
@@ -1216,8 +1236,6 @@ export function placeEdit(before: string, edit: CodeEdit, options: { showLines?:
     const candidates = [...exact.map((at) => ({ exact: true, at, line: lineAt(at) })), ...looseOnly.map((line) => ({ exact: false, at: line - 1, line }))];
     // After an earlier edit of the call, near_line still counts lines of the file as read: it says nothing unless the
     // find means one place both there and now (an earlier edit may have taken the one near_line named).
-    if (!usable && (candidates.length > 1 || placesIn(options.asRead!, edit.find) > 1))
-      return { refusal: 'the find could mean several places, and near_line counts lines of the file as you read it while an earlier edit of this call already changed it: add a neighbouring line to the find so it matches one place, or send this edit in a call of its own.' };
     if (candidates.length) {
       const { pick, tied } = nearest(candidates, edit.near_line);
       if (!pick) {
@@ -1375,10 +1393,7 @@ export function codeAppWriteFilesTool(context: CodeContext): ToolDef {
               refusals.push(`${rel}: the find text appears 0 times now: this call's own earlier change to the file already took these lines away. Make the two one edit, or take this find from what that change wrote.`);
               continue;
             }
-            const placed = placeEdit(before, edit, {
-              showLines: stretches < 3,
-              ...(next.has(rel) && existsSync(full) ? { asRead: readFileSync(full, 'utf8') } : {}),
-            });
+            const placed = placeEdit(before, edit, { showLines: stretches < 3, nearLineUsable: !next.has(rel) });
             if ('refusal' in placed) {
               if (placed.refusal.includes(' as the file has them now:')) stretches++;
               refusals.push(`${rel}: ${placed.refusal}`);
