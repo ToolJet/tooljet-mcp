@@ -1,8 +1,8 @@
 import { createRequire } from "node:module";
-import { N as NodeProp, E as ExternalTokenizer, L as LRParser, C as ContextTracker } from "./chunk-CsK43dbw.js";
-import { a as assessQueryRead, L as LARGE_READ_ROW_THRESHOLD } from "./chunk-ZM2Fbxze.js";
-import { p as parseExpression, a as parse } from "./chunk-tj2BrYhx.js";
-import { h as hubspotQueryIssues, a as apiEndpointQueryIssues, g as getDatasourceQuerySchema, s as singleSpecRef, C as COMMON_QUERY_OPTION_FIELDS, S as SPEC_DISCOVERY_NOTE } from "./chunk-eKcwgb7t.js";
+import { N as NodeProp, E as ExternalTokenizer, L as LRParser, C as ContextTracker } from "./chunk-D3RNxCc-.js";
+import { a as assessQueryRead, L as LARGE_READ_ROW_THRESHOLD } from "./chunk-BgIzBF42.js";
+import { p as parseExpression, a as parse } from "./chunk-DDUVw980.js";
+import { h as hubspotQueryIssues, a as apiEndpointQueryIssues, g as getDatasourceQuerySchema, s as singleSpecRef, C as COMMON_QUERY_OPTION_FIELDS, S as SPEC_DISCOVERY_NOTE } from "./chunk-C1n9Vet_.js";
 createRequire(import.meta.url);
 var nextTagID = 0;
 var Tag = class _Tag {
@@ -2385,13 +2385,13 @@ function normalizeQueryOptions(kind, rawOptions) {
 export {
   assertPersistableQueryToggles as a,
   bindingSpans as b,
-  normalizeWorkflowQueryOptions as c,
-  assertWorkflowQueryOptions as d,
+  assertWorkflowQueryOptions as c,
+  normalizeQueryOptions as d,
   normalizeQueryToggles as e,
   arithmeticWriteWarning as f,
   issueMessages as i,
   lintBindingNames as l,
-  normalizeQueryOptions as n,
+  normalizeWorkflowQueryOptions as n,
   queryToggleIssues as q,
   runpyReturnError as r,
   toggleRewriteWarning as t,

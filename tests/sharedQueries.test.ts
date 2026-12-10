@@ -72,6 +72,18 @@ async function built() {
 describe('a query more than one page reads', () => {
   beforeEach(() => clearAppPlansForTests());
 
+  it('updates a legacy script in a code app through lint and apply', async () => {
+    const state = { build_mode: 'code', pages: [], events: [], queries: [
+      { id: 'legacy', name: 'reading', kind: 'runjs', data_source_id: 'ds-js', options: { code: 'return 1;' } },
+    ] };
+    const client = fakeApp(state);
+    const result = await lint(client, { queries: [{ name: 'reading', update: true, datasource_id: 'ds-js', options: { code: 'return 2;' } }] });
+    expect(result.plan_token, JSON.stringify(result.errors)).toBeDefined();
+    await apply(client, result.plan_token!);
+    expect(state.queries[0]).toMatchObject({ id: 'legacy', options: { code: 'return 2;' } });
+    expect(client.createQueries).not.toHaveBeenCalled();
+  });
+
   it('restated exactly as the app holds it, is used as it is', async () => {
     const { client } = await built();
     const again = await lint(client, { pages: [productsPage('Catalogue', true)], queries: [ROWS] });

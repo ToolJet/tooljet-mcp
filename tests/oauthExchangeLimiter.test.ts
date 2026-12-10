@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createExchangeLimiter, createVerifiedExchangeCache } from '../src/oauthExchangeLimiter.js';
+import { callerAddress, createExchangeLimiter, createVerifiedExchangeCache } from '../src/oauthExchangeLimiter.js';
 const request = (ip: string, forwarded?: string) => ({ socket: { remoteAddress: ip }, headers: { 'x-forwarded-for': forwarded } }) as any;
 describe('exchange IP limits', () => {
   it('isolates addresses, ignores untrusted forwarded headers and expires buckets', () => {
@@ -35,4 +35,9 @@ it('verified admission hints are resource-bound, short-lived, removable and capa
   expect(cache.has('token-b', 'garden-a', 62)).toBe(true);
   cache.forget('token-b', 'garden-a');
   expect(cache.has('token-b', 'garden-a', 62)).toBe(false);
+});
+
+it('groups IPv6 privacy addresses by subnet and treats IPv4-mapped connections as IPv4', () => {
+  expect(callerAddress(request('2001:db8:12:34::1') as any, 0)).toBe(callerAddress(request('2001:db8:12:34::20') as any, 0));
+  expect(callerAddress(request('::ffff:192.0.2.10') as any, 0)).toBe(callerAddress(request('192.0.2.10') as any, 0));
 });

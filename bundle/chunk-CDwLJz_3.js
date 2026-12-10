@@ -1,584 +1,11 @@
 import { createRequire } from "node:module";
-import { az as ok, ay as fail, ax as external_exports, aA as exposeActions } from "./chunk-BjPiAByC.js";
-import { j as union, A as string, V as number, a7 as looseObject, U as object, a8 as literal, i as unknown, ax as _enum, aU as array, ai as intersection, K as record$1, aQ as boolean, N as preprocess, T as optional, ae as iso_exports, aD as discriminatedUnion, aI as custom, Y as _null2 } from "./chunk-B11zJEPj.js";
-import { e7 as __toESM, e6 as __commonJS } from "./chunk-BSIUjP8l.js";
-import { W as WORKSPACE_ACCESS_KEYS, a as WORKSPACE_PERMISSION_KEYS, w as workspaceAccessKeys } from "./chunk-DPANHZWM.js";
+import { j as union, A as string, V as number, a7 as looseObject, U as object, a8 as literal, i as unknown, ax as _enum, aU as array, ai as intersection, K as record, aQ as boolean, N as preprocess, T as optional, ae as iso_exports, aD as discriminatedUnion, aI as custom, Y as _null2 } from "./chunk-Dvzp78cx.js";
+import { e9 as __toESM, e8 as __commonJS } from "./chunk-ClD2P6QX.js";
+import { b3 as external_exports, bf as ok, bd as fail, bs as exposeActions } from "./chunk-Dz3lem1Y.js";
+import { W as WORKSPACE_ACCESS_KEYS, a as WORKSPACE_PERMISSION_KEYS, w as workspaceAccessKeys } from "./chunk-BXP8VHDl.js";
 import "node:http";
 import { Http2ServerRequest, constants } from "node:http2";
 import { Readable } from "node:stream";
-import { a as assessQueryRead, r as resolvedReadRefusal, b as resolveStaticBindings, s as sqlConnectorPath, G as GUI_LIST_ROWS_KEYS, c as applyResolvedBindings, d as connectorLabel, S as SQL_DIALECT } from "./chunk-ZM2Fbxze.js";
-createRequire(import.meta.url);
-var CODE_PAGE_TRUE = /* @__PURE__ */ new Set([true, "true", "{{true}}"]);
-function codeScreens(summary) {
-  const pageIds = new Set(summary.pages.map((page) => page.id));
-  const screens = [];
-  for (const page of summary.pages) {
-    for (const component of page.components) {
-      const props = component.properties ?? {};
-      if (component.parent || !CODE_PAGE_TRUE.has(props.codePage?.value))
-        continue;
-      let routes = props.routes?.value;
-      if (typeof routes === "string") {
-        try {
-          routes = JSON.parse(routes);
-        } catch {
-          routes = [];
-        }
-      }
-      if (!Array.isArray(routes))
-        continue;
-      for (const route of routes) {
-        if (typeof route?.id !== "string" || typeof route?.path !== "string")
-          continue;
-        if (typeof route.pageId !== "string" || !pageIds.has(route.pageId))
-          continue;
-        screens.push({
-          route_id: route.id,
-          path: route.path,
-          ...typeof route.title === "string" ? { title: route.title } : {},
-          page_id: route.pageId,
-          code_page_id: page.id
-        });
-      }
-    }
-  }
-  return screens;
-}
-function findScreen(summary, route) {
-  const screens = codeScreens(summary);
-  const screen = screens.find((s) => s.route_id === route) ?? screens.find((s) => s.path === route);
-  if (screen)
-    return screen;
-  throw new Error(`No Code mode screen "${route}" in app "${summary.app_id}". ` + (screens.length ? `Its screens: ${screens.map((s) => `${s.route_id} (${s.path})`).join(", ")}.` : "The app has no Code mode screens."));
-}
-function findQuery(summary, ref) {
-  const lower = ref.toLowerCase();
-  return summary.queries.find((q) => q.id === ref) ?? summary.queries.find((q) => q.name === ref) ?? summary.queries.find((q) => q.name?.toLowerCase() === lower);
-}
-function isCodeApp(summary) {
-  return summary.pages.some((page) => page.components.some((component) => {
-    const props = component.properties ?? {};
-    return !component.parent && CODE_PAGE_TRUE.has(props.codePage?.value);
-  }));
-}
-function findResource(summary, resourceType, resourceId) {
-  if (resourceType === "page") {
-    const page = summary.pages.find((candidate) => candidate.id === resourceId) ?? summary.pages.find((candidate) => candidate.name === resourceId);
-    if (page)
-      return { type: resourceType, id: page.id, name: page.name };
-  } else if (resourceType === "query") {
-    const query = findQuery(summary, resourceId);
-    if (query)
-      return { type: resourceType, id: query.id, name: query.name };
-  } else {
-    for (const page of summary.pages) {
-      const component = page.components.find((candidate) => candidate.id === resourceId);
-      if (component) {
-        return {
-          type: resourceType,
-          id: component.id,
-          name: component.name,
-          component_type: component.type,
-          page_id: page.id,
-          page_name: page.name
-        };
-      }
-    }
-  }
-  throw new Error(`${resourceType} "${resourceId}" does not belong to app "${summary.app_id}". Use get_app_summary and do not guess resource ids.`);
-}
-function normalizePermission(permissions) {
-  const permission = permissions[0];
-  if (!permission)
-    return { access: "all", permission_id: null };
-  if (permission.type === "SINGLE") {
-    return {
-      access: "users",
-      permission_id: permission.id,
-      users: (Array.isArray(permission.users) ? permission.users : []).map((entry) => entry?.user).filter(Boolean).map((user) => ({
-        id: user.id,
-        name: [user.firstName, user.lastName].filter(Boolean).join(" ") || void 0,
-        email: user.email
-      }))
-    };
-  }
-  if (permission.type === "GROUP") {
-    return {
-      access: "groups",
-      permission_id: permission.id,
-      groups: (Array.isArray(permission.groups) ? permission.groups : []).map((entry) => entry?.permissionGroup).filter(Boolean).map((group) => ({ id: group.id, name: group.name }))
-    };
-  }
-  return { access: String(permission.type ?? "unknown").toLowerCase(), permission_id: permission.id };
-}
-function planLimits(features) {
-  if (!features)
-    return void 0;
-  const known = Object.entries({
-    query_limits: features.appPermissionQuery,
-    screen_limits: features.appPermissionPages,
-    server_side_current_user: features.serverSideGlobalResolve
-  }).filter(([, value]) => typeof value === "boolean");
-  return known.length ? Object.fromEntries(known) : void 0;
-}
-async function subjectGroups(client, open) {
-  const openIds = new Map(open.map((group) => [group.id, group]));
-  let workspace;
-  try {
-    workspace = await client.listWorkspaceGroups();
-  } catch {
-    workspace = void 0;
-  }
-  if (!workspace) {
-    return {
-      groups: open.map((group) => ({ ...group, can_open_app: true })),
-      complete: false
-    };
-  }
-  const groups = workspace.map((group) => ({
-    id: group.id,
-    name: group.name,
-    type: group.type,
-    ...typeof openIds.get(group.id)?.count === "number" ? { count: openIds.get(group.id).count } : {},
-    can_open_app: openIds.has(group.id),
-    ...group.disabled ? { disabled: true } : {}
-  }));
-  for (const group of open)
-    if (!groups.some((known) => known.id === group.id))
-      groups.push({ ...group, can_open_app: true });
-  return { groups, complete: true };
-}
-function viewRule(appId, appName, groupId) {
-  return {
-    name: `${(appName || "App").slice(0, 40)} (view)`,
-    type: "app",
-    groupId,
-    isAll: false,
-    createResourcePermissionObject: {
-      canEdit: false,
-      canView: true,
-      hideFromDashboard: false,
-      canAccessDevelopment: false,
-      canAccessStaging: false,
-      canAccessProduction: false,
-      canAccessReleased: true,
-      resourcesToAdd: [{ appId }]
-    }
-  };
-}
-async function groupDirectory(client, appId) {
-  const subjects = await client.listAppPermissionSubjects(appId);
-  const { groups, complete } = await subjectGroups(client, subjects.groups);
-  return { groups, complete, openIds: new Set(subjects.groups.map((group) => group.id)) };
-}
-function resolveGroups(directory, refs) {
-  const ids = [];
-  const unknown2 = [];
-  for (const ref of refs) {
-    const lower = ref.toLowerCase();
-    const group = directory.groups.find((g) => g.id === ref) ?? directory.groups.find((g) => g.name === ref) ?? directory.groups.find((g) => g.name?.toLowerCase() === lower);
-    if (group)
-      ids.push(group.id);
-    else if (!directory.complete && UUID.test(ref))
-      ids.push(ref);
-    else
-      unknown2.push(ref);
-  }
-  return { ids: [...new Set(ids)], unknown: unknown2 };
-}
-var UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-function groupsToGrant(directory, groupIds, grant) {
-  const missing = groupIds.filter((id) => !directory.openIds.has(id));
-  if (!missing.length)
-    return [];
-  const byId = new Map(directory.groups.map((group) => [group.id, group]));
-  const names = missing.map((id) => byId.get(id)?.name ?? id);
-  if (!grant) {
-    throw new Error(`${names.join(", ")} cannot open this app yet, so a limit to ${missing.length > 1 ? "them" : "it"} would leave ${missing.length > 1 ? "their" : "its"} members without the screen or query. Pass grant_app_access: true to give each of them view access to this app only (the released app), or give them access in Workspace settings > Groups. Nothing was changed.`);
-  }
-  const disabled = missing.filter((id) => byId.get(id)?.disabled);
-  if (disabled.length) {
-    throw new Error(`${disabled.map((id) => byId.get(id)?.name ?? id).join(", ")} cannot be changed under the current plan, so it cannot be given access to this app. Nothing was changed.`);
-  }
-  return missing;
-}
-async function removeGrants(client, appId, granted) {
-  const left = [];
-  for (const grant of granted) {
-    try {
-      const rules = await client.listWorkspaceGroupAccess(grant.group_id);
-      const added = rules.filter((rule) => rule.id && rule.name === grant.rule_name && rule.resources.some((r) => r.id === appId));
-      for (const rule of added)
-        await client.writeWorkspaceGroupAccess("DELETE", grant.group_id, "app", rule.id);
-    } catch {
-      left.push(grant.name ?? grant.group_id);
-    }
-  }
-  return left;
-}
-async function grantGroups(client, appId, appName, directory, missing) {
-  const byId = new Map(directory.groups.map((group) => [group.id, group]));
-  const granted = [];
-  const undo = async (reason) => {
-    const left = await removeGrants(client, appId, granted);
-    throw new Error(`${reason} The access rules added here were removed${left.length ? `, except for ${left.join(", ")} (remove it in Workspace settings > Groups)` : ""}.`);
-  };
-  for (const id of missing) {
-    const rule = viewRule(appId, appName, id);
-    try {
-      await client.writeWorkspaceGroupAccess("POST", id, "app", void 0, rule);
-    } catch (error) {
-      await undo(`${byId.get(id)?.name ?? id} could not be given access to this app: ${error.message}.`);
-    }
-    granted.push({ group_id: id, ...byId.get(id)?.name ? { name: byId.get(id).name } : {}, rule_name: rule.name });
-  }
-  const after = new Set((await client.listAppPermissionSubjects(appId)).groups.map((group) => group.id));
-  const still = missing.filter((id) => !after.has(id));
-  if (still.length) {
-    await undo(`ToolJet did not confirm that ${still.map((id) => byId.get(id)?.name ?? id).join(", ")} can open this app after the access rule was added.`);
-  }
-  return granted;
-}
-function resolveTargets(args, summary, problems) {
-  const targets = [];
-  const routes = [...args.route !== void 0 ? [args.route] : [], ...args.routes ?? []];
-  const queries = [...args.query !== void 0 ? [args.query] : [], ...args.queries ?? []];
-  const type = args.resource_type === "screen" ? "page" : args.resource_type;
-  if (routes.length && type && type !== "page") {
-    problems.push(`route names a Code mode screen (a page permission), so resource_type "${args.resource_type}" does not fit: leave resource_type out.`);
-  }
-  if (queries.length && type && type !== "query") {
-    problems.push(`query names a query, so resource_type "${args.resource_type}" does not fit: leave resource_type out.`);
-  }
-  for (const route of [...new Set(routes)]) {
-    try {
-      const screen = findScreen(summary, route);
-      targets.push({
-        resourceType: "page",
-        resourceId: screen.page_id,
-        resource: {
-          ...findResource(summary, "page", screen.page_id),
-          screen: { route_id: screen.route_id, path: screen.path, title: screen.title }
-        }
-      });
-    } catch (error) {
-      problems.push(error.message);
-    }
-  }
-  const unknownQueries = [];
-  for (const ref of [...new Set(queries)]) {
-    const query = findQuery(summary, ref);
-    if (!query)
-      unknownQueries.push(ref);
-    else
-      targets.push({ resourceType: "query", resourceId: query.id, resource: { type: "query", id: query.id, name: query.name } });
-  }
-  if (unknownQueries.length) {
-    const names = summary.queries.map((q) => q.name ?? q.id);
-    problems.push(`No query ${unknownQueries.map((q) => `"${q}"`).join(", ")} in this app. ` + (names.length ? `Its queries: ${names.join(", ")}.` : "The app has no queries."));
-  }
-  if (args.resource_id !== void 0) {
-    const kinds = type ? [type] : ["query", "page", "component"];
-    let found;
-    for (const kind of kinds) {
-      try {
-        found = { resourceType: kind, resourceId: "", resource: findResource(summary, kind, args.resource_id) };
-        found.resourceId = String(found.resource.id);
-        break;
-      } catch {
-      }
-    }
-    if (found)
-      targets.push(found);
-    else
-      problems.push(`resource_id "${args.resource_id}" is no ${type ?? "page, query or component"} of this app. Pass a query by its name with query, or a screen with route.`);
-  }
-  if (!routes.length && !queries.length && args.resource_id === void 0) {
-    const screens = codeScreens(summary);
-    problems.push("Name what to limit: route (or routes) for screens, query (or queries) for queries, by name or id." + (screens.length ? ` Screens: ${screens.map((s) => s.path).join(", ")}.` : "") + (summary.queries.length ? ` Queries: ${summary.queries.map((q) => q.name ?? q.id).join(", ")}.` : "") + // A build sent set with groups and grant_app_access but nothing to limit, four times over (2026-11-09).
-    (args.grant_app_access || args.groups?.length || args.group_ids?.length ? " There is no app-wide grant: a group gets into this app with the first screen or query limited to it (grant_app_access does that part). Everyone who can open the app already sees what is not limited, so when no screen or query should be limited, there is nothing to set." + (isCodeApp(summary) && !screens.length ? " Screens are listed here after code_app_install has saved the routes." : "") : ""));
-  }
-  const seen = /* @__PURE__ */ new Set();
-  return targets.filter((target) => {
-    const key = `${target.resourceType}:${target.resourceId}`;
-    if (seen.has(key))
-      return false;
-    seen.add(key);
-    return true;
-  });
-}
-function exampleCall(args, summary, codeApp) {
-  const example = { action: args.action === "get" ? "get" : args.action, app_id: args.app_id };
-  const screens = summary ? codeScreens(summary) : [];
-  if (args.routes?.length)
-    example.routes = args.routes;
-  else if (args.route)
-    example.route = args.route;
-  else if (args.queries?.length)
-    example.queries = args.queries;
-  else if (args.query)
-    example.query = args.query;
-  else if (screens.length)
-    example.route = screens[screens.length - 1].path;
-  else if (summary?.queries.length)
-    example.query = summary.queries[0].name ?? summary.queries[0].id;
-  else
-    example.route = "/finance";
-  if (args.action === "set") {
-    if (args.users?.length || args.user_ids?.length)
-      example.users = args.users ?? args.user_ids;
-    else
-      example.groups = args.groups ?? args.group_ids ?? ["Finance"];
-    if (!codeApp)
-      example.confirm = true;
-  }
-  if (args.action === "clear")
-    example.confirm = true;
-  return JSON.stringify(example);
-}
-function manageAppPermissionsTool(client) {
-  return {
-    name: "manage_app_permissions",
-    title: "Manage App Permissions",
-    // get/list_subjects only read, but set overwrites an access rule and clear broadens access to
-    // every user who can reach the app, so the hint covers its widest action.
-    annotations: {
-      readOnlyHint: false,
-      destructiveHint: true,
-      openWorldHint: false
-    },
-    description: `Server-enforced access to an app's screens and queries: who can open a Code mode screen (route) or run a query. Example: {"action":"set","app_id":"<id>","route":"/finance","groups":["Finance"]}; for queries "query":"finance_queue" (name or id), and "routes" or "queries" take several at once with the same groups. groups take names or ids, users take emails or ids; access_type and resource_type are inferred. In a Code mode app, set needs no confirm, and a named group that cannot open the app first gets view access to this app only (grant_app_access defaults to true; false refuses instead). In other apps set needs confirm:true after the user approves the exact rule. clear (back to everyone who can open the app) always needs confirm:true. list_subjects: every workspace group with can_open_app, and plan (whether this plan enforces query and screen limits and resolves {{globals.server.currentUser}} on the server). list_screens: each route with its access. list_queries: each query of the app with its access. A screen limit hides the screen; the data it shows is protected only by limiting the queries that return it. Visual pages and components: resource_id (resource_type is optional). License gates apply.`,
-    inputSchema: {
-      action: external_exports.enum(["list_subjects", "list_screens", "list_queries", "get", "set", "clear"]),
-      app_id: external_exports.string().uuid(),
-      route: external_exports.string().min(1).max(200).optional().describe("A Code mode screen by route path or id (app.json routes)."),
-      routes: external_exports.array(external_exports.string().min(1).max(200)).min(1).max(50).optional().describe("Several screens at once."),
-      query: external_exports.string().min(1).max(200).optional().describe("A query by name or id."),
-      queries: external_exports.array(external_exports.string().min(1).max(200)).min(1).max(100).optional().describe("Several queries at once."),
-      groups: external_exports.array(external_exports.string().min(1).max(200)).min(1).max(100).optional().describe("Group names or ids."),
-      users: external_exports.array(external_exports.string().min(1).max(320)).min(1).max(100).optional().describe("User emails or ids."),
-      resource_type: external_exports.enum(["page", "query", "component", "screen"]).optional().describe("Inferred; only needed with resource_id."),
-      resource_id: external_exports.string().min(1).max(200).optional(),
-      access_type: external_exports.enum(["users", "groups"]).optional().describe("Inferred from groups or users."),
-      user_ids: external_exports.array(external_exports.string().min(1)).min(1).max(100).optional(),
-      group_ids: external_exports.array(external_exports.string().min(1)).min(1).max(100).optional(),
-      confirm: external_exports.boolean().optional(),
-      grant_app_access: external_exports.boolean().optional().describe("set with groups: give a group that cannot open the app view access to this app only first (default true in a Code mode app)")
-    },
-    async handler(args) {
-      try {
-        if (args.action === "list_subjects") {
-          const [subjects, features] = await Promise.all([
-            client.listAppPermissionSubjects(args.app_id),
-            client.getLicenseFeatureAccess().catch(() => void 0)
-          ]);
-          const { groups, complete } = await subjectGroups(client, subjects.groups);
-          const plan = planLimits(features);
-          return ok({
-            app_id: args.app_id,
-            users: subjects.users,
-            groups,
-            ...plan ? { plan } : {},
-            note: complete ? "A group with can_open_app false cannot open the app: a set naming it gives it view access to this app only first (in a Code mode app by default, elsewhere with grant_app_access:true)." : "Only the groups that can open the app are listed: the workspace group list could not be read."
-          });
-        }
-        if (args.action === "list_screens") {
-          const summary2 = await client.getAppSummary(args.app_id);
-          const screens = await Promise.all(codeScreens(summary2).map(async (screen) => ({
-            ...screen,
-            ...normalizePermission(await client.getAppPermission(args.app_id, "page", screen.page_id))
-          })));
-          return ok({ app_id: args.app_id, screens });
-        }
-        if (args.action === "list_queries") {
-          const summary2 = await client.getAppSummary(args.app_id);
-          const queries = await Promise.all(summary2.queries.map(async (q) => ({
-            query_id: q.id,
-            name: q.name,
-            ...normalizePermission(await client.getAppPermission(args.app_id, "query", q.id))
-          })));
-          return ok({ app_id: args.app_id, queries, limited: queries.filter((q) => q.access !== "all").length });
-        }
-        const summary = await client.getAppSummary(args.app_id);
-        const codeApp = isCodeApp(summary);
-        const problems = [];
-        const targets = resolveTargets(args, summary, problems);
-        let accessType;
-        let subjectIds = [];
-        let directory;
-        if (args.action === "set") {
-          const groupRefs = [...args.groups ?? [], ...args.group_ids ?? []];
-          const userRefs = [...args.users ?? [], ...args.user_ids ?? []];
-          if (groupRefs.length && userRefs.length) {
-            problems.push("Pass groups or users, not both: one limit is to groups or to named users.");
-          } else if (!groupRefs.length && !userRefs.length) {
-            problems.push("Name who keeps access: groups (names or ids) or users (emails or ids).");
-          } else {
-            accessType = groupRefs.length ? "groups" : "users";
-            if (args.access_type && args.access_type !== accessType) {
-              problems.push(`access_type "${args.access_type}" does not match the ${accessType} passed: leave access_type out.`);
-            }
-          }
-          if (accessType === "groups") {
-            directory = await groupDirectory(client, args.app_id);
-            const { ids, unknown: unknown2 } = resolveGroups(directory, groupRefs);
-            if (unknown2.length) {
-              problems.push(`${unknown2.map((g) => `"${g}"`).join(", ")} ${unknown2.length > 1 ? "are not groups" : "is not a group"} of this workspace. Its groups: ${directory.groups.map((g) => g.name ?? g.id).join(", ")}.`);
-            }
-            subjectIds = ids;
-          } else if (accessType === "users") {
-            const users = (await client.listAppPermissionSubjects(args.app_id)).users;
-            const unknown2 = [];
-            for (const ref of userRefs) {
-              const lower = ref.toLowerCase();
-              const user = users.find((u) => u.id === ref) ?? users.find((u) => u.email?.toLowerCase() === lower);
-              if (user)
-                subjectIds.push(user.id);
-              else
-                unknown2.push(ref);
-            }
-            if (unknown2.length) {
-              problems.push(`${unknown2.map((u) => `"${u}"`).join(", ")} cannot open this app or is not a user of this workspace (users must already have access to the app; list_subjects lists them).`);
-            }
-            subjectIds = [...new Set(subjectIds)];
-            if (args.grant_app_access === true) {
-              problems.push("grant_app_access applies only to a limit to groups: leave it out with users.");
-            }
-          }
-          if (!codeApp && args.confirm !== true) {
-            problems.push("set on this app needs confirm:true after the user explicitly approves the exact access rule.");
-          }
-        }
-        if (args.action === "clear" && args.confirm !== true) {
-          problems.push("clear opens the resource to everyone who can open the app, so it needs confirm:true after the user approves it.");
-        }
-        if (problems.length) {
-          throw new Error(`manage_app_permissions ${args.action} was refused and nothing was changed:
-` + problems.map((problem) => `- ${problem}`).join("\n") + `
-A call that works: ${exampleCall(args, summary, codeApp)}`);
-        }
-        const one = targets.length === 1;
-        if (args.action === "get") {
-          const results2 = await Promise.all(targets.map(async (t) => ({ resource: t.resource, ...normalizePermission(await client.getAppPermission(args.app_id, t.resourceType, t.resourceId)) })));
-          return ok(one ? { app_id: args.app_id, ...results2[0] } : { app_id: args.app_id, results: results2 });
-        }
-        if (args.action === "clear") {
-          for (const t of targets)
-            await client.clearAppPermission(args.app_id, t.resourceType, t.resourceId);
-          const results2 = targets.map((t) => ({ resource: t.resource, access: "all", permission_id: null }));
-          return ok(one ? { app_id: args.app_id, ...results2[0] } : { app_id: args.app_id, results: results2 });
-        }
-        const grant = args.grant_app_access ?? codeApp;
-        const toGrant = accessType === "groups" ? groupsToGrant(directory, subjectIds, grant) : [];
-        const results = [];
-        for (const t of targets) {
-          try {
-            const permissions = await client.setAppPermission({
-              appId: args.app_id,
-              resourceType: t.resourceType,
-              resourceId: t.resourceId,
-              accessType,
-              subjectIds
-            });
-            results.push({ resource: t.resource, ...normalizePermission(permissions) });
-          } catch (error) {
-            results.push({ resource: t.resource, error: error.message });
-          }
-        }
-        const failed = results.filter((r) => r.error);
-        const failures = failed.map((r) => `${r.resource.name ?? r.resource.id}: ${r.error}`).join("; ");
-        if (failed.length === results.length) {
-          throw new Error(failures + (toGrant.length ? " No access to the app was given." : ""));
-        }
-        if (failed.length) {
-          return {
-            content: [{
-              type: "text",
-              text: JSON.stringify({
-                error: `${failed.length} of ${results.length} limits were not set: ${failures}.` + (toGrant.length ? " No access to the app was given." : "") + " Set the failed ones again; the others are in place.",
-                app_id: args.app_id,
-                applied: results.filter((r) => !r.error),
-                failed
-              })
-            }],
-            isError: true
-          };
-        }
-        let granted = [];
-        if (toGrant.length) {
-          try {
-            granted = await grantGroups(client, args.app_id, summary.name, directory, toGrant);
-          } catch (error) {
-            throw new Error(`The limits were set, but their groups cannot open this app, so their members cannot use those screens or queries yet: ${error.message} Give the groups access in Workspace settings > Groups, or run this again.`);
-          }
-        }
-        const grantNote = granted.length ? `${granted.map((g) => g.name ?? g.group_id).join(", ")} could not open this app, so ${granted.length > 1 ? "each now has" : "it now has"} view access to this app only (released app, rule "${granted[0].rule_name}").` : void 0;
-        const body = {
-          app_id: args.app_id,
-          ...one ? results[0] : { results },
-          ...granted.length ? { granted_app_access: granted, note: grantNote } : {}
-        };
-        return ok(body);
-      } catch (error) {
-        return fail(error);
-      }
-    }
-  };
-}
-var appPermissions = [
-  {
-    action: "list_screens",
-    name: "list_app_permission_screens",
-    title: "List App Screen Permissions",
-    description: "Read the Code mode screens and their access restrictions for one app. Does not change access.",
-    required: ["app_id"],
-    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false }
-  },
-  {
-    action: "list_queries",
-    name: "list_app_permission_queries",
-    title: "List App Query Permissions",
-    description: "Read the queries and their access restrictions for one app. Does not change access.",
-    required: ["app_id"],
-    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false }
-  },
-  {
-    action: "list_subjects",
-    name: "list_app_permission_subjects",
-    title: "List App Permission Subjects",
-    description: "List users and groups eligible for resource access rules in one app. Subjects must already have app access. ToolJet permissions and license gates apply.",
-    required: ["app_id"],
-    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false }
-  },
-  {
-    action: "get",
-    name: "get_app_resource_permission",
-    title: "Get App Resource Permission",
-    description: "Read server-enforced access for one page, query, or component belonging to the selected app. Use exact resource IDs from get_app_summary.",
-    required: ["app_id", "resource_type", "resource_id"],
-    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false }
-  },
-  {
-    action: "set",
-    name: "set_app_resource_permission",
-    title: "Set App Resource Permission",
-    description: "Replace access to one app page, query, or component with selected users or groups. Supply user_ids for access_type users or group_ids for groups, never both. Requires confirm:true after explicit approval of the exact rule; existing app access and license gates still apply.",
-    required: ["app_id", "resource_type", "resource_id", "access_type", "confirm"],
-    optional: ["user_ids", "group_ids"],
-    annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false }
-  },
-  {
-    action: "clear",
-    name: "clear_app_resource_permission",
-    title: "Clear App Resource Permission",
-    description: "Remove a resource access restriction, broadening access to every user who can access the app. Requires confirm:true after explicit approval of this exact page, query, or component.",
-    required: ["app_id", "resource_type", "resource_id", "confirm"],
-    annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false }
-  }
-];
-function appPermissionActionTools(source) {
-  return exposeActions(source, appPermissions);
-}
 createRequire(import.meta.url);
 var LATEST_PROTOCOL_VERSION = "2025-11-25";
 var DEFAULT_NEGOTIATED_PROTOCOL_VERSION = "2025-03-26";
@@ -797,7 +224,7 @@ var ImplementationSchema = BaseMetadataSchema.extend({
 });
 var FormElicitationCapabilitySchema = intersection(object({
   applyDefaults: boolean().optional()
-}), record$1(string(), unknown()));
+}), record(string(), unknown()));
 var ElicitationCapabilitySchema = preprocess((value) => {
   if (value && typeof value === "object" && !Array.isArray(value)) {
     if (Object.keys(value).length === 0) {
@@ -808,7 +235,7 @@ var ElicitationCapabilitySchema = preprocess((value) => {
 }, intersection(object({
   form: FormElicitationCapabilitySchema.optional(),
   url: AssertObjectSchema.optional()
-}), record$1(string(), unknown()).optional()));
+}), record(string(), unknown()).optional()));
 var ClientTasksCapabilitySchema = looseObject({
   /**
    * Present if the client supports listing tasks.
@@ -861,7 +288,7 @@ var ClientCapabilitiesSchema = object({
   /**
    * Experimental, non-standard capabilities that the client supports.
    */
-  experimental: record$1(string(), AssertObjectSchema).optional(),
+  experimental: record(string(), AssertObjectSchema).optional(),
   /**
    * Present if the client supports sampling from an LLM.
    */
@@ -896,7 +323,7 @@ var ClientCapabilitiesSchema = object({
   /**
    * Extensions that the client supports. Keys are extension identifiers (vendor-prefix/extension-name).
    */
-  extensions: record$1(string(), AssertObjectSchema).optional()
+  extensions: record(string(), AssertObjectSchema).optional()
 });
 var InitializeRequestParamsSchema = BaseRequestParamsSchema.extend({
   /**
@@ -915,7 +342,7 @@ var ServerCapabilitiesSchema = object({
   /**
    * Experimental, non-standard capabilities that the server supports.
    */
-  experimental: record$1(string(), AssertObjectSchema).optional(),
+  experimental: record(string(), AssertObjectSchema).optional(),
   /**
    * Present if the server supports sending log messages to the client.
    */
@@ -962,7 +389,7 @@ var ServerCapabilitiesSchema = object({
   /**
    * Extensions that the server supports. Keys are extension identifiers (vendor-prefix/extension-name).
    */
-  extensions: record$1(string(), AssertObjectSchema).optional()
+  extensions: record(string(), AssertObjectSchema).optional()
 });
 var InitializeResultSchema = ResultSchema.extend({
   /**
@@ -1100,7 +527,7 @@ var ResourceContentsSchema = object({
    * See [MCP specification](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/47339c03c143bb4ec01a26e721a1b8fe66634ebe/docs/specification/draft/basic/index.mdx#general-fields)
    * for notes on _meta usage.
    */
-  _meta: record$1(string(), unknown()).optional()
+  _meta: record(string(), unknown()).optional()
 });
 var TextResourceContentsSchema = ResourceContentsSchema.extend({
   /**
@@ -1294,7 +721,7 @@ var GetPromptRequestParamsSchema = BaseRequestParamsSchema.extend({
   /**
    * Arguments to use for templating the prompt.
    */
-  arguments: record$1(string(), string()).optional()
+  arguments: record(string(), string()).optional()
 });
 var GetPromptRequestSchema = RequestSchema.extend({
   method: literal("prompts/get"),
@@ -1314,7 +741,7 @@ var TextContentSchema = object({
    * See [MCP specification](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/47339c03c143bb4ec01a26e721a1b8fe66634ebe/docs/specification/draft/basic/index.mdx#general-fields)
    * for notes on _meta usage.
    */
-  _meta: record$1(string(), unknown()).optional()
+  _meta: record(string(), unknown()).optional()
 });
 var ImageContentSchema = object({
   type: literal("image"),
@@ -1334,7 +761,7 @@ var ImageContentSchema = object({
    * See [MCP specification](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/47339c03c143bb4ec01a26e721a1b8fe66634ebe/docs/specification/draft/basic/index.mdx#general-fields)
    * for notes on _meta usage.
    */
-  _meta: record$1(string(), unknown()).optional()
+  _meta: record(string(), unknown()).optional()
 });
 var AudioContentSchema = object({
   type: literal("audio"),
@@ -1354,7 +781,7 @@ var AudioContentSchema = object({
    * See [MCP specification](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/47339c03c143bb4ec01a26e721a1b8fe66634ebe/docs/specification/draft/basic/index.mdx#general-fields)
    * for notes on _meta usage.
    */
-  _meta: record$1(string(), unknown()).optional()
+  _meta: record(string(), unknown()).optional()
 });
 var ToolUseContentSchema = object({
   type: literal("tool_use"),
@@ -1372,12 +799,12 @@ var ToolUseContentSchema = object({
    * Arguments to pass to the tool.
    * Must conform to the tool's inputSchema.
    */
-  input: record$1(string(), unknown()),
+  input: record(string(), unknown()),
   /**
    * See [MCP specification](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/47339c03c143bb4ec01a26e721a1b8fe66634ebe/docs/specification/draft/basic/index.mdx#general-fields)
    * for notes on _meta usage.
    */
-  _meta: record$1(string(), unknown()).optional()
+  _meta: record(string(), unknown()).optional()
 });
 var EmbeddedResourceSchema = object({
   type: literal("resource"),
@@ -1390,7 +817,7 @@ var EmbeddedResourceSchema = object({
    * See [MCP specification](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/47339c03c143bb4ec01a26e721a1b8fe66634ebe/docs/specification/draft/basic/index.mdx#general-fields)
    * for notes on _meta usage.
    */
-  _meta: record$1(string(), unknown()).optional()
+  _meta: record(string(), unknown()).optional()
 });
 var ResourceLinkSchema = ResourceSchema.extend({
   type: literal("resource_link")
@@ -1480,7 +907,7 @@ var ToolSchema = object({
    */
   inputSchema: object({
     type: literal("object"),
-    properties: record$1(string(), AssertObjectSchema).optional(),
+    properties: record(string(), AssertObjectSchema).optional(),
     required: array(string()).optional()
   }).catchall(unknown()),
   /**
@@ -1490,7 +917,7 @@ var ToolSchema = object({
    */
   outputSchema: object({
     type: literal("object"),
-    properties: record$1(string(), AssertObjectSchema).optional(),
+    properties: record(string(), AssertObjectSchema).optional(),
     required: array(string()).optional()
   }).catchall(unknown()).optional(),
   /**
@@ -1505,7 +932,7 @@ var ToolSchema = object({
    * See [MCP specification](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/47339c03c143bb4ec01a26e721a1b8fe66634ebe/docs/specification/draft/basic/index.mdx#general-fields)
    * for notes on _meta usage.
    */
-  _meta: record$1(string(), unknown()).optional()
+  _meta: record(string(), unknown()).optional()
 });
 var ListToolsRequestSchema = PaginatedRequestSchema.extend({
   method: literal("tools/list")
@@ -1526,7 +953,7 @@ var CallToolResultSchema = ResultSchema.extend({
    *
    * If the Tool defines an outputSchema, this field MUST be present in the result, and contain a JSON object that matches the schema.
    */
-  structuredContent: record$1(string(), unknown()).optional(),
+  structuredContent: record(string(), unknown()).optional(),
   /**
    * Whether the tool call ended in an error.
    *
@@ -1554,7 +981,7 @@ var CallToolRequestParamsSchema = TaskAugmentedRequestParamsSchema.extend({
   /**
    * Arguments to pass to the tool.
    */
-  arguments: record$1(string(), unknown()).optional()
+  arguments: record(string(), unknown()).optional()
 });
 var CallToolRequestSchema = RequestSchema.extend({
   method: literal("tools/call"),
@@ -1656,7 +1083,7 @@ var ToolResultContentSchema = object({
    * See [MCP specification](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/47339c03c143bb4ec01a26e721a1b8fe66634ebe/docs/specification/draft/basic/index.mdx#general-fields)
    * for notes on _meta usage.
    */
-  _meta: record$1(string(), unknown()).optional()
+  _meta: record(string(), unknown()).optional()
 });
 var SamplingContentSchema = discriminatedUnion("type", [TextContentSchema, ImageContentSchema, AudioContentSchema]);
 var SamplingMessageContentBlockSchema = discriminatedUnion("type", [
@@ -1673,7 +1100,7 @@ var SamplingMessageSchema = object({
    * See [MCP specification](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/47339c03c143bb4ec01a26e721a1b8fe66634ebe/docs/specification/draft/basic/index.mdx#general-fields)
    * for notes on _meta usage.
    */
-  _meta: record$1(string(), unknown()).optional()
+  _meta: record(string(), unknown()).optional()
 });
 var CreateMessageRequestParamsSchema = TaskAugmentedRequestParamsSchema.extend({
   messages: array(SamplingMessageSchema),
@@ -1861,7 +1288,7 @@ var ElicitRequestFormParamsSchema = TaskAugmentedRequestParamsSchema.extend({
    */
   requestedSchema: object({
     type: literal("object"),
-    properties: record$1(string(), PrimitiveSchemaDefinitionSchema),
+    properties: record(string(), PrimitiveSchemaDefinitionSchema),
     required: array(string()).optional()
   })
 });
@@ -1913,7 +1340,7 @@ var ElicitResultSchema = ResultSchema.extend({
    * Per MCP spec, content is "typically omitted" for decline/cancel actions.
    * We normalize null to undefined for leniency while maintaining type compatibility.
    */
-  content: preprocess((val) => val === null ? void 0 : val, record$1(string(), union([string(), number(), boolean(), array(string())])).optional())
+  content: preprocess((val) => val === null ? void 0 : val, record(string(), union([string(), number(), boolean(), array(string())])).optional())
 });
 var ResourceTemplateReferenceSchema = object({
   type: literal("ref/resource"),
@@ -1948,7 +1375,7 @@ var CompleteRequestParamsSchema = BaseRequestParamsSchema.extend({
     /**
      * Previously-resolved variables in a URI template or prompt.
      */
-    arguments: record$1(string(), string()).optional()
+    arguments: record(string(), string()).optional()
   }).optional()
 });
 var CompleteRequestSchema = RequestSchema.extend({
@@ -1994,7 +1421,7 @@ var RootSchema = object({
    * See [MCP specification](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/47339c03c143bb4ec01a26e721a1b8fe66634ebe/docs/specification/draft/basic/index.mdx#general-fields)
    * for notes on _meta usage.
    */
-  _meta: record$1(string(), unknown()).optional()
+  _meta: record(string(), unknown()).optional()
 });
 var ListRootsRequestSchema = RequestSchema.extend({
   method: literal("roots/list"),
@@ -2972,6 +2399,619 @@ data:
     }
   }
 };
+createRequire(import.meta.url);
+var require_ipaddr = __commonJS({
+  "node_modules/ipaddr.js/lib/ipaddr.js"(exports, module) {
+    (function() {
+      var expandIPv6, ipaddr, ipv4Part, ipv4Regexes, ipv6Part, ipv6Regexes, matchCIDR, root, zoneIndex;
+      ipaddr = {};
+      root = this;
+      if (typeof module !== "undefined" && module !== null && module.exports) {
+        module.exports = ipaddr;
+      } else {
+        root["ipaddr"] = ipaddr;
+      }
+      matchCIDR = function(first, second, partSize, cidrBits) {
+        var part, shift;
+        if (first.length !== second.length) {
+          throw new Error("ipaddr: cannot match CIDR for objects with different lengths");
+        }
+        part = 0;
+        while (cidrBits > 0) {
+          shift = partSize - cidrBits;
+          if (shift < 0) {
+            shift = 0;
+          }
+          if (first[part] >> shift !== second[part] >> shift) {
+            return false;
+          }
+          cidrBits -= partSize;
+          part += 1;
+        }
+        return true;
+      };
+      ipaddr.subnetMatch = function(address, rangeList, defaultName) {
+        var k, len, rangeName, rangeSubnets, subnet;
+        if (defaultName == null) {
+          defaultName = "unicast";
+        }
+        for (rangeName in rangeList) {
+          rangeSubnets = rangeList[rangeName];
+          if (rangeSubnets[0] && !(rangeSubnets[0] instanceof Array)) {
+            rangeSubnets = [rangeSubnets];
+          }
+          for (k = 0, len = rangeSubnets.length; k < len; k++) {
+            subnet = rangeSubnets[k];
+            if (address.kind() === subnet[0].kind()) {
+              if (address.match.apply(address, subnet)) {
+                return rangeName;
+              }
+            }
+          }
+        }
+        return defaultName;
+      };
+      ipaddr.IPv4 = (function() {
+        function IPv4(octets) {
+          var k, len, octet;
+          if (octets.length !== 4) {
+            throw new Error("ipaddr: ipv4 octet count should be 4");
+          }
+          for (k = 0, len = octets.length; k < len; k++) {
+            octet = octets[k];
+            if (!(0 <= octet && octet <= 255)) {
+              throw new Error("ipaddr: ipv4 octet should fit in 8 bits");
+            }
+          }
+          this.octets = octets;
+        }
+        IPv4.prototype.kind = function() {
+          return "ipv4";
+        };
+        IPv4.prototype.toString = function() {
+          return this.octets.join(".");
+        };
+        IPv4.prototype.toNormalizedString = function() {
+          return this.toString();
+        };
+        IPv4.prototype.toByteArray = function() {
+          return this.octets.slice(0);
+        };
+        IPv4.prototype.match = function(other, cidrRange) {
+          var ref;
+          if (cidrRange === void 0) {
+            ref = other, other = ref[0], cidrRange = ref[1];
+          }
+          if (other.kind() !== "ipv4") {
+            throw new Error("ipaddr: cannot match ipv4 address with non-ipv4 one");
+          }
+          return matchCIDR(this.octets, other.octets, 8, cidrRange);
+        };
+        IPv4.prototype.SpecialRanges = {
+          unspecified: [[new IPv4([0, 0, 0, 0]), 8]],
+          broadcast: [[new IPv4([255, 255, 255, 255]), 32]],
+          multicast: [[new IPv4([224, 0, 0, 0]), 4]],
+          linkLocal: [[new IPv4([169, 254, 0, 0]), 16]],
+          loopback: [[new IPv4([127, 0, 0, 0]), 8]],
+          carrierGradeNat: [[new IPv4([100, 64, 0, 0]), 10]],
+          "private": [[new IPv4([10, 0, 0, 0]), 8], [new IPv4([172, 16, 0, 0]), 12], [new IPv4([192, 168, 0, 0]), 16]],
+          reserved: [[new IPv4([192, 0, 0, 0]), 24], [new IPv4([192, 0, 2, 0]), 24], [new IPv4([192, 88, 99, 0]), 24], [new IPv4([198, 51, 100, 0]), 24], [new IPv4([203, 0, 113, 0]), 24], [new IPv4([240, 0, 0, 0]), 4]]
+        };
+        IPv4.prototype.range = function() {
+          return ipaddr.subnetMatch(this, this.SpecialRanges);
+        };
+        IPv4.prototype.toIPv4MappedAddress = function() {
+          return ipaddr.IPv6.parse("::ffff:" + this.toString());
+        };
+        IPv4.prototype.prefixLengthFromSubnetMask = function() {
+          var cidr, i, k, octet, stop, zeros, zerotable;
+          zerotable = {
+            0: 8,
+            128: 7,
+            192: 6,
+            224: 5,
+            240: 4,
+            248: 3,
+            252: 2,
+            254: 1,
+            255: 0
+          };
+          cidr = 0;
+          stop = false;
+          for (i = k = 3; k >= 0; i = k += -1) {
+            octet = this.octets[i];
+            if (octet in zerotable) {
+              zeros = zerotable[octet];
+              if (stop && zeros !== 0) {
+                return null;
+              }
+              if (zeros !== 8) {
+                stop = true;
+              }
+              cidr += zeros;
+            } else {
+              return null;
+            }
+          }
+          return 32 - cidr;
+        };
+        return IPv4;
+      })();
+      ipv4Part = "(0?\\d+|0x[a-f0-9]+)";
+      ipv4Regexes = {
+        fourOctet: new RegExp("^" + ipv4Part + "\\." + ipv4Part + "\\." + ipv4Part + "\\." + ipv4Part + "$", "i"),
+        longValue: new RegExp("^" + ipv4Part + "$", "i")
+      };
+      ipaddr.IPv4.parser = function(string2) {
+        var match, parseIntAuto, part, shift, value;
+        parseIntAuto = function(string22) {
+          if (string22[0] === "0" && string22[1] !== "x") {
+            return parseInt(string22, 8);
+          } else {
+            return parseInt(string22);
+          }
+        };
+        if (match = string2.match(ipv4Regexes.fourOctet)) {
+          return (function() {
+            var k, len, ref, results;
+            ref = match.slice(1, 6);
+            results = [];
+            for (k = 0, len = ref.length; k < len; k++) {
+              part = ref[k];
+              results.push(parseIntAuto(part));
+            }
+            return results;
+          })();
+        } else if (match = string2.match(ipv4Regexes.longValue)) {
+          value = parseIntAuto(match[1]);
+          if (value > 4294967295 || value < 0) {
+            throw new Error("ipaddr: address outside defined range");
+          }
+          return (function() {
+            var k, results;
+            results = [];
+            for (shift = k = 0; k <= 24; shift = k += 8) {
+              results.push(value >> shift & 255);
+            }
+            return results;
+          })().reverse();
+        } else {
+          return null;
+        }
+      };
+      ipaddr.IPv6 = (function() {
+        function IPv6(parts, zoneId) {
+          var i, k, l, len, part, ref;
+          if (parts.length === 16) {
+            this.parts = [];
+            for (i = k = 0; k <= 14; i = k += 2) {
+              this.parts.push(parts[i] << 8 | parts[i + 1]);
+            }
+          } else if (parts.length === 8) {
+            this.parts = parts;
+          } else {
+            throw new Error("ipaddr: ipv6 part count should be 8 or 16");
+          }
+          ref = this.parts;
+          for (l = 0, len = ref.length; l < len; l++) {
+            part = ref[l];
+            if (!(0 <= part && part <= 65535)) {
+              throw new Error("ipaddr: ipv6 part should fit in 16 bits");
+            }
+          }
+          if (zoneId) {
+            this.zoneId = zoneId;
+          }
+        }
+        IPv6.prototype.kind = function() {
+          return "ipv6";
+        };
+        IPv6.prototype.toString = function() {
+          return this.toNormalizedString().replace(/((^|:)(0(:|$))+)/, "::");
+        };
+        IPv6.prototype.toRFC5952String = function() {
+          var bestMatchIndex, bestMatchLength, match, regex, string2;
+          regex = /((^|:)(0(:|$)){2,})/g;
+          string2 = this.toNormalizedString();
+          bestMatchIndex = 0;
+          bestMatchLength = -1;
+          while (match = regex.exec(string2)) {
+            if (match[0].length > bestMatchLength) {
+              bestMatchIndex = match.index;
+              bestMatchLength = match[0].length;
+            }
+          }
+          if (bestMatchLength < 0) {
+            return string2;
+          }
+          return string2.substring(0, bestMatchIndex) + "::" + string2.substring(bestMatchIndex + bestMatchLength);
+        };
+        IPv6.prototype.toByteArray = function() {
+          var bytes, k, len, part, ref;
+          bytes = [];
+          ref = this.parts;
+          for (k = 0, len = ref.length; k < len; k++) {
+            part = ref[k];
+            bytes.push(part >> 8);
+            bytes.push(part & 255);
+          }
+          return bytes;
+        };
+        IPv6.prototype.toNormalizedString = function() {
+          var addr, part, suffix;
+          addr = (function() {
+            var k, len, ref, results;
+            ref = this.parts;
+            results = [];
+            for (k = 0, len = ref.length; k < len; k++) {
+              part = ref[k];
+              results.push(part.toString(16));
+            }
+            return results;
+          }).call(this).join(":");
+          suffix = "";
+          if (this.zoneId) {
+            suffix = "%" + this.zoneId;
+          }
+          return addr + suffix;
+        };
+        IPv6.prototype.toFixedLengthString = function() {
+          var addr, part, suffix;
+          addr = (function() {
+            var k, len, ref, results;
+            ref = this.parts;
+            results = [];
+            for (k = 0, len = ref.length; k < len; k++) {
+              part = ref[k];
+              results.push(part.toString(16).padStart(4, "0"));
+            }
+            return results;
+          }).call(this).join(":");
+          suffix = "";
+          if (this.zoneId) {
+            suffix = "%" + this.zoneId;
+          }
+          return addr + suffix;
+        };
+        IPv6.prototype.match = function(other, cidrRange) {
+          var ref;
+          if (cidrRange === void 0) {
+            ref = other, other = ref[0], cidrRange = ref[1];
+          }
+          if (other.kind() !== "ipv6") {
+            throw new Error("ipaddr: cannot match ipv6 address with non-ipv6 one");
+          }
+          return matchCIDR(this.parts, other.parts, 16, cidrRange);
+        };
+        IPv6.prototype.SpecialRanges = {
+          unspecified: [new IPv6([0, 0, 0, 0, 0, 0, 0, 0]), 128],
+          linkLocal: [new IPv6([65152, 0, 0, 0, 0, 0, 0, 0]), 10],
+          multicast: [new IPv6([65280, 0, 0, 0, 0, 0, 0, 0]), 8],
+          loopback: [new IPv6([0, 0, 0, 0, 0, 0, 0, 1]), 128],
+          uniqueLocal: [new IPv6([64512, 0, 0, 0, 0, 0, 0, 0]), 7],
+          ipv4Mapped: [new IPv6([0, 0, 0, 0, 0, 65535, 0, 0]), 96],
+          rfc6145: [new IPv6([0, 0, 0, 0, 65535, 0, 0, 0]), 96],
+          rfc6052: [new IPv6([100, 65435, 0, 0, 0, 0, 0, 0]), 96],
+          "6to4": [new IPv6([8194, 0, 0, 0, 0, 0, 0, 0]), 16],
+          teredo: [new IPv6([8193, 0, 0, 0, 0, 0, 0, 0]), 32],
+          reserved: [[new IPv6([8193, 3512, 0, 0, 0, 0, 0, 0]), 32]]
+        };
+        IPv6.prototype.range = function() {
+          return ipaddr.subnetMatch(this, this.SpecialRanges);
+        };
+        IPv6.prototype.isIPv4MappedAddress = function() {
+          return this.range() === "ipv4Mapped";
+        };
+        IPv6.prototype.toIPv4Address = function() {
+          var high, low, ref;
+          if (!this.isIPv4MappedAddress()) {
+            throw new Error("ipaddr: trying to convert a generic ipv6 address to ipv4");
+          }
+          ref = this.parts.slice(-2), high = ref[0], low = ref[1];
+          return new ipaddr.IPv4([high >> 8, high & 255, low >> 8, low & 255]);
+        };
+        IPv6.prototype.prefixLengthFromSubnetMask = function() {
+          var cidr, i, k, part, stop, zeros, zerotable;
+          zerotable = {
+            0: 16,
+            32768: 15,
+            49152: 14,
+            57344: 13,
+            61440: 12,
+            63488: 11,
+            64512: 10,
+            65024: 9,
+            65280: 8,
+            65408: 7,
+            65472: 6,
+            65504: 5,
+            65520: 4,
+            65528: 3,
+            65532: 2,
+            65534: 1,
+            65535: 0
+          };
+          cidr = 0;
+          stop = false;
+          for (i = k = 7; k >= 0; i = k += -1) {
+            part = this.parts[i];
+            if (part in zerotable) {
+              zeros = zerotable[part];
+              if (stop && zeros !== 0) {
+                return null;
+              }
+              if (zeros !== 16) {
+                stop = true;
+              }
+              cidr += zeros;
+            } else {
+              return null;
+            }
+          }
+          return 128 - cidr;
+        };
+        return IPv6;
+      })();
+      ipv6Part = "(?:[0-9a-f]+::?)+";
+      zoneIndex = "%[0-9a-z]{1,}";
+      ipv6Regexes = {
+        zoneIndex: new RegExp(zoneIndex, "i"),
+        "native": new RegExp("^(::)?(" + ipv6Part + ")?([0-9a-f]+)?(::)?(" + zoneIndex + ")?$", "i"),
+        transitional: new RegExp("^((?:" + ipv6Part + ")|(?:::)(?:" + ipv6Part + ")?)" + (ipv4Part + "\\." + ipv4Part + "\\." + ipv4Part + "\\." + ipv4Part) + ("(" + zoneIndex + ")?$"), "i")
+      };
+      expandIPv6 = function(string2, parts) {
+        var colonCount, lastColon, part, replacement, replacementCount, zoneId;
+        if (string2.indexOf("::") !== string2.lastIndexOf("::")) {
+          return null;
+        }
+        zoneId = (string2.match(ipv6Regexes["zoneIndex"]) || [])[0];
+        if (zoneId) {
+          zoneId = zoneId.substring(1);
+          string2 = string2.replace(/%.+$/, "");
+        }
+        colonCount = 0;
+        lastColon = -1;
+        while ((lastColon = string2.indexOf(":", lastColon + 1)) >= 0) {
+          colonCount++;
+        }
+        if (string2.substr(0, 2) === "::") {
+          colonCount--;
+        }
+        if (string2.substr(-2, 2) === "::") {
+          colonCount--;
+        }
+        if (colonCount > parts) {
+          return null;
+        }
+        replacementCount = parts - colonCount;
+        replacement = ":";
+        while (replacementCount--) {
+          replacement += "0:";
+        }
+        string2 = string2.replace("::", replacement);
+        if (string2[0] === ":") {
+          string2 = string2.slice(1);
+        }
+        if (string2[string2.length - 1] === ":") {
+          string2 = string2.slice(0, -1);
+        }
+        parts = (function() {
+          var k, len, ref, results;
+          ref = string2.split(":");
+          results = [];
+          for (k = 0, len = ref.length; k < len; k++) {
+            part = ref[k];
+            results.push(parseInt(part, 16));
+          }
+          return results;
+        })();
+        return {
+          parts,
+          zoneId
+        };
+      };
+      ipaddr.IPv6.parser = function(string2) {
+        var addr, k, len, match, octet, octets, zoneId;
+        if (ipv6Regexes["native"].test(string2)) {
+          return expandIPv6(string2, 8);
+        } else if (match = string2.match(ipv6Regexes["transitional"])) {
+          zoneId = match[6] || "";
+          addr = expandIPv6(match[1].slice(0, -1) + zoneId, 6);
+          if (addr.parts) {
+            octets = [parseInt(match[2]), parseInt(match[3]), parseInt(match[4]), parseInt(match[5])];
+            for (k = 0, len = octets.length; k < len; k++) {
+              octet = octets[k];
+              if (!(0 <= octet && octet <= 255)) {
+                return null;
+              }
+            }
+            addr.parts.push(octets[0] << 8 | octets[1]);
+            addr.parts.push(octets[2] << 8 | octets[3]);
+            return {
+              parts: addr.parts,
+              zoneId: addr.zoneId
+            };
+          }
+        }
+        return null;
+      };
+      ipaddr.IPv4.isIPv4 = ipaddr.IPv6.isIPv6 = function(string2) {
+        return this.parser(string2) !== null;
+      };
+      ipaddr.IPv4.isValid = function(string2) {
+        try {
+          new this(this.parser(string2));
+          return true;
+        } catch (error1) {
+          return false;
+        }
+      };
+      ipaddr.IPv4.isValidFourPartDecimal = function(string2) {
+        if (ipaddr.IPv4.isValid(string2) && string2.match(/^(0|[1-9]\d*)(\.(0|[1-9]\d*)){3}$/)) {
+          return true;
+        } else {
+          return false;
+        }
+      };
+      ipaddr.IPv6.isValid = function(string2) {
+        var addr;
+        if (typeof string2 === "string" && string2.indexOf(":") === -1) {
+          return false;
+        }
+        try {
+          addr = this.parser(string2);
+          new this(addr.parts, addr.zoneId);
+          return true;
+        } catch (error1) {
+          return false;
+        }
+      };
+      ipaddr.IPv4.parse = function(string2) {
+        var parts;
+        parts = this.parser(string2);
+        if (parts === null) {
+          throw new Error("ipaddr: string is not formatted like ip address");
+        }
+        return new this(parts);
+      };
+      ipaddr.IPv6.parse = function(string2) {
+        var addr;
+        addr = this.parser(string2);
+        if (addr.parts === null) {
+          throw new Error("ipaddr: string is not formatted like ip address");
+        }
+        return new this(addr.parts, addr.zoneId);
+      };
+      ipaddr.IPv4.parseCIDR = function(string2) {
+        var maskLength, match, parsed;
+        if (match = string2.match(/^(.+)\/(\d+)$/)) {
+          maskLength = parseInt(match[2]);
+          if (maskLength >= 0 && maskLength <= 32) {
+            parsed = [this.parse(match[1]), maskLength];
+            Object.defineProperty(parsed, "toString", {
+              value: function() {
+                return this.join("/");
+              }
+            });
+            return parsed;
+          }
+        }
+        throw new Error("ipaddr: string is not formatted like an IPv4 CIDR range");
+      };
+      ipaddr.IPv4.subnetMaskFromPrefixLength = function(prefix) {
+        var filledOctetCount, j, octets;
+        prefix = parseInt(prefix);
+        if (prefix < 0 || prefix > 32) {
+          throw new Error("ipaddr: invalid IPv4 prefix length");
+        }
+        octets = [0, 0, 0, 0];
+        j = 0;
+        filledOctetCount = Math.floor(prefix / 8);
+        while (j < filledOctetCount) {
+          octets[j] = 255;
+          j++;
+        }
+        if (filledOctetCount < 4) {
+          octets[filledOctetCount] = Math.pow(2, prefix % 8) - 1 << 8 - prefix % 8;
+        }
+        return new this(octets);
+      };
+      ipaddr.IPv4.broadcastAddressFromCIDR = function(string2) {
+        var cidr, i, ipInterfaceOctets, octets, subnetMaskOctets;
+        try {
+          cidr = this.parseCIDR(string2);
+          ipInterfaceOctets = cidr[0].toByteArray();
+          subnetMaskOctets = this.subnetMaskFromPrefixLength(cidr[1]).toByteArray();
+          octets = [];
+          i = 0;
+          while (i < 4) {
+            octets.push(parseInt(ipInterfaceOctets[i], 10) | parseInt(subnetMaskOctets[i], 10) ^ 255);
+            i++;
+          }
+          return new this(octets);
+        } catch (error1) {
+          throw new Error("ipaddr: the address does not have IPv4 CIDR format");
+        }
+      };
+      ipaddr.IPv4.networkAddressFromCIDR = function(string2) {
+        var cidr, i, ipInterfaceOctets, octets, subnetMaskOctets;
+        try {
+          cidr = this.parseCIDR(string2);
+          ipInterfaceOctets = cidr[0].toByteArray();
+          subnetMaskOctets = this.subnetMaskFromPrefixLength(cidr[1]).toByteArray();
+          octets = [];
+          i = 0;
+          while (i < 4) {
+            octets.push(parseInt(ipInterfaceOctets[i], 10) & parseInt(subnetMaskOctets[i], 10));
+            i++;
+          }
+          return new this(octets);
+        } catch (error1) {
+          throw new Error("ipaddr: the address does not have IPv4 CIDR format");
+        }
+      };
+      ipaddr.IPv6.parseCIDR = function(string2) {
+        var maskLength, match, parsed;
+        if (match = string2.match(/^(.+)\/(\d+)$/)) {
+          maskLength = parseInt(match[2]);
+          if (maskLength >= 0 && maskLength <= 128) {
+            parsed = [this.parse(match[1]), maskLength];
+            Object.defineProperty(parsed, "toString", {
+              value: function() {
+                return this.join("/");
+              }
+            });
+            return parsed;
+          }
+        }
+        throw new Error("ipaddr: string is not formatted like an IPv6 CIDR range");
+      };
+      ipaddr.isValid = function(string2) {
+        return ipaddr.IPv6.isValid(string2) || ipaddr.IPv4.isValid(string2);
+      };
+      ipaddr.parse = function(string2) {
+        if (ipaddr.IPv6.isValid(string2)) {
+          return ipaddr.IPv6.parse(string2);
+        } else if (ipaddr.IPv4.isValid(string2)) {
+          return ipaddr.IPv4.parse(string2);
+        } else {
+          throw new Error("ipaddr: the address has neither IPv6 nor IPv4 format");
+        }
+      };
+      ipaddr.parseCIDR = function(string2) {
+        try {
+          return ipaddr.IPv6.parseCIDR(string2);
+        } catch (error1) {
+          try {
+            return ipaddr.IPv4.parseCIDR(string2);
+          } catch (error12) {
+            throw new Error("ipaddr: the address has neither IPv6 nor IPv4 CIDR format");
+          }
+        }
+      };
+      ipaddr.fromByteArray = function(bytes) {
+        var length;
+        length = bytes.length;
+        if (length === 4) {
+          return new ipaddr.IPv4(bytes);
+        } else if (length === 16) {
+          return new ipaddr.IPv6(bytes);
+        } else {
+          throw new Error("ipaddr: the binary input is neither an IPv6 nor IPv4 address");
+        }
+      };
+      ipaddr.process = function(string2) {
+        var addr;
+        addr = this.parse(string2);
+        if (addr.kind() === "ipv6" && addr.isIPv4MappedAddress()) {
+          return addr.toIPv4Address();
+        } else {
+          return addr;
+        }
+      };
+    }).call(exports);
+  }
+});
 createRequire(import.meta.url);
 var listWorkspaceGroupsInput = external_exports.object({
   group_id: external_exports.string().uuid().optional(),
@@ -4310,629 +4350,54 @@ var getRequestListener = (fetchCallback, options = {}) => {
     }
   };
 };
-createRequire(import.meta.url);
-var MAX_AUTO_ROWS = 1e3;
-var PURE_FUNCTIONS = /* @__PURE__ */ new Set([
-  // aggregates
-  "count",
-  "sum",
-  "avg",
-  "min",
-  "max",
-  "bool_and",
-  "bool_or",
-  "every",
-  "string_agg",
-  "array_agg",
-  "group_concat",
-  "json_agg",
-  "jsonb_agg",
-  "json_object_agg",
-  "jsonb_object_agg",
-  "stddev",
-  "stddev_pop",
-  "stddev_samp",
-  "variance",
-  "var_pop",
-  "var_samp",
-  "percentile_cont",
-  "percentile_disc",
-  "mode",
-  // window ranking
-  "row_number",
-  "rank",
-  "dense_rank",
-  "percent_rank",
-  "cume_dist",
-  "ntile",
-  "lag",
-  "lead",
-  "first_value",
-  "last_value",
-  "nth_value",
-  // conditional and casts
-  "coalesce",
-  "nullif",
-  "greatest",
-  "least",
-  "cast",
-  "ifnull",
-  "isnull",
-  "nvl",
-  "iif",
-  // strings
-  "lower",
-  "upper",
-  "trim",
-  "ltrim",
-  "rtrim",
-  "btrim",
-  "length",
-  "char_length",
-  "character_length",
-  "octet_length",
-  "substring",
-  "substr",
-  "left",
-  "right",
-  "concat",
-  "concat_ws",
-  "replace",
-  "position",
-  "strpos",
-  "split_part",
-  "lpad",
-  "rpad",
-  "initcap",
-  "reverse",
-  "format",
-  "to_char",
-  // numbers
-  "abs",
-  "round",
-  "floor",
-  "ceil",
-  "ceiling",
-  "trunc",
-  "mod",
-  "power",
-  "sqrt",
-  "sign",
-  "to_number",
-  // dates and times
-  "now",
-  "current_timestamp",
-  "current_date",
-  "date_trunc",
-  "date_part",
-  "extract",
-  "age",
-  "to_date",
-  "to_timestamp",
-  "date",
-  "year",
-  "month",
-  "day",
-  "datediff",
-  "dateadd",
-  "date_add",
-  "date_sub",
-  "date_format",
-  "make_date",
-  "make_interval",
-  "justify_interval",
-  // json reads
-  "json_extract_path_text",
-  "jsonb_extract_path_text",
-  "json_array_length",
-  "jsonb_array_length"
-]);
-var PAREN_KEYWORDS = /* @__PURE__ */ new Set([
-  "select",
-  "from",
-  "where",
-  "in",
-  "exists",
-  "on",
-  "using",
-  "as",
-  "and",
-  "or",
-  "not",
-  "any",
-  "all",
-  "some",
-  "values",
-  "case",
-  "when",
-  "then",
-  "else",
-  "between",
-  "distinct",
-  "having",
-  "limit",
-  "offset",
-  "lateral",
-  "order",
-  "group",
-  "with",
-  "array",
-  "row"
-]);
-var AGGREGATES = /* @__PURE__ */ new Set([
-  "count",
-  "sum",
-  "avg",
-  "min",
-  "max",
-  "bool_and",
-  "bool_or",
-  "every",
-  "string_agg",
-  "array_agg",
-  "group_concat",
-  "json_agg",
-  "jsonb_agg"
-]);
-var TEXT_FUNCTIONS = /* @__PURE__ */ new Set([
-  "lower",
-  "upper",
-  "trim",
-  "ltrim",
-  "rtrim",
-  "btrim",
-  "length",
-  "char_length",
-  "character_length",
-  "octet_length",
-  "substring",
-  "substr",
-  "left",
-  "right",
-  "replace",
-  "position",
-  "strpos",
-  "split_part",
-  "lpad",
-  "rpad",
-  "initcap",
-  "reverse"
-]);
-var NUMERIC_FUNCTIONS = /* @__PURE__ */ new Set(["abs", "round", "floor", "ceil", "ceiling", "trunc", "mod", "power", "sqrt", "sign"]);
-var TEXT_TYPES = /* @__PURE__ */ new Set(["text", "varchar", "character", "char", "bpchar", "name", "citext", "nvarchar", "nchar"]);
-var NUMERIC_TYPES = /* @__PURE__ */ new Set([
-  "numeric",
-  "decimal",
-  "int",
-  "integer",
-  "int2",
-  "int4",
-  "int8",
-  "smallint",
-  "bigint",
-  "real",
-  "float",
-  "float4",
-  "float8",
-  "double"
-]);
-var READ_HINTS = /* @__PURE__ */ new Set(["nolock", "readuncommitted"]);
-function maskSql(sql, dialect, backslashEscapes) {
-  const mysqlRules = dialect === void 0 || dialect === "mysql";
-  let out = "";
-  for (let i = 0; i < sql.length; i++) {
-    const ch = sql[i];
-    if (ch === "{" && sql[i + 1] === "{") {
-      const end = sql.indexOf("}}", i + 2);
-      if (end < 0)
-        return { refusal: "its {{ }} bindings do not close" };
-      out += "''";
-      i = end + 1;
-    } else if (ch === "'") {
-      let closed = false;
-      while (++i < sql.length) {
-        if (sql[i] === "\\" && backslashEscapes) {
-          i++;
-          continue;
-        }
-        if (sql[i] === "'") {
-          if (sql[i + 1] === "'") {
-            i++;
-            continue;
-          }
-          closed = true;
-          break;
-        }
-      }
-      if (!closed)
-        return { refusal: "a string literal does not close" };
-      out += "''";
-    } else if (ch === '"' || ch === "`" || ch === "[" && dialect === "mssql") {
-      const close = ch === "[" ? "]" : ch;
-      const end = sql.indexOf(close, i + 1);
-      if (end < 0)
-        return { refusal: "a quoted identifier does not close" };
-      out += " _q ";
-      i = end;
-    } else if (ch === "-" && sql[i + 1] === "-") {
-      if (mysqlRules && !/^[\s\x00-\x1f]$/.test(sql[i + 2] ?? "")) {
-        return { refusal: "it has -- without a space after it, which MySQL does not read as a comment" };
-      }
-      while (i < sql.length && sql[i] !== "\n")
-        i++;
-      out += " ";
-    } else if (ch === "#" && mysqlRules) {
-      return { refusal: "it has a #, which starts a comment in MySQL" };
-    } else if (ch === "/" && sql[i + 1] === "*") {
-      if (/^\/\*\s*(?:!|M!|\+)/.test(sql.slice(i)))
-        return { refusal: "it has an executable comment or optimizer hint (/*! */, /*M! */, /*+ */)" };
-      const end = sql.indexOf("*/", i + 2);
-      if (end < 0)
-        return { refusal: "a comment does not close" };
-      out += " ";
-      i = end + 1;
-    } else if (ch === "$" && /^\$[A-Za-z_]*\$/.test(sql.slice(i))) {
-      return { refusal: "it uses dollar quoting" };
-    } else
-      out += ch;
-  }
-  return { text: out.replace(/\s+/g, " ").trim().replace(/;\s*$/, "").trim().toLowerCase() };
-}
-function maskBothWays(sql, dialect) {
-  const plain = maskSql(sql, dialect, false);
-  const escaped = maskSql(sql, dialect, true);
-  if ("refusal" in plain)
-    return plain;
-  if ("refusal" in escaped)
-    return escaped;
-  if (plain.text !== escaped.text)
-    return { refusal: "its string literals read differently with and without backslash escapes" };
-  return plain;
-}
-function topLevel(sql) {
-  let depth = 0;
-  let out = "";
-  for (const ch of sql) {
-    if (ch === "(") {
-      if (depth === 0)
-        out += "(";
-      depth++;
-    } else if (ch === ")") {
-      depth--;
-      if (depth < 0)
-        return void 0;
-      if (depth === 0)
-        out += ")";
-    } else if (depth === 0)
-      out += ch;
-  }
-  return depth === 0 ? out : void 0;
-}
-var FROM_END = /^(where|group|order|limit|having|window|union|intersect|except|fetch|offset|for|qualify|returning|on|using)\b/;
-function crossProduct(masked) {
-  const sql = masked.toLowerCase();
-  if (/\bcross\s+(join|apply)\b/.test(sql))
-    return "it has a CROSS JOIN";
-  if (/\bnatural\s+((left|right|full|inner)\s+)?(outer\s+)?join\b/.test(sql))
-    return "it has a NATURAL JOIN";
-  if (/\bon\s*\(?\s*(true|1\s*=\s*1|0\s*=\s*0)\s*\)?(?=\s|$|\))/.test(sql))
-    return "it joins ON a condition that is always true";
-  for (const match of sql.matchAll(/\bfrom\b/g)) {
-    let depth = 0;
-    for (let i = match.index + 4; i < sql.length; i++) {
-      const ch = sql[i];
-      if (ch === "(")
-        depth++;
-      else if (ch === ")") {
-        if (--depth < 0)
-          break;
-      } else if (depth === 0) {
-        if (ch === ",")
-          return "it lists tables separated by commas in FROM (an implicit cross join)";
-        if (ch === ";")
-          break;
-        if (/[a-z_]/.test(ch) && !/[a-z0-9_$]/.test(sql[i - 1] ?? " ") && FROM_END.test(sql.slice(i)))
-          break;
-      }
-    }
-  }
-  return void 0;
-}
-var items = (clause) => clause.split(",").map((item) => item.trim()).filter(Boolean);
-function closingParen(sql, open) {
-  let depth = 0;
-  for (let i = open; i < sql.length; i++) {
-    if (sql[i] === "(")
-      depth++;
-    else if (sql[i] === ")" && --depth === 0)
-      return i;
-  }
-  return -1;
-}
-function keywordCallAllowed(name, sql, at, dialect) {
-  const before = sql.slice(0, at).trimEnd();
-  if (name === "filter" || name === "over")
-    return before.endsWith(")");
-  if (name === "by")
-    return /\b(?:order|group|partition)$/.test(before);
-  if (name === "join")
-    return /^join\s*\(\s*select\b/.test(sql.slice(at));
-  if (name === "top")
-    return (dialect === "mssql" || dialect === void 0) && /^select(?:\s+(?:distinct|all))?$/.test(before);
-  return false;
-}
-function impureCall(sql, dialect) {
-  const calls = sql.matchAll(/([a-z_][\w$]*(?:\s*\.\s*[a-z_][\w$]*)*|_q)\s*\(/g);
-  for (const call of calls) {
-    const name = call[1].replace(/\s+/g, "");
-    if (name.includes(".") || name === "_q")
-      return name;
-    if (PAREN_KEYWORDS.has(name))
-      continue;
-    if (["filter", "over", "by", "join", "top"].includes(name)) {
-      if (keywordCallAllowed(name, sql, call.index, dialect))
-        continue;
-      return name;
-    }
-    if (!PURE_FUNCTIONS.has(name))
-      return name;
-  }
-  return void 0;
-}
-function overloadedCall(sql) {
-  for (const call of sql.matchAll(/\b([a-z_][\w$]*)\s*\(/g)) {
-    const name = call[1];
-    const family = TEXT_FUNCTIONS.has(name) ? TEXT_TYPES : NUMERIC_FUNCTIONS.has(name) ? NUMERIC_TYPES : void 0;
-    if (!family)
-      continue;
-    const open = call.index + call[0].length - 1;
-    const close = closingParen(sql, open);
-    const args = sql.slice(open + 1, close < 0 ? void 0 : close);
-    const casts = [...args.matchAll(/::\s*([a-z_][\w$]*)/g), ...args.matchAll(/\bcast\s*\([^]*?\bas\s+([a-z_][\w$]*)/g)];
-    const foreign = casts.map((cast) => cast[1]).find((type) => !family.has(type));
-    if (foreign)
-      return `${name}() with an argument cast to ${foreign === "_q" ? "a quoted type" : foreign}`;
-  }
-  return void 0;
-}
-function topBound(masked) {
-  const head = masked.match(/^select\s+(?:(?:distinct|all)\s+)?top\b\s*(.*)$/);
-  if (!head)
-    return void 0;
-  const count = head[1].match(/^(?:\(\s*(\d+)\s*\)|(\d+)\b)\s*(.*)$/);
-  if (!count)
-    return { refusal: "its TOP is not a fixed row count" };
-  if (/^percent\b/.test(count[3]))
-    return { refusal: "its TOP is a PERCENT of the rows, not a fixed row count" };
-  if (/^with\s+ties\b/.test(count[3]))
-    return { refusal: "its TOP ... WITH TIES can return more rows than its count" };
-  return { rows: Number(count[1] ?? count[2]) };
-}
-function autoReadSqlRefusal(sql, dialect) {
-  const read = maskBothWays(sql, dialect);
-  if ("refusal" in read)
-    return `its SQL cannot be read with certainty: ${read.refusal}`;
-  const masked = read.text;
-  if (!masked || masked.includes(";"))
-    return "it is empty or has more than one statement";
-  const top = topLevel(masked);
-  if (top === void 0)
-    return "its parentheses do not balance";
-  if (/^with\b/.test(top))
-    return "a statement with a WITH list (CTE) is not run automatically";
-  if (!/^select\b/.test(top))
-    return "only a single SELECT is run automatically";
-  if (/\b(union|intersect|except)\b/.test(top))
-    return "UNION, INTERSECT and EXCEPT are not run automatically";
-  if (/\b(insert|update|delete|merge|upsert|truncate|drop|alter|create|grant|revoke|copy|call|exec|execute|into|lock)\b/.test(masked)) {
-    return "it contains a statement that writes or runs code";
-  }
-  if (/\bfor\s+(update|share|no\s+key\s+update|key\s+share)\b/.test(top))
-    return "a locking SELECT is not run automatically";
-  if (/\bnext\s+value\s+for\b/.test(masked))
-    return "it takes NEXT VALUE FOR a sequence, which advances it";
-  if (/:=/.test(masked))
-    return "it assigns a variable (:=)";
-  if (/\b(updlock|xlock|holdlock|tablock|tablockx|paglock|rowlock|serializable|repeatableread|readcommittedlock)\b/.test(masked)) {
-    return "it has a table hint that takes or holds locks";
-  }
-  for (const hint of masked.matchAll(/\bwith\s*\(([^()]*)\)/g)) {
-    const names = hint[1].split(",").map((name) => name.trim()).filter(Boolean);
-    if (!names.length || names.some((name) => !READ_HINTS.has(name)))
-      return `it has the table hint WITH (${hint[1].trim()}), which is not a plain read`;
-  }
-  if (/\boption\s*\(/.test(masked))
-    return "it has a query hint (OPTION (...))";
-  if (/\bwith\s+ties\b/.test(masked))
-    return "WITH TIES can return more rows than its limit";
-  const product = crossProduct(masked);
-  if (product)
-    return `${product}, which can read the product of its tables however small its LIMIT; join on a condition`;
-  const fn = impureCall(masked, dialect);
-  if (fn)
-    return `it calls ${fn}(), which is not a well-known pure function`;
-  const overload = overloadedCall(masked);
-  if (overload)
-    return `it calls ${overload}, which is not the built-in function's signature (another overload would run)`;
-  const limit = top.match(/\blimit\s+(\d+)(?:\s*,\s*(\d+))?(?:\s+offset\s+\d+)?$/) ?? top.match(/\boffset\s+\d+(?:\s+rows?)?\s+limit\s+(\d+)$/);
-  const fetch = top.match(/\bfetch\s+(?:first|next)\s+(\d+)\s+rows?\s+only$/);
-  const topN = topBound(masked);
-  if (topN && "refusal" in topN)
-    return topN.refusal;
-  const bounds = [limit ? Number(limit[2] ?? limit[1]) : void 0, fetch ? Number(fetch[1]) : void 0, topN?.rows].filter((n) => n !== void 0);
-  const bound = bounds.length ? Math.min(...bounds) : void 0;
-  if (bound !== void 0) {
-    return bound <= MAX_AUTO_ROWS ? void 0 : `its LIMIT ${bound} is above the ${MAX_AUTO_ROWS}-row automatic bound`;
-  }
-  if (/\b(limit|fetch|top)\b/.test(masked)) {
-    return "its row limit is not the final clause of the outer SELECT (a LIMIT in a subquery bounds nothing it returns)";
-  }
-  const from = top.search(/\bfrom\b/);
-  if (from < 0)
-    return void 0;
-  const projection = items(top.slice("select".length, from).replace(/^\s*distinct\b/, ""));
-  const aggregateOnly = projection.length > 0 && projection.every((item) => {
-    const m = item.match(/^([a-z_][\w$]*)\s*\(\)(?:\s+(?:as\s+)?[a-z_][\w$]*)?$/);
-    return !!m && AGGREGATES.has(m[1]);
-  });
-  if (aggregateOnly && !/\b(group\s+by|over)\b/.test(top.slice(from)))
-    return void 0;
-  return "it has no row limit on the outer SELECT";
-}
-var sqlDialectOf = (kind) => kind ? SQL_DIALECT[kind.toLowerCase()] : void 0;
-function batchSafeRead(query) {
-  const assessment = assessQueryRead(query);
-  if (assessment.provenRead && assessment.directSafe && !assessment.selectStar) {
-    const refusal = resolvedReadRefusal(query, assessment, resolveStaticBindings(query.options).resolved);
-    return refusal ? { safe: false, reason: refusal } : { safe: true };
-  }
-  if (assessment.provenRead && assessment.requiresRemoteReadConfirmation) {
-    return {
-      safe: false,
-      reason: `${assessment.reason ?? "remote read"} run_queries cannot run remote reads at all. Use singular run_query for this one: tell the user which saved query will run, and once they approve, call run_query with user_confirmed_remote_read:true. Do not retry run_queries with it.`
-    };
-  }
-  return {
-    safe: false,
-    reason: assessment.reason ?? (assessment.requiresCountPreflight ? "read requires a count-first preflight through singular run_query" : "query is not a proven bounded read")
-  };
-}
-var NOT_CHECKED_AUTOMATICALLY = "not checked automatically, run it explicitly with run_query: ";
-var AUTO_SQL_KINDS = /* @__PURE__ */ new Set(["postgresql", "mysql", "mariadb", "mssql", "oracledb"]);
-var MODE_REQUIRED = /* @__PURE__ */ new Set(["postgresql", "mysql", "mssql"]);
-var TOOLJETDB_LIST_ROWS_KEYS = /* @__PURE__ */ new Set(["limit", "offset", "where_filters", "order_filters", "aggregates", "group_by"]);
-var record = (value) => value && typeof value === "object" && !Array.isArray(value) ? value : void 0;
-var hasText = (value) => typeof value === "string" && !!value.trim();
-function sqlRefusal(kind, options, sql) {
-  if (!sql)
-    return "its SQL text is empty";
-  const dialect = sqlDialectOf(kind);
-  const saved = autoReadSqlRefusal(sql, dialect);
-  if (saved)
-    return saved;
-  let resolvedOptions;
-  try {
-    resolvedOptions = applyResolvedBindings(options, resolveStaticBindings(options).resolved);
-  } catch {
-    return "its bindings cannot be resolved without a browser";
-  }
-  const resolved = kind === "tooljetdb" ? record(resolvedOptions.sql_execution)?.sqlQuery : (() => {
-    const path = sqlConnectorPath(kind, resolvedOptions);
-    return path?.path === "sql" ? path.sql : void 0;
-  })();
-  if (typeof resolved !== "string")
-    return "its SQL text is not text once its bindings resolve";
-  if (resolved === sql)
-    return void 0;
-  const after = autoReadSqlRefusal(resolved, dialect);
-  return after ? `once its {{ }} bindings resolve, ${after}` : void 0;
-}
-function connectorRefusal(query) {
-  const kind = query.kind?.toLowerCase();
-  const options = record(query.options);
-  if (!kind || !options)
-    return "its datasource kind or options are unavailable";
-  if (kind === "tooljetdb") {
-    if (options.operation === "list_rows") {
-      if (options.limit !== void 0 || options.offset !== void 0) {
-        return "it has a top-level limit or offset, which ToolJet Database ignores (it reads list_rows.limit and list_rows.offset)";
-      }
-      const stray = Object.keys(record(options.list_rows) ?? {}).filter((key) => !TOOLJETDB_LIST_ROWS_KEYS.has(key));
-      return stray.length ? `its list_rows carries ${stray.join(", ")}, which ToolJet Database does not read` : void 0;
-    }
-    if (options.operation === "sql_execution")
-      return sqlRefusal(kind, options, record(options.sql_execution)?.sqlQuery);
-    return `ToolJet Database operation "${String(options.operation ?? "<missing>")}" is not one the automatic check runs`;
-  }
-  if (!AUTO_SQL_KINDS.has(kind)) {
-    return `automatic checks run only ToolJet Database, PostgreSQL, MySQL, MariaDB, SQL Server and Oracle queries, whose read and write branches are known; this is a ${kind} query`;
-  }
-  const label = connectorLabel(kind);
-  const mode = options.mode;
-  if (MODE_REQUIRED.has(kind) && mode !== "sql" && mode !== "gui") {
-    return `its mode is ${mode === void 0 ? "missing" : `"${String(mode)}"`}: ${label} runs a query only in mode "sql" or "gui"`;
-  }
-  if (mode !== void 0 && mode !== "sql" && mode !== "gui")
-    return `its mode "${String(mode)}" is neither "sql" nor "gui"`;
-  const path = sqlConnectorPath(kind, options);
-  if (path.path === "not_read")
-    return path.reason;
-  if (path.path === "gui_list_rows") {
-    if (hasText(options.query))
-      return "it is a GUI query that also carries SQL text in query; remove the one that is not meant to run";
-    const stray = Object.keys(record(options.list_rows) ?? {}).filter((key) => !GUI_LIST_ROWS_KEYS.has(key));
-    if (stray.includes("limit") || stray.includes("offset")) {
-      return `its row bound is in list_rows, which ${label} ignores (it applies only the top-level limit and offset), so it is unbounded`;
-    }
-    if (stray.length)
-      return `its list_rows carries ${stray.join(", ")}, which ${label} does not read`;
-    if (options.limit === void 0)
-      return `it has no top-level limit, which is where ${label} applies the row limit`;
-    return void 0;
-  }
-  if (hasText(options.operation)) {
-    return `it is a SQL query that also names the GUI operation "${String(options.operation)}"; remove the one that is not meant to run`;
-  }
-  return sqlRefusal(kind, options, path.sql);
-}
-function autoReadPreflight(query) {
-  const general = batchSafeRead(query);
-  if (!general.safe)
-    return { run: false, reason: String(general.reason ?? "not a proven bounded read") };
-  const refusal = connectorRefusal(query);
-  return refusal ? { run: false, reason: `${NOT_CHECKED_AUTOMATICALLY}${refusal}` } : { run: true };
-}
 export {
-  EmptyResultSchema as A,
-  CreateMessageResultWithToolsSchema as B,
+  CreateMessageResultWithToolsSchema as A,
+  CreateMessageResultSchema as B,
   CancelledNotificationSchema as C,
-  CreateMessageResultSchema as D,
+  ElicitResultSchema as D,
   ErrorCode as E,
-  ElicitResultSchema as F,
+  ListRootsResultSchema as F,
   GetTaskRequestSchema as G,
-  ListRootsResultSchema as H,
+  SUPPORTED_PROTOCOL_VERSIONS as H,
   InitializeRequestSchema as I,
-  SUPPORTED_PROTOCOL_VERSIONS as J,
-  CallToolResultSchema as K,
+  CallToolResultSchema as J,
+  require_ipaddr as K,
   ListTasksRequestSchema as L,
   McpError as M,
-  NOT_CHECKED_AUTOMATICALLY as N,
-  getRequestListener as O,
+  getRequestListener as N,
+  listWorkspaceGroupsTool as O,
   ProgressNotificationSchema as P,
-  manageAppPermissionsTool as Q,
+  manageWorkspaceGroupsTool as Q,
   RELATED_TASK_META_KEY as R,
   SetLevelRequestSchema as S,
   TaskStatusNotificationSchema as T,
-  listWorkspaceGroupsTool as U,
-  manageWorkspaceGroupsTool as V,
+  workspaceGroupActionTools as U,
+  JSONRPCMessageSchema as V,
   WebStandardStreamableHTTPServerTransport as W,
-  workspaceGroupActionTools as X,
-  appPermissionActionTools as Y,
-  JSONRPCMessageSchema as Z,
-  autoReadPreflight as a,
-  PingRequestSchema as b,
-  GetTaskPayloadRequestSchema as c,
-  CancelTaskRequestSchema as d,
-  isJSONRPCErrorResponse as e,
-  isJSONRPCRequest as f,
-  isJSONRPCNotification as g,
-  isTaskAugmentedRequestParams as h,
+  PingRequestSchema as a,
+  GetTaskPayloadRequestSchema as b,
+  CancelTaskRequestSchema as c,
+  isJSONRPCErrorResponse as d,
+  isJSONRPCRequest as e,
+  isJSONRPCNotification as f,
+  isTaskAugmentedRequestParams as g,
+  CreateTaskResultSchema as h,
   isJSONRPCResultResponse as i,
-  CreateTaskResultSchema as j,
-  GetTaskResultSchema as k,
-  ListTasksResultSchema as l,
-  CancelTaskResultSchema as m,
-  ListToolsRequestSchema as n,
-  CallToolRequestSchema as o,
-  CompleteRequestSchema as p,
-  assertCompleteRequestResourceTemplate as q,
-  assertCompleteRequestPrompt as r,
-  ListResourcesRequestSchema as s,
-  ListResourceTemplatesRequestSchema as t,
-  ReadResourceRequestSchema as u,
-  ListPromptsRequestSchema as v,
-  GetPromptRequestSchema as w,
-  LoggingLevelSchema as x,
-  InitializedNotificationSchema as y,
-  LATEST_PROTOCOL_VERSION as z
+  GetTaskResultSchema as j,
+  ListTasksResultSchema as k,
+  CancelTaskResultSchema as l,
+  ListToolsRequestSchema as m,
+  CallToolRequestSchema as n,
+  CompleteRequestSchema as o,
+  assertCompleteRequestResourceTemplate as p,
+  assertCompleteRequestPrompt as q,
+  ListResourcesRequestSchema as r,
+  ListResourceTemplatesRequestSchema as s,
+  ReadResourceRequestSchema as t,
+  ListPromptsRequestSchema as u,
+  GetPromptRequestSchema as v,
+  LoggingLevelSchema as w,
+  InitializedNotificationSchema as x,
+  LATEST_PROTOCOL_VERSION as y,
+  EmptyResultSchema as z
 };

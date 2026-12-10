@@ -1,3 +1,4 @@
+import { checkQueryScripts } from '../codeAppQueryScripts.js';
 import type { ToolJetClient } from '../tooljetClient.js';
 import { matchDatasourceByName } from '../datasourceNameMatch.js';
 import { lintPlannedApp, pagesUsingQuery, type AppSpecLintResult } from '../appSpecLint.js';
@@ -367,6 +368,19 @@ export function lintAppSpecTool(client: ToolJetClient): ToolDef {
             options,
           };
         });
+
+        if (args.version_id) {
+          try {
+            const scriptErrors = await checkQueryScripts(client, args.version_id, args.app_id, queries.flatMap((query, index) =>
+              resolvedQueryIds.has(index) ? [{
+                ...query, dataSourceId: query.datasourceId,
+                stored: fetchedSummary?.queries.find(saved => saved.id === view?.queriesToUpdate.get(query.name)),
+              }] : []), fetchedSummary);
+            preflightErrors.push(...scriptErrors);
+          } catch (error) {
+            preflightErrors.push(error instanceof Error ? error.message : String(error));
+          }
+        }
 
         // Inspect only tables actually targeted by this phase's structured writes.
         // Metadata reads only; no query execution and no broad workspace schema scan.
