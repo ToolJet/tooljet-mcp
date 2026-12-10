@@ -204,6 +204,36 @@ describe('placeEdit', () => {
     expect(refusal(placeEdit(file, edit, { showLines: true, changedInCall: true }))).toContain("as this call's earlier edits left them (a refused call writes none of them):");
   });
 
+  it('refuses to move lines of a template literal that runs across them', () => {
+    const file = 'if (x) {\n    const s = `a\n    b`;\n}\n';
+    expect(refusal(placeEdit(file, { path: 'x', find: '  const s = `a\n  b`;', replace: '  const s = `c\n  b`;' }))).toMatch(/template literal runs across its lines/);
+  });
+
+  it('copies a kept line by its exact twin in the find, trailing spaces and all', () => {
+    expect(content(placeEdit('  tag\n    tag   \n', { path: 'x', find: 'tag\n  tag', replace: '  tag' }))).toBe('    tag   \n');
+  });
+
+  it('trims a line with a long run of spaces inside it quickly', () => {
+    const text = `a${' '.repeat(200_000)}b\nend\n`;
+    const started = Date.now();
+    expect(refusal(placeEdit(text, { path: 'x', find: 'missing line', replace: 'y' }))).toMatch(/appears 0 times/);
+    expect(Date.now() - started).toBeLessThan(1000);
+  });
+
+  it('marks a line cut short in the excerpt as cut', () => {
+    const long = `  <p className="${'x'.repeat(260)}">Total</p>`;
+    const why = refusal(placeEdit(`<div>\n${long}\n</div>\n`, { path: 'x', find: '<p className=wide>Total</p>', replace: '' }, { showLines: true }));
+    expect(why).toContain('"[line cut here]" is not in the file: copy only what comes before it:');
+    expect(why).toContain(`${long.slice(0, 200)} [line cut here]`);
+  });
+
+  it('refuses near_line once an edit written since the last read moved the lines', () => {
+    const file = '<p>Same</p>\n<p>Same</p>\n';
+    expect(refusal(placeEdit(file, { path: 'x', find: '<p>Same</p>', replace: '<p>New</p>', near_line: 2 }, { movedSinceRead: true }))).toMatch(/an edit written since then has moved them/);
+    expect(refusal(placeEdit(file, { path: 'x', find: '<p>Same</p>', replace: '<p>New</p>' }, { movedSinceRead: true }))).not.toMatch(/near_line with the line/);
+    expect(content(placeEdit(file, { path: 'x', find: '<p>Same</p>', replace: '<p>New</p>', near_line: 2 }))).toBe('<p>Same</p>\n<p>New</p>\n');
+  });
+
   it('refuses an empty find, which the schema no longer does', () => {
     expect(refusal(placeEdit('a\n', { path: 'x', find: '', replace: 'b' }))).toMatch(/the find is empty/);
   });

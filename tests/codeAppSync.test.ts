@@ -187,6 +187,19 @@ describe('Code mode edits start from the stored code', () => {
     expect(text(nothing)).toMatch(/every edit of this call has the same find and replace/);
   });
 
+  it('refuses near_line after an earlier call wrote edits to the file, until it is read again', async () => {
+    const same = ['// top', '<p>Same</p>', '<div>', '<p>Same</p>', '</div>', ''].join('\n');
+    await write({ files: [{ path: queue, content: same }] });
+    await read([queue]);
+    expect((await write({ edits: [{ path: queue, find: '// top', replace: '// top\n// added\n// added' }] })).isError).toBeFalsy();
+    const moved = await write({ edits: [{ path: queue, find: '<p>Same</p>', replace: '<p>New</p>', near_line: 4 }] });
+    expect(moved.isError).toBe(true);
+    expect(text(moved)).toMatch(/an edit written since then has moved them/);
+    await read([queue]);
+    expect((await write({ edits: [{ path: queue, find: '<p>Same</p>', replace: '<p>New</p>', near_line: 6 }] })).isError).toBeFalsy();
+    expect(readFileSync(join(project(), queue), 'utf8')).toBe(['// top', '// added', '// added', '<p>Same</p>', '<div>', '<p>New</p>', '</div>', ''].join('\n'));
+  });
+
   it('refuses an empty find even when its replace is empty too, and writes nothing of the call', async () => {
     await write({ files: [{ path: queue, content: QUEUE('bg-card', 'Report an issue') }] });
     await read([queue]);
