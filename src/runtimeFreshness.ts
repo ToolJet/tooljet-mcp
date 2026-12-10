@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { basename, dirname, extname, resolve } from 'node:path';
 import type { ToolResult } from './tools/types.js';
 
-export const TOOLJET_MCP_VERSION = '1.1.1';
+export const TOOLJET_MCP_VERSION = '1.2.0';
 
 interface RuntimeSnapshot {
   buildId: string;
