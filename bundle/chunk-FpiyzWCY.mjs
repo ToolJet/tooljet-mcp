@@ -1,12 +1,13 @@
 import { createRequire } from "node:module";
-import { p as plannedCurrency, n as normalizeComponentSpec } from "./chunk-Doi2Oo0R.mjs";
+import { p as plannedCurrency, n as normalizeComponentSpec } from "./chunk-BbhypI2z.mjs";
 import { e9 as resolveRef } from "./chunk-BPm0h8HP.mjs";
-import { v as validateTableBatch, i as indexComponentReferences, c as componentRef, n as normalizeType, p as packDefaultDefinition } from "./chunk-B82rbE9M.mjs";
+import { v as validateTableBatch, i as indexComponentReferences, c as componentRef, n as normalizeType, p as packDefaultDefinition } from "./chunk-C-mjzCH6.mjs";
 import { y as pageIconError, z as lintComponents, e as encodeComponentParent, f as introducedLintFindings, l as lintComponentSlots, A as validateAppStructure, B as isModalV2Type, d as decodeComponentParent, C as minimumTextHeight, D as unifyChartAccents, t as slotFindingKey } from "./chunk-BaIomYAg.mjs";
 import { k as lintComponentStateBindings, r as retiredUi2Name } from "./chunk-BnOoNdan.mjs";
 import { ax as getComponentSchema } from "./chunk-Cd9iyktb.mjs";
 import { e as normalizeQueryToggles, t as toggleRewriteWarning, i as issueMessages, q as queryToggleIssues, n as normalizeQueryOptions, v as validateQueryOptions } from "./chunk-CKmFvmZ4.mjs";
 import { p as parseExpression } from "./chunk-DdyAhmbE.mjs";
+import { a as assessQueryRead, b as resolvedReadRefusal, c as resolveStaticBindings, s as sqlConnectorPath, G as GUI_LIST_ROWS_KEYS, d as applyResolvedBindings, e as connectorLabel, S as SQL_DIALECT } from "./chunk-C9X9Iy8K.mjs";
 createRequire(import.meta.url);
 var lookOf = (c) => {
   const entry = c.styles?.tableLook;
@@ -347,8 +348,8 @@ function drawnPackHeight(input) {
       const open = input.count("defaultOpen");
       if (open !== void 0 ? open > 0 : input.has("defaultOpen"))
         return void 0;
-      const items = input.count("items");
-      return items === void 0 || items === 0 ? void 0 : exact(53 * items + BOX);
+      const items2 = input.count("items");
+      return items2 === void 0 || items2 === 0 ? void 0 : exact(53 * items2 + BOX);
     }
     case "ShadKeyValue": {
       const n = input.count("data");
@@ -463,7 +464,7 @@ var listCount = (raw) => {
     return Array.isArray(parsed) ? parsed.length : void 0;
   } catch {
     let depth = 0;
-    let items = 0;
+    let items2 = 0;
     let any = false;
     let quote = "";
     for (const ch of bare.slice(1, -1)) {
@@ -479,11 +480,11 @@ var listCount = (raw) => {
       else if (")]}".includes(ch))
         depth -= 1;
       else if (ch === "," && depth === 0)
-        items += 1;
+        items2 += 1;
       if (!/\s/.test(ch))
         any = true;
     }
-    return any ? items + 1 : 0;
+    return any ? items2 + 1 : 0;
   }
 };
 function fitPackHeights(components) {
@@ -1633,17 +1634,17 @@ function navigationItemRef(source, ref) {
   let unknown = false;
   let found = false;
   let group = false;
-  const visit = (items) => {
-    if (typeof items === "string" && items.includes("{{")) {
+  const visit = (items2) => {
+    if (typeof items2 === "string" && items2.includes("{{")) {
       unknown = true;
       return;
     }
-    if (!Array.isArray(items)) {
-      if (items == null)
+    if (!Array.isArray(items2)) {
+      if (items2 == null)
         unknown = true;
       return;
     }
-    for (const item of items) {
+    for (const item of items2) {
       if (!isRecord(item))
         continue;
       if (item.id === ref) {
@@ -3061,16 +3062,590 @@ function dropUnprefixedDuplicates(values) {
   const stripped = new Set(distinct.map((value) => value.replace(/^Page "[^"]*": /, "")).filter((value, i) => value !== distinct[i]));
   return distinct.filter((value) => value.startsWith('Page "') || !stripped.has(value));
 }
+createRequire(import.meta.url);
+var MAX_AUTO_ROWS = 1e3;
+var PURE_FUNCTIONS = /* @__PURE__ */ new Set([
+  // aggregates
+  "count",
+  "sum",
+  "avg",
+  "min",
+  "max",
+  "bool_and",
+  "bool_or",
+  "every",
+  "string_agg",
+  "array_agg",
+  "group_concat",
+  "json_agg",
+  "jsonb_agg",
+  "json_object_agg",
+  "jsonb_object_agg",
+  "stddev",
+  "stddev_pop",
+  "stddev_samp",
+  "variance",
+  "var_pop",
+  "var_samp",
+  "percentile_cont",
+  "percentile_disc",
+  "mode",
+  // window ranking
+  "row_number",
+  "rank",
+  "dense_rank",
+  "percent_rank",
+  "cume_dist",
+  "ntile",
+  "lag",
+  "lead",
+  "first_value",
+  "last_value",
+  "nth_value",
+  // conditional and casts
+  "coalesce",
+  "nullif",
+  "greatest",
+  "least",
+  "cast",
+  "ifnull",
+  "isnull",
+  "nvl",
+  "iif",
+  // strings
+  "lower",
+  "upper",
+  "trim",
+  "ltrim",
+  "rtrim",
+  "btrim",
+  "length",
+  "char_length",
+  "character_length",
+  "octet_length",
+  "substring",
+  "substr",
+  "left",
+  "right",
+  "concat",
+  "concat_ws",
+  "replace",
+  "position",
+  "strpos",
+  "split_part",
+  "lpad",
+  "rpad",
+  "initcap",
+  "reverse",
+  "format",
+  "to_char",
+  // numbers
+  "abs",
+  "round",
+  "floor",
+  "ceil",
+  "ceiling",
+  "trunc",
+  "mod",
+  "power",
+  "sqrt",
+  "sign",
+  "to_number",
+  // dates and times
+  "now",
+  "current_timestamp",
+  "current_date",
+  "date_trunc",
+  "date_part",
+  "extract",
+  "age",
+  "to_date",
+  "to_timestamp",
+  "date",
+  "year",
+  "month",
+  "day",
+  "datediff",
+  "dateadd",
+  "date_add",
+  "date_sub",
+  "date_format",
+  "make_date",
+  "make_interval",
+  "justify_interval",
+  // json reads
+  "json_extract_path_text",
+  "jsonb_extract_path_text",
+  "json_array_length",
+  "jsonb_array_length"
+]);
+var PAREN_KEYWORDS = /* @__PURE__ */ new Set([
+  "select",
+  "from",
+  "where",
+  "in",
+  "exists",
+  "on",
+  "using",
+  "as",
+  "and",
+  "or",
+  "not",
+  "any",
+  "all",
+  "some",
+  "values",
+  "case",
+  "when",
+  "then",
+  "else",
+  "between",
+  "distinct",
+  "having",
+  "limit",
+  "offset",
+  "lateral",
+  "order",
+  "group",
+  "with",
+  "array",
+  "row"
+]);
+var AGGREGATES = /* @__PURE__ */ new Set([
+  "count",
+  "sum",
+  "avg",
+  "min",
+  "max",
+  "bool_and",
+  "bool_or",
+  "every",
+  "string_agg",
+  "array_agg",
+  "group_concat",
+  "json_agg",
+  "jsonb_agg"
+]);
+var TEXT_FUNCTIONS = /* @__PURE__ */ new Set([
+  "lower",
+  "upper",
+  "trim",
+  "ltrim",
+  "rtrim",
+  "btrim",
+  "length",
+  "char_length",
+  "character_length",
+  "octet_length",
+  "substring",
+  "substr",
+  "left",
+  "right",
+  "replace",
+  "position",
+  "strpos",
+  "split_part",
+  "lpad",
+  "rpad",
+  "initcap",
+  "reverse"
+]);
+var NUMERIC_FUNCTIONS = /* @__PURE__ */ new Set(["abs", "round", "floor", "ceil", "ceiling", "trunc", "mod", "power", "sqrt", "sign"]);
+var TEXT_TYPES = /* @__PURE__ */ new Set(["text", "varchar", "character", "char", "bpchar", "name", "citext", "nvarchar", "nchar"]);
+var NUMERIC_TYPES = /* @__PURE__ */ new Set([
+  "numeric",
+  "decimal",
+  "int",
+  "integer",
+  "int2",
+  "int4",
+  "int8",
+  "smallint",
+  "bigint",
+  "real",
+  "float",
+  "float4",
+  "float8",
+  "double"
+]);
+var READ_HINTS = /* @__PURE__ */ new Set(["nolock", "readuncommitted"]);
+function maskSql(sql, dialect, backslashEscapes) {
+  const mysqlRules = dialect === void 0 || dialect === "mysql";
+  let out = "";
+  for (let i = 0; i < sql.length; i++) {
+    const ch = sql[i];
+    if (ch === "{" && sql[i + 1] === "{") {
+      const end = sql.indexOf("}}", i + 2);
+      if (end < 0)
+        return { refusal: "its {{ }} bindings do not close" };
+      out += "''";
+      i = end + 1;
+    } else if (ch === "'") {
+      let closed = false;
+      while (++i < sql.length) {
+        if (sql[i] === "\\" && backslashEscapes) {
+          i++;
+          continue;
+        }
+        if (sql[i] === "'") {
+          if (sql[i + 1] === "'") {
+            i++;
+            continue;
+          }
+          closed = true;
+          break;
+        }
+      }
+      if (!closed)
+        return { refusal: "a string literal does not close" };
+      out += "''";
+    } else if (ch === '"' || ch === "`" || ch === "[" && dialect === "mssql") {
+      const close = ch === "[" ? "]" : ch;
+      const end = sql.indexOf(close, i + 1);
+      if (end < 0)
+        return { refusal: "a quoted identifier does not close" };
+      out += " _q ";
+      i = end;
+    } else if (ch === "-" && sql[i + 1] === "-") {
+      if (mysqlRules && !/^[\s\x00-\x1f]$/.test(sql[i + 2] ?? "")) {
+        return { refusal: "it has -- without a space after it, which MySQL does not read as a comment" };
+      }
+      while (i < sql.length && sql[i] !== "\n")
+        i++;
+      out += " ";
+    } else if (ch === "#" && mysqlRules) {
+      return { refusal: "it has a #, which starts a comment in MySQL" };
+    } else if (ch === "/" && sql[i + 1] === "*") {
+      if (/^\/\*\s*(?:!|M!|\+)/.test(sql.slice(i)))
+        return { refusal: "it has an executable comment or optimizer hint (/*! */, /*M! */, /*+ */)" };
+      const end = sql.indexOf("*/", i + 2);
+      if (end < 0)
+        return { refusal: "a comment does not close" };
+      out += " ";
+      i = end + 1;
+    } else if (ch === "$" && /^\$[A-Za-z_]*\$/.test(sql.slice(i))) {
+      return { refusal: "it uses dollar quoting" };
+    } else
+      out += ch;
+  }
+  return { text: out.replace(/\s+/g, " ").trim().replace(/;\s*$/, "").trim().toLowerCase() };
+}
+function maskBothWays(sql, dialect) {
+  const plain = maskSql(sql, dialect, false);
+  const escaped = maskSql(sql, dialect, true);
+  if ("refusal" in plain)
+    return plain;
+  if ("refusal" in escaped)
+    return escaped;
+  if (plain.text !== escaped.text)
+    return { refusal: "its string literals read differently with and without backslash escapes" };
+  return plain;
+}
+function topLevel(sql) {
+  let depth = 0;
+  let out = "";
+  for (const ch of sql) {
+    if (ch === "(") {
+      if (depth === 0)
+        out += "(";
+      depth++;
+    } else if (ch === ")") {
+      depth--;
+      if (depth < 0)
+        return void 0;
+      if (depth === 0)
+        out += ")";
+    } else if (depth === 0)
+      out += ch;
+  }
+  return depth === 0 ? out : void 0;
+}
+var FROM_END = /^(where|group|order|limit|having|window|union|intersect|except|fetch|offset|for|qualify|returning|on|using)\b/;
+function crossProduct(masked) {
+  const sql = masked.toLowerCase();
+  if (/\bcross\s+(join|apply)\b/.test(sql))
+    return "it has a CROSS JOIN";
+  if (/\bnatural\s+((left|right|full|inner)\s+)?(outer\s+)?join\b/.test(sql))
+    return "it has a NATURAL JOIN";
+  if (/\bon\s*\(?\s*(true|1\s*=\s*1|0\s*=\s*0)\s*\)?(?=\s|$|\))/.test(sql))
+    return "it joins ON a condition that is always true";
+  for (const match of sql.matchAll(/\bfrom\b/g)) {
+    let depth = 0;
+    for (let i = match.index + 4; i < sql.length; i++) {
+      const ch = sql[i];
+      if (ch === "(")
+        depth++;
+      else if (ch === ")") {
+        if (--depth < 0)
+          break;
+      } else if (depth === 0) {
+        if (ch === ",")
+          return "it lists tables separated by commas in FROM (an implicit cross join)";
+        if (ch === ";")
+          break;
+        if (/[a-z_]/.test(ch) && !/[a-z0-9_$]/.test(sql[i - 1] ?? " ") && FROM_END.test(sql.slice(i)))
+          break;
+      }
+    }
+  }
+  return void 0;
+}
+var items = (clause) => clause.split(",").map((item) => item.trim()).filter(Boolean);
+function closingParen(sql, open) {
+  let depth = 0;
+  for (let i = open; i < sql.length; i++) {
+    if (sql[i] === "(")
+      depth++;
+    else if (sql[i] === ")" && --depth === 0)
+      return i;
+  }
+  return -1;
+}
+function keywordCallAllowed(name, sql, at, dialect) {
+  const before = sql.slice(0, at).trimEnd();
+  if (name === "filter" || name === "over")
+    return before.endsWith(")");
+  if (name === "by")
+    return /\b(?:order|group|partition)$/.test(before);
+  if (name === "join")
+    return /^join\s*\(\s*select\b/.test(sql.slice(at));
+  if (name === "top")
+    return (dialect === "mssql" || dialect === void 0) && /^select(?:\s+(?:distinct|all))?$/.test(before);
+  return false;
+}
+function impureCall(sql, dialect) {
+  const calls = sql.matchAll(/([a-z_][\w$]*(?:\s*\.\s*[a-z_][\w$]*)*|_q)\s*\(/g);
+  for (const call of calls) {
+    const name = call[1].replace(/\s+/g, "");
+    if (name.includes(".") || name === "_q")
+      return name;
+    if (PAREN_KEYWORDS.has(name))
+      continue;
+    if (["filter", "over", "by", "join", "top"].includes(name)) {
+      if (keywordCallAllowed(name, sql, call.index, dialect))
+        continue;
+      return name;
+    }
+    if (!PURE_FUNCTIONS.has(name))
+      return name;
+  }
+  return void 0;
+}
+function overloadedCall(sql) {
+  for (const call of sql.matchAll(/\b([a-z_][\w$]*)\s*\(/g)) {
+    const name = call[1];
+    const family = TEXT_FUNCTIONS.has(name) ? TEXT_TYPES : NUMERIC_FUNCTIONS.has(name) ? NUMERIC_TYPES : void 0;
+    if (!family)
+      continue;
+    const open = call.index + call[0].length - 1;
+    const close = closingParen(sql, open);
+    const args = sql.slice(open + 1, close < 0 ? void 0 : close);
+    const casts = [...args.matchAll(/::\s*([a-z_][\w$]*)/g), ...args.matchAll(/\bcast\s*\([^]*?\bas\s+([a-z_][\w$]*)/g)];
+    const foreign = casts.map((cast) => cast[1]).find((type) => !family.has(type));
+    if (foreign)
+      return `${name}() with an argument cast to ${foreign === "_q" ? "a quoted type" : foreign}`;
+  }
+  return void 0;
+}
+function topBound(masked) {
+  const head = masked.match(/^select\s+(?:(?:distinct|all)\s+)?top\b\s*(.*)$/);
+  if (!head)
+    return void 0;
+  const count = head[1].match(/^(?:\(\s*(\d+)\s*\)|(\d+)\b)\s*(.*)$/);
+  if (!count)
+    return { refusal: "its TOP is not a fixed row count" };
+  if (/^percent\b/.test(count[3]))
+    return { refusal: "its TOP is a PERCENT of the rows, not a fixed row count" };
+  if (/^with\s+ties\b/.test(count[3]))
+    return { refusal: "its TOP ... WITH TIES can return more rows than its count" };
+  return { rows: Number(count[1] ?? count[2]) };
+}
+function autoReadSqlRefusal(sql, dialect) {
+  const read = maskBothWays(sql, dialect);
+  if ("refusal" in read)
+    return `its SQL cannot be read with certainty: ${read.refusal}`;
+  const masked = read.text;
+  if (!masked || masked.includes(";"))
+    return "it is empty or has more than one statement";
+  const top = topLevel(masked);
+  if (top === void 0)
+    return "its parentheses do not balance";
+  if (/^with\b/.test(top))
+    return "a statement with a WITH list (CTE) is not run automatically";
+  if (!/^select\b/.test(top))
+    return "only a single SELECT is run automatically";
+  if (/\b(union|intersect|except)\b/.test(top))
+    return "UNION, INTERSECT and EXCEPT are not run automatically";
+  if (/\b(insert|update|delete|merge|upsert|truncate|drop|alter|create|grant|revoke|copy|call|exec|execute|into|lock)\b/.test(masked)) {
+    return "it contains a statement that writes or runs code";
+  }
+  if (/\bfor\s+(update|share|no\s+key\s+update|key\s+share)\b/.test(top))
+    return "a locking SELECT is not run automatically";
+  if (/\bnext\s+value\s+for\b/.test(masked))
+    return "it takes NEXT VALUE FOR a sequence, which advances it";
+  if (/:=/.test(masked))
+    return "it assigns a variable (:=)";
+  if (/\b(updlock|xlock|holdlock|tablock|tablockx|paglock|rowlock|serializable|repeatableread|readcommittedlock)\b/.test(masked)) {
+    return "it has a table hint that takes or holds locks";
+  }
+  for (const hint of masked.matchAll(/\bwith\s*\(([^()]*)\)/g)) {
+    const names = hint[1].split(",").map((name) => name.trim()).filter(Boolean);
+    if (!names.length || names.some((name) => !READ_HINTS.has(name)))
+      return `it has the table hint WITH (${hint[1].trim()}), which is not a plain read`;
+  }
+  if (/\boption\s*\(/.test(masked))
+    return "it has a query hint (OPTION (...))";
+  if (/\bwith\s+ties\b/.test(masked))
+    return "WITH TIES can return more rows than its limit";
+  const product = crossProduct(masked);
+  if (product)
+    return `${product}, which can read the product of its tables however small its LIMIT; join on a condition`;
+  const fn = impureCall(masked, dialect);
+  if (fn)
+    return `it calls ${fn}(), which is not a well-known pure function`;
+  const overload = overloadedCall(masked);
+  if (overload)
+    return `it calls ${overload}, which is not the built-in function's signature (another overload would run)`;
+  const limit = top.match(/\blimit\s+(\d+)(?:\s*,\s*(\d+))?(?:\s+offset\s+\d+)?$/) ?? top.match(/\boffset\s+\d+(?:\s+rows?)?\s+limit\s+(\d+)$/);
+  const fetch = top.match(/\bfetch\s+(?:first|next)\s+(\d+)\s+rows?\s+only$/);
+  const topN = topBound(masked);
+  if (topN && "refusal" in topN)
+    return topN.refusal;
+  const bounds = [limit ? Number(limit[2] ?? limit[1]) : void 0, fetch ? Number(fetch[1]) : void 0, topN?.rows].filter((n) => n !== void 0);
+  const bound = bounds.length ? Math.min(...bounds) : void 0;
+  if (bound !== void 0) {
+    return bound <= MAX_AUTO_ROWS ? void 0 : `its LIMIT ${bound} is above the ${MAX_AUTO_ROWS}-row automatic bound`;
+  }
+  if (/\b(limit|fetch|top)\b/.test(masked)) {
+    return "its row limit is not the final clause of the outer SELECT (a LIMIT in a subquery bounds nothing it returns)";
+  }
+  const from = top.search(/\bfrom\b/);
+  if (from < 0)
+    return void 0;
+  const projection = items(top.slice("select".length, from).replace(/^\s*distinct\b/, ""));
+  const aggregateOnly = projection.length > 0 && projection.every((item) => {
+    const m = item.match(/^([a-z_][\w$]*)\s*\(\)(?:\s+(?:as\s+)?[a-z_][\w$]*)?$/);
+    return !!m && AGGREGATES.has(m[1]);
+  });
+  if (aggregateOnly && !/\b(group\s+by|over)\b/.test(top.slice(from)))
+    return void 0;
+  return "it has no row limit on the outer SELECT";
+}
+var sqlDialectOf = (kind) => kind ? SQL_DIALECT[kind.toLowerCase()] : void 0;
+function batchSafeRead(query) {
+  const assessment = assessQueryRead(query);
+  if (assessment.provenRead && assessment.directSafe && !assessment.selectStar) {
+    const refusal = resolvedReadRefusal(query, assessment, resolveStaticBindings(query.options).resolved);
+    return refusal ? { safe: false, reason: refusal } : { safe: true };
+  }
+  if (assessment.provenRead && assessment.requiresRemoteReadConfirmation) {
+    return {
+      safe: false,
+      reason: `${assessment.reason ?? "remote read"} run_queries cannot run remote reads at all. Use singular run_query for this one: tell the user which saved query will run, and once they approve, call run_query with user_confirmed_remote_read:true. Do not retry run_queries with it.`
+    };
+  }
+  return {
+    safe: false,
+    reason: assessment.reason ?? (assessment.requiresCountPreflight ? "read requires a count-first preflight through singular run_query" : "query is not a proven bounded read")
+  };
+}
+var NOT_CHECKED_AUTOMATICALLY = "not checked automatically, run it explicitly with run_query: ";
+var AUTO_SQL_KINDS = /* @__PURE__ */ new Set(["postgresql", "mysql", "mariadb", "mssql", "oracledb"]);
+var MODE_REQUIRED = /* @__PURE__ */ new Set(["postgresql", "mysql", "mssql"]);
+var TOOLJETDB_LIST_ROWS_KEYS = /* @__PURE__ */ new Set(["limit", "offset", "where_filters", "order_filters", "aggregates", "group_by"]);
+var record = (value) => value && typeof value === "object" && !Array.isArray(value) ? value : void 0;
+var hasText = (value) => typeof value === "string" && !!value.trim();
+function sqlRefusal(kind, options, sql) {
+  if (!sql)
+    return "its SQL text is empty";
+  const dialect = sqlDialectOf(kind);
+  const saved = autoReadSqlRefusal(sql, dialect);
+  if (saved)
+    return saved;
+  let resolvedOptions;
+  try {
+    resolvedOptions = applyResolvedBindings(options, resolveStaticBindings(options).resolved);
+  } catch {
+    return "its bindings cannot be resolved without a browser";
+  }
+  const resolved = kind === "tooljetdb" ? record(resolvedOptions.sql_execution)?.sqlQuery : (() => {
+    const path = sqlConnectorPath(kind, resolvedOptions);
+    return path?.path === "sql" ? path.sql : void 0;
+  })();
+  if (typeof resolved !== "string")
+    return "its SQL text is not text once its bindings resolve";
+  if (resolved === sql)
+    return void 0;
+  const after = autoReadSqlRefusal(resolved, dialect);
+  return after ? `once its {{ }} bindings resolve, ${after}` : void 0;
+}
+function connectorRefusal(query) {
+  const kind = query.kind?.toLowerCase();
+  const options = record(query.options);
+  if (!kind || !options)
+    return "its datasource kind or options are unavailable";
+  if (kind === "tooljetdb") {
+    if (options.operation === "list_rows") {
+      if (options.limit !== void 0 || options.offset !== void 0) {
+        return "it has a top-level limit or offset, which ToolJet Database ignores (it reads list_rows.limit and list_rows.offset)";
+      }
+      const stray = Object.keys(record(options.list_rows) ?? {}).filter((key2) => !TOOLJETDB_LIST_ROWS_KEYS.has(key2));
+      return stray.length ? `its list_rows carries ${stray.join(", ")}, which ToolJet Database does not read` : void 0;
+    }
+    if (options.operation === "sql_execution")
+      return sqlRefusal(kind, options, record(options.sql_execution)?.sqlQuery);
+    return `ToolJet Database operation "${String(options.operation ?? "<missing>")}" is not one the automatic check runs`;
+  }
+  if (!AUTO_SQL_KINDS.has(kind)) {
+    return `automatic checks run only ToolJet Database, PostgreSQL, MySQL, MariaDB, SQL Server and Oracle queries, whose read and write branches are known; this is a ${kind} query`;
+  }
+  const label2 = connectorLabel(kind);
+  const mode = options.mode;
+  if (MODE_REQUIRED.has(kind) && mode !== "sql" && mode !== "gui") {
+    return `its mode is ${mode === void 0 ? "missing" : `"${String(mode)}"`}: ${label2} runs a query only in mode "sql" or "gui"`;
+  }
+  if (mode !== void 0 && mode !== "sql" && mode !== "gui")
+    return `its mode "${String(mode)}" is neither "sql" nor "gui"`;
+  const path = sqlConnectorPath(kind, options);
+  if (path.path === "not_read")
+    return path.reason;
+  if (path.path === "gui_list_rows") {
+    if (hasText(options.query))
+      return "it is a GUI query that also carries SQL text in query; remove the one that is not meant to run";
+    const stray = Object.keys(record(options.list_rows) ?? {}).filter((key2) => !GUI_LIST_ROWS_KEYS.has(key2));
+    if (stray.includes("limit") || stray.includes("offset")) {
+      return `its row bound is in list_rows, which ${label2} ignores (it applies only the top-level limit and offset), so it is unbounded`;
+    }
+    if (stray.length)
+      return `its list_rows carries ${stray.join(", ")}, which ${label2} does not read`;
+    if (options.limit === void 0)
+      return `it has no top-level limit, which is where ${label2} applies the row limit`;
+    return void 0;
+  }
+  if (hasText(options.operation)) {
+    return `it is a SQL query that also names the GUI operation "${String(options.operation)}"; remove the one that is not meant to run`;
+  }
+  return sqlRefusal(kind, options, path.sql);
+}
+function autoReadPreflight(query) {
+  const general = batchSafeRead(query);
+  if (!general.safe)
+    return { run: false, reason: String(general.reason ?? "not a proven bounded read") };
+  const refusal = connectorRefusal(query);
+  return refusal ? { run: false, reason: `${NOT_CHECKED_AUTOMATICALLY}${refusal}` } : { run: true };
+}
 export {
+  NOT_CHECKED_AUTOMATICALLY as N,
   prepareQueryOptionsForWrite as a,
   persistedEventSpecs as b,
   normalizePlannedLayouts as c,
   materializeRequiredDefaultChildren as d,
   expandQueryLifecycles as e,
   polishFlexRows as f,
-  containsExactValue as g,
-  containsNamedBinding as h,
-  persistedEventIds as i,
+  autoReadPreflight as g,
+  containsExactValue as h,
+  containsNamedBinding as i,
+  persistedEventIds as j,
   lintPlannedApp as l,
   matchPlannedPage as m,
   navigationReorders as n,

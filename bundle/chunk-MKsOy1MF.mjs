@@ -4,6 +4,8 @@ import { n as normalizeObjectSchema, t as toJsonSchemaCompat, s as safeParseAsyn
 import { m as ListToolsRequestSchema, n as CallToolRequestSchema, M as McpError, E as ErrorCode, p as CompleteRequestSchema, q as assertCompleteRequestResourceTemplate, r as assertCompleteRequestPrompt, s as ListResourcesRequestSchema, t as ListResourceTemplatesRequestSchema, u as ReadResourceRequestSchema, v as ListPromptsRequestSchema, w as GetPromptRequestSchema, x as LoggingLevelSchema, I as InitializeRequestSchema, y as InitializedNotificationSchema, S as SetLevelRequestSchema, z as LATEST_PROTOCOL_VERSION, A as EmptyResultSchema, B as CreateMessageResultWithToolsSchema, D as CreateMessageResultSchema, F as ElicitResultSchema, H as ListRootsResultSchema, J as SUPPORTED_PROTOCOL_VERSIONS, h as CreateTaskResultSchema, K as CallToolResultSchema } from "./chunk-PuQ-Yfgv.mjs";
 import { bl as ZodOptional } from "./chunk-CqxvRAo0.mjs";
 import { e8 as __toESM, e6 as __commonJS } from "./chunk-BPm0h8HP.mjs";
+import { aL as ok, aK as fail, aC as external_exports, aM as exposeActions } from "./chunk-Cd9iyktb.mjs";
+import { W as WORKSPACE_ACCESS_KEYS, a as WORKSPACE_PERMISSION_KEYS, w as workspaceAccessKeys } from "./chunk-C-mjzCH6.mjs";
 createRequire(import.meta.url);
 var require_id = __commonJS({
   "node_modules/ajv/dist/vocabularies/core/id.js"(exports) {
@@ -3767,6 +3769,888 @@ var EMPTY_COMPLETION_RESULT = {
   }
 };
 createRequire(import.meta.url);
+var CODE_PAGE_TRUE = /* @__PURE__ */ new Set([true, "true", "{{true}}"]);
+function codeScreens(summary) {
+  const pageIds = new Set(summary.pages.map((page) => page.id));
+  const screens = [];
+  for (const page of summary.pages) {
+    for (const component of page.components) {
+      const props = component.properties ?? {};
+      if (component.parent || !CODE_PAGE_TRUE.has(props.codePage?.value))
+        continue;
+      let routes = props.routes?.value;
+      if (typeof routes === "string") {
+        try {
+          routes = JSON.parse(routes);
+        } catch {
+          routes = [];
+        }
+      }
+      if (!Array.isArray(routes))
+        continue;
+      for (const route of routes) {
+        if (typeof route?.id !== "string" || typeof route?.path !== "string")
+          continue;
+        if (typeof route.pageId !== "string" || !pageIds.has(route.pageId))
+          continue;
+        screens.push({
+          route_id: route.id,
+          path: route.path,
+          ...typeof route.title === "string" ? { title: route.title } : {},
+          page_id: route.pageId,
+          code_page_id: page.id
+        });
+      }
+    }
+  }
+  return screens;
+}
+function findScreen(summary, route) {
+  const screens = codeScreens(summary);
+  const screen = screens.find((s) => s.route_id === route) ?? screens.find((s) => s.path === route);
+  if (screen)
+    return screen;
+  throw new Error(`No Code mode screen "${route}" in app "${summary.app_id}". ` + (screens.length ? `Its screens: ${screens.map((s) => `${s.route_id} (${s.path})`).join(", ")}.` : "The app has no Code mode screens."));
+}
+function findQuery(summary, ref) {
+  const lower = ref.toLowerCase();
+  return summary.queries.find((q) => q.id === ref) ?? summary.queries.find((q) => q.name === ref) ?? summary.queries.find((q) => q.name?.toLowerCase() === lower);
+}
+function isCodeApp(summary) {
+  return summary.pages.some((page) => page.components.some((component) => {
+    const props = component.properties ?? {};
+    return !component.parent && CODE_PAGE_TRUE.has(props.codePage?.value);
+  }));
+}
+function findResource(summary, resourceType, resourceId) {
+  if (resourceType === "page") {
+    const page = summary.pages.find((candidate) => candidate.id === resourceId) ?? summary.pages.find((candidate) => candidate.name === resourceId);
+    if (page)
+      return { type: resourceType, id: page.id, name: page.name };
+  } else if (resourceType === "query") {
+    const query = findQuery(summary, resourceId);
+    if (query)
+      return { type: resourceType, id: query.id, name: query.name };
+  } else {
+    for (const page of summary.pages) {
+      const component = page.components.find((candidate) => candidate.id === resourceId);
+      if (component) {
+        return {
+          type: resourceType,
+          id: component.id,
+          name: component.name,
+          component_type: component.type,
+          page_id: page.id,
+          page_name: page.name
+        };
+      }
+    }
+  }
+  throw new Error(`${resourceType} "${resourceId}" does not belong to app "${summary.app_id}". Use get_app_summary and do not guess resource ids.`);
+}
+function normalizePermission(permissions) {
+  const permission = permissions[0];
+  if (!permission)
+    return { access: "all", permission_id: null };
+  if (permission.type === "SINGLE") {
+    return {
+      access: "users",
+      permission_id: permission.id,
+      users: (Array.isArray(permission.users) ? permission.users : []).map((entry) => entry?.user).filter(Boolean).map((user) => ({
+        id: user.id,
+        name: [user.firstName, user.lastName].filter(Boolean).join(" ") || void 0,
+        email: user.email
+      }))
+    };
+  }
+  if (permission.type === "GROUP") {
+    return {
+      access: "groups",
+      permission_id: permission.id,
+      groups: (Array.isArray(permission.groups) ? permission.groups : []).map((entry) => entry?.permissionGroup).filter(Boolean).map((group) => ({ id: group.id, name: group.name }))
+    };
+  }
+  return { access: String(permission.type ?? "unknown").toLowerCase(), permission_id: permission.id };
+}
+function planLimits(features) {
+  if (!features)
+    return void 0;
+  const known = Object.entries({
+    query_limits: features.appPermissionQuery,
+    screen_limits: features.appPermissionPages,
+    server_side_current_user: features.serverSideGlobalResolve
+  }).filter(([, value]) => typeof value === "boolean");
+  return known.length ? Object.fromEntries(known) : void 0;
+}
+async function subjectGroups(client, open) {
+  const openIds = new Map(open.map((group) => [group.id, group]));
+  let workspace;
+  try {
+    workspace = await client.listWorkspaceGroups();
+  } catch {
+    workspace = void 0;
+  }
+  if (!workspace) {
+    return {
+      groups: open.map((group) => ({ ...group, can_open_app: true })),
+      complete: false
+    };
+  }
+  const groups = workspace.map((group) => ({
+    id: group.id,
+    name: group.name,
+    type: group.type,
+    ...typeof openIds.get(group.id)?.count === "number" ? { count: openIds.get(group.id).count } : {},
+    can_open_app: openIds.has(group.id),
+    ...group.disabled ? { disabled: true } : {}
+  }));
+  for (const group of open)
+    if (!groups.some((known) => known.id === group.id))
+      groups.push({ ...group, can_open_app: true });
+  return { groups, complete: true };
+}
+function viewRule(appId, appName, groupId) {
+  return {
+    name: `${(appName || "App").slice(0, 40)} (view)`,
+    type: "app",
+    groupId,
+    isAll: false,
+    createResourcePermissionObject: {
+      canEdit: false,
+      canView: true,
+      hideFromDashboard: false,
+      canAccessDevelopment: false,
+      canAccessStaging: false,
+      canAccessProduction: false,
+      canAccessReleased: true,
+      resourcesToAdd: [{ appId }]
+    }
+  };
+}
+async function groupDirectory(client, appId) {
+  const subjects = await client.listAppPermissionSubjects(appId);
+  const { groups, complete } = await subjectGroups(client, subjects.groups);
+  return { groups, complete, openIds: new Set(subjects.groups.map((group) => group.id)) };
+}
+function resolveGroups(directory, refs) {
+  const ids = [];
+  const unknown = [];
+  for (const ref of refs) {
+    const lower = ref.toLowerCase();
+    const group = directory.groups.find((g) => g.id === ref) ?? directory.groups.find((g) => g.name === ref) ?? directory.groups.find((g) => g.name?.toLowerCase() === lower);
+    if (group)
+      ids.push(group.id);
+    else if (!directory.complete && UUID.test(ref))
+      ids.push(ref);
+    else
+      unknown.push(ref);
+  }
+  return { ids: [...new Set(ids)], unknown };
+}
+var UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+function groupsToGrant(directory, groupIds, grant) {
+  const missing = groupIds.filter((id) => !directory.openIds.has(id));
+  if (!missing.length)
+    return [];
+  const byId = new Map(directory.groups.map((group) => [group.id, group]));
+  const names = missing.map((id) => byId.get(id)?.name ?? id);
+  if (!grant) {
+    throw new Error(`${names.join(", ")} cannot open this app yet, so a limit to ${missing.length > 1 ? "them" : "it"} would leave ${missing.length > 1 ? "their" : "its"} members without the screen or query. Pass grant_app_access: true to give each of them view access to this app only (the released app), or give them access in Workspace settings > Groups. Nothing was changed.`);
+  }
+  const disabled = missing.filter((id) => byId.get(id)?.disabled);
+  if (disabled.length) {
+    throw new Error(`${disabled.map((id) => byId.get(id)?.name ?? id).join(", ")} cannot be changed under the current plan, so it cannot be given access to this app. Nothing was changed.`);
+  }
+  return missing;
+}
+async function removeGrants(client, appId, granted) {
+  const left = [];
+  for (const grant of granted) {
+    try {
+      const rules = await client.listWorkspaceGroupAccess(grant.group_id);
+      const added = rules.filter((rule) => rule.id && rule.name === grant.rule_name && rule.resources.some((r) => r.id === appId));
+      for (const rule of added)
+        await client.writeWorkspaceGroupAccess("DELETE", grant.group_id, "app", rule.id);
+    } catch {
+      left.push(grant.name ?? grant.group_id);
+    }
+  }
+  return left;
+}
+async function grantGroups(client, appId, appName, directory, missing) {
+  const byId = new Map(directory.groups.map((group) => [group.id, group]));
+  const granted = [];
+  const undo = async (reason) => {
+    const left = await removeGrants(client, appId, granted);
+    throw new Error(`${reason} The access rules added here were removed${left.length ? `, except for ${left.join(", ")} (remove it in Workspace settings > Groups)` : ""}.`);
+  };
+  for (const id of missing) {
+    const rule = viewRule(appId, appName, id);
+    try {
+      await client.writeWorkspaceGroupAccess("POST", id, "app", void 0, rule);
+    } catch (error) {
+      await undo(`${byId.get(id)?.name ?? id} could not be given access to this app: ${error.message}.`);
+    }
+    granted.push({ group_id: id, ...byId.get(id)?.name ? { name: byId.get(id).name } : {}, rule_name: rule.name });
+  }
+  const after = new Set((await client.listAppPermissionSubjects(appId)).groups.map((group) => group.id));
+  const still = missing.filter((id) => !after.has(id));
+  if (still.length) {
+    await undo(`ToolJet did not confirm that ${still.map((id) => byId.get(id)?.name ?? id).join(", ")} can open this app after the access rule was added.`);
+  }
+  return granted;
+}
+function resolveTargets(args, summary, problems) {
+  const targets = [];
+  const routes = [...args.route !== void 0 ? [args.route] : [], ...args.routes ?? []];
+  const queries = [...args.query !== void 0 ? [args.query] : [], ...args.queries ?? []];
+  const type = args.resource_type === "screen" ? "page" : args.resource_type;
+  if (routes.length && type && type !== "page") {
+    problems.push(`route names a Code mode screen (a page permission), so resource_type "${args.resource_type}" does not fit: leave resource_type out.`);
+  }
+  if (queries.length && type && type !== "query") {
+    problems.push(`query names a query, so resource_type "${args.resource_type}" does not fit: leave resource_type out.`);
+  }
+  for (const route of [...new Set(routes)]) {
+    try {
+      const screen = findScreen(summary, route);
+      targets.push({
+        resourceType: "page",
+        resourceId: screen.page_id,
+        resource: {
+          ...findResource(summary, "page", screen.page_id),
+          screen: { route_id: screen.route_id, path: screen.path, title: screen.title }
+        }
+      });
+    } catch (error) {
+      problems.push(error.message);
+    }
+  }
+  const unknownQueries = [];
+  for (const ref of [...new Set(queries)]) {
+    const query = findQuery(summary, ref);
+    if (!query)
+      unknownQueries.push(ref);
+    else
+      targets.push({ resourceType: "query", resourceId: query.id, resource: { type: "query", id: query.id, name: query.name } });
+  }
+  if (unknownQueries.length) {
+    const names = summary.queries.map((q) => q.name ?? q.id);
+    problems.push(`No query ${unknownQueries.map((q) => `"${q}"`).join(", ")} in this app. ` + (names.length ? `Its queries: ${names.join(", ")}.` : "The app has no queries."));
+  }
+  if (args.resource_id !== void 0) {
+    const kinds = type ? [type] : ["query", "page", "component"];
+    let found;
+    for (const kind of kinds) {
+      try {
+        found = { resourceType: kind, resourceId: "", resource: findResource(summary, kind, args.resource_id) };
+        found.resourceId = String(found.resource.id);
+        break;
+      } catch {
+      }
+    }
+    if (found)
+      targets.push(found);
+    else
+      problems.push(`resource_id "${args.resource_id}" is no ${type ?? "page, query or component"} of this app. Pass a query by its name with query, or a screen with route.`);
+  }
+  if (!routes.length && !queries.length && args.resource_id === void 0) {
+    const screens = codeScreens(summary);
+    problems.push("Name what to limit: route (or routes) for screens, query (or queries) for queries, by name or id." + (screens.length ? ` Screens: ${screens.map((s) => s.path).join(", ")}.` : "") + (summary.queries.length ? ` Queries: ${summary.queries.map((q) => q.name ?? q.id).join(", ")}.` : "") + // A build sent set with groups and grant_app_access but nothing to limit, four times over (2026-11-09).
+    (args.grant_app_access || args.groups?.length || args.group_ids?.length ? " There is no app-wide grant: a group gets into this app with the first screen or query limited to it (grant_app_access does that part). Everyone who can open the app already sees what is not limited, so when no screen or query should be limited, there is nothing to set." + (isCodeApp(summary) && !screens.length ? " Screens are listed here after code_app_install has saved the routes." : "") : ""));
+  }
+  const seen = /* @__PURE__ */ new Set();
+  return targets.filter((target) => {
+    const key = `${target.resourceType}:${target.resourceId}`;
+    if (seen.has(key))
+      return false;
+    seen.add(key);
+    return true;
+  });
+}
+function exampleCall(args, summary, codeApp) {
+  const example = { action: args.action === "get" ? "get" : args.action, app_id: args.app_id };
+  const screens = summary ? codeScreens(summary) : [];
+  if (args.routes?.length)
+    example.routes = args.routes;
+  else if (args.route)
+    example.route = args.route;
+  else if (args.queries?.length)
+    example.queries = args.queries;
+  else if (args.query)
+    example.query = args.query;
+  else if (screens.length)
+    example.route = screens[screens.length - 1].path;
+  else if (summary?.queries.length)
+    example.query = summary.queries[0].name ?? summary.queries[0].id;
+  else
+    example.route = "/finance";
+  if (args.action === "set") {
+    if (args.users?.length || args.user_ids?.length)
+      example.users = args.users ?? args.user_ids;
+    else
+      example.groups = args.groups ?? args.group_ids ?? ["Finance"];
+    if (!codeApp)
+      example.confirm = true;
+  }
+  if (args.action === "clear")
+    example.confirm = true;
+  return JSON.stringify(example);
+}
+function manageAppPermissionsTool(client) {
+  return {
+    name: "manage_app_permissions",
+    title: "Manage App Permissions",
+    // get/list_subjects only read, but set overwrites an access rule and clear broadens access to
+    // every user who can reach the app, so the hint covers its widest action.
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: true,
+      openWorldHint: false
+    },
+    description: `Server-enforced access to an app's screens and queries: who can open a Code mode screen (route) or run a query. Example: {"action":"set","app_id":"<id>","route":"/finance","groups":["Finance"]}; for queries "query":"finance_queue" (name or id), and "routes" or "queries" take several at once with the same groups. groups take names or ids, users take emails or ids; access_type and resource_type are inferred. In a Code mode app, set needs no confirm, and a named group that cannot open the app first gets view access to this app only (grant_app_access defaults to true; false refuses instead). In other apps set needs confirm:true after the user approves the exact rule. clear (back to everyone who can open the app) always needs confirm:true. list_subjects: every workspace group with can_open_app, and plan (whether this plan enforces query and screen limits and resolves {{globals.server.currentUser}} on the server). list_screens: each route with its access. list_queries: each query of the app with its access. A screen limit hides the screen; the data it shows is protected only by limiting the queries that return it. Visual pages and components: resource_id (resource_type is optional). License gates apply.`,
+    inputSchema: {
+      action: external_exports.enum(["list_subjects", "list_screens", "list_queries", "get", "set", "clear"]),
+      app_id: external_exports.string().uuid(),
+      route: external_exports.string().min(1).max(200).optional().describe("A Code mode screen by route path or id (app.json routes)."),
+      routes: external_exports.array(external_exports.string().min(1).max(200)).min(1).max(50).optional().describe("Several screens at once."),
+      query: external_exports.string().min(1).max(200).optional().describe("A query by name or id."),
+      queries: external_exports.array(external_exports.string().min(1).max(200)).min(1).max(100).optional().describe("Several queries at once."),
+      groups: external_exports.array(external_exports.string().min(1).max(200)).min(1).max(100).optional().describe("Group names or ids."),
+      users: external_exports.array(external_exports.string().min(1).max(320)).min(1).max(100).optional().describe("User emails or ids."),
+      resource_type: external_exports.enum(["page", "query", "component", "screen"]).optional().describe("Inferred; only needed with resource_id."),
+      resource_id: external_exports.string().min(1).max(200).optional(),
+      access_type: external_exports.enum(["users", "groups"]).optional().describe("Inferred from groups or users."),
+      user_ids: external_exports.array(external_exports.string().min(1)).min(1).max(100).optional(),
+      group_ids: external_exports.array(external_exports.string().min(1)).min(1).max(100).optional(),
+      confirm: external_exports.boolean().optional(),
+      grant_app_access: external_exports.boolean().optional().describe("set with groups: give a group that cannot open the app view access to this app only first (default true in a Code mode app)")
+    },
+    async handler(args) {
+      try {
+        if (args.action === "list_subjects") {
+          const [subjects, features] = await Promise.all([
+            client.listAppPermissionSubjects(args.app_id),
+            client.getLicenseFeatureAccess().catch(() => void 0)
+          ]);
+          const { groups, complete } = await subjectGroups(client, subjects.groups);
+          const plan = planLimits(features);
+          return ok({
+            app_id: args.app_id,
+            users: subjects.users,
+            groups,
+            ...plan ? { plan } : {},
+            note: complete ? "A group with can_open_app false cannot open the app: a set naming it gives it view access to this app only first (in a Code mode app by default, elsewhere with grant_app_access:true)." : "Only the groups that can open the app are listed: the workspace group list could not be read."
+          });
+        }
+        if (args.action === "list_screens") {
+          const summary2 = await client.getAppSummary(args.app_id);
+          const screens = await Promise.all(codeScreens(summary2).map(async (screen) => ({
+            ...screen,
+            ...normalizePermission(await client.getAppPermission(args.app_id, "page", screen.page_id))
+          })));
+          return ok({ app_id: args.app_id, screens });
+        }
+        if (args.action === "list_queries") {
+          const summary2 = await client.getAppSummary(args.app_id);
+          const queries = await Promise.all(summary2.queries.map(async (q) => ({
+            query_id: q.id,
+            name: q.name,
+            ...normalizePermission(await client.getAppPermission(args.app_id, "query", q.id))
+          })));
+          return ok({ app_id: args.app_id, queries, limited: queries.filter((q) => q.access !== "all").length });
+        }
+        const summary = await client.getAppSummary(args.app_id);
+        const codeApp = isCodeApp(summary);
+        const problems = [];
+        const targets = resolveTargets(args, summary, problems);
+        let accessType;
+        let subjectIds = [];
+        let directory;
+        if (args.action === "set") {
+          const groupRefs = [...args.groups ?? [], ...args.group_ids ?? []];
+          const userRefs = [...args.users ?? [], ...args.user_ids ?? []];
+          if (groupRefs.length && userRefs.length) {
+            problems.push("Pass groups or users, not both: one limit is to groups or to named users.");
+          } else if (!groupRefs.length && !userRefs.length) {
+            problems.push("Name who keeps access: groups (names or ids) or users (emails or ids).");
+          } else {
+            accessType = groupRefs.length ? "groups" : "users";
+            if (args.access_type && args.access_type !== accessType) {
+              problems.push(`access_type "${args.access_type}" does not match the ${accessType} passed: leave access_type out.`);
+            }
+          }
+          if (accessType === "groups") {
+            directory = await groupDirectory(client, args.app_id);
+            const { ids, unknown } = resolveGroups(directory, groupRefs);
+            if (unknown.length) {
+              problems.push(`${unknown.map((g) => `"${g}"`).join(", ")} ${unknown.length > 1 ? "are not groups" : "is not a group"} of this workspace. Its groups: ${directory.groups.map((g) => g.name ?? g.id).join(", ")}.`);
+            }
+            subjectIds = ids;
+          } else if (accessType === "users") {
+            const users = (await client.listAppPermissionSubjects(args.app_id)).users;
+            const unknown = [];
+            for (const ref of userRefs) {
+              const lower = ref.toLowerCase();
+              const user = users.find((u) => u.id === ref) ?? users.find((u) => u.email?.toLowerCase() === lower);
+              if (user)
+                subjectIds.push(user.id);
+              else
+                unknown.push(ref);
+            }
+            if (unknown.length) {
+              problems.push(`${unknown.map((u) => `"${u}"`).join(", ")} cannot open this app or is not a user of this workspace (users must already have access to the app; list_subjects lists them).`);
+            }
+            subjectIds = [...new Set(subjectIds)];
+            if (args.grant_app_access === true) {
+              problems.push("grant_app_access applies only to a limit to groups: leave it out with users.");
+            }
+          }
+          if (!codeApp && args.confirm !== true) {
+            problems.push("set on this app needs confirm:true after the user explicitly approves the exact access rule.");
+          }
+        }
+        if (args.action === "clear" && args.confirm !== true) {
+          problems.push("clear opens the resource to everyone who can open the app, so it needs confirm:true after the user approves it.");
+        }
+        if (problems.length) {
+          throw new Error(`manage_app_permissions ${args.action} was refused and nothing was changed:
+` + problems.map((problem) => `- ${problem}`).join("\n") + `
+A call that works: ${exampleCall(args, summary, codeApp)}`);
+        }
+        const one = targets.length === 1;
+        if (args.action === "get") {
+          const results2 = await Promise.all(targets.map(async (t) => ({ resource: t.resource, ...normalizePermission(await client.getAppPermission(args.app_id, t.resourceType, t.resourceId)) })));
+          return ok(one ? { app_id: args.app_id, ...results2[0] } : { app_id: args.app_id, results: results2 });
+        }
+        if (args.action === "clear") {
+          for (const t of targets)
+            await client.clearAppPermission(args.app_id, t.resourceType, t.resourceId);
+          const results2 = targets.map((t) => ({ resource: t.resource, access: "all", permission_id: null }));
+          return ok(one ? { app_id: args.app_id, ...results2[0] } : { app_id: args.app_id, results: results2 });
+        }
+        const grant = args.grant_app_access ?? codeApp;
+        const toGrant = accessType === "groups" ? groupsToGrant(directory, subjectIds, grant) : [];
+        const results = [];
+        for (const t of targets) {
+          try {
+            const permissions = await client.setAppPermission({
+              appId: args.app_id,
+              resourceType: t.resourceType,
+              resourceId: t.resourceId,
+              accessType,
+              subjectIds
+            });
+            results.push({ resource: t.resource, ...normalizePermission(permissions) });
+          } catch (error) {
+            results.push({ resource: t.resource, error: error.message });
+          }
+        }
+        const failed = results.filter((r) => r.error);
+        const failures = failed.map((r) => `${r.resource.name ?? r.resource.id}: ${r.error}`).join("; ");
+        if (failed.length === results.length) {
+          throw new Error(failures + (toGrant.length ? " No access to the app was given." : ""));
+        }
+        if (failed.length) {
+          return {
+            content: [{
+              type: "text",
+              text: JSON.stringify({
+                error: `${failed.length} of ${results.length} limits were not set: ${failures}.` + (toGrant.length ? " No access to the app was given." : "") + " Set the failed ones again; the others are in place.",
+                app_id: args.app_id,
+                applied: results.filter((r) => !r.error),
+                failed
+              })
+            }],
+            isError: true
+          };
+        }
+        let granted = [];
+        if (toGrant.length) {
+          try {
+            granted = await grantGroups(client, args.app_id, summary.name, directory, toGrant);
+          } catch (error) {
+            throw new Error(`The limits were set, but their groups cannot open this app, so their members cannot use those screens or queries yet: ${error.message} Give the groups access in Workspace settings > Groups, or run this again.`);
+          }
+        }
+        const grantNote = granted.length ? `${granted.map((g) => g.name ?? g.group_id).join(", ")} could not open this app, so ${granted.length > 1 ? "each now has" : "it now has"} view access to this app only (released app, rule "${granted[0].rule_name}").` : void 0;
+        const body = {
+          app_id: args.app_id,
+          ...one ? results[0] : { results },
+          ...granted.length ? { granted_app_access: granted, note: grantNote } : {}
+        };
+        return ok(body);
+      } catch (error) {
+        return fail(error);
+      }
+    }
+  };
+}
+var appPermissions = [
+  {
+    action: "list_screens",
+    name: "list_app_permission_screens",
+    title: "List App Screen Permissions",
+    description: "Read the Code mode screens and their access restrictions for one app. Does not change access.",
+    required: ["app_id"],
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false }
+  },
+  {
+    action: "list_queries",
+    name: "list_app_permission_queries",
+    title: "List App Query Permissions",
+    description: "Read the queries and their access restrictions for one app. Does not change access.",
+    required: ["app_id"],
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false }
+  },
+  {
+    action: "list_subjects",
+    name: "list_app_permission_subjects",
+    title: "List App Permission Subjects",
+    description: "List users and groups eligible for resource access rules in one app. Subjects must already have app access. ToolJet permissions and license gates apply.",
+    required: ["app_id"],
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false }
+  },
+  {
+    action: "get",
+    name: "get_app_resource_permission",
+    title: "Get App Resource Permission",
+    description: "Read server-enforced access for one page, query, or component belonging to the selected app. Use exact resource IDs from get_app_summary.",
+    required: ["app_id", "resource_type", "resource_id"],
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false }
+  },
+  {
+    action: "set",
+    name: "set_app_resource_permission",
+    title: "Set App Resource Permission",
+    description: "Replace access to one app page, query, or component with selected users or groups. Supply user_ids for access_type users or group_ids for groups, never both. Requires confirm:true after explicit approval of the exact rule; existing app access and license gates still apply.",
+    required: ["app_id", "resource_type", "resource_id", "access_type", "confirm"],
+    optional: ["user_ids", "group_ids"],
+    annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false }
+  },
+  {
+    action: "clear",
+    name: "clear_app_resource_permission",
+    title: "Clear App Resource Permission",
+    description: "Remove a resource access restriction, broadening access to every user who can access the app. Requires confirm:true after explicit approval of this exact page, query, or component.",
+    required: ["app_id", "resource_type", "resource_id", "confirm"],
+    annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false }
+  }
+];
+function appPermissionActionTools(source) {
+  return exposeActions(source, appPermissions);
+}
+createRequire(import.meta.url);
+var listWorkspaceGroupsInput = external_exports.object({
+  group_id: external_exports.string().uuid().optional(),
+  include_permissions: external_exports.boolean().optional(),
+  resource_type: external_exports.enum(["app", "module", "workflow", "data_source"]).optional()
+}).strict();
+function listWorkspaceGroupsTool(client) {
+  return {
+    name: "list_workspace_groups",
+    title: "List Workspace Groups",
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
+    description: "List groups in the workspace pinned to the current connection. OAuth connections require the workspace_users scope. Supply group_id to list its non-archived members with group_user_id (membership id, distinct from user_id and organization_user_id). Use include_permissions:true with group_id to read permission switches and granular access rules. Use resource_type (app/module/workflow/data_source) to discover selectable resources and their names/IDs. Use exact returned ids for group changes. Requires ToolJet admin permissions.",
+    inputSchema: listWorkspaceGroupsInput.shape,
+    async handler(input) {
+      try {
+        const args = listWorkspaceGroupsInput.parse(input);
+        if (args.include_permissions && !args.group_id)
+          throw new Error("group_id is required with include_permissions.");
+        const resources = args.resource_type ? { resources: await client.listWorkspaceGroupResources(args.resource_type) } : {};
+        if (!args.group_id)
+          return ok({ ...args.resource_type ? {} : { groups: await client.listWorkspaceGroups() }, ...resources });
+        const group = await client.getWorkspaceGroup(args.group_id);
+        return ok({
+          group,
+          members: await client.listWorkspaceGroupMembers(args.group_id),
+          ...resources,
+          ...args.include_permissions ? { access_rules: await client.listWorkspaceGroupAccess(args.group_id) } : {}
+        });
+      } catch (error) {
+        return fail(error);
+      }
+    }
+  };
+}
+var manageWorkspaceGroupsInput = external_exports.object({
+  action: external_exports.enum(["create", "rename", "delete", "remove_member", "duplicate", "update_permissions", "create_access", "update_access", "delete_access"]),
+  group_id: external_exports.string().uuid().optional(),
+  name: external_exports.string().trim().min(1).max(50).optional(),
+  group_user_id: external_exports.string().uuid().optional(),
+  confirm: external_exports.boolean().optional(),
+  permissions: external_exports.object(Object.fromEntries(WORKSPACE_PERMISSION_KEYS.map((key) => [key, external_exports.boolean().optional()]))).strict().optional(),
+  copy: external_exports.object({
+    permissions: external_exports.boolean().optional(),
+    members: external_exports.boolean().optional(),
+    apps: external_exports.boolean().optional(),
+    modules: external_exports.boolean().optional(),
+    workflows: external_exports.boolean().optional(),
+    data_sources: external_exports.boolean().optional()
+  }).strict().optional(),
+  rule_id: external_exports.string().uuid().optional(),
+  resource_type: external_exports.enum(["app", "module", "workflow", "data_source"]).optional(),
+  access: external_exports.object({
+    name: external_exports.string().trim().min(1).max(255).optional(),
+    is_all: external_exports.boolean().optional(),
+    actions: external_exports.object(Object.fromEntries(WORKSPACE_ACCESS_KEYS.map((key) => [key, external_exports.boolean().optional()]))).strict().optional(),
+    resource_ids: external_exports.array(external_exports.string().uuid()).max(1e3).optional(),
+    add_resource_ids: external_exports.array(external_exports.string().uuid()).min(1).max(1e3).optional(),
+    remove_resource_ids: external_exports.array(external_exports.string().uuid()).min(1).max(1e3).optional()
+  }).strict().optional(),
+  allow_role_change: external_exports.boolean().optional()
+}).strict();
+function manageWorkspaceGroupsTool(client) {
+  return {
+    name: "manage_workspace_groups",
+    title: "Manage Workspace Groups",
+    strictInput: true,
+    annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
+    description: "Create, rename, delete custom groups or remove a member in the workspace pinned to the current connection. OAuth connections require the workspace_users scope. All actions require confirm:true after reviewing the exact change. create needs name; rename needs group_id and name; delete needs group_id; remove_member needs group_id and group_user_id from list_workspace_groups. Removing membership does not delete the workspace user. Deleting a group removes its memberships and permissions. duplicate needs group_id and at least one true copy flag (permissions/members/apps/modules/workflows/data_sources; omitted flags false); ToolJet assigns the copy name. update_permissions needs group_id and permissions (only supplied switches change). create_access needs group_id, resource_type and access {name,is_all,actions,resource_ids}; update_access needs group_id, rule_id and access (only supplied fields change); delete_access needs group_id and rule_id. For update/delete access, optional resource_type must match the existing rule. Read include_permissions:true first to resolve rule IDs; resource_type discovers selectable resource IDs. On update_access, use access.add_resource_ids/remove_resource_ids to change only those resources and preserve the rest. access.resource_ids is only for an explicitly requested replacement of the entire rule selection; do not combine it with add/remove_resource_ids. Resource additions/removals require a selected-resource rule; is_all:true applies to ALL current and future resources of its type. On create_access, omitted action switches are disabled. App actions: canEdit/canView/hideFromDashboard/canAccessDevelopment/canAccessStaging/canAccessProduction/canAccessReleased. Module actions: canEdit/canView/hideFromDashboard. Workflow actions: canEdit/canView. Data source actions: canConfigure/canUse. canEdit/canView and canConfigure/canUse are exclusive pairs: enabling one disables the other, including on partial updates. Disabled groups and read_only rules are not editable under the current license/plan. allow_role_change is only for permission updates and access updates, and only with explicit consent to change affected member roles. Admin permissions cannot be changed; default group names/memberships cannot be changed here. To add members use manage_workspace_users with group_ids. ToolJet admin and license checks apply.",
+    inputSchema: manageWorkspaceGroupsInput.shape,
+    async handler(input) {
+      try {
+        const args = manageWorkspaceGroupsInput.parse(input);
+        if (args.confirm !== true)
+          throw new Error(`${args.action} requires confirm:true after reviewing the exact change.`);
+        const needsName = args.action === "create" || args.action === "rename";
+        if (needsName !== (args.name !== void 0))
+          throw new Error(needsName ? "name is required." : "name must be omitted.");
+        if (args.action !== "create" !== (args.group_id !== void 0)) {
+          throw new Error(args.action === "create" ? "group_id must be omitted for create." : "group_id is required.");
+        }
+        if (args.action === "remove_member" !== (args.group_user_id !== void 0)) {
+          throw new Error(args.action === "remove_member" ? "group_user_id is required." : "group_user_id must be omitted.");
+        }
+        const expected = {
+          duplicate: ["copy"],
+          update_permissions: ["permissions", "allow_role_change"],
+          create_access: ["resource_type", "access"],
+          update_access: ["rule_id", "access", "allow_role_change", "resource_type"],
+          delete_access: ["rule_id", "resource_type"]
+        };
+        for (const key of ["copy", "permissions", "resource_type", "access", "rule_id", "allow_role_change"]) {
+          if (args[key] !== void 0 && !expected[args.action]?.includes(key))
+            throw new Error(`${key} must be omitted for ${args.action}.`);
+        }
+        for (const key of expected[args.action] ?? []) {
+          if (key !== "allow_role_change" && !(key === "resource_type" && args.action !== "create_access") && args[key] === void 0)
+            throw new Error(`${key} is required.`);
+        }
+        if (args.permissions && !Object.keys(args.permissions).length)
+          throw new Error("permissions must contain at least one switch.");
+        if (args.access && !Object.keys(args.access).length)
+          throw new Error("access must contain at least one change.");
+        if (args.action === "create")
+          return ok({ group: await client.createWorkspaceGroup(args.name) });
+        const group = await client.getWorkspaceGroup(args.group_id);
+        if (group.disabled === true)
+          throw new Error(`Group "${group.name}" is read-only under the current license/plan.`);
+        const permissionAction = ["update_permissions", "create_access", "update_access", "delete_access"].includes(args.action);
+        if (group.type !== "custom" && args.action !== "duplicate" && !(permissionAction && group.name !== "admin")) {
+          throw new Error("Only custom groups can be changed with this tool.");
+        }
+        if (args.action === "duplicate") {
+          const copy = args.copy;
+          if (!Object.values(copy).some((value) => value === true))
+            throw new Error("Select at least one category to duplicate.");
+          return ok({ group: await client.duplicateWorkspaceGroup(group.id, {
+            addPermission: copy.permissions ?? false,
+            addUsers: copy.members ?? false,
+            addApps: copy.apps ?? false,
+            addModules: copy.modules ?? false,
+            addWorkflows: copy.workflows ?? false,
+            addDataSource: copy.data_sources ?? false
+          }) });
+        }
+        if (args.action === "update_permissions") {
+          await client.updateWorkspaceGroupPermissions(group.id, args.permissions, args.allow_role_change);
+          return ok({ group: await client.getWorkspaceGroup(group.id), updated: true });
+        }
+        if (["create_access", "update_access", "delete_access"].includes(args.action)) {
+          const rules = await client.listWorkspaceGroupAccess(group.id);
+          const rule = args.rule_id ? rules.find((item) => item.id === args.rule_id) : void 0;
+          if (args.rule_id && !rule)
+            throw new Error("Access rule not found in this group. Read include_permissions:true again.");
+          if (rule?.read_only)
+            throw new Error(rule.read_only_reason || "This access rule is read-only under the current license/plan.");
+          if (rule && args.resource_type && args.resource_type !== rule.type)
+            throw new Error("resource_type does not match this access rule.");
+          const type = rule?.type ?? args.resource_type;
+          if (args.action === "delete_access") {
+            await client.writeWorkspaceGroupAccess("DELETE", group.id, type, rule.id);
+            return ok({ group_id: group.id, name: group.name, rule_id: rule.id, rule_name: rule.name, deleted: true });
+          }
+          const access = args.access;
+          const creating = args.action === "create_access";
+          const delta = access.add_resource_ids !== void 0 || access.remove_resource_ids !== void 0;
+          if (delta && (creating || access.resource_ids !== void 0 || access.is_all !== void 0)) {
+            throw new Error("Resource additions/removals only update an existing selected-resource rule; do not combine them with resource_ids or is_all.");
+          }
+          if (creating && (!access.name || access.is_all === void 0 || !access.actions)) {
+            throw new Error("create_access requires access.name, is_all and actions.");
+          }
+          const actionKeys = workspaceAccessKeys(type);
+          if (access.actions && (!Object.keys(access.actions).length || Object.keys(access.actions).some((key) => !actionKeys.includes(key)))) {
+            throw new Error(`Invalid actions for ${type}. Use ${actionKeys.join(", ")}.`);
+          }
+          const all = access.is_all ?? rule.is_all;
+          const currentIds = rule?.resources.map((item) => item.id) ?? [];
+          if (delta && all)
+            throw new Error("An all-resource rule cannot add/remove individual resources. Explicitly choose a replacement selected-resource scope instead.");
+          if (delta && (new Set(access.add_resource_ids).size !== (access.add_resource_ids?.length ?? 0) || new Set(access.remove_resource_ids).size !== (access.remove_resource_ids?.length ?? 0) || access.add_resource_ids?.some((id) => access.remove_resource_ids?.includes(id)) || access.remove_resource_ids?.some((id) => !currentIds.includes(id)))) {
+            throw new Error("Use unique, non-overlapping resource additions/removals; removed resources must belong to this rule.");
+          }
+          const selected = delta ? [.../* @__PURE__ */ new Set([...currentIds.filter((id) => !access.remove_resource_ids?.includes(id)), ...access.add_resource_ids ?? []])] : access.resource_ids ?? (all ? [] : currentIds);
+          if (new Set(selected).size !== selected.length || all && selected.length || !all && !selected.length) {
+            throw new Error("Use unique resource_ids for a selected-resource rule; omit them or use [] for is_all:true.");
+          }
+          if (access.resource_ids || access.add_resource_ids || creating || rule?.is_all && !all) {
+            const available = await client.listWorkspaceGroupResources(type);
+            if (selected.some((id) => !available.some((item) => item.id === id)))
+              throw new Error("Resource not found in this workspace/resource type.");
+          }
+          const resourceKey = type === "data_source" ? "dataSourceId" : "appId";
+          const actions = { ...creating ? Object.fromEntries(actionKeys.map((key) => [key, false])) : rule.actions, ...access.actions };
+          const [primary, secondary] = type === "data_source" ? ["canConfigure", "canUse"] : ["canEdit", "canView"];
+          if (access.actions?.[primary] === true && access.actions?.[secondary] === void 0)
+            actions[secondary] = false;
+          if (access.actions?.[secondary] === true && access.actions?.[primary] === void 0)
+            actions[primary] = false;
+          if (actions[primary] && actions[secondary])
+            throw new Error(`${primary} and ${secondary} cannot both be enabled.`);
+          if (creating) {
+            await client.writeWorkspaceGroupAccess("POST", group.id, type, void 0, {
+              name: access.name,
+              type,
+              groupId: group.id,
+              isAll: all,
+              createResourcePermissionObject: {
+                ...type === "data_source" ? { action: actions } : actions,
+                resourcesToAdd: selected.map((id) => ({ [resourceKey]: id }))
+              }
+            });
+          } else {
+            const current = rule.resources;
+            await client.writeWorkspaceGroupAccess("PUT", group.id, type, rule.id, {
+              ...access.name !== void 0 ? { name: access.name } : {},
+              isAll: all,
+              actions,
+              resourcesToAdd: selected.filter((id) => !current.some((item) => item.id === id)).map((id) => ({ [resourceKey]: id })),
+              resourcesToDelete: current.filter((item) => !selected.includes(item.id)).map((item) => ({ id: item.membership_id })),
+              allowRoleChange: args.allow_role_change ?? false
+            });
+          }
+          return ok({ group_id: group.id, name: group.name, access_rules: await client.listWorkspaceGroupAccess(group.id) });
+        }
+        if (args.action === "rename") {
+          await client.renameWorkspaceGroup(group.id, args.name);
+          return ok({ group_id: group.id, name: args.name, renamed: true });
+        }
+        if (args.action === "delete") {
+          await client.deleteWorkspaceGroup(group.id);
+          return ok({ group_id: group.id, name: group.name, deleted: true });
+        }
+        const members = await client.listWorkspaceGroupMembers(group.id);
+        if (!members.some((member) => member.group_user_id === args.group_user_id)) {
+          throw new Error("Membership not found in this group. Use list_workspace_groups with group_id for current member ids.");
+        }
+        await client.removeWorkspaceGroupMember(args.group_user_id);
+        return ok({ group_id: group.id, group_user_id: args.group_user_id, removed: true });
+      } catch (error) {
+        return fail(error);
+      }
+    }
+  };
+}
+var groupBoundary = " Requires confirm:true for the exact change, workspace_users OAuth scope, and ToolJet admin permissions. License restrictions apply.";
+var accessBehavior = " App actions: canEdit/canView/hideFromDashboard/canAccessDevelopment/canAccessStaging/canAccessProduction/canAccessReleased; module: canEdit/canView/hideFromDashboard; workflow: canEdit/canView; data_source: canConfigure/canUse. canEdit/canView and canConfigure/canUse are exclusive pairs; enabling one disables the other. is_all:true includes current and future resources.";
+var workspaceGroups = [
+  {
+    action: "create",
+    name: "create_workspace_group",
+    title: "Create Workspace Group",
+    description: "Create an empty custom group in the pinned workspace." + groupBoundary,
+    required: ["name", "confirm"],
+    annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false }
+  },
+  {
+    action: "rename",
+    name: "rename_workspace_group",
+    title: "Rename Workspace Group",
+    description: "Rename an existing custom group. Default group names cannot be changed." + groupBoundary,
+    required: ["group_id", "name", "confirm"],
+    annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false }
+  },
+  {
+    action: "delete",
+    name: "delete_workspace_group",
+    title: "Delete Workspace Group",
+    description: "Delete an existing custom group, including its memberships and permissions. Cannot delete default groups." + groupBoundary,
+    required: ["group_id", "confirm"],
+    annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false }
+  },
+  {
+    action: "remove_member",
+    name: "remove_workspace_group_member",
+    title: "Remove Workspace Group Member",
+    description: "Remove one membership from a custom group without deleting the workspace user. group_user_id is the membership ID returned by list_workspace_groups, not a user ID; membership must belong to this group." + groupBoundary,
+    required: ["group_id", "group_user_id", "confirm"],
+    annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false }
+  },
+  {
+    action: "duplicate",
+    name: "duplicate_workspace_group",
+    title: "Duplicate Workspace Group",
+    description: "Duplicate a group with selected categories: permissions, members, apps, modules, workflows, or data_sources. At least one copy flag must be true; omitted flags are false. ToolJet assigns the copy name. Copying members and permissions can grant access through the new group." + groupBoundary,
+    required: ["group_id", "copy", "confirm"],
+    annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false }
+  },
+  {
+    action: "update_permissions",
+    name: "update_workspace_group_permissions",
+    title: "Update Workspace Group Permissions",
+    description: "Update only supplied permission switches on a group. Admin permissions cannot be changed. allow_role_change requires explicit consent to change affected member roles." + groupBoundary,
+    required: ["group_id", "permissions", "confirm"],
+    optional: ["allow_role_change"],
+    annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false }
+  },
+  {
+    action: "create_access",
+    name: "create_workspace_group_access",
+    title: "Create Workspace Group Access Rule",
+    description: "Create a granular group access rule for the selected resource type. access requires name, is_all, and actions; selected-resource rules also need resource_ids from list_workspace_groups. Omitted action switches are disabled." + accessBehavior + groupBoundary,
+    required: ["group_id", "resource_type", "access", "confirm"],
+    annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false }
+  },
+  {
+    action: "update_access",
+    name: "update_workspace_group_access",
+    title: "Update Workspace Group Access Rule",
+    description: "Update an existing rule belonging to this group; read IDs with list_workspace_groups include_permissions:true. Only supplied fields change. add_resource_ids/remove_resource_ids preserve other selections and require a selected-resource rule; do not combine with resource_ids or is_all. resource_ids replaces the entire selection. Optional resource_type must match the rule. allow_role_change needs explicit role-change consent." + accessBehavior + groupBoundary,
+    required: ["group_id", "rule_id", "access", "confirm"],
+    optional: ["resource_type", "allow_role_change"],
+    annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false }
+  },
+  {
+    action: "delete_access",
+    name: "delete_workspace_group_access",
+    title: "Delete Workspace Group Access Rule",
+    description: "Delete a granular access rule belonging to this group. Read rule IDs with list_workspace_groups include_permissions:true. Optional resource_type must match. Read-only rules cannot be deleted." + groupBoundary,
+    required: ["group_id", "rule_id", "confirm"],
+    optional: ["resource_type"],
+    annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false }
+  }
+];
+function workspaceGroupActionTools(source) {
+  return exposeActions(source, workspaceGroups);
+}
 export {
-  McpServer as M
+  McpServer as M,
+  manageWorkspaceGroupsTool as a,
+  appPermissionActionTools as b,
+  listWorkspaceGroupsTool as l,
+  manageAppPermissionsTool as m,
+  workspaceGroupActionTools as w
 };
