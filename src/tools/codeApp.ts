@@ -8,6 +8,7 @@ import { homedir, tmpdir } from 'node:os';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import { ok, fail, type ToolDef } from './types.js';
 import type { ToolJetClient } from '../tooljetClient.js';
+import { currentBranchId } from '../config.js';
 import { CLI_HOME_PREFIX, cleanOldProjects, touchProject, withBuildSlot } from '../codeBuildLimits.js';
 import { browserUserQueryProblems, isCodeModeApp } from '../serverUserBindings.js';
 import { buildSummary, formatProblems, fromChecked, parseBuildProblems, type CheckedProblem } from '../codeTypeErrors.js';
@@ -211,6 +212,7 @@ const authorizeApp = async (appId: string, need: Need): Promise<void> => {
     );
   }
   const versionId = app?.editing_version?.id ?? app?.editingVersion?.id;
+  rememberEditingVersion(appId, app);
   let access: { read: boolean; write: boolean };
   try {
     if (!versionId) throw new Error('no version');
@@ -619,6 +621,8 @@ export function codeAppScaffoldTool(context: CodeContext): ToolDef {
             const install = await installDependencies(dir, 'Installing the template');
             if (install.code !== 0) throw new Error(`tooljet app install failed: ${install.output}`);
           }
+          // The project works on this request's branch draft from its first pull.
+          if (await followRequestBranch(dir)) await ensureFresh(dir);
           const pull = await cli(dir, ['app', 'pull']);
           if (pull.code !== 0) throw new Error(`tooljet app pull failed: ${pull.output}`);
           const restored = created ? await restoreStoredCode(dir) : {};
@@ -809,8 +813,23 @@ function noteWrite(dir: string): void {
   overwrite them and says so.
 */
 async function ensureFresh(dir: string): Promise<SyncResult> {
-  if (freshProjects.has(dir)) return {};
-  const sync = await syncEditorEdits(dir, { force: !unstoredWrites(dir) });
+  const switched = switchedVersion.has(dir);
+  if (freshProjects.has(dir) && !switched) return {};
+  // After a switch the folder holds another version's code, and writes not yet installed are that version's work, not
+  // this one's: ToolJet's code for this version replaces them (the CLI keeps a copy), or nothing goes on at all.
+  const sync = await syncEditorEdits(dir, { force: switched || !unstoredWrites(dir) });
+  if (switched) {
+    if (sync.sync_warning)
+      throw new Error(`This request's branch draft could not be loaded into the project, so nothing was changed. ${sync.sync_warning}`);
+    if (nothingStored.has(dir))
+      throw new Error(
+        "This request's branch draft has no stored code, and the project holds another branch's code, so nothing was changed. " +
+          'Open the app on this branch in ToolJet, then try again.'
+      );
+    switchedVersion.delete(dir);
+    wroteHere.delete(dir);
+    clearAgentWrites(dir);
+  }
   if (!sync.sync_warning) freshProjects.add(dir);
   return sync;
 }
@@ -893,6 +912,8 @@ export function resetCodeSessionForTests(): void {
   lastSynced.clear();
   prefetchedScans.clear();
   sdkCopied.clear();
+  switchedVersion.clear();
+  editingVersions.clear();
 }
 
 /** Projects whose linked SDK this process has asked the CLI to copy in: once each, since an older CLI links it again. */
@@ -1016,6 +1037,7 @@ export function codeAppReadFilesTool(context: CodeContext): ToolDef {
       try {
         const dir = await locateProject(args, 'read');
         return await onProject(dir, async () => {
+          await followRequestBranch(dir);
           if (!freshProjects.has(dir)) await followDraft(dir);
           const sync = !freshProjects.has(dir) ? await ensureFresh(dir) : syncedRecently(dir) ? {} : await syncEditorEdits(dir);
           if (!args.paths?.length) return ok({ project_dir: dir, ...sync, files: listFiles(dir) });
@@ -1069,6 +1091,7 @@ export function codeAppWriteFilesTool(context: CodeContext): ToolDef {
               `Nothing was written: this call had no files and no edits, so it sent no code${args.rewrite ? ' (rewrite: true only allows a rewrite, it carries none)' : ''}. ` +
                 'Send the code in this call: files: [{ path, content }] with the whole file, or edits: [{ path, find, replace }].'
             );
+          await followRequestBranch(dir);
           if (!freshProjects.has(dir)) await followDraft(dir);
           const first = await ensureFresh(dir);
           const sync = first.editor_edits || first.sync_warning ? first : await syncEditorEdits(dir);
@@ -1136,6 +1159,100 @@ export function codeAppWriteFilesTool(context: CodeContext): ToolDef {
       }
     }),
   };
+}
+
+/*
+  Git sync keeps one draft per workspace branch, and there is one project folder per app, whichever branch asks. Left
+  to choose, the CLI works on the caller's last-used workspace branch (ToolJet's branch-draft), which need not be the
+  branch open in the editor that sent the request: an edit asked on one feature branch went into another (2026-12-11).
+  So a call pins its own branch's draft in app.json "version", which the CLI works on before any branch it would pick
+  and never stores with the code. ToolJet names that draft: every ToolJet call carries the request's branch, and the app
+  read with it answers with the branch's draft (opening it there first, as the editor does). A default-branch or git-off
+  answer pins nothing, as before; a pin this server set for an earlier request is taken away. The marker says which pin
+  is this server's, so a version someone checked out is left to followDraft.
+*/
+const BRANCH_PIN = join('.tooljet', 'branch-draft.json');
+/** Projects whose folder holds another version's code than the one the calls now work on: ensureFresh replaces it. */
+const switchedVersion = new Set<string>();
+type EditingVersion = { id: string; name: string; branch: boolean };
+/** ToolJet's answer on an app's draft for a branch, kept as long as a grant (MCP_CODE_APP_AUTH_TTL_MS). */
+const editingVersions = new Map<string, { at: number; version?: EditingVersion }>();
+
+const readJsonFile = (file: string): Record<string, unknown> | undefined => {
+  try {
+    const value = JSON.parse(readFileSync(file, 'utf8'));
+    return value && typeof value === 'object' && !Array.isArray(value) ? value : undefined;
+  } catch {
+    return undefined;
+  }
+};
+
+const editingVersionKey = (appId: string): string => {
+  const active = current();
+  return `${active.deployment}\0${active.workspace}\0${appId}\0${currentBranchId() ?? ''}`;
+};
+
+/** Keep ToolJet's answer on the app's draft for this request's branch: authorizeApp reads the app with that branch. */
+function rememberEditingVersion(appId: string, app: any): EditingVersion | undefined {
+  const editing = app?.editing_version ?? app?.editingVersion;
+  const type = String(editing?.version_type ?? editing?.versionType ?? '').toLowerCase();
+  const version =
+    typeof editing?.id === 'string'
+      ? { id: editing.id, name: String(editing.display_name ?? editing.displayName ?? editing.name ?? editing.id), branch: type === 'branch' }
+      : undefined;
+  editingVersions.set(editingVersionKey(appId), { at: Date.now(), version });
+  return version;
+}
+
+async function requestEditingVersion(appId: string): Promise<EditingVersion | undefined> {
+  const known = editingVersions.get(editingVersionKey(appId));
+  if (known && Date.now() - known.at < grantTtlMs()) return known.version;
+  return rememberEditingVersion(appId, await current().client.getApp(appId));
+}
+
+/** Pin the request's branch draft (or drop this server's old pin). True when the folder's code is another version's. */
+export async function followRequestBranch(dir: string): Promise<boolean> {
+  const file = join(dir, 'app.json');
+  const app = readJsonFile(file);
+  if (typeof app?.appId !== 'string') return false;
+  const markerFile = join(dir, BRANCH_PIN);
+  const ours = readJsonFile(markerFile)?.versionId;
+  const branchId = currentBranchId();
+  if (!branchId && typeof ours !== 'string') return switchedVersion.has(dir);
+  const editing = await requestEditingVersion(app.appId);
+  if (branchId && !editing)
+    throw new Error(`ToolJet has no draft of app ${app.appId} on this request's branch, so nothing was changed. Open the app on that branch in ToolJet, then try again.`);
+  // A default-branch or git-off draft, and no pin of this server's to take away: the CLI decides as before.
+  if (!editing?.branch && typeof ours !== 'string') return switchedVersion.has(dir);
+  const pinned = (app.version as { id?: unknown } | undefined)?.id;
+  let next = app;
+  if (editing?.branch) {
+    if (pinned !== editing.id) next = { ...app, version: { id: editing.id, name: editing.name } };
+    if (ours !== editing.id) {
+      mkdirSync(dirname(markerFile), { recursive: true });
+      writeFileSync(markerFile, JSON.stringify({ versionId: editing.id }) + '\n');
+    }
+  } else {
+    if (pinned === ours) {
+      next = { ...app };
+      delete next.version;
+    }
+    rmSync(markerFile, { force: true });
+  }
+  if (next !== app) writeFileSync(file, JSON.stringify(next, null, 2) + '\n');
+  // The version whose code the folder holds (the CLI records it at each pull and install; before any, the old pin)
+  // against the one the calls now work on.
+  const nextPin = (next.version as { id?: unknown } | undefined)?.id;
+  const target = editing?.branch ? editing.id : typeof nextPin === 'string' ? nextPin : editing?.id;
+  const recorded = readJsonFile(join(dir, '.tooljet', 'source.json'))?.versionId;
+  const local = typeof recorded === 'string' ? recorded : pinned;
+  if (typeof local !== 'string' || typeof target !== 'string' || local === target) return switchedVersion.has(dir);
+  switchedVersion.add(dir);
+  freshProjects.delete(dir);
+  lastSynced.delete(dir);
+  nothingStored.delete(dir);
+  for (const map of [readHashes, ownWrites, scaffoldHashes]) for (const key of [...map.keys()]) if (key.startsWith(`${dir}\0`)) map.delete(key);
+  return true;
 }
 
 /**
@@ -1287,6 +1404,7 @@ export function codeAppBuildTool(context: CodeContext): ToolDef {
 
 /** code_app_build's work and report, also the first step of code_app_install with verify. */
 async function buildProject(dir: string, appId: string | undefined): Promise<Record<string, unknown> & { ok: boolean }> {
+  await followRequestBranch(dir);
   const followed = await followDraft(dir);
   const sync = await ensureFresh(dir);
   // What the bundler would include but the stored code and the scan skip (a package under frontend/src/node_modules,
@@ -1476,6 +1594,7 @@ async function installProject(dir: string): Promise<Record<string, unknown> | Er
   // Speed A/B (2026-11-09): where an install's time goes, in the result when MCP_CODE_INSTALL_TIMINGS=1.
   const t0 = Date.now();
   const lap: Record<string, number> = {};
+  await followRequestBranch(dir);
   const followed = await followDraft(dir);
   const sync = await ensureFresh(dir);
   lap.sync_ms = Date.now() - t0;
@@ -1564,6 +1683,8 @@ export function codeAppAddDependencyTool(context: CodeContext): ToolDef {
         const dir = await locateProject(args, 'edit');
         return await onProject(dir, async () => {
           if (!args.packages.length && !args.remove?.length) throw new Error('Pass packages to add, or names to remove.');
+          // The package.json changed here must be this request's branch draft's.
+          if (await followRequestBranch(dir)) await ensureFresh(dir);
           // Registry versions only: a spec npm reads as a path, a tarball, git or a URL is refused before the vet.
           const local = args.packages.flatMap((spec) => {
             const at = spec.indexOf('@', 1);
