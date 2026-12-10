@@ -3,6 +3,7 @@ import type { ToolJetClient } from '../tooljetClient.js';
 import { containsExactValue, containsNamedBinding } from '../referenceSafety.js';
 import { ok, fail, type ToolDef } from './types.js';
 import { resolveRef } from '../refResolution.js';
+import { readVersionForWrite } from '../versionBranch.js';
 
 const escapeRegExp = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
@@ -43,7 +44,7 @@ export function deleteQueryTool(client: ToolJetClient): ToolDef {
     },
     async handler(args: { app_id: string; query_id: string; version_id: string; confirm: true }) {
       try {
-        const before = await client.getAppSummary(args.app_id);
+        const before = await readVersionForWrite(client, args.app_id, args.version_id);
         // Accept a query NAME as well as an id (see refResolution.ts): an absolute "was not found" for a
         // query that exists under its name sends the model re-reading instead of correcting.
         const queryResolution = resolveRef(before.queries, args.query_id, "Query", `in app "${args.app_id}"`);
@@ -95,7 +96,7 @@ export function deleteQueryTool(client: ToolJetClient): ToolDef {
           );
         }
         const result = await client.deleteQuery({ queryId: args.query_id, versionId: args.version_id });
-        const after = await client.getAppSummary(args.app_id);
+        const after = await client.getAppSummary(args.app_id, args.version_id);
         if (after.queries.some((candidate) => candidate.id === query.id)) {
           throw new Error(`delete_query: ToolJet returned success but query ${query.id} still exists.`);
         }

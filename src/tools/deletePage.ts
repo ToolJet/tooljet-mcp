@@ -2,6 +2,7 @@ import { z } from 'zod';
 import type { ToolJetClient } from '../tooljetClient.js';
 import { containsExactValue } from '../referenceSafety.js';
 import { ok, fail, type ToolDef } from './types.js';
+import { readVersionForWrite } from '../versionBranch.js';
 
 export function deletePageTool(client: ToolJetClient): ToolDef {
   return {
@@ -32,7 +33,7 @@ export function deletePageTool(client: ToolJetClient): ToolDef {
       confirm: true;
     }) {
       try {
-        const before = await client.getAppSummary(args.app_id);
+        const before = await readVersionForWrite(client, args.app_id, args.version_id);
         const page = before.pages.find((candidate) => candidate.id === args.page_id);
         if (!page) throw new Error(`delete_page: page ${args.page_id} was not found in app ${args.app_id}.`);
         if (args.delete_associated_pages) {
@@ -43,6 +44,11 @@ export function deletePageTool(client: ToolJetClient): ToolDef {
         }
         if (page.handle === 'home' || page.name === 'Home') {
           throw new Error('delete_page: the native Home page cannot be deleted; rename, restyle, or reorder it with update_pages.');
+        }
+        // ToolJet's own home-page check reads its default draft, so a pinned draft's landing page is guarded here.
+        if (before.home_page_id && page.id === before.home_page_id) {
+          throw new Error(`delete_page: page "${page.name ?? page.id}" is this version's home page and cannot be deleted; ` +
+            'rename, restyle, or reorder it with update_pages.');
         }
 
         const ownedSourceIds = new Set([page.id, ...page.components.map((component) => component.id)]);
@@ -64,7 +70,7 @@ export function deletePageTool(client: ToolJetClient): ToolDef {
           pageId: args.page_id,
           deleteAssociatedPages: args.delete_associated_pages,
         });
-        const after = await client.getAppSummary(args.app_id);
+        const after = await client.getAppSummary(args.app_id, args.version_id);
         if (after.pages.some((candidate) => candidate.id === args.page_id)) {
           throw new Error(`delete_page: ToolJet returned success but page ${args.page_id} still exists.`);
         }

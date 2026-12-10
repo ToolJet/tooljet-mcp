@@ -3,6 +3,7 @@ import type { ToolJetClient } from '../tooljetClient.js';
 import { validateEvents } from '../eventValidation.js';
 import { expandQueryLifecycles } from '../queryLifecycle.js';
 import { ok, fail, type ToolDef } from './types.js';
+import { readVersionForWrite } from '../versionBranch.js';
 
 const alertSchema = z.object({
   message: z.string().min(1),
@@ -60,7 +61,7 @@ export function addQueryLifecyclesTool(client: ToolJetClient): ToolDef {
     },
     async handler(args: { app_id: string; version_id: string; lifecycles: LifecycleInput[] }) {
       try {
-        const summary = await client.getAppSummary(args.app_id);
+        const summary = await readVersionForWrite(client, args.app_id, args.version_id);
         // Models pass the names their bindings use; resolve an unambiguous name to its id rather than
         // failing with "does not exist" and costing a retry.
         const queryId = idByName(summary.queries);

@@ -1,6 +1,6 @@
 import { mapKeyRefusal } from '../mapKeyGuard.js';
 import { z } from 'zod';
-import type { AppSummary, ToolJetClient } from '../tooljetClient.js';
+import { sameVersionId, VersionMismatchError, type AppSummary, type ToolJetClient } from '../tooljetClient.js';
 import { componentInputSchema, prepareComponentBatch, type ComponentInput } from '../componentBatch.js';
 import { applyResolvedParent, resolveParentRef } from '../componentParent.js';
 import { introducedLintFindings, lintComponentSlots, type LintComponent } from '../lint.js';
@@ -8,6 +8,7 @@ import { fail, ok, type ToolDef } from './types.js';
 import { normalizePlanBindingAliases } from '../planBindingAliases.js';
 import { literalCanvasColor } from '../appSettings.js';
 import { COMPONENT_FX_GUIDANCE } from '../componentFxGuidance.js';
+import { readVersionForWrite } from '../versionBranch.js';
 
 const pageBatchSchema = z.object({
   page_id: z.string(),
@@ -51,12 +52,13 @@ export function addComponentBatchesTool(client: ToolJetClient): ToolDef {
       let summary: AppSummary | undefined;
       if (needsAliases || targetsExistingParent) {
         try {
-          summary = await client.getAppSummary(args.app_id);
-          if (summary.version_id && summary.version_id !== args.version_id) {
+          summary = await readVersionForWrite(client, args.app_id, args.version_id);
+          if (summary.version_id && !sameVersionId(summary.version_id, args.version_id)) {
             return fail(new Error('Cannot normalize this write against a different editing version. Refresh the app version.'));
           }
           if (needsAliases) aliasWarnings.push(...normalizePlanBindingAliases({ pages }, summary));
-        } catch {
+        } catch (error) {
+          if (error instanceof VersionMismatchError) return fail(error);
           if (needsAliases) aliasWarnings.push('Batch component aliases were not normalized because existing names could not be read. Use exact runtime names.');
         }
       }
