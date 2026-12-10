@@ -1,7 +1,7 @@
 import { createRequire } from "node:module";
-import { b3 as external_exports, bd as currentBranchId, be as fail, bf as ok, bg as activePackSet, bh as registerComponentSchemas, bi as registerLibraryPacks, bj as componentLibraryChoices, b7 as getCatalog, b5 as internalComponentTypeNote, b0 as getComponentSchema, ba as getLegacyComponentReplacement } from "./chunk-BHS3oEzs.js";
-import { d as decodeComponentParent, c as componentSlotSchema, r as resolveParentRef, a as applyResolvedParent, i as isPackContainerType, e as encodeComponentParent, b as introducedLintFindings, l as lintComponentSlots, f as lintComponentSpec, g as lintUnusableTextGeometry, h as lintNestedContainerWidths, j as lintStandardSingleLineInputHeight, k as lintTextGeometry, m as lintRenderedGeometry } from "./chunk-mwIN67m9.js";
-import { h as resolvePackSlot, v as packSlotsFromManifest, w as describePackSlots } from "./chunk-D0gJd-gJ.js";
+import { b3 as external_exports, bd as readVersionForWrite, be as fail, bf as resolveRef, bg as ok, bh as activePackSet, bi as registerComponentSchemas, bj as registerLibraryPacks, bk as componentLibraryChoices, b7 as getCatalog, b5 as internalComponentTypeNote, b0 as getComponentSchema, ba as getLegacyComponentReplacement, bl as currentBranchId, bm as sameVersionId } from "./chunk-C4LG2rIm.js";
+import { d as decodeComponentParent, c as componentSlotSchema, r as resolveParentRef, a as applyResolvedParent, i as isPackContainerType, e as encodeComponentParent, b as introducedLintFindings, l as lintComponentSlots, f as lintComponentSpec, g as lintUnusableTextGeometry, h as lintNestedContainerWidths, j as lintStandardSingleLineInputHeight, k as lintTextGeometry, m as lintRenderedGeometry } from "./chunk-DlC4wGYr.js";
+import { h as resolvePackSlot, v as packSlotsFromManifest, w as describePackSlots } from "./chunk-CDVmqfWU.js";
 import { readFileSync, mkdtempSync, rmSync, existsSync, mkdirSync, writeFileSync, statSync, readdirSync, renameSync, lstatSync, realpathSync, utimesSync, openSync, closeSync } from "node:fs";
 import { resolve, dirname, join, relative, sep, basename, isAbsolute } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -12,36 +12,6 @@ import { createHash, randomUUID } from "node:crypto";
 import { tmpdir, homedir } from "node:os";
 import { Script } from "node:vm";
 createRequire(import.meta.url);
-var APP_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-function sameVersionId(a, b) {
-  return typeof a === "string" && typeof b === "string" && a.toLowerCase() === b.toLowerCase();
-}
-var VersionMismatchError = class extends Error {
-  name = "VersionMismatchError";
-};
-function versionBranchMismatch(version, versionId) {
-  if (version?.is_stub) {
-    return `Version "${versionId}" is a git placeholder that ToolJet has not loaded yet: open the app in the editor, then read the version id again.`;
-  }
-  const active = currentBranchId();
-  if (!active) {
-    return version?.version_type === "branch" ? `Version "${versionId}" is on a feature branch: pass its branch_id so the write resolves against that branch, not the default one.` : void 0;
-  }
-  if (!version?.branch_id || sameVersionId(version.branch_id, active))
-    return void 0;
-  return `Version "${versionId}" belongs to branch "${version.branch_id}", not the active branch "${active}". Pass the branch_id of the version being edited.`;
-}
-function versionIdentityOf(full) {
-  const version = full?.editing_version ?? full?.editingVersion ?? {};
-  const branchId = version.branch_id ?? version.branchId;
-  const versionType = version.version_type ?? version.versionType;
-  const stub = version.is_stub ?? version.isStub;
-  return {
-    ...typeof branchId === "string" && branchId ? { branch_id: branchId } : {},
-    ...typeof versionType === "string" && versionType ? { version_type: versionType } : {},
-    ...stub === true ? { is_stub: true } : {}
-  };
-}
 function strictEntry(shape, describeUnknown) {
   return external_exports.strictObject(shape, {
     error: (issue) => issue.code === "unrecognized_keys" ? issue.keys.map(describeUnknown).join(" ") : void 0
@@ -162,36 +132,6 @@ function resolveAuthoredChildOrder(container, page, authored) {
     return [child.id];
   });
   return { order: normalizeChildOrder(ids, [...ids, ...currentChildOrder(container, page)]), unknown };
-}
-createRequire(import.meta.url);
-async function readVersionForWrite(client, appId, versionId) {
-  const summary = await client.getAppSummary(appId, versionId);
-  const mismatch = versionId ? versionBranchMismatch(summary, versionId) : void 0;
-  if (mismatch)
-    throw new VersionMismatchError(mismatch);
-  return summary;
-}
-createRequire(import.meta.url);
-function resolveRef(candidates, ref2, kind, scope2, describe = (candidate) => `${candidate.name ?? "(unnamed)"}=${candidate.id}`) {
-  const byId = candidates.find((candidate) => candidate.id === ref2);
-  if (byId)
-    return { ok: true, target: byId };
-  const byName = candidates.filter((candidate) => candidate.name === ref2);
-  if (byName.length === 1)
-    return { ok: true, target: byName[0] };
-  if (byName.length > 1) {
-    return {
-      ok: false,
-      error: `${kind} name "${ref2}" is ambiguous ${scope2} (${byName.length} share it). Pass the id instead: ${byName.map((candidate) => candidate.id).join(", ")}.`
-    };
-  }
-  const available = candidates.map(describe).join(", ");
-  return {
-    ok: false,
-    // The "do not re-read" clause matters: the previous phrasing ("does not exist") invited exactly
-    // the re-read that caused the loop.
-    error: `No ${kind.toLowerCase()} with id or name "${ref2}" ${scope2}. Do not re-read \u2014 it currently holds: ${available || "(none)"}.`
-  };
 }
 createRequire(import.meta.url);
 var rect = external_exports.object({
@@ -1779,6 +1719,7 @@ var projectsForApp = (appId) => {
 };
 var APP_ID = external_exports.string().uuid().optional().describe("The app's id: finds its project, so you never have to know the folder name");
 var PROJECT_NAME = external_exports.string().regex(NAME).optional().describe("The project folder, when you know it; app_id is enough");
+var VERSION_ID = external_exports.string().uuid().optional().describe("The app version to work on: the one open in the editor. Leave it out for the app's draft (with git sync, this request's branch draft).");
 var locateProject = async (args, need) => {
   let dir;
   if (args.app_id) {
@@ -2012,7 +1953,8 @@ function codeAppScaffoldTool(context) {
       name: external_exports.string().regex(NAME).describe("Project folder: lowercase letters, digits and hyphens, e.g. inventory-console"),
       display_name: external_exports.string().min(1).max(100).describe(`The app's name; an app still called "Untitled App" is renamed to it`),
       app_id: external_exports.string().uuid().describe("The app from create_app"),
-      rename_from: external_exports.string().max(100).optional().describe("Set by ToolJet; leave it out")
+      rename_from: external_exports.string().max(100).optional().describe("Set by ToolJet; leave it out"),
+      version_id: VERSION_ID
     },
     handler: inScope(context, async (args) => {
       try {
@@ -2040,7 +1982,7 @@ function codeAppScaffoldTool(context) {
             if (install.code !== 0)
               throw new Error(`tooljet app install failed: ${install.output}`);
           }
-          if (await followRequestBranch(dir))
+          if (await followRequestVersion(dir, args.version_id, "edit"))
             await ensureFresh(dir);
           const pull = await cli(dir, ["app", "pull"]);
           if (pull.code !== 0)
@@ -2318,13 +2260,13 @@ function codeAppReadFilesTool(context) {
     title: "Read Code Mode Files",
     annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: true },
     description: "Read a Code mode project. Without paths, lists its files; with paths, returns their contents (app.json, frontend/...). Edits saved in the ToolJet Code panel since the last install are brought into the project first." + USER_WORDS,
-    inputSchema: { app_id: APP_ID, name: PROJECT_NAME, paths: external_exports.array(external_exports.string()).optional() },
+    inputSchema: { app_id: APP_ID, name: PROJECT_NAME, version_id: VERSION_ID, paths: external_exports.array(external_exports.string()).optional() },
     handler: inScope(context, async (args) => {
       try {
         const dir = await locateProject(args, "read");
         return await onProject(dir, async () => {
-          await followRequestBranch(dir);
-          if (!freshProjects.has(dir))
+          await followRequestVersion(dir, args.version_id, "read");
+          if (!args.version_id && !freshProjects.has(dir))
             await followDraft(dir);
           const sync = !freshProjects.has(dir) ? await ensureFresh(dir) : syncedRecently(dir) ? {} : await syncEditorEdits(dir);
           if (!args.paths?.length)
@@ -2353,6 +2295,7 @@ function codeAppWriteFilesTool(context) {
     inputSchema: {
       app_id: APP_ID,
       name: PROJECT_NAME,
+      version_id: VERSION_ID,
       files: external_exports.array(external_exports.object({ path: external_exports.string(), content: external_exports.string() })).max(40).optional(),
       edits: external_exports.array(external_exports.object({ path: external_exports.string(), find: external_exports.string().min(1), replace: external_exports.string() })).max(60).optional().describe("Targeted changes to existing files: each find must appear exactly once in the file as it is now"),
       rewrite: external_exports.boolean().optional().describe("Allow files to replace most of an existing file (only when the request needs it)")
@@ -2363,8 +2306,8 @@ function codeAppWriteFilesTool(context) {
         return await onProject(dir, async () => {
           if (!args.files?.length && !args.edits?.length)
             throw new Error(`Nothing was written: this call had no files and no edits, so it sent no code${args.rewrite ? " (rewrite: true only allows a rewrite, it carries none)" : ""}. Send the code in this call: files: [{ path, content }] with the whole file, or edits: [{ path, find, replace }].`);
-          await followRequestBranch(dir);
-          if (!freshProjects.has(dir))
+          await followRequestVersion(dir, args.version_id, "edit");
+          if (!args.version_id && !freshProjects.has(dir))
             await followDraft(dir);
           const first = await ensureFresh(dir);
           const sync = first.editor_edits || first.sync_warning ? first : await syncEditorEdits(dir);
@@ -2443,7 +2386,7 @@ function codeAppWriteFilesTool(context) {
     })
   };
 }
-var BRANCH_PIN = join(".tooljet", "branch-draft.json");
+var VERSION_PIN = join(".tooljet", "version-pin.json");
 var switchedVersion = /* @__PURE__ */ new Set();
 var editingVersions = /* @__PURE__ */ new Map();
 var readJsonFile = (file) => {
@@ -2471,29 +2414,52 @@ async function requestEditingVersion(appId) {
     return known.version;
   return rememberEditingVersion(appId, await current().client.getApp(appId));
 }
-async function followRequestBranch(dir) {
+async function requestedVersion(appId, versionId, need) {
+  const active = current();
+  const key = `${editingVersionKey(appId)}\0${versionId.toLowerCase()}`;
+  let known = editingVersions.get(key);
+  if (!known || Date.now() - known.at >= grantTtlMs()) {
+    if (!active.client.getAppSummary)
+      throw new Error(`ToolJet could not confirm version ${versionId} of app ${appId}, so nothing was changed.`);
+    const summary = await readVersionForWrite(active.client, appId, versionId);
+    known = { at: Date.now(), version: { id: summary.version_id ?? versionId, name: summary.version_id ?? versionId, branch: false }, frozen: summary.editor_frozen === true };
+    editingVersions.set(key, known);
+  }
+  if (need === "edit" && known.frozen)
+    throw new Error(`Version ${versionId} of app ${appId} is released or locked, so its code cannot be changed. Nothing was changed.`);
+  return known.version;
+}
+async function followRequestVersion(dir, versionId, need = "read") {
   const file = join(dir, "app.json");
   const app = readJsonFile(file);
   if (typeof app?.appId !== "string")
     return false;
-  const markerFile = join(dir, BRANCH_PIN);
+  const markerFile = join(dir, VERSION_PIN);
   const ours = readJsonFile(markerFile)?.versionId;
   const branchId = currentBranchId();
-  if (!branchId && typeof ours !== "string")
-    return switchedVersion.has(dir);
-  const editing = await requestEditingVersion(app.appId);
-  if (branchId && !editing)
-    throw new Error(`ToolJet has no draft of app ${app.appId} on this request's branch, so nothing was changed. Open the app on that branch in ToolJet, then try again.`);
-  if (!editing?.branch && typeof ours !== "string")
-    return switchedVersion.has(dir);
+  let want;
+  let editingId;
+  if (versionId) {
+    want = await requestedVersion(app.appId, versionId, need);
+  } else {
+    if (!branchId && typeof ours !== "string")
+      return switchedVersion.has(dir);
+    const editing = await requestEditingVersion(app.appId);
+    if (branchId && !editing)
+      throw new Error(`ToolJet has no draft of app ${app.appId} on this request's branch, so nothing was changed. Open the app on that branch in ToolJet, then try again.`);
+    if (!editing?.branch && typeof ours !== "string")
+      return switchedVersion.has(dir);
+    want = editing?.branch ? editing : void 0;
+    editingId = editing?.id;
+  }
   const pinned = app.version?.id;
   let next = app;
-  if (editing?.branch) {
-    if (pinned !== editing.id)
-      next = { ...app, version: { id: editing.id, name: editing.name } };
-    if (ours !== editing.id) {
+  if (want) {
+    if (typeof pinned !== "string" || !sameVersionId(pinned, want.id))
+      next = { ...app, version: { id: want.id, name: want.name } };
+    if (typeof ours !== "string" || !sameVersionId(ours, want.id)) {
       mkdirSync(dirname(markerFile), { recursive: true });
-      writeFileSync(markerFile, JSON.stringify({ versionId: editing.id }) + "\n");
+      writeFileSync(markerFile, JSON.stringify({ versionId: want.id }) + "\n");
     }
   } else {
     if (pinned === ours) {
@@ -2505,10 +2471,10 @@ async function followRequestBranch(dir) {
   if (next !== app)
     writeFileSync(file, JSON.stringify(next, null, 2) + "\n");
   const nextPin = next.version?.id;
-  const target = editing?.branch ? editing.id : typeof nextPin === "string" ? nextPin : editing?.id;
+  const target = want ? want.id : typeof nextPin === "string" ? nextPin : editingId;
   const recorded = readJsonFile(join(dir, ".tooljet", "source.json"))?.versionId;
   const local = typeof recorded === "string" ? recorded : pinned;
-  if (typeof local !== "string" || typeof target !== "string" || local === target)
+  if (typeof local !== "string" || typeof target !== "string" || sameVersionId(local, target))
     return switchedVersion.has(dir);
   switchedVersion.add(dir);
   freshProjects.delete(dir);
@@ -2613,20 +2579,20 @@ function codeAppBuildTool(context) {
     title: "Build Code Mode App",
     annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
     description: "Refresh the typed hooks from the app's current queries (tooljet app pull), build the app's code (TypeScript, Tailwind, manifest), and check it against the app (tooljet app check: every useAppQuery name, route, link and page must exist) and the security scan (code rules such as external fetch, eval and token storage; secrets; vendored code). Returns ok and every error (errors: one line each, with the code and often the fix), native control and security finding to fix; fix every one in one round of writes. Repeat write and build until ok, then code_app_install." + USER_WORDS,
-    inputSchema: { app_id: APP_ID, name: PROJECT_NAME },
+    inputSchema: { app_id: APP_ID, name: PROJECT_NAME, version_id: VERSION_ID },
     handler: inScope(context, async (args) => {
       try {
         const dir = await locateProject(args, "edit");
-        return await onProject(dir, async () => ok(await buildProject(dir, args.app_id)));
+        return await onProject(dir, async () => ok(await buildProject(dir, args.app_id, args.version_id)));
       } catch (err) {
         return fail(err);
       }
     })
   };
 }
-async function buildProject(dir, appId) {
-  await followRequestBranch(dir);
-  const followed = await followDraft(dir);
+async function buildProject(dir, appId, versionId) {
+  await followRequestVersion(dir, versionId, "edit");
+  const followed = versionId ? void 0 : await followDraft(dir);
   const sync = await ensureFresh(dir);
   const unstored = removeUnstoredSource(dir);
   await copySdkIn(dir);
@@ -2710,6 +2676,7 @@ function codeAppInstallTool(context, options = {}) {
     inputSchema: {
       app_id: APP_ID,
       name: PROJECT_NAME,
+      version_id: VERSION_ID,
       verify: external_exports.boolean().optional().describe("Build, install and render-check every route, in this one call"),
       widths: external_exports.array(external_exports.number().int().min(320).max(2560)).min(1).max(3).optional().describe("verify: the widths to check, default [1280]; add 375 and 768 only when phones or tablets were asked for"),
       routes: external_exports.array(external_exports.string().regex(/^\/[A-Za-z0-9_\-\/.]*$/)).min(1).max(12).optional().describe("verify: the paths to open, default every route in app.json with each :param as 1 (e.g. only the routes that failed)")
@@ -2719,10 +2686,10 @@ function codeAppInstallTool(context, options = {}) {
         const dir = await locateProject(args, "edit");
         return await onProject(dir, async () => {
           if (!args.verify) {
-            const installed2 = await installProject(dir);
+            const installed2 = await installProject(dir, args.version_id);
             return installed2 instanceof Error ? fail(installed2) : ok(installed2);
           }
-          const built = await buildProject(dir, args.app_id);
+          const built = await buildProject(dir, args.app_id, args.version_id);
           if (!built.ok) {
             return ok({
               ...built,
@@ -2730,7 +2697,7 @@ function codeAppInstallTool(context, options = {}) {
               next: "Not installed: the build has errors. Fix every one in one round of writes, then code_app_install with verify: true again."
             });
           }
-          const installed = await installProject(dir);
+          const installed = await installProject(dir, args.version_id);
           if (installed instanceof Error)
             return fail(installed);
           const appId = args.app_id ?? appIdOf(dir);
@@ -2762,11 +2729,11 @@ function codeAppInstallTool(context, options = {}) {
     })
   };
 }
-async function installProject(dir) {
+async function installProject(dir, versionId) {
   const t0 = Date.now();
   const lap = {};
-  await followRequestBranch(dir);
-  const followed = await followDraft(dir);
+  await followRequestVersion(dir, versionId, "edit");
+  const followed = versionId ? void 0 : await followDraft(dir);
   const sync = await ensureFresh(dir);
   lap.sync_ms = Date.now() - t0;
   nothingStored.delete(dir);
@@ -2835,6 +2802,7 @@ function codeAppAddDependencyTool(context) {
     inputSchema: {
       app_id: APP_ID,
       name: PROJECT_NAME,
+      version_id: VERSION_ID,
       packages: external_exports.array(external_exports.string().regex(PACKAGE_SPEC)).max(10).describe("name, name@version or name@range, e.g. date-fns@4"),
       remove: external_exports.array(external_exports.string().regex(PACKAGE_NAME)).max(10).optional().describe("package names to take out of frontend/package.json (a replaced package)")
     },
@@ -2844,7 +2812,7 @@ function codeAppAddDependencyTool(context) {
         return await onProject(dir, async () => {
           if (!args.packages.length && !args.remove?.length)
             throw new Error("Pass packages to add, or names to remove.");
-          if (await followRequestBranch(dir))
+          if (await followRequestVersion(dir, args.version_id, "edit"))
             await ensureFresh(dir);
           const local = args.packages.flatMap((spec) => {
             const at = spec.indexOf("@", 1);
@@ -3438,49 +3406,42 @@ var nodeCatalog = {
   limitations: ["Publishing uses release_app; management tools configure schedules and webhooks", "No concurrent-edit protection", "No automatic execution during authoring", "Unknown node types are preserved but not authored"]
 };
 export {
-  APP_UUID as A,
-  FLEX_WIDTH_PX_DESCRIPTION as B,
-  FLEX_FILL_WIDTH_DESCRIPTION as C,
-  mapKeyRefusal as D,
-  nodeSchema as E,
+  codeAppScaffoldTool as A,
+  codeAppReadFilesTool as B,
+  codeAppWriteFilesTool as C,
+  codeAppBuildTool as D,
+  codeAppInstallTool as E,
   FLEX_MIN_WIDTH_PX_DESCRIPTION as F,
-  loadInstalledPacks as G,
-  codeAppScaffoldTool as H,
-  codeAppReadFilesTool as I,
-  codeAppWriteFilesTool as J,
-  codeAppBuildTool as K,
-  codeAppInstallTool as L,
-  codeAppAddDependencyTool as M,
-  getComponentCatalogTool as N,
-  updateLayoutTool as O,
-  noCodeIdentity as P,
-  browserUserBindings as Q,
-  browserUserMessage as R,
-  VersionMismatchError as V,
+  codeAppAddDependencyTool as G,
+  getComponentCatalogTool as H,
+  updateLayoutTool as I,
+  noCodeIdentity as J,
+  browserUserBindings as K,
+  browserUserMessage as L,
   batchChildOrders as a,
   bodyParentId as b,
   childOrderProperty as c,
   appendedChildOrders as d,
   isCodeModeApp as e,
-  versionBranchMismatch as f,
-  definition as g,
+  definition as f,
+  codeCliProblem as g,
   hasNonEmptyDefinition as h,
   isFlexContainerType as i,
-  codeCliProblem as j,
-  validateGraph as k,
-  specSchema as l,
-  compileGraph as m,
+  compileGraph as j,
+  assertWorkflowJavaScript as k,
+  controlFlowEdges as l,
+  humanConfigurationErrors as m,
   nodeCatalog as n,
-  assertWorkflowJavaScript as o,
+  strictEntry as o,
   packDefaultDefinition as p,
-  controlFlowEdges as q,
-  humanConfigurationErrors as r,
-  sameVersionId as s,
-  strictEntry as t,
-  readVersionForWrite as u,
-  versionIdentityOf as v,
-  resolveRef as w,
-  resolveAuthoredChildOrder as x,
-  reparentAdditions as y,
-  FLEX_GROW_DESCRIPTION as z
+  reparentAdditions as q,
+  resolveAuthoredChildOrder as r,
+  specSchema as s,
+  FLEX_GROW_DESCRIPTION as t,
+  FLEX_WIDTH_PX_DESCRIPTION as u,
+  validateGraph as v,
+  FLEX_FILL_WIDTH_DESCRIPTION as w,
+  mapKeyRefusal as x,
+  nodeSchema as y,
+  loadInstalledPacks as z
 };

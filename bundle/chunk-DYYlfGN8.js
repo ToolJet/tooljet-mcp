@@ -1,8 +1,8 @@
 import { createRequire } from "node:module";
-import { N as NodeProp, E as ExternalTokenizer, L as LRParser, C as ContextTracker } from "./chunk-D0gJd-gJ.js";
-import { a as assessQueryRead, L as LARGE_READ_ROW_THRESHOLD } from "./chunk-DSMyf8lB.js";
-import { p as parseExpression, a as parse } from "./chunk-DelG-LkF.js";
-import { h as hubspotQueryIssues, a as apiEndpointQueryIssues, g as getDatasourceQuerySchema, s as singleSpecRef, C as COMMON_QUERY_OPTION_FIELDS, S as SPEC_DISCOVERY_NOTE } from "./chunk-DjHhfzrJ.js";
+import { N as NodeProp, E as ExternalTokenizer, L as LRParser, C as ContextTracker } from "./chunk-CDVmqfWU.js";
+import { a as assessQueryRead, L as LARGE_READ_ROW_THRESHOLD } from "./chunk-CB1PiGH6.js";
+import { p as parseExpression, a as parse } from "./chunk-BDSbJ-o_.js";
+import { h as hubspotQueryIssues, a as apiEndpointQueryIssues, g as getDatasourceQuerySchema, s as singleSpecRef, C as COMMON_QUERY_OPTION_FIELDS, S as SPEC_DISCOVERY_NOTE } from "./chunk-CFeU2Fv-.js";
 createRequire(import.meta.url);
 var nextTagID = 0;
 var Tag = class _Tag {

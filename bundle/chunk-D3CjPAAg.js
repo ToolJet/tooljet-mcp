@@ -1,12 +1,12 @@
 import { createRequire } from "node:module";
 import { j as union, A as string, V as number, a7 as looseObject, U as object, a8 as literal, i as unknown, ax as _enum, aU as array, ai as intersection, K as record$1, aQ as boolean, N as preprocess, T as optional, ae as iso_exports, aD as discriminatedUnion, aI as custom, Y as _null2 } from "./chunk-Dvzp78cx.js";
 import { e9 as __toESM, e8 as __commonJS } from "./chunk-ClD2P6QX.js";
-import { b3 as external_exports, bf as ok, be as fail, bt as exposeActions } from "./chunk-BHS3oEzs.js";
-import { W as WORKSPACE_ACCESS_KEYS, a as WORKSPACE_PERMISSION_KEYS, w as workspaceAccessKeys } from "./chunk-DdfbsAyR.js";
+import { b3 as external_exports, bg as ok, be as fail, bA as exposeActions } from "./chunk-C4LG2rIm.js";
+import { W as WORKSPACE_ACCESS_KEYS, a as WORKSPACE_PERMISSION_KEYS, w as workspaceAccessKeys } from "./chunk-D1yLr44B.js";
 import "node:http";
 import { Http2ServerRequest, constants } from "node:http2";
 import { Readable } from "node:stream";
-import { a as assessQueryRead, r as resolvedReadRefusal, b as resolveStaticBindings, s as sqlConnectorPath, G as GUI_LIST_ROWS_KEYS, c as applyResolvedBindings, d as connectorLabel, S as SQL_DIALECT } from "./chunk-DSMyf8lB.js";
+import { a as assessQueryRead, r as resolvedReadRefusal, b as resolveStaticBindings, s as sqlConnectorPath, G as GUI_LIST_ROWS_KEYS, c as applyResolvedBindings, d as connectorLabel, S as SQL_DIALECT } from "./chunk-CB1PiGH6.js";
 createRequire(import.meta.url);
 var LATEST_PROTOCOL_VERSION = "2025-11-25";
 var DEFAULT_NEGOTIATED_PROTOCOL_VERSION = "2025-03-26";

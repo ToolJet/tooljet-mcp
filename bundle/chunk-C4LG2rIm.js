@@ -362,7 +362,7 @@ function detectVersion(schema, defaultTarget) {
   }
   return defaultTarget ?? "draft-2020-12";
 }
-function resolveRef(ref, ctx) {
+function resolveRef$1(ref, ctx) {
   if (!ref.startsWith("#")) {
     throw new Error("External $ref is not supported, only local refs (#/...) are allowed");
   }
@@ -413,7 +413,7 @@ function convertBaseSchema(schema, ctx) {
       });
     }
     ctx.processing.add(refPath);
-    const resolved = resolveRef(refPath, ctx);
+    const resolved = resolveRef$1(refPath, ctx);
     const zodSchema2 = convertSchema(resolved, ctx);
     ctx.refs.set(refPath, zodSchema2);
     ctx.processing.delete(refPath);
@@ -1727,6 +1727,28 @@ function workspaceUserActionTools(source) {
   return exposeActions(source, workspaceUsers);
 }
 createRequire(import.meta.url);
+function resolveRef(candidates, ref, kind, scope, describe = (candidate) => `${candidate.name ?? "(unnamed)"}=${candidate.id}`) {
+  const byId = candidates.find((candidate) => candidate.id === ref);
+  if (byId)
+    return { ok: true, target: byId };
+  const byName = candidates.filter((candidate) => candidate.name === ref);
+  if (byName.length === 1)
+    return { ok: true, target: byName[0] };
+  if (byName.length > 1) {
+    return {
+      ok: false,
+      error: `${kind} name "${ref}" is ambiguous ${scope} (${byName.length} share it). Pass the id instead: ${byName.map((candidate) => candidate.id).join(", ")}.`
+    };
+  }
+  const available = candidates.map(describe).join(", ");
+  return {
+    ok: false,
+    // The "do not re-read" clause matters: the previous phrasing ("does not exist") invited exactly
+    // the re-read that caused the loop.
+    error: `No ${kind.toLowerCase()} with id or name "${ref}" ${scope}. Do not re-read \u2014 it currently holds: ${available || "(none)"}.`
+  };
+}
+createRequire(import.meta.url);
 var branchContext = new AsyncLocalStorage();
 var withBranchContext = (branchId, fn) => branchContext.run(branchId, fn);
 var currentBranchId = () => branchContext.getStore();
@@ -1977,6 +1999,44 @@ function loadConfig(identity) {
     workspaceSlug: env("TOOLJET_WORKSPACE_SLUG"),
     ...env("TOOLJET_BRANCH_ID") ? { branchId: env("TOOLJET_BRANCH_ID") } : {}
   };
+}
+var APP_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+function sameVersionId(a, b) {
+  return typeof a === "string" && typeof b === "string" && a.toLowerCase() === b.toLowerCase();
+}
+var VersionMismatchError = class extends Error {
+  name = "VersionMismatchError";
+};
+function versionBranchMismatch(version, versionId) {
+  if (version?.is_stub) {
+    return `Version "${versionId}" is a git placeholder that ToolJet has not loaded yet: open the app in the editor, then read the version id again.`;
+  }
+  const active = currentBranchId();
+  if (!active) {
+    return version?.version_type === "branch" ? `Version "${versionId}" is on a feature branch: pass its branch_id so the write resolves against that branch, not the default one.` : void 0;
+  }
+  if (!version?.branch_id || sameVersionId(version.branch_id, active))
+    return void 0;
+  return `Version "${versionId}" belongs to branch "${version.branch_id}", not the active branch "${active}". Pass the branch_id of the version being edited.`;
+}
+function versionIdentityOf(full) {
+  const version = full?.editing_version ?? full?.editingVersion ?? {};
+  const branchId = version.branch_id ?? version.branchId;
+  const versionType = version.version_type ?? version.versionType;
+  const stub = version.is_stub ?? version.isStub;
+  return {
+    ...typeof branchId === "string" && branchId ? { branch_id: branchId } : {},
+    ...typeof versionType === "string" && versionType ? { version_type: versionType } : {},
+    ...stub === true ? { is_stub: true } : {}
+  };
+}
+createRequire(import.meta.url);
+async function readVersionForWrite(client, appId, versionId) {
+  const summary = await client.getAppSummary(appId, versionId);
+  const mismatch = versionId ? versionBranchMismatch(summary, versionId) : void 0;
+  if (mismatch)
+    throw new VersionMismatchError(mismatch);
+  return summary;
 }
 createRequire(import.meta.url);
 var Position = class {
@@ -3336,49 +3396,56 @@ export {
   getCatalog as b7,
   defaultPack as b8,
   serverLibraryPacks as b9,
-  listWorkspaceUsersTool as bA,
-  manageWorkspaceUsersTool as bB,
-  updateAppSettingsTool as bC,
-  newPackSet as bD,
-  editContractSchema as bE,
-  generateEditContract as bF,
-  verifyLibrarySelection as bG,
-  workspaceUserActionTools as bH,
-  readCatalogBytes as bI,
-  allComponentSchemas as bJ,
-  withBranchContext as bK,
-  allowedApiOrigins as bL,
-  ALLOWED_API_ORIGINS_VAR as bM,
-  identityFromHeaders as bN,
-  SESSION_TOKEN_HEADER as bO,
-  BASE_URL_HEADER as bP,
-  PAT_HEADER as bQ,
+  exposeActions as bA,
+  componentLibraryWarnings as bB,
+  unpinnedLibraries as bC,
+  loadConfig as bD,
+  inPackSet as bE,
+  listWorkspaceAppsTool as bF,
+  listWorkspaceFoldersTool as bG,
+  listWorkspaceUsersTool as bH,
+  manageWorkspaceUsersTool as bI,
+  updateAppSettingsTool as bJ,
+  newPackSet as bK,
+  editContractSchema as bL,
+  generateEditContract as bM,
+  verifyLibrarySelection as bN,
+  workspaceUserActionTools as bO,
+  readCatalogBytes as bP,
+  allComponentSchemas as bQ,
+  withBranchContext as bR,
+  allowedApiOrigins as bS,
+  ALLOWED_API_ORIGINS_VAR as bT,
+  identityFromHeaders as bU,
+  SESSION_TOKEN_HEADER as bV,
+  BASE_URL_HEADER as bW,
+  PAT_HEADER as bX,
   getLegacyComponentReplacement as ba,
   packRowSlotNames as bb,
   packSlotNames as bc,
-  currentBranchId as bd,
+  readVersionForWrite as bd,
   fail as be,
-  ok as bf,
-  activePackSet as bg,
-  registerComponentSchemas as bh,
-  registerLibraryPacks as bi,
-  componentLibraryChoices as bj,
-  branchIdFor as bk,
-  downgradeFlexForLibrary as bl,
-  resolveComponentLibrary as bm,
-  toLibraryComponent as bn,
-  missingLibraryPins as bo,
-  libraryTypeOf as bp,
-  savedComponentLibrary as bq,
-  checkedLibrarySelection as br,
-  COMPONENT_PACK_DESCRIPTION as bs,
-  exposeActions as bt,
-  componentLibraryWarnings as bu,
-  unpinnedLibraries as bv,
-  loadConfig as bw,
-  inPackSet as bx,
-  listWorkspaceAppsTool as by,
-  listWorkspaceFoldersTool as bz,
+  resolveRef as bf,
+  ok as bg,
+  activePackSet as bh,
+  registerComponentSchemas as bi,
+  registerLibraryPacks as bj,
+  componentLibraryChoices as bk,
+  currentBranchId as bl,
+  sameVersionId as bm,
+  branchIdFor as bn,
+  downgradeFlexForLibrary as bo,
+  resolveComponentLibrary as bp,
+  versionIdentityOf as bq,
+  toLibraryComponent as br,
+  missingLibraryPins as bs,
+  APP_UUID as bt,
+  VersionMismatchError as bu,
+  versionBranchMismatch as bv,
+  libraryTypeOf as bw,
+  savedComponentLibrary as bx,
+  checkedLibrarySelection as by,
+  COMPONENT_PACK_DESCRIPTION as bz,
   isIdentifierChar as c,
   tokenIsLiteralPropertyName as d,
   ScopeFlag as e,
