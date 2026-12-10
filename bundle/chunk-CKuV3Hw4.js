@@ -270,10 +270,13 @@ function sameVersionId(a, b) {
 var VersionMismatchError = class extends Error {
   name = "VersionMismatchError";
 };
-function versionBranchMismatch(version, versionId, options = {}) {
+function versionBranchMismatch(version, versionId) {
+  if (version?.is_stub) {
+    return `Version "${versionId}" is a git placeholder that ToolJet has not loaded yet: open the app in the editor, then read the version id again.`;
+  }
   const active = currentBranchId();
   if (!active) {
-    return options.appLevelWrite && version?.version_type === "branch" ? `Version "${versionId}" is on a feature branch: pass its branch_id so app-level changes land on that branch, not the default one.` : void 0;
+    return version?.version_type === "branch" ? `Version "${versionId}" is on a feature branch: pass its branch_id so the write resolves against that branch, not the default one.` : void 0;
   }
   if (!version?.branch_id || sameVersionId(version.branch_id, active))
     return void 0;
@@ -283,9 +286,11 @@ function versionIdentityOf(full) {
   const version = full?.editing_version ?? full?.editingVersion ?? {};
   const branchId = version.branch_id ?? version.branchId;
   const versionType = version.version_type ?? version.versionType;
+  const stub = version.is_stub ?? version.isStub;
   return {
     ...typeof branchId === "string" && branchId ? { branch_id: branchId } : {},
-    ...typeof versionType === "string" && versionType ? { version_type: versionType } : {}
+    ...typeof versionType === "string" && versionType ? { version_type: versionType } : {},
+    ...stub === true ? { is_stub: true } : {}
   };
 }
 function strictEntry(shape, describeUnknown) {
@@ -410,9 +415,9 @@ function resolveAuthoredChildOrder(container, page, authored) {
   return { order: normalizeChildOrder(ids, [...ids, ...currentChildOrder(container, page)]), unknown };
 }
 createRequire(import.meta.url);
-async function readVersionForWrite(client, appId, versionId, options = {}) {
+async function readVersionForWrite(client, appId, versionId) {
   const summary = await client.getAppSummary(appId, versionId);
-  const mismatch = versionId ? versionBranchMismatch(summary, versionId, options) : void 0;
+  const mismatch = versionId ? versionBranchMismatch(summary, versionId) : void 0;
   if (mismatch)
     throw new VersionMismatchError(mismatch);
   return summary;

@@ -1,11 +1,11 @@
 import { createRequire } from "node:module";
-import { p as pagesUsingQuery, l as lintPlannedApp, a as prepareQueryOptionsForWrite, m as matchPlannedPage, e as expandQueryLifecycles, v as validateEvents, n as navigationReorders, b as persistedEventSpecs, c as normalizePlannedLayouts, d as materializeRequiredDefaultChildren, f as polishFlexRows } from "./chunk-B3FoP_Z4.js";
-import { F as FLEX_MIN_WIDTH_PX_DESCRIPTION, B as FLEX_GROW_DESCRIPTION, C as FLEX_WIDTH_PX_DESCRIPTION, D as FLEX_FILL_WIDTH_DESCRIPTION, w as readVersionForWrite, E as mapKeyRefusal, s as sameVersionId, x as resolveRef, G as currentBranchId, i as isFlexContainerType, c as batchChildOrders, d as childOrderProperty } from "./chunk-Hbv4YYLE.js";
+import { p as pagesUsingQuery, l as lintPlannedApp, a as prepareQueryOptionsForWrite, m as matchPlannedPage, e as expandQueryLifecycles, v as validateEvents, n as navigationReorders, b as persistedEventSpecs, c as normalizePlannedLayouts, d as materializeRequiredDefaultChildren, f as polishFlexRows } from "./chunk-BaK91-Zj.js";
+import { F as FLEX_MIN_WIDTH_PX_DESCRIPTION, B as FLEX_GROW_DESCRIPTION, C as FLEX_WIDTH_PX_DESCRIPTION, D as FLEX_FILL_WIDTH_DESCRIPTION, w as readVersionForWrite, E as mapKeyRefusal, s as sameVersionId, x as resolveRef, G as currentBranchId, i as isFlexContainerType, c as batchChildOrders, d as childOrderProperty } from "./chunk-CKuV3Hw4.js";
 import { eg as literalCanvasColor, e5 as tableQuotaError } from "./chunk-ClD2P6QX.js";
-import { C as COMPONENT_FX_GUIDANCE, p as plannedCurrency, n as normalizeComponentSpec } from "./chunk-Cez_L_8Q.js";
-import { a as autoReadPreflight, N as NOT_CHECKED_AUTOMATICALLY } from "./chunk-GIyQuYi6.js";
+import { C as COMPONENT_FX_GUIDANCE, p as plannedCurrency, n as normalizeComponentSpec } from "./chunk-BEln1T7_.js";
+import { a as autoReadPreflight, N as NOT_CHECKED_AUTOMATICALLY } from "./chunk-w52U79Gi.js";
 import { b3 as external_exports, bd as fail, bk as resolveComponentLibrary, bs as componentLibraryWarnings, be as ok, b6 as emptyLibraryHostError, bt as unpinnedLibraries } from "./chunk-Q8aKr51Z.js";
-import { T as TOOLJET_DB_DATA_TYPES, n as normalizeType, b as invalidSeedTimestamps, c as componentRef, d as completedPartialWrites, i as indexComponentReferences } from "./chunk-Bbj7Or-L.js";
+import { T as TOOLJET_DB_DATA_TYPES, n as normalizeType, b as invalidSeedTimestamps, c as componentRef, d as completedPartialWrites, i as indexComponentReferences } from "./chunk-Wlejw2M4.js";
 import { q as componentNameSchema, c as componentSlotSchema, D as pageIconSchema, z as validateAppStructure, E as lintPackItemSlots, y as lintComponents, d as decodeComponentParent, e as encodeComponentParent, F as namespaceReads } from "./chunk-Cc3Om4ya.js";
 import { x as suggestedHtmlHeight } from "./chunk-W5QqLR8E.js";
 import { f as arithmeticWriteWarning, v as validateQueryOptions, i as issueMessages, b as bindingSpans } from "./chunk-B0YlSl2_.js";
@@ -1605,7 +1605,7 @@ function lintAppSpecTool(client) {
         const needsTables = Boolean(args.tables?.length || args.seed_data?.length || args.queries?.some((query) => query.table_ref || typeof query.options?.table_id === "string"));
         const [existingTables, fetchedSummary] = await Promise.all([
           needsTables ? client.listTables() : Promise.resolve([]),
-          args.app_id ? readVersionForWrite(client, args.app_id, args.version_id, { appLevelWrite: Boolean(args.app_name) }) : Promise.resolve(void 0)
+          args.app_id ? readVersionForWrite(client, args.app_id, args.version_id) : Promise.resolve(void 0)
         ]);
         const frozen = frozenAppRefusal(fetchedSummary);
         if (frozen)
@@ -2158,7 +2158,7 @@ function applyAppPhaseTool(client) {
         }
         stage = "read current app context";
         const [initialSummary, existingTables, datasources] = await Promise.all([
-          readVersionForWrite(client, args.app_id, args.version_id, { appLevelWrite: Boolean(spec.app_name) }),
+          readVersionForWrite(client, args.app_id, args.version_id),
           client.listTables(),
           spec.queries?.length ? client.listDatasources(args.version_id) : Promise.resolve([])
         ]);
