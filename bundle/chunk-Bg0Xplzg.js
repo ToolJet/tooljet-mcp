@@ -1,16 +1,16 @@
 import { createRequire } from "node:module";
-import { b3 as external_exports, bv as inPackSet, bw as listWorkspaceAppsTool, bx as listWorkspaceFoldersTool, by as listWorkspaceUsersTool, bz as manageWorkspaceUsersTool, bA as updateAppSettingsTool, bg as activePackSet, bB as newPackSet, bf as ok, bd as fail, bC as editContractSchema, bD as generateEditContract, bE as verifyLibrarySelection, be as resolveRef, bF as workspaceUserActionTools, bG as readCatalogBytes, bH as allComponentSchemas } from "./chunk-Dz3lem1Y.js";
-import { o as strictEntry, s as specSchema, y as nodeSchema, z as loadInstalledPacks, A as codeAppScaffoldTool, B as codeAppReadFilesTool, C as codeAppWriteFilesTool, D as codeAppBuildTool, E as codeAppInstallTool, G as codeAppAddDependencyTool, H as getComponentCatalogTool, I as updateLayoutTool, J as noCodeIdentity, n as nodeCatalog, v as validateGraph, x as mapKeyRefusal, K as browserUserBindings, e as isCodeModeApp, L as browserUserMessage } from "./chunk-BcoTL-Jp.js";
-import { l as loadConfig, f as createClient, g as createAppTool, m as manageThemeTool, h as capabilityRequestSchema, j as getWorkflowCapabilities, k as lint, o as apply, p as deleteNode, R as ReleaseScanTimeout, v as validateTableBatch, q as ToolJetHttpError, P as PartialWriteError, t as themeActionTools, r as workflowOperations, s as branchIdFor, u as withBranchContext } from "./chunk-BXP8VHDl.js";
-import { r as require_extension, a as require_permessage_deflate, b as require_receiver, c as require_sender, d as require_subprotocol, e as require_websocket, f as require_websocket_server, m as manageAppPermissionsTool, i as inspectDatasourceSchemaTool, u as updateComponentsTool, g as datasourceMetadataTools, n as normalizeComponentSpec, C as COMPONENT_FX_GUIDANCE, h as appPermissionActionTools } from "./chunk-BtLOOUte.js";
-import { K as require_ipaddr, W as WebStandardStreamableHTTPServerTransport, N as getRequestListener, O as listWorkspaceGroupsTool, Q as manageWorkspaceGroupsTool, U as workspaceGroupActionTools } from "./chunk-CDwLJz_3.js";
-import { d as dbColumnTypeSchema, c as componentInputSchema, v as verifyPageRenderTool, l as lintAppSpecTool, a as applyAppPhaseTool, r as runQueryTool, b as renameAppTool, p as plannedTableSchema, e as validatePersistedAppSummary, f as libraryPinErrors, g as checkQueryScripts, i as inspectUpdateCompatibility, n as normalizePlanBindingAliases, h as enablesTransformation, j as containsComponentBinding, k as runUnattended, q as queryResultBindingHint, m as failureRecovery, o as failureVerification, s as schemaNameHint, t as redactRunResult, u as capUnattendedOutput, w as redactQueryText, x as prepareComponentBatch } from "./chunk-CPOCBl5v.js";
-import { h as containsExactValue, a as prepareQueryOptionsForWrite, i as containsNamedBinding, g as autoReadPreflight, c as normalizePlannedLayouts, d as materializeRequiredDefaultChildren, v as validateEvents, e as expandQueryLifecycles, b as persistedEventSpecs, j as persistedEventIds } from "./chunk-CsJ8Y3f3.js";
+import { b3 as external_exports, bD as loadConfig, bE as inPackSet, bF as listWorkspaceAppsTool, bG as listWorkspaceFoldersTool, bH as listWorkspaceUsersTool, bI as manageWorkspaceUsersTool, bJ as updateAppSettingsTool, bh as activePackSet, bK as newPackSet, bg as ok, be as fail, bd as readVersionForWrite, bL as editContractSchema, bM as generateEditContract, bN as verifyLibrarySelection, bf as resolveRef, bu as VersionMismatchError, bm as sameVersionId, bO as workspaceUserActionTools, bP as readCatalogBytes, bQ as allComponentSchemas, bn as branchIdFor, bR as withBranchContext } from "./chunk-C4LG2rIm.js";
+import { o as strictEntry, s as specSchema, y as nodeSchema, z as loadInstalledPacks, A as codeAppScaffoldTool, B as codeAppReadFilesTool, C as codeAppWriteFilesTool, D as codeAppBuildTool, E as codeAppInstallTool, G as codeAppAddDependencyTool, H as getComponentCatalogTool, I as updateLayoutTool, J as noCodeIdentity, n as nodeCatalog, v as validateGraph, x as mapKeyRefusal, K as browserUserBindings, e as isCodeModeApp, L as browserUserMessage } from "./chunk-BIjmPuA6.js";
+import { e as createClient, f as createAppTool, m as manageThemeTool, g as capabilityRequestSchema, h as getWorkflowCapabilities, l as lint, j as apply, k as deleteNode, R as ReleaseScanTimeout, v as validateTableBatch, o as ToolJetHttpError, P as PartialWriteError, t as themeActionTools, p as workflowOperations } from "./chunk-D1yLr44B.js";
+import { r as require_extension, a as require_permessage_deflate, b as require_receiver, c as require_sender, d as require_subprotocol, e as require_websocket, f as require_websocket_server, m as manageAppPermissionsTool, i as inspectDatasourceSchemaTool, u as updateComponentsTool, g as datasourceMetadataTools, n as normalizeComponentSpec, C as COMPONENT_FX_GUIDANCE, h as appPermissionActionTools } from "./chunk-C3sW6NsN.js";
+import { O as require_ipaddr, W as WebStandardStreamableHTTPServerTransport, Q as getRequestListener, U as listWorkspaceGroupsTool, V as manageWorkspaceGroupsTool, a as autoReadPreflight, X as workspaceGroupActionTools } from "./chunk-D3CjPAAg.js";
+import { g as verifyPageRenderTool, h as containsExactValue, a as prepareQueryOptionsForWrite, i as containsNamedBinding, c as normalizePlannedLayouts, d as materializeRequiredDefaultChildren, v as validateEvents, e as expandQueryLifecycles, b as persistedEventSpecs, j as persistedEventIds } from "./chunk-1MeczaIZ.js";
+import { d as dbColumnTypeSchema, c as componentInputSchema, l as lintAppSpecTool, a as applyAppPhaseTool, r as runQueryTool, b as renameAppTool, p as plannedTableSchema, v as validatePersistedAppSummary, e as libraryPinErrors, f as checkQueryScripts, i as inspectUpdateCompatibility, n as normalizePlanBindingAliases, g as enablesTransformation, h as containsComponentBinding, j as runUnattended, q as queryResultBindingHint, k as failureRecovery, m as failureVerification, s as schemaNameHint, o as redactRunResult, t as capUnattendedOutput, u as redactQueryText, w as prepareComponentBatch } from "./chunk-CKTRICfZ.js";
 import { e9 as __toESM, e8 as __commonJS, ea as __require, ej as projectJavascriptRuntime, e7 as projectAppSettings, ek as compactTheme, eg as literalCanvasColor } from "./chunk-ClD2P6QX.js";
-import { M as McpServer } from "./chunk-grWbH26w.js";
-import { D as pageIconSchema, q as componentNameSchema, y as lintComponents, r as resolveParentRef, a as applyResolvedParent, b as introducedLintFindings, l as lintComponentSlots, G as lintRenderedGeometryBlocking, H as lintRenderedGeometryAdvisory, d as decodeComponentParent, I as FORM_SCHEMA_FIELD_TYPE_SET, J as SAFE_GENERATED_FORM_FIELD_TYPE_SET } from "./chunk-BfiE0R2n.js";
-import { b as resolveStaticBindings, g as emptyViewerOnlyParams, h as emptyParamsNote, u as unresolvedNote } from "./chunk-BgIzBF42.js";
-import { k as connectableDatasourceNames, m as getDatasourceCatalog, n as selectDatasourceQuerySchema, g as getDatasourceQuerySchema } from "./chunk-C1n9Vet_.js";
+import { M as McpServer } from "./chunk-DRInRwtA.js";
+import { D as pageIconSchema, q as componentNameSchema, y as lintComponents, r as resolveParentRef, a as applyResolvedParent, b as introducedLintFindings, l as lintComponentSlots, G as lintRenderedGeometryBlocking, H as lintRenderedGeometryAdvisory, d as decodeComponentParent, I as FORM_SCHEMA_FIELD_TYPE_SET, J as SAFE_GENERATED_FORM_FIELD_TYPE_SET } from "./chunk-DlC4wGYr.js";
+import { b as resolveStaticBindings, g as emptyViewerOnlyParams, h as emptyParamsNote, u as unresolvedNote } from "./chunk-CB1PiGH6.js";
+import { k as connectableDatasourceNames, m as getDatasourceCatalog, n as selectDatasourceQuerySchema, g as getDatasourceQuerySchema } from "./chunk-CFeU2Fv-.js";
 import { createHash, randomUUID } from "node:crypto";
 import { isIP } from "node:net";
 import { createServer } from "node:http";
@@ -1479,7 +1479,7 @@ function codeAppDataTool(client) {
         if (![args.tables, args.seed_data, args.queries].some((items) => items?.length)) {
           return fail(new Error("code_app_data needs at least one table, seed_data entry or query."));
         }
-        const summary = await client.getAppSummary(args.app_id);
+        const summary = await readVersionForWrite(client, args.app_id, args.version_id);
         const versionId = args.version_id ?? summary.version_id;
         if (!versionId)
           return fail(new Error(`App ${args.app_id} has no editing version to add queries to.`));
@@ -2323,7 +2323,7 @@ function getAppTool(client) {
     }
   };
 }
-var APP_FIELDS = ["app_id", "name", "version_id", "editor_frozen", "environment", "component_library", "component_libraries"];
+var APP_FIELDS = ["app_id", "name", "version_id", "home_page_id", "editor_frozen", "environment", "component_library", "component_libraries"];
 var PAGE_FIELDS = ["id", "name", "handle", "icon", "hidden", "index", "is_page_group", "page_group_id"];
 var COMPONENT_FIELDS = [
   "id",
@@ -2757,7 +2757,7 @@ function deletePageTool(client) {
     },
     async handler(args) {
       try {
-        const before = await client.getAppSummary(args.app_id);
+        const before = await readVersionForWrite(client, args.app_id, args.version_id);
         const page = before.pages.find((candidate) => candidate.id === args.page_id);
         if (!page)
           throw new Error(`delete_page: page ${args.page_id} was not found in app ${args.app_id}.`);
@@ -2766,6 +2766,9 @@ function deletePageTool(client) {
         }
         if (page.handle === "home" || page.name === "Home") {
           throw new Error("delete_page: the native Home page cannot be deleted; rename, restyle, or reorder it with update_pages.");
+        }
+        if (before.home_page_id && page.id === before.home_page_id) {
+          throw new Error(`delete_page: page "${page.name ?? page.id}" is this version's home page and cannot be deleted; rename, restyle, or reorder it with update_pages.`);
         }
         const ownedSourceIds = /* @__PURE__ */ new Set([page.id, ...page.components.map((component) => component.id)]);
         const incomingEvents = before.events.filter((event) => !ownedSourceIds.has(event.sourceId ?? "") && [...ownedSourceIds].some((targetId) => containsExactValue(event.event, targetId)));
@@ -2778,7 +2781,7 @@ function deletePageTool(client) {
           pageId: args.page_id,
           deleteAssociatedPages: args.delete_associated_pages
         });
-        const after = await client.getAppSummary(args.app_id);
+        const after = await client.getAppSummary(args.app_id, args.version_id);
         if (after.pages.some((candidate) => candidate.id === args.page_id)) {
           throw new Error(`delete_page: ToolJet returned success but page ${args.page_id} still exists.`);
         }
@@ -2966,11 +2969,13 @@ function addComponentsTool(client) {
       const pageWarnings = [];
       let summary;
       try {
-        summary = await client.getAppSummary(args.app_id);
-      } catch {
+        summary = await readVersionForWrite(client, args.app_id, args.version_id);
+      } catch (error) {
+        if (error instanceof VersionMismatchError)
+          return fail(error);
         pageWarnings.push("Existing-page geometry and binding aliases were not checked because the app summary was unavailable; use exact runtime names and verify the target page.");
       }
-      if (summary?.version_id && summary.version_id !== args.version_id) {
+      if (summary?.version_id && !sameVersionId(summary.version_id, args.version_id)) {
         return fail(new Error("Cannot validate this write: the app summary is for a different editing version. Refresh the app version before adding components."));
       }
       if (summary)
@@ -3065,13 +3070,15 @@ function addComponentBatchesTool(client) {
       let summary;
       if (needsAliases || targetsExistingParent) {
         try {
-          summary = await client.getAppSummary(args.app_id);
-          if (summary.version_id && summary.version_id !== args.version_id) {
+          summary = await readVersionForWrite(client, args.app_id, args.version_id);
+          if (summary.version_id && !sameVersionId(summary.version_id, args.version_id)) {
             return fail(new Error("Cannot normalize this write against a different editing version. Refresh the app version."));
           }
           if (needsAliases)
             aliasWarnings.push(...normalizePlanBindingAliases({ pages }, summary));
-        } catch {
+        } catch (error) {
+          if (error instanceof VersionMismatchError)
+            return fail(error);
           if (needsAliases)
             aliasWarnings.push("Batch component aliases were not normalized because existing names could not be read. Use exact runtime names.");
         }
@@ -3157,7 +3164,7 @@ function deleteComponentsTool(client) {
     },
     async handler(args) {
       try {
-        const before = await client.getAppSummary(args.app_id);
+        const before = await readVersionForWrite(client, args.app_id, args.version_id);
         const page = before.pages.find((candidate) => candidate.id === args.page_id);
         if (!page)
           throw new Error(`delete_components: page ${args.page_id} was not found.`);
@@ -3210,7 +3217,7 @@ function deleteComponentsTool(client) {
           pageId: args.page_id,
           componentIds: args.component_ids
         });
-        const after = await client.getAppSummary(args.app_id);
+        const after = await client.getAppSummary(args.app_id, args.version_id);
         const remaining = after.pages.flatMap((candidate) => candidate.components).filter((component) => requested.has(component.id));
         if (remaining.length) {
           throw new Error(`delete_components: ToolJet returned success but these components still exist: ` + remaining.map((component) => component.id).join(", "));
@@ -3269,7 +3276,7 @@ function addEventsTool(client) {
     },
     async handler(args) {
       try {
-        const summary = await client.getAppSummary(args.app_id);
+        const summary = await readVersionForWrite(client, args.app_id, args.version_id);
         const events = args.events.map((event) => ({
           sourceId: event.source_id ?? event.component_id,
           sourceType: event.source_type ?? "component",
@@ -3326,7 +3333,7 @@ function addQueryLifecyclesTool(client) {
     },
     async handler(args) {
       try {
-        const summary = await client.getAppSummary(args.app_id);
+        const summary = await readVersionForWrite(client, args.app_id, args.version_id);
         const queryId = idByName(summary.queries);
         const componentId = idByName(summary.pages.flatMap((page) => page.components));
         const expanded = expandQueryLifecycles(summary, args.lifecycles.map((lifecycle) => ({
@@ -3403,7 +3410,7 @@ function updateQueryTool(client) {
         let kind = args.kind;
         if (args.app_id || !input.query_id) {
           if (args.app_id)
-            summary = await client.getAppSummary(args.app_id, args.version_id);
+            summary = await readVersionForWrite(client, args.app_id, args.version_id);
           const queries = summary?.queries ?? await client.getQueries(args.version_id);
           const scope = args.app_id ? `in app "${args.app_id}"` : `in version "${args.version_id}"`;
           const resolution = resolveRef(queries, args.query_id, "Query", scope);
@@ -3534,7 +3541,7 @@ function deleteQueryTool(client) {
     },
     async handler(args) {
       try {
-        const before = await client.getAppSummary(args.app_id);
+        const before = await readVersionForWrite(client, args.app_id, args.version_id);
         const queryResolution = resolveRef(before.queries, args.query_id, "Query", `in app "${args.app_id}"`);
         if (!queryResolution.ok)
           throw new Error(`delete_query: ${queryResolution.error}`);
@@ -3576,7 +3583,7 @@ function deleteQueryTool(client) {
           throw new Error(`delete_query: refusing dangling references: ${[...new Set(references)].join("; ")}. Update or delete those references first.`);
         }
         const result = await client.deleteQuery({ queryId: args.query_id, versionId: args.version_id });
-        const after = await client.getAppSummary(args.app_id);
+        const after = await client.getAppSummary(args.app_id, args.version_id);
         if (after.queries.some((candidate) => candidate.id === query.id)) {
           throw new Error(`delete_query: ToolJet returned success but query ${query.id} still exists.`);
         }
@@ -3751,7 +3758,7 @@ function updateEventsTool(client) {
     async handler(args) {
       try {
         const updateType = args.update_type ?? "update";
-        const summary = await client.getAppSummary(args.app_id);
+        const summary = await readVersionForWrite(client, args.app_id, args.version_id);
         const updatesById = new Map(args.events.map((event) => [event.event_id, event]));
         const missingIds = args.events.filter((event) => !summary.events.some((persisted) => persisted.id === event.event_id)).map((event) => event.event_id);
         if (missingIds.length)

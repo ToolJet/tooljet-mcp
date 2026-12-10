@@ -6,6 +6,7 @@ import { lintAppSpecTool } from './lintAppSpec.js';
 import { applyAppPhaseTool } from './applyAppPhase.js';
 import { refuseBrowserUser } from './addQueries.js';
 import { fail, ok, type ToolDef } from './types.js';
+import { readVersionForWrite } from '../versionBranch.js';
 
 /*
   The data stage of a Code mode build in one call (2026-11-04). A Code build made about 16 calls for its tables, seed
@@ -103,7 +104,7 @@ export function codeAppDataTool(client: ToolJetClient): ToolDef {
         if (![args.tables, args.seed_data, args.queries].some((items) => items?.length)) {
           return fail(new Error('code_app_data needs at least one table, seed_data entry or query.'));
         }
-        const summary = await client.getAppSummary(args.app_id);
+        const summary = await readVersionForWrite(client, args.app_id, args.version_id);
         const versionId = args.version_id ?? summary.version_id;
         if (!versionId) return fail(new Error(`App ${args.app_id} has no editing version to add queries to.`));
         let queries = args.queries;

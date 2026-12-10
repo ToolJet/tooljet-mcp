@@ -12,6 +12,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { assertPageIcon } from './pageIcons.js';
 import type { Auth, Workspace, ViewerSession } from './auth.js';
 import { branchIdFor, type Config } from './config.js';
+import { APP_UUID, sameVersionId, VersionMismatchError, versionBranchMismatch, versionIdentityOf } from './versionIdentity.js';
 import { isMisplacedStyleKey } from './lint.js';
 import { packDefaultDefinition } from './packDefaults.js';
 import { downgradeFlexForLibrary, libraryTypeOf, missingLibraryPins, toLibraryComponent } from './libraryPack.js';
@@ -478,6 +479,8 @@ export interface CreatePageResult {
   hidden?: boolean;
 }
 
+export { sameVersionId, VersionMismatchError } from './versionIdentity.js';
+
 export interface CreatePagesParams {
   appId: string;
   versionId: string;
@@ -613,6 +616,14 @@ export interface AppSummary {
   version_id?: string;
   /** ToolJet's should_freeze_editor: a promoted (or git-locked) version, where writes are refused. */
   editor_frozen?: boolean;
+  /** The page this version opens on. Not always named Home, and ToolJet checks it only on its default draft. */
+  home_page_id?: string;
+  /** The git branch the version belongs to, when ToolJet reports it. */
+  branch_id?: string;
+  /** "version" for a default-branch version, "branch" for a feature-branch one. */
+  version_type?: string;
+  /** A git placeholder version ToolJet has not loaded yet. */
+  is_stub?: boolean;
   /** The editing version's environment (development, staging, production). */
   environment?: string;
   /** The library the app is built in (ToolJet UI 1.0 or 2.0): its saved setting, else inferred from its widgets. */
@@ -1398,25 +1409,48 @@ export function createClient(auth: Auth, config: Config): ToolJetClient {
     };
   }
 
-  async function getAppSummary(appId: string, versionId?: string): Promise<AppSummary> {
-    let full: any;
-    if (versionId) {
+  /**
+   * The app as one version holds it. GET /api/apps/:id answers with ToolJet's default editing version, which is the
+   * most recently updated draft, not the one the caller named: with three drafts, a write to the second was checked
+   * against the third one's pages and failed with "Page ... does not exist" (2026-12-10).
+   */
+  async function getAppVersion(appId: string, versionId: string, action: string, options: { write?: boolean } = {}): Promise<any> {
+    const read = async (id: string): Promise<{ full?: any; served?: string; res: Response }> => {
       const res = await auth.authedFetch(
-        `/api/v2/apps/${encodeURIComponent(appId)}/versions/${encodeURIComponent(versionId)}?mode=edit`
+        `/api/v2/apps/${encodeURIComponent(id)}/versions/${encodeURIComponent(versionId)}?mode=edit`
       );
-      await assertOk(res, 'getAppSummary.version');
-      full = await res.json();
-      const returnedVersionId = full.editing_version?.id ?? full.editingVersion?.id;
-      if (returnedVersionId !== versionId) {
-        throw new Error(
-          `ToolJet getAppSummary.version failed: requested version ${versionId}, ` +
-            `but the response identified ${String(returnedVersionId)}.`
-        );
-      }
-    } else {
-      full = await getApp(appId);
+      if (!res.ok) return { res };
+      const full = await res.json();
+      return { full, served: full.editing_version?.id ?? full.editingVersion?.id, res };
+    };
+    let result = await read(appId);
+    // The versioned endpoint does not resolve an app slug the way GET /api/apps/:id does: it fails, or serves another
+    // version. Retry once with the app's id.
+    if (!APP_UUID.test(appId) && (!result.full || !sameVersionId(result.served, versionId))) {
+      const resolved = (await getApp(appId).catch(() => undefined))?.id;
+      if (typeof resolved === 'string' && resolved !== appId) result = await read(resolved);
     }
+    await assertOk(result.res, action);
+    if (!sameVersionId(result.served, versionId)) {
+      throw new VersionMismatchError(
+        `ToolJet ${action} failed: requested version ${versionId}, ` +
+          `but the response identified ${String(result.served)}.`
+      );
+    }
+    if (options.write) {
+      const mismatch = versionBranchMismatch(versionIdentityOf(result.full), versionId);
+      if (mismatch) throw new VersionMismatchError(`ToolJet ${action} refused: ${mismatch}`);
+    }
+    return result.full;
+  }
+
+  async function getAppSummary(appId: string, versionId?: string): Promise<AppSummary> {
+    const full: any = versionId ? await getAppVersion(appId, versionId, 'getAppSummary.version') : await getApp(appId);
     const editingId = full.editing_version?.id ?? full.editingVersion?.id;
+    const homePageId = full.editing_version?.home_page_id ?? full.editing_version?.homePageId ?? full.editingVersion?.homePageId;
+    // ToolJet refuses writes to the released version, even one still marked DRAFT that the editor does not freeze.
+    const released = full.current_version_id ?? full.currentVersionId;
+    const frozen = full.should_freeze_editor === true || (typeof editingId === 'string' && sameVersionId(released, editingId));
     if (editingId && full.id) lastAppVersion = { appId: full.id, versionId: editingId };
     const pages = (full.pages ?? []).map((p: any) => ({
       id: p.id,
@@ -1455,7 +1489,9 @@ export function createClient(auth: Auth, config: Config): ToolJetClient {
       build_mode: full.build_mode ?? full.buildMode ?? (isCodeModeApp(full) ? 'code' : 'visual'),
       component_library: componentLibrary,
       component_libraries: componentLibraryChoices(),
-      ...(full.should_freeze_editor === true ? { editor_frozen: true } : {}),
+      ...(frozen ? { editor_frozen: true } : {}),
+      ...(typeof homePageId === 'string' && homePageId ? { home_page_id: homePageId } : {}),
+      ...versionIdentityOf(full),
       ...(typeof full.editorEnvironment?.name === 'string' ? { environment: full.editorEnvironment.name } : {}),
       pages, queries, events,
     };
@@ -2006,7 +2042,7 @@ export function createClient(auth: Auth, config: Config): ToolJetClient {
       if (page.icon !== undefined) assertPageIcon(page.icon, `Page "${page.name}"`);
     }
     // Page order = append after existing pages. Precompute ids/indexes and create the batch concurrently.
-    const app = await getApp(params.appId);
+    const app = await getAppVersion(params.appId, params.versionId, 'createPages.read', { write: true });
     const existingPages = app.pages ?? [];
     const highestPersistedIndex = existingPages.reduce(
       (highest: number, page: any) => {
@@ -2085,7 +2121,7 @@ export function createClient(auth: Auth, config: Config): ToolJetClient {
     let persistedById = new Map<string, any>();
     if (createdEntries.some((page) => page.icon || page.hidden)) {
       try {
-        const refreshed = await getApp(params.appId);
+        const refreshed = await getAppVersion(params.appId, params.versionId, 'createPages.readback');
         persistedById = new Map((refreshed.pages ?? []).map((page: any) => [page.id, page]));
         for (const entry of createdEntries) {
           const page = persistedById.get(entry.id);
@@ -2140,7 +2176,7 @@ export function createClient(auth: Auth, config: Config): ToolJetClient {
       throw new Error('ToolJet updatePages failed: provide at least one page update or a complete page order.');
     }
 
-    const app = await getApp(params.appId);
+    const app = await getAppVersion(params.appId, params.versionId, 'updatePages.read', { write: true });
     const pages: any[] = app.pages ?? [];
     const pagesById = new Map(pages.map((page) => [String(page.id), page]));
     const editingVersion = app.editing_version ?? app.editingVersion ?? {};
@@ -2232,7 +2268,7 @@ export function createClient(auth: Auth, config: Config): ToolJetClient {
       await assertOk(response, 'updatePages reorder');
     }
 
-    const refreshed = await getApp(params.appId);
+    const refreshed = await getAppVersion(params.appId, params.versionId, 'updatePages.readback');
     const refreshedPages: any[] = refreshed.pages ?? [];
     const refreshedById = new Map(refreshedPages.map((page) => [String(page.id), page]));
     for (const update of updates) {

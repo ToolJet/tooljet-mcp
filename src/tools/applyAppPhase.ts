@@ -11,7 +11,8 @@ import { validatePersistedAppSummary } from '../appValidation.js';
 import { prepareComponentBatch } from '../componentBatch.js';
 import { navigationReorders, validateEvents } from '../eventValidation.js';
 import { expandQueryLifecycles } from '../queryLifecycle.js';
-import { completedPartialWrites } from '../tooljetClient.js';
+import { completedPartialWrites, sameVersionId } from '../tooljetClient.js';
+import { readVersionForWrite } from '../versionBranch.js';
 import type {
   AppSummary,
   EventSourceType,
@@ -208,12 +209,12 @@ export function applyAppPhaseTool(client: ToolJetClient): ToolDef {
         const planVersion = peeked.spec.version_id;
         const mismatch = peeked.spec.app_id && peeked.spec.app_id !== input.app_id
           ? `Plan app_id "${peeked.spec.app_id}" does not match "${input.app_id}".`
-          : input.version_id && planVersion && planVersion !== input.version_id
+          : input.version_id && planVersion && !sameVersionId(planVersion, input.version_id)
             ? `Plan version_id "${planVersion}" does not match "${input.version_id}". Omit version_id to use the plan's.`
             : undefined;
         if (mismatch) return { content: [{ type: 'text' as const, text: `Error: ${mismatch} The plan_token is still valid.` }], isError: true };
       }
-      const version = input.version_id ?? peeked?.spec.version_id;
+      const version = input.version_id || peeked?.spec.version_id;
       if (!version) {
         return { content: [{ type: 'text' as const, text: 'Error: apply_app_phase needs version_id: neither the call nor the plan names one.' }], isError: true };
       }
@@ -232,21 +233,18 @@ export function applyAppPhaseTool(client: ToolJetClient): ToolDef {
         if (spec.app_id && spec.app_id !== args.app_id) {
           throw new Error(`Plan app_id "${spec.app_id}" does not match "${args.app_id}".`);
         }
-        if (spec.version_id && spec.version_id !== args.version_id) {
+        if (spec.version_id && !sameVersionId(spec.version_id, args.version_id)) {
           throw new Error(`Plan version_id "${spec.version_id}" does not match "${args.version_id}".`);
         }
 
         stage = 'read current app context';
         const [initialSummary, existingTables, datasources] = await Promise.all([
-          client.getAppSummary(args.app_id),
+          readVersionForWrite(client, args.app_id, args.version_id),
           client.listTables(),
           spec.queries?.length ? client.listDatasources(args.version_id) : Promise.resolve([]),
         ]);
         const frozen = frozenAppRefusal(initialSummary);
         if (frozen) return fail(new Error(frozen));
-        if (initialSummary.version_id && initialSummary.version_id !== args.version_id) {
-          throw new Error(`App editing version is "${initialSummary.version_id}", not "${args.version_id}".`);
-        }
 
         // A plan page marked replace (see pageReplace.ts): checked against the app with that page emptied,
         // and its old components and events removed just before the new ones are created.
@@ -686,7 +684,7 @@ export function applyAppPhaseTool(client: ToolJetClient): ToolDef {
         if (componentFailures.length) throw new Error(componentFailures.join(' | '));
 
         stage = 'create events and lifecycles';
-        const summaryBeforeEvents = await client.getAppSummary(args.app_id);
+        const summaryBeforeEvents = await client.getAppSummary(args.app_id, args.version_id);
         const { ordinaryEvents, lifecycleSpecs } = resolvePlannedEvents(pageTargets, queryTargets, componentTargets);
         const expanded = expandQueryLifecycles(summaryBeforeEvents, lifecycleSpecs);
         warnings.push(...expanded.warnings);
@@ -705,7 +703,7 @@ export function applyAppPhaseTool(client: ToolJetClient): ToolDef {
           applied.events = newEvents.length;
           // A handler added to a chain whose saved page switch was last now follows it, and ToolJet runs nothing after
           // a switch-page: move the switch back to the end (a site inspection build, 2026-10-04).
-          const reorders = navigationReorders(await client.getAppSummary(args.app_id), newEvents, warnings);
+          const reorders = navigationReorders(await client.getAppSummary(args.app_id, args.version_id), newEvents, warnings);
           if (reorders.length) {
             await client.updateEvents({ appId: args.app_id, versionId: args.version_id, events: reorders, updateType: 'reorder' });
             warnings.push(`Moved ${reorders.length} page switch${reorders.length > 1 ? 'es' : ''} behind the handlers this phase added, so they still run.`);
@@ -713,7 +711,7 @@ export function applyAppPhaseTool(client: ToolJetClient): ToolDef {
         }
 
         stage = 'validate persisted phase';
-        const persisted = await client.getAppSummary(args.app_id);
+        const persisted = await client.getAppSummary(args.app_id, args.version_id);
         const validation = validatePersistedAppSummary(persisted, { canvasColor: await literalCanvasColor(client, args.app_id, persisted.version_id) });
         warnings.push(...validation.warnings);
         const relevantTableNames = new Set([
@@ -773,7 +771,7 @@ export function applyAppPhaseTool(client: ToolJetClient): ToolDef {
         }
         if (Object.values(applied).some((count) => count > 0)) {
           try {
-            const current = await client.getAppSummary(args.app_id);
+            const current = await client.getAppSummary(args.app_id, args.version_id);
             recovery = ' Persisted resources for targeted repair (do not recreate): ' + JSON.stringify({
               pages: current.pages.map((page) => ({ id: page.id, name: page.name,
                 components: page.components.map((c) => ({ id: c.id, name: c.name })) })),

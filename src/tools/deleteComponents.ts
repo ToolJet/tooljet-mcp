@@ -3,6 +3,7 @@ import type { ToolJetClient } from '../tooljetClient.js';
 import { containsExactValue, containsNamedBinding } from '../referenceSafety.js';
 import { decodeComponentParent } from '../componentParent.js';
 import { ok, fail, type ToolDef } from './types.js';
+import { readVersionForWrite } from '../versionBranch.js';
 
 export function deleteComponentsTool(client: ToolJetClient): ToolDef {
   return {
@@ -32,7 +33,7 @@ export function deleteComponentsTool(client: ToolJetClient): ToolDef {
       confirm: true;
     }) {
       try {
-        const before = await client.getAppSummary(args.app_id);
+        const before = await readVersionForWrite(client, args.app_id, args.version_id);
         const page = before.pages.find((candidate) => candidate.id === args.page_id);
         if (!page) throw new Error(`delete_components: page ${args.page_id} was not found.`);
         const requested = new Set(args.component_ids);
@@ -100,7 +101,7 @@ export function deleteComponentsTool(client: ToolJetClient): ToolDef {
           pageId: args.page_id,
           componentIds: args.component_ids,
         });
-        const after = await client.getAppSummary(args.app_id);
+        const after = await client.getAppSummary(args.app_id, args.version_id);
         const remaining = after.pages.flatMap((candidate) => candidate.components)
           .filter((component) => requested.has(component.id));
         if (remaining.length) {

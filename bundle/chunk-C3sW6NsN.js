@@ -1,10 +1,10 @@
 import { createRequire } from "node:module";
 import { e8 as __commonJS, ea as __require } from "./chunk-ClD2P6QX.js";
-import { b3 as external_exports, bd as fail, bf as ok, bs as exposeActions, b0 as getComponentSchema, be as resolveRef } from "./chunk-Dz3lem1Y.js";
-import { g as getDatasourceQuerySchema, s as singleSpecRef, b as SPEC_DISCOVERY_METHODS, c as hubspotSpecs, e as extractSpec, l as loadKindSpec, d as listEndpoints, f as specHost, r as rankEndpoints, i as endpointTagCounts, j as endpointParameters } from "./chunk-C1n9Vet_.js";
-import { o as isMisplacedStyleKey, P as PROPERTY_KEY_ALIASES, S as STYLE_KEYS_IN_PROPERTIES, p as nearestCatalogKey, c as componentSlotSchema, q as componentNameSchema, s as componentNameError, r as resolveParentRef, a as applyResolvedParent, d as decodeComponentParent, i as isPackContainerType, e as encodeComponentParent, b as introducedLintFindings, f as lintComponentSpec, l as lintComponentSlots, t as slotFindingKey, g as lintUnusableTextGeometry, j as lintStandardSingleLineInputHeight, k as lintTextGeometry, m as lintRenderedGeometry, u as lintKanbanInteractions, v as lintShadKanbanCards, w as lintShadScheduleScale } from "./chunk-BfiE0R2n.js";
-import { i as retiredUi2Name, h as resolvePackSlot, x as suggestedHtmlHeight } from "./chunk-D3RNxCc-.js";
-import { o as strictEntry, h as hasNonEmptyDefinition, i as isFlexContainerType, r as resolveAuthoredChildOrder, c as childOrderProperty, d as appendedChildOrders, q as reparentAdditions } from "./chunk-BcoTL-Jp.js";
+import { b3 as external_exports, be as fail, bg as ok, bA as exposeActions, b0 as getComponentSchema, bd as readVersionForWrite, bf as resolveRef } from "./chunk-C4LG2rIm.js";
+import { g as getDatasourceQuerySchema, s as singleSpecRef, b as SPEC_DISCOVERY_METHODS, c as hubspotSpecs, e as extractSpec, l as loadKindSpec, d as listEndpoints, f as specHost, r as rankEndpoints, i as endpointTagCounts, j as endpointParameters } from "./chunk-CFeU2Fv-.js";
+import { o as isMisplacedStyleKey, P as PROPERTY_KEY_ALIASES, S as STYLE_KEYS_IN_PROPERTIES, p as nearestCatalogKey, c as componentSlotSchema, q as componentNameSchema, s as componentNameError, r as resolveParentRef, a as applyResolvedParent, d as decodeComponentParent, i as isPackContainerType, e as encodeComponentParent, b as introducedLintFindings, f as lintComponentSpec, l as lintComponentSlots, t as slotFindingKey, g as lintUnusableTextGeometry, j as lintStandardSingleLineInputHeight, k as lintTextGeometry, m as lintRenderedGeometry, u as lintKanbanInteractions, v as lintShadKanbanCards, w as lintShadScheduleScale } from "./chunk-DlC4wGYr.js";
+import { i as retiredUi2Name, h as resolvePackSlot, x as suggestedHtmlHeight } from "./chunk-CDVmqfWU.js";
+import { o as strictEntry, h as hasNonEmptyDefinition, i as isFlexContainerType, r as resolveAuthoredChildOrder, c as childOrderProperty, d as appendedChildOrders, q as reparentAdditions } from "./chunk-BIjmPuA6.js";
 createRequire(import.meta.url);
 var require_constants = __commonJS({
   "node_modules/ws/lib/constants.js"(exports, module) {
@@ -4559,7 +4559,7 @@ function updateComponentsTool(client) {
     },
     async handler(args) {
       try {
-        const summary = await client.getAppSummary(args.app_id);
+        const summary = await readVersionForWrite(client, args.app_id, args.version_id);
         const page = summary.pages.find((candidate) => candidate.id === args.page_id);
         if (!page)
           return fail(new Error(`Page "${args.page_id}" does not exist in app "${args.app_id}".`));

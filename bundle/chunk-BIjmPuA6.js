@@ -1,7 +1,7 @@
 import { createRequire } from "node:module";
-import { b3 as external_exports, bd as fail, be as resolveRef, bf as ok, bg as activePackSet, bh as registerComponentSchemas, bi as registerLibraryPacks, bj as componentLibraryChoices, b7 as getCatalog, b5 as internalComponentTypeNote, b0 as getComponentSchema, ba as getLegacyComponentReplacement } from "./chunk-Dz3lem1Y.js";
-import { d as decodeComponentParent, c as componentSlotSchema, r as resolveParentRef, a as applyResolvedParent, i as isPackContainerType, e as encodeComponentParent, b as introducedLintFindings, l as lintComponentSlots, f as lintComponentSpec, g as lintUnusableTextGeometry, h as lintNestedContainerWidths, j as lintStandardSingleLineInputHeight, k as lintTextGeometry, m as lintRenderedGeometry } from "./chunk-BfiE0R2n.js";
-import { h as resolvePackSlot, v as packSlotsFromManifest, w as describePackSlots } from "./chunk-D3RNxCc-.js";
+import { b3 as external_exports, bd as readVersionForWrite, be as fail, bf as resolveRef, bg as ok, bh as activePackSet, bi as registerComponentSchemas, bj as registerLibraryPacks, bk as componentLibraryChoices, b7 as getCatalog, b5 as internalComponentTypeNote, b0 as getComponentSchema, ba as getLegacyComponentReplacement, bl as currentBranchId, bm as sameVersionId } from "./chunk-C4LG2rIm.js";
+import { d as decodeComponentParent, c as componentSlotSchema, r as resolveParentRef, a as applyResolvedParent, i as isPackContainerType, e as encodeComponentParent, b as introducedLintFindings, l as lintComponentSlots, f as lintComponentSpec, g as lintUnusableTextGeometry, h as lintNestedContainerWidths, j as lintStandardSingleLineInputHeight, k as lintTextGeometry, m as lintRenderedGeometry } from "./chunk-DlC4wGYr.js";
+import { h as resolvePackSlot, v as packSlotsFromManifest, w as describePackSlots } from "./chunk-CDVmqfWU.js";
 import { readFileSync, mkdtempSync, rmSync, existsSync, mkdirSync, writeFileSync, statSync, readdirSync, renameSync, lstatSync, realpathSync, utimesSync, openSync, closeSync } from "node:fs";
 import { resolve, dirname, join, relative, sep, basename, isAbsolute } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -181,7 +181,7 @@ function updateLayoutTool(client) {
     },
     async handler(args) {
       try {
-        const summary = await client.getAppSummary(args.app_id);
+        const summary = await readVersionForWrite(client, args.app_id, args.version_id);
         const page = summary.pages.find((candidate) => candidate.id === args.page_id);
         if (!page)
           return fail(new Error(`Page "${args.page_id}" does not exist in app "${args.app_id}".`));
@@ -1660,6 +1660,7 @@ var authorizeApp = async (appId, need) => {
     throw new Error(`App ${appId} is a module, and Code mode is for apps only: its code cannot be read, changed, built or installed here. Nothing was changed. For a Code mode build, create an app with create_app build_mode "code".`);
   }
   const versionId = app?.editing_version?.id ?? app?.editingVersion?.id;
+  rememberEditingVersion(appId, app);
   let access;
   try {
     if (!versionId)
@@ -1718,6 +1719,7 @@ var projectsForApp = (appId) => {
 };
 var APP_ID = external_exports.string().uuid().optional().describe("The app's id: finds its project, so you never have to know the folder name");
 var PROJECT_NAME = external_exports.string().regex(NAME).optional().describe("The project folder, when you know it; app_id is enough");
+var VERSION_ID = external_exports.string().uuid().optional().describe("The app version to work on: the one open in the editor. Leave it out for the app's draft (with git sync, this request's branch draft).");
 var locateProject = async (args, need) => {
   let dir;
   if (args.app_id) {
@@ -1951,7 +1953,8 @@ function codeAppScaffoldTool(context) {
       name: external_exports.string().regex(NAME).describe("Project folder: lowercase letters, digits and hyphens, e.g. inventory-console"),
       display_name: external_exports.string().min(1).max(100).describe(`The app's name; an app still called "Untitled App" is renamed to it`),
       app_id: external_exports.string().uuid().describe("The app from create_app"),
-      rename_from: external_exports.string().max(100).optional().describe("Set by ToolJet; leave it out")
+      rename_from: external_exports.string().max(100).optional().describe("Set by ToolJet; leave it out"),
+      version_id: VERSION_ID
     },
     handler: inScope(context, async (args) => {
       try {
@@ -1979,6 +1982,8 @@ function codeAppScaffoldTool(context) {
             if (install.code !== 0)
               throw new Error(`tooljet app install failed: ${install.output}`);
           }
+          if (await followRequestVersion(dir, args.version_id, "edit"))
+            await ensureFresh(dir);
           const pull = await cli(dir, ["app", "pull"]);
           if (pull.code !== 0)
             throw new Error(`tooljet app pull failed: ${pull.output}`);
@@ -2108,9 +2113,19 @@ function noteWrite(dir) {
   markAgentWrites(dir);
 }
 async function ensureFresh(dir) {
-  if (freshProjects.has(dir))
+  const switched = switchedVersion.has(dir);
+  if (freshProjects.has(dir) && !switched)
     return {};
-  const sync = await syncEditorEdits(dir, { force: !unstoredWrites(dir) });
+  const sync = await syncEditorEdits(dir, { force: switched || !unstoredWrites(dir) });
+  if (switched) {
+    if (sync.sync_warning)
+      throw new Error(`This request's branch draft could not be loaded into the project, so nothing was changed. ${sync.sync_warning}`);
+    if (nothingStored.has(dir))
+      throw new Error("This request's branch draft has no stored code, and the project holds another branch's code, so nothing was changed. Open the app on this branch in ToolJet, then try again.");
+    switchedVersion.delete(dir);
+    wroteHere.delete(dir);
+    clearAgentWrites(dir);
+  }
   if (!sync.sync_warning)
     freshProjects.add(dir);
   return sync;
@@ -2245,12 +2260,13 @@ function codeAppReadFilesTool(context) {
     title: "Read Code Mode Files",
     annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: true },
     description: "Read a Code mode project. Without paths, lists its files; with paths, returns their contents (app.json, frontend/...). Edits saved in the ToolJet Code panel since the last install are brought into the project first." + USER_WORDS,
-    inputSchema: { app_id: APP_ID, name: PROJECT_NAME, paths: external_exports.array(external_exports.string()).optional() },
+    inputSchema: { app_id: APP_ID, name: PROJECT_NAME, version_id: VERSION_ID, paths: external_exports.array(external_exports.string()).optional() },
     handler: inScope(context, async (args) => {
       try {
         const dir = await locateProject(args, "read");
         return await onProject(dir, async () => {
-          if (!freshProjects.has(dir))
+          await followRequestVersion(dir, args.version_id, "read");
+          if (!args.version_id && !freshProjects.has(dir))
             await followDraft(dir);
           const sync = !freshProjects.has(dir) ? await ensureFresh(dir) : syncedRecently(dir) ? {} : await syncEditorEdits(dir);
           if (!args.paths?.length)
@@ -2279,6 +2295,7 @@ function codeAppWriteFilesTool(context) {
     inputSchema: {
       app_id: APP_ID,
       name: PROJECT_NAME,
+      version_id: VERSION_ID,
       files: external_exports.array(external_exports.object({ path: external_exports.string(), content: external_exports.string() })).max(40).optional(),
       edits: external_exports.array(external_exports.object({ path: external_exports.string(), find: external_exports.string().min(1), replace: external_exports.string() })).max(60).optional().describe("Targeted changes to existing files: each find must appear exactly once in the file as it is now"),
       rewrite: external_exports.boolean().optional().describe("Allow files to replace most of an existing file (only when the request needs it)")
@@ -2289,7 +2306,8 @@ function codeAppWriteFilesTool(context) {
         return await onProject(dir, async () => {
           if (!args.files?.length && !args.edits?.length)
             throw new Error(`Nothing was written: this call had no files and no edits, so it sent no code${args.rewrite ? " (rewrite: true only allows a rewrite, it carries none)" : ""}. Send the code in this call: files: [{ path, content }] with the whole file, or edits: [{ path, find, replace }].`);
-          if (!freshProjects.has(dir))
+          await followRequestVersion(dir, args.version_id, "edit");
+          if (!args.version_id && !freshProjects.has(dir))
             await followDraft(dir);
           const first = await ensureFresh(dir);
           const sync = first.editor_edits || first.sync_warning ? first : await syncEditorEdits(dir);
@@ -2367,6 +2385,106 @@ function codeAppWriteFilesTool(context) {
       }
     })
   };
+}
+var VERSION_PIN = join(".tooljet", "version-pin.json");
+var switchedVersion = /* @__PURE__ */ new Set();
+var editingVersions = /* @__PURE__ */ new Map();
+var readJsonFile = (file) => {
+  try {
+    const value = JSON.parse(readFileSync(file, "utf8"));
+    return value && typeof value === "object" && !Array.isArray(value) ? value : void 0;
+  } catch {
+    return void 0;
+  }
+};
+var editingVersionKey = (appId) => {
+  const active = current();
+  return `${active.deployment}\0${active.workspace}\0${appId}\0${currentBranchId() ?? ""}`;
+};
+function rememberEditingVersion(appId, app) {
+  const editing = app?.editing_version ?? app?.editingVersion;
+  const type = String(editing?.version_type ?? editing?.versionType ?? "").toLowerCase();
+  const version = typeof editing?.id === "string" ? { id: editing.id, name: String(editing.display_name ?? editing.displayName ?? editing.name ?? editing.id), branch: type === "branch" } : void 0;
+  editingVersions.set(editingVersionKey(appId), { at: Date.now(), version });
+  return version;
+}
+async function requestEditingVersion(appId) {
+  const known = editingVersions.get(editingVersionKey(appId));
+  if (known && Date.now() - known.at < grantTtlMs())
+    return known.version;
+  return rememberEditingVersion(appId, await current().client.getApp(appId));
+}
+async function requestedVersion(appId, versionId, need) {
+  const active = current();
+  const key = `${editingVersionKey(appId)}\0${versionId.toLowerCase()}`;
+  let known = editingVersions.get(key);
+  if (!known || Date.now() - known.at >= grantTtlMs()) {
+    if (!active.client.getAppSummary)
+      throw new Error(`ToolJet could not confirm version ${versionId} of app ${appId}, so nothing was changed.`);
+    const summary = await readVersionForWrite(active.client, appId, versionId);
+    known = { at: Date.now(), version: { id: summary.version_id ?? versionId, name: summary.version_id ?? versionId, branch: false }, frozen: summary.editor_frozen === true };
+    editingVersions.set(key, known);
+  }
+  if (need === "edit" && known.frozen)
+    throw new Error(`Version ${versionId} of app ${appId} is released or locked, so its code cannot be changed. Nothing was changed.`);
+  return known.version;
+}
+async function followRequestVersion(dir, versionId, need = "read") {
+  const file = join(dir, "app.json");
+  const app = readJsonFile(file);
+  if (typeof app?.appId !== "string")
+    return false;
+  const markerFile = join(dir, VERSION_PIN);
+  const ours = readJsonFile(markerFile)?.versionId;
+  const branchId = currentBranchId();
+  let want;
+  let editingId;
+  if (versionId) {
+    want = await requestedVersion(app.appId, versionId, need);
+  } else {
+    if (!branchId && typeof ours !== "string")
+      return switchedVersion.has(dir);
+    const editing = await requestEditingVersion(app.appId);
+    if (branchId && !editing)
+      throw new Error(`ToolJet has no draft of app ${app.appId} on this request's branch, so nothing was changed. Open the app on that branch in ToolJet, then try again.`);
+    if (!editing?.branch && typeof ours !== "string")
+      return switchedVersion.has(dir);
+    want = editing?.branch ? editing : void 0;
+    editingId = editing?.id;
+  }
+  const pinned = app.version?.id;
+  let next = app;
+  if (want) {
+    if (typeof pinned !== "string" || !sameVersionId(pinned, want.id))
+      next = { ...app, version: { id: want.id, name: want.name } };
+    if (typeof ours !== "string" || !sameVersionId(ours, want.id)) {
+      mkdirSync(dirname(markerFile), { recursive: true });
+      writeFileSync(markerFile, JSON.stringify({ versionId: want.id }) + "\n");
+    }
+  } else {
+    if (pinned === ours) {
+      next = { ...app };
+      delete next.version;
+    }
+    rmSync(markerFile, { force: true });
+  }
+  if (next !== app)
+    writeFileSync(file, JSON.stringify(next, null, 2) + "\n");
+  const nextPin = next.version?.id;
+  const target = want ? want.id : typeof nextPin === "string" ? nextPin : editingId;
+  const recorded = readJsonFile(join(dir, ".tooljet", "source.json"))?.versionId;
+  const local = typeof recorded === "string" ? recorded : pinned;
+  if (typeof local !== "string" || typeof target !== "string" || sameVersionId(local, target))
+    return switchedVersion.has(dir);
+  switchedVersion.add(dir);
+  freshProjects.delete(dir);
+  lastSynced.delete(dir);
+  nothingStored.delete(dir);
+  for (const map of [readHashes, ownWrites, scaffoldHashes])
+    for (const key of [...map.keys()])
+      if (key.startsWith(`${dir}\0`))
+        map.delete(key);
+  return true;
 }
 async function followDraft(dir) {
   let pinned;
@@ -2461,19 +2579,20 @@ function codeAppBuildTool(context) {
     title: "Build Code Mode App",
     annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
     description: "Refresh the typed hooks from the app's current queries (tooljet app pull), build the app's code (TypeScript, Tailwind, manifest), and check it against the app (tooljet app check: every useAppQuery name, route, link and page must exist) and the security scan (code rules such as external fetch, eval and token storage; secrets; vendored code). Returns ok and every error (errors: one line each, with the code and often the fix), native control and security finding to fix; fix every one in one round of writes. Repeat write and build until ok, then code_app_install." + USER_WORDS,
-    inputSchema: { app_id: APP_ID, name: PROJECT_NAME },
+    inputSchema: { app_id: APP_ID, name: PROJECT_NAME, version_id: VERSION_ID },
     handler: inScope(context, async (args) => {
       try {
         const dir = await locateProject(args, "edit");
-        return await onProject(dir, async () => ok(await buildProject(dir, args.app_id)));
+        return await onProject(dir, async () => ok(await buildProject(dir, args.app_id, args.version_id)));
       } catch (err) {
         return fail(err);
       }
     })
   };
 }
-async function buildProject(dir, appId) {
-  const followed = await followDraft(dir);
+async function buildProject(dir, appId, versionId) {
+  await followRequestVersion(dir, versionId, "edit");
+  const followed = versionId ? void 0 : await followDraft(dir);
   const sync = await ensureFresh(dir);
   const unstored = removeUnstoredSource(dir);
   await copySdkIn(dir);
@@ -2557,6 +2676,7 @@ function codeAppInstallTool(context, options = {}) {
     inputSchema: {
       app_id: APP_ID,
       name: PROJECT_NAME,
+      version_id: VERSION_ID,
       verify: external_exports.boolean().optional().describe("Build, install and render-check every route, in this one call"),
       widths: external_exports.array(external_exports.number().int().min(320).max(2560)).min(1).max(3).optional().describe("verify: the widths to check, default [1280]; add 375 and 768 only when phones or tablets were asked for"),
       routes: external_exports.array(external_exports.string().regex(/^\/[A-Za-z0-9_\-\/.]*$/)).min(1).max(12).optional().describe("verify: the paths to open, default every route in app.json with each :param as 1 (e.g. only the routes that failed)")
@@ -2566,10 +2686,10 @@ function codeAppInstallTool(context, options = {}) {
         const dir = await locateProject(args, "edit");
         return await onProject(dir, async () => {
           if (!args.verify) {
-            const installed2 = await installProject(dir);
+            const installed2 = await installProject(dir, args.version_id);
             return installed2 instanceof Error ? fail(installed2) : ok(installed2);
           }
-          const built = await buildProject(dir, args.app_id);
+          const built = await buildProject(dir, args.app_id, args.version_id);
           if (!built.ok) {
             return ok({
               ...built,
@@ -2577,7 +2697,7 @@ function codeAppInstallTool(context, options = {}) {
               next: "Not installed: the build has errors. Fix every one in one round of writes, then code_app_install with verify: true again."
             });
           }
-          const installed = await installProject(dir);
+          const installed = await installProject(dir, args.version_id);
           if (installed instanceof Error)
             return fail(installed);
           const appId = args.app_id ?? appIdOf(dir);
@@ -2609,10 +2729,11 @@ function codeAppInstallTool(context, options = {}) {
     })
   };
 }
-async function installProject(dir) {
+async function installProject(dir, versionId) {
   const t0 = Date.now();
   const lap = {};
-  const followed = await followDraft(dir);
+  await followRequestVersion(dir, versionId, "edit");
+  const followed = versionId ? void 0 : await followDraft(dir);
   const sync = await ensureFresh(dir);
   lap.sync_ms = Date.now() - t0;
   nothingStored.delete(dir);
@@ -2681,6 +2802,7 @@ function codeAppAddDependencyTool(context) {
     inputSchema: {
       app_id: APP_ID,
       name: PROJECT_NAME,
+      version_id: VERSION_ID,
       packages: external_exports.array(external_exports.string().regex(PACKAGE_SPEC)).max(10).describe("name, name@version or name@range, e.g. date-fns@4"),
       remove: external_exports.array(external_exports.string().regex(PACKAGE_NAME)).max(10).optional().describe("package names to take out of frontend/package.json (a replaced package)")
     },
@@ -2690,6 +2812,8 @@ function codeAppAddDependencyTool(context) {
         return await onProject(dir, async () => {
           if (!args.packages.length && !args.remove?.length)
             throw new Error("Pass packages to add, or names to remove.");
+          if (await followRequestVersion(dir, args.version_id, "edit"))
+            await ensureFresh(dir);
           const local = args.packages.flatMap((spec) => {
             const at = spec.indexOf("@", 1);
             const why = at > 0 ? nonRegistrySpec(spec.slice(at + 1)) : void 0;

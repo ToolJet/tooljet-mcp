@@ -1,16 +1,14 @@
 import { createRequire } from "node:module";
-import { h as hasNonEmptyDefinition, b as bodyParentId, i as isFlexContainerType, a as batchChildOrders, c as childOrderProperty, d as appendedChildOrders, e as isCodeModeApp, p as packDefaultDefinition, f as definition, g as codeCliProblem, n as nodeCatalog, v as validateGraph, s as specSchema, j as compileGraph, k as assertWorkflowJavaScript, l as controlFlowEdges, m as humanConfigurationErrors } from "./chunk-BcoTL-Jp.js";
+import { h as hasNonEmptyDefinition, b as bodyParentId, i as isFlexContainerType, a as batchChildOrders, c as childOrderProperty, d as appendedChildOrders, e as isCodeModeApp, p as packDefaultDefinition, f as definition, g as codeCliProblem, n as nodeCatalog, v as validateGraph, s as specSchema, j as compileGraph, k as assertWorkflowJavaScript, l as controlFlowEdges, m as humanConfigurationErrors } from "./chunk-BIjmPuA6.js";
 import { e5 as tableQuotaError, eb as staticBooleanBinding, ec as TableQuotaError, ed as booleanBindingValue, ee as isCanonicalStaticBooleanBinding, ef as paintsDarkCanvasInLightMode } from "./chunk-ClD2P6QX.js";
-import { b3 as external_exports, bk as downgradeFlexForLibrary, bl as resolveComponentLibrary, bj as componentLibraryChoices, bm as toLibraryComponent, bn as missingLibraryPins, bo as libraryTypeOf, bd as fail, bf as ok, bp as savedComponentLibrary, bq as checkedLibrarySelection, b8 as defaultPack, br as COMPONENT_PACK_DESCRIPTION, bs as exposeActions } from "./chunk-Dz3lem1Y.js";
-import { e as encodeComponentParent, d as decodeComponentParent, i as isPackContainerType, n as assertPageIcon, o as isMisplacedStyleKey } from "./chunk-BfiE0R2n.js";
-import { h as resolvePackSlot } from "./chunk-D3RNxCc-.js";
-import { a as assertPersistableQueryToggles, r as runpyReturnError, n as normalizeWorkflowQueryOptions, c as assertWorkflowQueryOptions, w as workflowMappingMatches, d as normalizeQueryOptions, v as validateQueryOptions, i as issueMessages } from "./chunk-CMEY7gR7.js";
+import { b3 as external_exports, bn as branchIdFor, bo as downgradeFlexForLibrary, bm as sameVersionId, bp as resolveComponentLibrary, bq as versionIdentityOf, bk as componentLibraryChoices, br as toLibraryComponent, bs as missingLibraryPins, bt as APP_UUID, bu as VersionMismatchError, bv as versionBranchMismatch, bw as libraryTypeOf, be as fail, bg as ok, bx as savedComponentLibrary, by as checkedLibrarySelection, b8 as defaultPack, bz as COMPONENT_PACK_DESCRIPTION, bA as exposeActions } from "./chunk-C4LG2rIm.js";
+import { e as encodeComponentParent, d as decodeComponentParent, i as isPackContainerType, n as assertPageIcon, o as isMisplacedStyleKey } from "./chunk-DlC4wGYr.js";
+import { h as resolvePackSlot } from "./chunk-CDVmqfWU.js";
+import { a as assertPersistableQueryToggles, r as runpyReturnError, n as normalizeWorkflowQueryOptions, c as assertWorkflowQueryOptions, w as workflowMappingMatches, d as normalizeQueryOptions, v as validateQueryOptions, i as issueMessages } from "./chunk-DYYlfGN8.js";
 import { randomUUID, createHash } from "node:crypto";
-import { AsyncLocalStorage } from "node:async_hooks";
-import { readFileSync, existsSync } from "node:fs";
-import { homedir } from "node:os";
-import { join, dirname, resolve } from "node:path";
 import { isDeepStrictEqual } from "node:util";
+import { existsSync, readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 createRequire(import.meta.url);
 var record = (value) => value && typeof value === "object" && !Array.isArray(value) ? value : {};
@@ -244,11 +242,11 @@ function createAppVersionLifecycle(auth, getApp) {
       ...environmentId ? { current_environment_id: environmentId } : {}
     };
   }
-  async function available(appId, v, env2) {
-    const data2 = await (await request(`/api/app-environments/${enc(env2.id)}/versions?app_id=${enc(appId)}`)).json();
+  async function available(appId, v, env) {
+    const data2 = await (await request(`/api/app-environments/${enc(env.id)}/versions?app_id=${enc(appId)}`)).json();
     const rows = data2.appVersions ?? data2.app_versions;
     if (!Array.isArray(rows) || !rows.some((row) => row.id === v.id)) {
-      throw new Error(`Version ${v.name} is not available in ${env2.name}. No promotion or release was performed.`);
+      throw new Error(`Version ${v.name} is not available in ${env.name}. No promotion or release was performed.`);
     }
   }
   async function list(appId) {
@@ -258,9 +256,9 @@ function createAppVersionLifecycle(auth, getApp) {
   }
   async function switchEnvironment(appId, versionId, environmentName) {
     const v = await version(appId, versionId);
-    const env2 = environment(await environments(appId), environmentName);
-    await available(appId, v, env2);
-    return { ...selection(appId, v, env2.id), environment_name: env2.name };
+    const env = environment(await environments(appId), environmentName);
+    await available(appId, v, env);
+    return { ...selection(appId, v, env.id), environment_name: env.name };
   }
   async function promote(appId, versionId, environmentName) {
     let v = await version(appId, versionId);
@@ -589,257 +587,6 @@ var workflowOperations = {
     execution: true
   }
 };
-var branchContext = new AsyncLocalStorage();
-var withBranchContext = (branchId2, fn) => branchContext.run(branchId2, fn);
-var currentBranchId = () => branchContext.getStore();
-function branchIdFor(config) {
-  const requested = branchContext.getStore();
-  if (config.branchId && requested && config.branchId !== requested) {
-    throw new Error("This build is pinned to another branch. Start a build from the intended branch.");
-  }
-  return config.branchId ?? requested;
-}
-var SESSION_TOKEN_HEADER = "x-tooljet-session";
-var WORKSPACE_ID_HEADER = "x-tooljet-workspace-id";
-var WORKSPACE_SLUG_HEADER = "x-tooljet-workspace-slug";
-var BRANCH_ID_HEADER = "x-tooljet-branch-id";
-var PAT_HEADER = "x-tooljet-pat";
-var BASE_URL_HEADER = "x-tooljet-url";
-var CUSTOMER_ID_HEADER = "x-tooljet-customer-id";
-var ALLOWED_API_ORIGINS_VAR = "MCP_ALLOWED_API_ORIGINS";
-var GATEWAY_URL_VAR = "MCP_GATEWAY_URL";
-var GATEWAY_TOKEN_VAR = "MCP_GATEWAY_TOKEN";
-function storedCliLogin(explicitApiUrl) {
-  const file = env("TOOLJET_CREDENTIALS_FILE") ?? join(homedir(), ".tooljet", "credentials.json");
-  let store;
-  try {
-    store = JSON.parse(readFileSync(file, "utf8"));
-  } catch {
-    return void 0;
-  }
-  const entry = store?.default ? store.workspaces?.[store.default] : void 0;
-  if (!entry?.url || !entry.apiToken)
-    return void 0;
-  let origin;
-  try {
-    origin = new URL(entry.url).origin;
-  } catch {
-    return void 0;
-  }
-  if (explicitApiUrl) {
-    try {
-      if (new URL(explicitApiUrl).origin !== origin)
-        return void 0;
-    } catch {
-      return void 0;
-    }
-  }
-  return { apiUrl: origin, pat: entry.apiToken };
-}
-function env(name) {
-  const value = process.env[name]?.trim();
-  return value ? value : void 0;
-}
-function allowedApiOrigins() {
-  const raw = env(ALLOWED_API_ORIGINS_VAR);
-  if (!raw)
-    return [];
-  return raw.split(",").map((entry) => entry.trim()).filter(Boolean).map((entry) => {
-    let parsed;
-    try {
-      parsed = new URL(entry);
-    } catch {
-      throw new Error(`${ALLOWED_API_ORIGINS_VAR} contains an entry that is not a valid URL: "${entry}".`);
-    }
-    if (parsed.protocol !== "https:") {
-      throw new Error(`${ALLOWED_API_ORIGINS_VAR} entry "${entry}" must use https \u2014 it could never match a request.`);
-    }
-    return parsed.origin;
-  });
-}
-function readHeader(headers, name) {
-  const raw = headers[name] ?? headers[name.toLowerCase()];
-  const value = Array.isArray(raw) ? raw[0] : raw;
-  const trimmed = value?.trim();
-  return trimmed ? trimmed : void 0;
-}
-var gatewayOriginCache = /* @__PURE__ */ new Map();
-var GATEWAY_CACHE_TTL_MS = 6e4;
-async function checkOriginWithGateway(customerId, origin) {
-  const cacheKey = `${customerId} ${origin}`;
-  const cached = gatewayOriginCache.get(cacheKey);
-  if (cached && cached.expiresAt > Date.now())
-    return cached.allowed;
-  const gatewayUrl = env(GATEWAY_URL_VAR);
-  const gatewayToken = env(GATEWAY_TOKEN_VAR);
-  if (!gatewayUrl || !gatewayToken)
-    return false;
-  let allowed = false;
-  try {
-    const res = await fetch(new URL("/internal/mcp/verify-origin", gatewayUrl), {
-      method: "POST",
-      headers: { authorization: gatewayToken, "content-type": "application/json" },
-      body: JSON.stringify({ customer_id: customerId, origin }),
-      signal: AbortSignal.timeout(5e3)
-    });
-    if (res.ok) {
-      const body = await res.json();
-      allowed = body.allowed === true;
-    }
-  } catch {
-    allowed = false;
-  }
-  gatewayOriginCache.set(cacheKey, { allowed, expiresAt: Date.now() + GATEWAY_CACHE_TTL_MS });
-  return allowed;
-}
-var gatewayResolveCache = /* @__PURE__ */ new Map();
-async function resolveApiUrlFromGateway(customerId) {
-  const cached = gatewayResolveCache.get(customerId);
-  if (cached && cached.expiresAt > Date.now())
-    return cached.result;
-  const gatewayUrl = env(GATEWAY_URL_VAR);
-  const gatewayToken = env(GATEWAY_TOKEN_VAR);
-  let result = { url: void 0, verified: false };
-  if (gatewayUrl && gatewayToken) {
-    try {
-      const res = await fetch(new URL("/internal/mcp/verify-origin", gatewayUrl), {
-        method: "POST",
-        headers: { authorization: gatewayToken, "content-type": "application/json" },
-        body: JSON.stringify({ customer_id: customerId }),
-        signal: AbortSignal.timeout(5e3)
-      });
-      if (res.ok) {
-        const body = await res.json();
-        if ("host_name" in body) {
-          const path = body.subpath ? `/${body.subpath.replace(/^\/+|\/+$/g, "")}` : "";
-          result = { url: body.host_name ? `https://${body.host_name}${path}` : void 0, verified: true };
-        }
-      }
-    } catch {
-      result = { url: void 0, verified: false };
-    }
-  }
-  gatewayResolveCache.set(customerId, { result, expiresAt: Date.now() + GATEWAY_CACHE_TTL_MS });
-  return result;
-}
-async function validateApiUrl(raw, customerId) {
-  let parsed;
-  try {
-    parsed = new URL(raw);
-  } catch {
-    throw new Error(`${BASE_URL_HEADER} must be a valid absolute URL.`);
-  }
-  if (parsed.protocol !== "https:") {
-    throw new Error(`${BASE_URL_HEADER} must use https.`);
-  }
-  if (parsed.search || parsed.hash || parsed.username || parsed.password) {
-    throw new Error(`${BASE_URL_HEADER} must carry no query, hash, or credentials.`);
-  }
-  const inStaticList = allowedApiOrigins().includes(parsed.origin);
-  const verifiedViaGateway = !inStaticList && customerId ? await checkOriginWithGateway(customerId, parsed.origin) : false;
-  if (!inStaticList && !verifiedViaGateway) {
-    throw new Error(`${BASE_URL_HEADER} origin "${parsed.origin}" is not in ${ALLOWED_API_ORIGINS_VAR} and did not verify against the Gateway. Add it to that comma-separated list, or confirm ${CUSTOMER_ID_HEADER} is being sent.`);
-  }
-  const path = parsed.pathname === "/" ? "" : parsed.pathname.replace(/\/$/, "");
-  return { apiUrl: parsed.origin + path, customerVerified: verifiedViaGateway ? true : void 0 };
-}
-async function identityFromHeaders(headers, { allowPat = true } = {}) {
-  const sessionToken = readHeader(headers, SESSION_TOKEN_HEADER);
-  const workspaceId = readHeader(headers, WORKSPACE_ID_HEADER);
-  const branchId2 = readHeader(headers, BRANCH_ID_HEADER);
-  const pat = readHeader(headers, PAT_HEADER);
-  const rawApiUrl = readHeader(headers, BASE_URL_HEADER);
-  const customerId = readHeader(headers, CUSTOMER_ID_HEADER);
-  let apiUrl;
-  let customerVerified;
-  if (rawApiUrl) {
-    const validated = await validateApiUrl(rawApiUrl, customerId);
-    apiUrl = validated.apiUrl;
-    customerVerified = validated.customerVerified;
-  } else if (customerId) {
-    const resolved = await resolveApiUrlFromGateway(customerId);
-    apiUrl = resolved.url;
-    customerVerified = resolved.verified ? true : void 0;
-  }
-  if (pat) {
-    if (!allowPat) {
-      throw new Error(`${PAT_HEADER} is not accepted by this server. It acts only on behalf of a signed-in user: send ${SESSION_TOKEN_HEADER} with ${WORKSPACE_ID_HEADER}.`);
-    }
-    if (sessionToken)
-      throw new Error(`Send either ${PAT_HEADER} or ${SESSION_TOKEN_HEADER}, not both.`);
-    return { pat, apiUrl, customerVerified, ...branchId2 ? { branchId: branchId2 } : {} };
-  }
-  if (!sessionToken && !workspaceId) {
-    return apiUrl || customerVerified ? { apiUrl, customerVerified } : void 0;
-  }
-  if (!sessionToken) {
-    throw new Error(`${WORKSPACE_ID_HEADER} was sent without ${SESSION_TOKEN_HEADER}.`);
-  }
-  if (!workspaceId) {
-    throw new Error(`${SESSION_TOKEN_HEADER} was sent without ${WORKSPACE_ID_HEADER}.`);
-  }
-  return {
-    sessionToken,
-    workspaceId,
-    ...branchId2 ? { branchId: branchId2 } : {},
-    workspaceSlug: readHeader(headers, WORKSPACE_SLUG_HEADER),
-    apiUrl,
-    customerVerified
-  };
-}
-function loadConfig(identity) {
-  const explicitApiUrl = env("TOOLJET_URL");
-  const explicitAppUrl = env("TOOLJET_DEPLOYMENT_URL") ?? env("TOOLJET_APP_URL");
-  const staticApiUrl = explicitApiUrl ?? explicitAppUrl ?? "http://localhost:3000";
-  if (identity) {
-    const apiUrl2 = identity.apiUrl ?? staticApiUrl;
-    const appUrl2 = identity.appUrl ?? explicitAppUrl ?? identity.apiUrl ?? explicitApiUrl ?? "http://localhost:8082";
-    const viewerUrl = identity.viewerUrl ?? appUrl2;
-    if (identity.pat)
-      return { apiUrl: apiUrl2, appUrl: appUrl2, viewerUrl, pat: identity.pat, ...identity.branchId ? { branchId: identity.branchId } : {} };
-    return {
-      apiUrl: apiUrl2,
-      appUrl: appUrl2,
-      viewerUrl,
-      sessionToken: identity.sessionToken,
-      isOAuthDelegation: identity.isOAuthDelegation,
-      oauthGrantId: identity.oauthGrantId,
-      workspaceId: identity.workspaceId,
-      workspaceSlug: identity.workspaceSlug,
-      ...identity.branchId ? { branchId: identity.branchId } : {}
-    };
-  }
-  const apiUrl = staticApiUrl;
-  const appUrl = explicitAppUrl ?? explicitApiUrl ?? "http://localhost:8082";
-  const sessionToken = env("TOOLJET_SESSION_TOKEN");
-  const stored = !env("TOOLJET_PAT") && !sessionToken ? storedCliLogin(explicitApiUrl ?? explicitAppUrl) : void 0;
-  const pat = env("TOOLJET_PAT") ?? stored?.pat;
-  const workspaceId = env("TOOLJET_WORKSPACE_ID");
-  if (stored) {
-    return {
-      apiUrl: stored.apiUrl,
-      appUrl: explicitAppUrl ?? stored.apiUrl,
-      pat: stored.pat,
-      ...env("TOOLJET_BRANCH_ID") ? { branchId: env("TOOLJET_BRANCH_ID") } : {}
-    };
-  }
-  if (!pat && !sessionToken) {
-    throw new Error(`TOOLJET_SESSION_TOKEN or TOOLJET_PAT is required. For a standalone server, create a personal access token in ToolJet under Settings \u2192 Access tokens, in the workspace you want this server to act on, and set TOOLJET_PAT. A shared HTTP server instead receives the acting user per request via the ${SESSION_TOKEN_HEADER} header. Or sign in once with \`tooljet auth login\`.`);
-  }
-  if (sessionToken && !workspaceId) {
-    throw new Error("TOOLJET_WORKSPACE_ID is required alongside TOOLJET_SESSION_TOKEN.");
-  }
-  return {
-    apiUrl,
-    appUrl,
-    viewerUrl: appUrl,
-    pat,
-    sessionToken,
-    workspaceId,
-    workspaceSlug: env("TOOLJET_WORKSPACE_SLUG"),
-    ...env("TOOLJET_BRANCH_ID") ? { branchId: env("TOOLJET_BRANCH_ID") } : {}
-  };
-}
 var record2 = (x) => x && typeof x === "object" && !Array.isArray(x) ? x : {};
 var required = (x, label) => {
   if (typeof x !== "string" || !x)
@@ -2048,20 +1795,37 @@ function createClient(auth, config) {
       ...decodedParent && decodedParent.slotName !== "body" ? { slot_name: decodedParent.slotName } : {}
     };
   }
-  async function getAppSummary(appId, versionId) {
-    let full;
-    if (versionId) {
-      const res = await auth.authedFetch(`/api/v2/apps/${encodeURIComponent(appId)}/versions/${encodeURIComponent(versionId)}?mode=edit`);
-      await assertOk(res, "getAppSummary.version");
-      full = await res.json();
-      const returnedVersionId = full.editing_version?.id ?? full.editingVersion?.id;
-      if (returnedVersionId !== versionId) {
-        throw new Error(`ToolJet getAppSummary.version failed: requested version ${versionId}, but the response identified ${String(returnedVersionId)}.`);
-      }
-    } else {
-      full = await getApp(appId);
+  async function getAppVersion(appId, versionId, action, options = {}) {
+    const read = async (id2) => {
+      const res = await auth.authedFetch(`/api/v2/apps/${encodeURIComponent(id2)}/versions/${encodeURIComponent(versionId)}?mode=edit`);
+      if (!res.ok)
+        return { res };
+      const full = await res.json();
+      return { full, served: full.editing_version?.id ?? full.editingVersion?.id, res };
+    };
+    let result = await read(appId);
+    if (!APP_UUID.test(appId) && (!result.full || !sameVersionId(result.served, versionId))) {
+      const resolved = (await getApp(appId).catch(() => void 0))?.id;
+      if (typeof resolved === "string" && resolved !== appId)
+        result = await read(resolved);
     }
+    await assertOk(result.res, action);
+    if (!sameVersionId(result.served, versionId)) {
+      throw new VersionMismatchError(`ToolJet ${action} failed: requested version ${versionId}, but the response identified ${String(result.served)}.`);
+    }
+    if (options.write) {
+      const mismatch = versionBranchMismatch(versionIdentityOf(result.full), versionId);
+      if (mismatch)
+        throw new VersionMismatchError(`ToolJet ${action} refused: ${mismatch}`);
+    }
+    return result.full;
+  }
+  async function getAppSummary(appId, versionId) {
+    const full = versionId ? await getAppVersion(appId, versionId, "getAppSummary.version") : await getApp(appId);
     const editingId = full.editing_version?.id ?? full.editingVersion?.id;
+    const homePageId = full.editing_version?.home_page_id ?? full.editing_version?.homePageId ?? full.editingVersion?.homePageId;
+    const released = full.current_version_id ?? full.currentVersionId;
+    const frozen = full.should_freeze_editor === true || typeof editingId === "string" && sameVersionId(released, editingId);
     if (editingId && full.id)
       lastAppVersion = { appId: full.id, versionId: editingId };
     const pages = (full.pages ?? []).map((p) => ({
@@ -2099,7 +1863,9 @@ function createClient(auth, config) {
       build_mode: full.build_mode ?? full.buildMode ?? (isCodeModeApp(full) ? "code" : "visual"),
       component_library: componentLibrary,
       component_libraries: componentLibraryChoices(),
-      ...full.should_freeze_editor === true ? { editor_frozen: true } : {},
+      ...frozen ? { editor_frozen: true } : {},
+      ...typeof homePageId === "string" && homePageId ? { home_page_id: homePageId } : {},
+      ...versionIdentityOf(full),
       ...typeof full.editorEnvironment?.name === "string" ? { environment: full.editorEnvironment.name } : {},
       pages,
       queries,
@@ -2426,7 +2192,7 @@ function createClient(auth, config) {
         throw new Error("ToolJet could not confirm release permissions. Use the version menu or update the ToolJet server to a version with release preflight support.");
       }
       const path2 = plan.data.environment_path;
-      if (path2[0].id !== version.environmentId || new Set(path2.map((env2) => env2.id)).size !== path2.length) {
+      if (path2[0].id !== version.environmentId || new Set(path2.map((env) => env.id)).size !== path2.length) {
         throw new Error("Cannot verify the release path from the selected environment.");
       }
       return { ...version, path: path2 };
@@ -2485,7 +2251,7 @@ function createClient(auth, config) {
       if (publish) {
         await put(versionPath, { status: "PUBLISHED" }, "releaseApp.save");
         const saved = await readPlanAfterSave();
-        if (saved.path.length !== path.length || saved.path.some((env2, i) => env2.id !== path[i].id)) {
+        if (saved.path.length !== path.length || saved.path.some((env, i) => env.id !== path[i].id)) {
           throw new Error("The release path changed after saving. Check the version menu before retrying.");
         }
         if (saved.status !== "PUBLISHED" || saved.environmentId !== initial.environmentId) {
@@ -2513,20 +2279,20 @@ function createClient(auth, config) {
         }
       }
       const observed = await readVersion(false, AbortSignal.timeout(1e4)).catch(() => void 0);
-      const env2 = path.find((env3) => env3.id === observed?.environmentId);
-      if (!observed || !env2) {
+      const env = path.find((env2) => env2.id === observed?.environmentId);
+      if (!observed || !env) {
         throw new Error(`${String(error)}. Could not verify the version's current state. Check the version menu before retrying.`);
       }
       if (error instanceof SavedBuildScanRequired && observed.status === "PUBLISHED") {
-        throw new ReleaseScanTimeout(env2.name);
+        throw new ReleaseScanTimeout(env.name);
       }
-      const nextAction = env2.id === destination.id ? "release" : "promote";
+      const nextAction = env.id === destination.id ? "release" : "promote";
       let guidance = "You can continue editing this draft.";
       if (observed.status === "PUBLISHED") {
         const retry = lostResponse ? "Retry release_app" : "Resolve the reported issue, then retry release_app";
-        guidance = `${retry} from ${env2.name}, or use the version menu to ${nextAction} it manually. Create a new draft to chat or edit.`;
+        guidance = `${retry} from ${env.name}, or use the version menu to ${nextAction} it manually. Create a new draft to chat or edit.`;
       }
-      throw new Error(`${String(error)}. The version is ${observed.status === "DRAFT" ? "a draft" : "saved"} in ${env2.name}. ${guidance}`);
+      throw new Error(`${String(error)}. The version is ${observed.status === "DRAFT" ? "a draft" : "saved"} in ${env.name}. ${guidance}`);
     }
     const app = await getApp(appId).catch(() => void 0);
     if ((app?.current_version_id ?? app?.currentVersionId) !== versionId) {
@@ -2558,7 +2324,7 @@ function createClient(auth, config) {
       if (page2.icon !== void 0)
         assertPageIcon(page2.icon, `Page "${page2.name}"`);
     }
-    const app = await getApp(params.appId);
+    const app = await getAppVersion(params.appId, params.versionId, "createPages.read", { write: true });
     const existingPages = app.pages ?? [];
     const highestPersistedIndex = existingPages.reduce((highest, page2) => {
       const index = pageOrderIndex(page2);
@@ -2611,7 +2377,7 @@ function createClient(auth, config) {
     let persistedById = /* @__PURE__ */ new Map();
     if (createdEntries.some((page2) => page2.icon || page2.hidden)) {
       try {
-        const refreshed = await getApp(params.appId);
+        const refreshed = await getAppVersion(params.appId, params.versionId, "createPages.readback");
         persistedById = new Map((refreshed.pages ?? []).map((page2) => [page2.id, page2]));
         for (const entry of createdEntries) {
           const page2 = persistedById.get(entry.id);
@@ -2663,7 +2429,7 @@ function createClient(auth, config) {
     if (!updates.length && !order) {
       throw new Error("ToolJet updatePages failed: provide at least one page update or a complete page order.");
     }
-    const app = await getApp(params.appId);
+    const app = await getAppVersion(params.appId, params.versionId, "updatePages.read", { write: true });
     const pages = app.pages ?? [];
     const pagesById = new Map(pages.map((page2) => [String(page2.id), page2]));
     const editingVersion = app.editing_version ?? app.editingVersion ?? {};
@@ -2740,7 +2506,7 @@ function createClient(auth, config) {
       });
       await assertOk(response, "updatePages reorder");
     }
-    const refreshed = await getApp(params.appId);
+    const refreshed = await getAppVersion(params.appId, params.versionId, "updatePages.readback");
     const refreshedPages = refreshed.pages ?? [];
     const refreshedById = new Map(refreshedPages.map((page2) => [String(page2.id), page2]));
     for (const update of updates) {
@@ -4575,37 +4341,27 @@ async function deleteNode(client, workflowId, versionId, nodeId) {
   return apply(client, result.plan_token);
 }
 export {
-  ALLOWED_API_ORIGINS_VAR as A,
-  BASE_URL_HEADER as B,
   PartialWriteError as P,
   ReleaseScanTimeout as R,
-  SESSION_TOKEN_HEADER as S,
   TOOLJET_DB_DATA_TYPES as T,
   WORKSPACE_ACCESS_KEYS as W,
   WORKSPACE_PERMISSION_KEYS as a,
   invalidSeedTimestamps as b,
   componentRef as c,
   completedPartialWrites as d,
-  currentBranchId as e,
-  createClient as f,
-  createAppTool as g,
-  capabilityRequestSchema as h,
+  createClient as e,
+  createAppTool as f,
+  capabilityRequestSchema as g,
+  getWorkflowCapabilities as h,
   indexComponentReferences as i,
-  getWorkflowCapabilities as j,
-  lint as k,
-  loadConfig as l,
+  apply as j,
+  deleteNode as k,
+  lint as l,
   manageThemeTool as m,
   normalizeType as n,
-  apply as o,
-  deleteNode as p,
-  ToolJetHttpError as q,
-  workflowOperations as r,
-  branchIdFor as s,
+  ToolJetHttpError as o,
+  workflowOperations as p,
   themeActionTools as t,
-  withBranchContext as u,
   validateTableBatch as v,
-  workspaceAccessKeys as w,
-  allowedApiOrigins as x,
-  identityFromHeaders as y,
-  PAT_HEADER as z
+  workspaceAccessKeys as w
 };

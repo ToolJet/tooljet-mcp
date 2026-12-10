@@ -294,7 +294,7 @@ describe('lint_app_spec', () => {
     expect(body.ok).toBe(true);
     expect(body.counts).toMatchObject({ pages: 1, components: 2, queries: 0, events: 1 });
     expect(body.warnings.join(' ')).not.toMatch(/no query is named "returnsPage"/i);
-    expect(client.getAppSummary).toHaveBeenCalledWith('app1');
+    expect(client.getAppSummary).toHaveBeenCalledWith('app1', 'v1');
   });
 
   it('does not duplicate planned switch-page handlers into persisted chains', async () => {
