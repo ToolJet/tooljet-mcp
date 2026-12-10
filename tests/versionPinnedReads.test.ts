@@ -178,14 +178,24 @@ describe('tools read the version they were asked to work on', () => {
     expect(methods.updateComponents).toHaveBeenCalled();
   });
 
-  it('with no branch named, an app rename of a feature-branch version is refused; other plans are not', async () => {
+  it('with no branch named, a write to a feature-branch version is refused; with its branch named it goes ahead', async () => {
     const { client, getAppSummary } = multiDraftClient();
     getAppSummary.mockImplementation(async (_appId: string, versionId?: string) => ({ ...summaryFor(versionId || DEFAULT), branch_id: 'branch-feature', version_type: 'branch' }));
-    const lint = (extra: Record<string, unknown>) => lintAppSpecTool(client).handler({ ...pinned, pages: [{ name: 'Archive', icon: 'IconArchive', components: [] }], ...extra } as never) as Promise<{ isError?: boolean; content: Array<{ text: string }> }>;
-    const renamed = await lint({ app_name: 'Ledger two' });
-    expect(renamed.isError).toBe(true);
-    expect(renamed.content[0]!.text).toMatch(/feature branch: pass its branch_id/);
-    expect((await lint({})).isError).not.toBe(true);
+    const lint = () => lintAppSpecTool(client).handler({ ...pinned, pages: [{ name: 'Archive', icon: 'IconArchive', components: [] }] } as never) as Promise<{ isError?: boolean; content: Array<{ text: string }> }>;
+    const unnamed = await lint();
+    expect(unnamed.isError).toBe(true);
+    expect(unnamed.content[0]!.text).toMatch(/feature branch: pass its branch_id/);
+    expect((await withBranchContext('branch-feature', lint)).isError).not.toBe(true);
+  });
+
+  it('refuses to write a git placeholder version ToolJet has not loaded', async () => {
+    const { client, getAppSummary, methods } = multiDraftClient();
+    getAppSummary.mockImplementation(async (_appId: string, versionId?: string) => ({ ...summaryFor(versionId || DEFAULT), is_stub: true }));
+    const [, make, args] = cases[0]!;
+    const result = await make(client).handler(args) as { isError?: boolean; content: Array<{ text: string }> };
+    expect(result.isError).toBe(true);
+    expect(result.content[0]!.text).toMatch(/git placeholder/);
+    expect(methods.updateComponents).toBeUndefined();
   });
 
   it('get_app_summary reports the version\'s home page by default', async () => {
@@ -256,6 +266,13 @@ describe('page writes read the pages of the version they write', () => {
     const authedFetch = vi.fn().mockResolvedValueOnce(json({ id: APP, currentVersionId: PINNED, should_freeze_editor: false, editing_version: { id: PINNED }, pages: [] }));
     const summary = await createClient(authWith(authedFetch) as never, config).getAppSummary(APP, PINNED);
     expect(summary.editor_frozen).toBe(true);
+  });
+
+  it('add_pages refuses a git placeholder version before any write', async () => {
+    const authedFetch = vi.fn().mockResolvedValueOnce(json({ id: APP, editing_version: { id: PINNED, isStub: true }, pages: [] }));
+    await expect(createClient(authWith(authedFetch) as never, config).createPages({ appId: APP, versionId: PINNED, pages: [{ name: 'Archive' }] }))
+      .rejects.toThrow(/git placeholder/);
+    expect(authedFetch).toHaveBeenCalledTimes(1);
   });
 
   it('update_pages refuses a version from another branch before any write', async () => {

@@ -622,6 +622,8 @@ export interface AppSummary {
   branch_id?: string;
   /** "version" for a default-branch version, "branch" for a feature-branch one. */
   version_type?: string;
+  /** A git placeholder version ToolJet has not loaded yet. */
+  is_stub?: boolean;
   /** The editing version's environment (development, staging, production). */
   environment?: string;
   /** The library the app is built in (ToolJet UI 1.0 or 2.0): its saved setting, else inferred from its widgets. */

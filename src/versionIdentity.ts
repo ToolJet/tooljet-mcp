@@ -13,20 +13,23 @@ export class VersionMismatchError extends Error {
 }
 
 /**
- * A read pinned to a version serves it whatever branch is active, but app-level writes (a rename) follow the active
- * branch, or the workspace default when none is named. A write is refused before it starts when the version is on
- * another branch than the active one, or, with no branch named, when an app-level write targets a feature-branch
- * version.
+ * A read pinned to a version serves it whatever branch is active, but ToolJet scopes other parts of a write to the
+ * request's branch (an app rename, the datasources a query resolves against), or to the workspace default when none
+ * is named. A write is refused before it starts when the version is on another branch than the active one, when no
+ * branch is named for a feature-branch version, or when the version is a git placeholder not yet loaded.
  */
 export function versionBranchMismatch(
-  version: { branch_id?: string; version_type?: string } | undefined,
+  version: { branch_id?: string; version_type?: string; is_stub?: boolean } | undefined,
   versionId: string,
-  options: { appLevelWrite?: boolean } = {},
 ): string | undefined {
+  if (version?.is_stub) {
+    return `Version "${versionId}" is a git placeholder that ToolJet has not loaded yet: open the app in the editor, ` +
+      'then read the version id again.';
+  }
   const active = currentBranchId();
   if (!active) {
-    return options.appLevelWrite && version?.version_type === 'branch'
-      ? `Version "${versionId}" is on a feature branch: pass its branch_id so app-level changes land on that branch, not the default one.`
+    return version?.version_type === 'branch'
+      ? `Version "${versionId}" is on a feature branch: pass its branch_id so the write resolves against that branch, not the default one.`
       : undefined;
   }
   if (!version?.branch_id || sameVersionId(version.branch_id, active)) return undefined;
@@ -34,13 +37,15 @@ export function versionBranchMismatch(
     'Pass the branch_id of the version being edited.';
 }
 
-/** The branch and type of the version a raw ToolJet app response was served for. */
-export function versionIdentityOf(full: any): { branch_id?: string; version_type?: string } {
+/** The branch, type and placeholder state of the version a raw ToolJet app response was served for. */
+export function versionIdentityOf(full: any): { branch_id?: string; version_type?: string; is_stub?: boolean } {
   const version = full?.editing_version ?? full?.editingVersion ?? {};
   const branchId = version.branch_id ?? version.branchId;
   const versionType = version.version_type ?? version.versionType;
+  const stub = version.is_stub ?? version.isStub;
   return {
     ...(typeof branchId === 'string' && branchId ? { branch_id: branchId } : {}),
     ...(typeof versionType === 'string' && versionType ? { version_type: versionType } : {}),
+    ...(stub === true ? { is_stub: true } : {}),
   };
 }

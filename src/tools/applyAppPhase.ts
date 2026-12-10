@@ -239,7 +239,7 @@ export function applyAppPhaseTool(client: ToolJetClient): ToolDef {
 
         stage = 'read current app context';
         const [initialSummary, existingTables, datasources] = await Promise.all([
-          readVersionForWrite(client, args.app_id, args.version_id, { appLevelWrite: Boolean(spec.app_name) }),
+          readVersionForWrite(client, args.app_id, args.version_id),
           client.listTables(),
           spec.queries?.length ? client.listDatasources(args.version_id) : Promise.resolve([]),
         ]);

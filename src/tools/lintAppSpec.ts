@@ -82,7 +82,7 @@ export function lintAppSpecTool(client: ToolJetClient): ToolDef {
         );
         const [existingTables, fetchedSummary] = await Promise.all([
           needsTables ? client.listTables() : Promise.resolve([]),
-          args.app_id ? readVersionForWrite(client, args.app_id, args.version_id, { appLevelWrite: Boolean(args.app_name) }) : Promise.resolve(undefined),
+          args.app_id ? readVersionForWrite(client, args.app_id, args.version_id) : Promise.resolve(undefined),
         ]);
         // A promoted (frozen) version refuses writes: say so before the plan is linted, not part-way through an apply.
         const frozen = frozenAppRefusal(fetchedSummary);
