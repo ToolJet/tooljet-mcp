@@ -1,11 +1,12 @@
 import { createRequire } from "node:module";
 import { _ as __export, R as util_exports, a as _uppercase, b as _trim, cJ as treeifyError, c as _toUpperCase, e as _toLowerCase, cK as toJSONSchema, f as _startsWith, g as _slugify, h as _size, cS as registry, S as regexes_exports, i as _regex, j as _property, cU as prettifyError, k as _positive, l as _overwrite, n as _normalize, o as _nonpositive, p as _nonnegative, q as _negative, r as _multipleOf, s as _minSize, t as _minLength, u as _mime, v as _maxSize, w as _maxLength, x as _lte, y as _lt, z as _lowercase, A as _length, B as _includes, C as _gte, D as _gt, aY as globalRegistry, aR as formatError, aQ as flattenError, E as _endsWith, d6 as config, at as clone, dB as TimePrecision, dC as NEVER, dE as $output, dF as $input, dG as $brand, du as _coercedString, dv as _coercedNumber, dx as _coercedBoolean, dy as _coercedBigint, dw as _coercedDate, e5 as tableQuotaError, e6 as pageSettingProperties, e7 as projectAppSettings } from "./chunk-ClD2P6QX.js";
 import { readFileSync } from "node:fs";
-import { resolve, dirname } from "node:path";
+import { resolve, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { x as xor, c as xid, _ as _void2, u as uuidv7, d as uuidv6, e as uuidv4, f as uuid, g as url, i as unknown, j as union, k as _undefined2, l as ulid, m as uint64, n as uint32, o as tuple, p as transform, q as templateLiteral, s as symbol, v as superRefine, w as success, y as stringbool, z as stringFormat, A as string, B as strictObject, C as set, D as safeParseAsync, E as safeParse, F as safeEncodeAsync, G as safeEncode, H as safeDecodeAsync, I as safeDecode, J as refine, K as record, L as readonly, M as promise, N as preprocess, O as prefault, P as pipe, Q as partialRecord, R as parseAsync, S as parse, T as optional, U as object, V as number, W as nullish, X as nullable, Y as _null2, Z as nonoptional, $ as never, a0 as nativeEnum, a1 as nanoid, a2 as nan, a3 as meta2, a4 as map, a5 as mac, a6 as looseRecord, a7 as looseObject, a8 as literal, a9 as lazy, aa as ksuid, ab as keyof, ac as jwt, ad as json$1, ae as iso_exports, af as ipv6, ag as ipv4, ah as invertCodec, ai as intersection, aj as int64, ak as int32, al as int, am as _instanceof, an as httpUrl, ao as hostname, ap as hex, aq as hash, ar as guid, as as _function, at as float64, au as float32, av as file, aw as exactOptional, ax as _enum, ay as encodeAsync, az as encode, aA as emoji, aB as email, aC as e164, aD as discriminatedUnion, aE as describe2, aF as decodeAsync, aG as decode, aH as date2$1, aI as custom, aJ as cuid2, aK as cuid, aL as codec, aM as cidrv6, aN as cidrv4, aO as check, aP as _catch, aQ as boolean, aR as bigint, aS as base64url, aT as base64, aU as array, aV as any, aW as _default, aX as _ZodString, aY as ZodXor, aZ as ZodXID, a_ as ZodVoid, a$ as ZodUnknown, b0 as ZodUnion, b1 as ZodUndefined, b2 as ZodUUID, b3 as ZodURL, b4 as ZodULID, b5 as ZodType, b6 as ZodTuple, b7 as ZodTransform, b8 as ZodTemplateLiteral, b9 as ZodSymbol, ba as ZodSuccess, bb as ZodStringFormat, bc as ZodString, bd as ZodSet, be as ZodRecord, bf as ZodRealError, bg as ZodReadonly, bh as ZodPromise, bi as ZodPreprocess, bj as ZodPrefault, bk as ZodPipe, bl as ZodOptional, bm as ZodObject, bn as ZodNumberFormat, bo as ZodNumber, bp as ZodNullable, bq as ZodNull, br as ZodNonOptional, bs as ZodNever, bt as ZodNanoID, bu as ZodNaN, bv as ZodMap, bw as ZodMAC, bx as ZodLiteral, by as ZodLazy, bz as ZodKSUID, bA as ZodJWT, bB as ZodIntersection, bC as ZodISOTime, bD as ZodISODuration, bE as ZodISODateTime, bF as ZodISODate, bG as ZodIPv6, bH as ZodIPv4, bI as ZodGUID, bJ as ZodFunction, bK as ZodFile, bL as ZodExactOptional, bM as ZodError, bN as ZodEnum, bO as ZodEmoji, bP as ZodEmail, bQ as ZodE164, bR as ZodDiscriminatedUnion, bS as ZodDefault, bT as ZodDate, bU as ZodCustomStringFormat, bV as ZodCustom, bW as ZodCodec, bX as ZodCatch, bY as ZodCUID2, bZ as ZodCUID, b_ as ZodCIDRv6, b$ as ZodCIDRv4, c0 as ZodBoolean, c1 as ZodBigIntFormat, c2 as ZodBigInt, c3 as ZodBase64URL, c4 as ZodBase64, c5 as ZodArray, c6 as ZodAny, c7 as checks_exports, c8 as schemas_exports } from "./chunk-Dvzp78cx.js";
 import { l as locales_exports, c as core_exports, e as en_default } from "./chunk-BpGnscN6.js";
+import { homedir } from "node:os";
 createRequire(import.meta.url);
 var external_exports = {};
 __export(external_exports, {
@@ -1726,6 +1727,258 @@ function workspaceUserActionTools(source) {
   return exposeActions(source, workspaceUsers);
 }
 createRequire(import.meta.url);
+var branchContext = new AsyncLocalStorage();
+var withBranchContext = (branchId, fn) => branchContext.run(branchId, fn);
+var currentBranchId = () => branchContext.getStore();
+function branchIdFor(config2) {
+  const requested = branchContext.getStore();
+  if (config2.branchId && requested && config2.branchId !== requested) {
+    throw new Error("This build is pinned to another branch. Start a build from the intended branch.");
+  }
+  return config2.branchId ?? requested;
+}
+var SESSION_TOKEN_HEADER = "x-tooljet-session";
+var WORKSPACE_ID_HEADER = "x-tooljet-workspace-id";
+var WORKSPACE_SLUG_HEADER = "x-tooljet-workspace-slug";
+var BRANCH_ID_HEADER = "x-tooljet-branch-id";
+var PAT_HEADER = "x-tooljet-pat";
+var BASE_URL_HEADER = "x-tooljet-url";
+var CUSTOMER_ID_HEADER = "x-tooljet-customer-id";
+var ALLOWED_API_ORIGINS_VAR = "MCP_ALLOWED_API_ORIGINS";
+var GATEWAY_URL_VAR = "MCP_GATEWAY_URL";
+var GATEWAY_TOKEN_VAR = "MCP_GATEWAY_TOKEN";
+function storedCliLogin(explicitApiUrl) {
+  const file2 = env("TOOLJET_CREDENTIALS_FILE") ?? join(homedir(), ".tooljet", "credentials.json");
+  let store2;
+  try {
+    store2 = JSON.parse(readFileSync(file2, "utf8"));
+  } catch {
+    return void 0;
+  }
+  const entry = store2?.default ? store2.workspaces?.[store2.default] : void 0;
+  if (!entry?.url || !entry.apiToken)
+    return void 0;
+  let origin;
+  try {
+    origin = new URL(entry.url).origin;
+  } catch {
+    return void 0;
+  }
+  if (explicitApiUrl) {
+    try {
+      if (new URL(explicitApiUrl).origin !== origin)
+        return void 0;
+    } catch {
+      return void 0;
+    }
+  }
+  return { apiUrl: origin, pat: entry.apiToken };
+}
+function env(name2) {
+  const value = process.env[name2]?.trim();
+  return value ? value : void 0;
+}
+function allowedApiOrigins() {
+  const raw = env(ALLOWED_API_ORIGINS_VAR);
+  if (!raw)
+    return [];
+  return raw.split(",").map((entry) => entry.trim()).filter(Boolean).map((entry) => {
+    let parsed;
+    try {
+      parsed = new URL(entry);
+    } catch {
+      throw new Error(`${ALLOWED_API_ORIGINS_VAR} contains an entry that is not a valid URL: "${entry}".`);
+    }
+    if (parsed.protocol !== "https:") {
+      throw new Error(`${ALLOWED_API_ORIGINS_VAR} entry "${entry}" must use https \u2014 it could never match a request.`);
+    }
+    return parsed.origin;
+  });
+}
+function readHeader(headers, name2) {
+  const raw = headers[name2] ?? headers[name2.toLowerCase()];
+  const value = Array.isArray(raw) ? raw[0] : raw;
+  const trimmed = value?.trim();
+  return trimmed ? trimmed : void 0;
+}
+var gatewayOriginCache = /* @__PURE__ */ new Map();
+var GATEWAY_CACHE_TTL_MS = 6e4;
+async function checkOriginWithGateway(customerId, origin) {
+  const cacheKey = `${customerId} ${origin}`;
+  const cached = gatewayOriginCache.get(cacheKey);
+  if (cached && cached.expiresAt > Date.now())
+    return cached.allowed;
+  const gatewayUrl = env(GATEWAY_URL_VAR);
+  const gatewayToken = env(GATEWAY_TOKEN_VAR);
+  if (!gatewayUrl || !gatewayToken)
+    return false;
+  let allowed = false;
+  try {
+    const res = await fetch(new URL("/internal/mcp/verify-origin", gatewayUrl), {
+      method: "POST",
+      headers: { authorization: gatewayToken, "content-type": "application/json" },
+      body: JSON.stringify({ customer_id: customerId, origin }),
+      signal: AbortSignal.timeout(5e3)
+    });
+    if (res.ok) {
+      const body = await res.json();
+      allowed = body.allowed === true;
+    }
+  } catch {
+    allowed = false;
+  }
+  gatewayOriginCache.set(cacheKey, { allowed, expiresAt: Date.now() + GATEWAY_CACHE_TTL_MS });
+  return allowed;
+}
+var gatewayResolveCache = /* @__PURE__ */ new Map();
+async function resolveApiUrlFromGateway(customerId) {
+  const cached = gatewayResolveCache.get(customerId);
+  if (cached && cached.expiresAt > Date.now())
+    return cached.result;
+  const gatewayUrl = env(GATEWAY_URL_VAR);
+  const gatewayToken = env(GATEWAY_TOKEN_VAR);
+  let result = { url: void 0, verified: false };
+  if (gatewayUrl && gatewayToken) {
+    try {
+      const res = await fetch(new URL("/internal/mcp/verify-origin", gatewayUrl), {
+        method: "POST",
+        headers: { authorization: gatewayToken, "content-type": "application/json" },
+        body: JSON.stringify({ customer_id: customerId }),
+        signal: AbortSignal.timeout(5e3)
+      });
+      if (res.ok) {
+        const body = await res.json();
+        if ("host_name" in body) {
+          const path = body.subpath ? `/${body.subpath.replace(/^\/+|\/+$/g, "")}` : "";
+          result = { url: body.host_name ? `https://${body.host_name}${path}` : void 0, verified: true };
+        }
+      }
+    } catch {
+      result = { url: void 0, verified: false };
+    }
+  }
+  gatewayResolveCache.set(customerId, { result, expiresAt: Date.now() + GATEWAY_CACHE_TTL_MS });
+  return result;
+}
+async function validateApiUrl(raw, customerId) {
+  let parsed;
+  try {
+    parsed = new URL(raw);
+  } catch {
+    throw new Error(`${BASE_URL_HEADER} must be a valid absolute URL.`);
+  }
+  if (parsed.protocol !== "https:") {
+    throw new Error(`${BASE_URL_HEADER} must use https.`);
+  }
+  if (parsed.search || parsed.hash || parsed.username || parsed.password) {
+    throw new Error(`${BASE_URL_HEADER} must carry no query, hash, or credentials.`);
+  }
+  const inStaticList = allowedApiOrigins().includes(parsed.origin);
+  const verifiedViaGateway = !inStaticList && customerId ? await checkOriginWithGateway(customerId, parsed.origin) : false;
+  if (!inStaticList && !verifiedViaGateway) {
+    throw new Error(`${BASE_URL_HEADER} origin "${parsed.origin}" is not in ${ALLOWED_API_ORIGINS_VAR} and did not verify against the Gateway. Add it to that comma-separated list, or confirm ${CUSTOMER_ID_HEADER} is being sent.`);
+  }
+  const path = parsed.pathname === "/" ? "" : parsed.pathname.replace(/\/$/, "");
+  return { apiUrl: parsed.origin + path, customerVerified: verifiedViaGateway ? true : void 0 };
+}
+async function identityFromHeaders(headers, { allowPat = true } = {}) {
+  const sessionToken = readHeader(headers, SESSION_TOKEN_HEADER);
+  const workspaceId = readHeader(headers, WORKSPACE_ID_HEADER);
+  const branchId = readHeader(headers, BRANCH_ID_HEADER);
+  const pat = readHeader(headers, PAT_HEADER);
+  const rawApiUrl = readHeader(headers, BASE_URL_HEADER);
+  const customerId = readHeader(headers, CUSTOMER_ID_HEADER);
+  let apiUrl;
+  let customerVerified;
+  if (rawApiUrl) {
+    const validated = await validateApiUrl(rawApiUrl, customerId);
+    apiUrl = validated.apiUrl;
+    customerVerified = validated.customerVerified;
+  } else if (customerId) {
+    const resolved = await resolveApiUrlFromGateway(customerId);
+    apiUrl = resolved.url;
+    customerVerified = resolved.verified ? true : void 0;
+  }
+  if (pat) {
+    if (!allowPat) {
+      throw new Error(`${PAT_HEADER} is not accepted by this server. It acts only on behalf of a signed-in user: send ${SESSION_TOKEN_HEADER} with ${WORKSPACE_ID_HEADER}.`);
+    }
+    if (sessionToken)
+      throw new Error(`Send either ${PAT_HEADER} or ${SESSION_TOKEN_HEADER}, not both.`);
+    return { pat, apiUrl, customerVerified, ...branchId ? { branchId } : {} };
+  }
+  if (!sessionToken && !workspaceId) {
+    return apiUrl || customerVerified ? { apiUrl, customerVerified } : void 0;
+  }
+  if (!sessionToken) {
+    throw new Error(`${WORKSPACE_ID_HEADER} was sent without ${SESSION_TOKEN_HEADER}.`);
+  }
+  if (!workspaceId) {
+    throw new Error(`${SESSION_TOKEN_HEADER} was sent without ${WORKSPACE_ID_HEADER}.`);
+  }
+  return {
+    sessionToken,
+    workspaceId,
+    ...branchId ? { branchId } : {},
+    workspaceSlug: readHeader(headers, WORKSPACE_SLUG_HEADER),
+    apiUrl,
+    customerVerified
+  };
+}
+function loadConfig(identity) {
+  const explicitApiUrl = env("TOOLJET_URL");
+  const explicitAppUrl = env("TOOLJET_DEPLOYMENT_URL") ?? env("TOOLJET_APP_URL");
+  const staticApiUrl = explicitApiUrl ?? explicitAppUrl ?? "http://localhost:3000";
+  if (identity) {
+    const apiUrl2 = identity.apiUrl ?? staticApiUrl;
+    const appUrl2 = identity.appUrl ?? explicitAppUrl ?? identity.apiUrl ?? explicitApiUrl ?? "http://localhost:8082";
+    const viewerUrl = identity.viewerUrl ?? appUrl2;
+    if (identity.pat)
+      return { apiUrl: apiUrl2, appUrl: appUrl2, viewerUrl, pat: identity.pat, ...identity.branchId ? { branchId: identity.branchId } : {} };
+    return {
+      apiUrl: apiUrl2,
+      appUrl: appUrl2,
+      viewerUrl,
+      sessionToken: identity.sessionToken,
+      isOAuthDelegation: identity.isOAuthDelegation,
+      oauthGrantId: identity.oauthGrantId,
+      workspaceId: identity.workspaceId,
+      workspaceSlug: identity.workspaceSlug,
+      ...identity.branchId ? { branchId: identity.branchId } : {}
+    };
+  }
+  const apiUrl = staticApiUrl;
+  const appUrl = explicitAppUrl ?? explicitApiUrl ?? "http://localhost:8082";
+  const sessionToken = env("TOOLJET_SESSION_TOKEN");
+  const stored = !env("TOOLJET_PAT") && !sessionToken ? storedCliLogin(explicitApiUrl ?? explicitAppUrl) : void 0;
+  const pat = env("TOOLJET_PAT") ?? stored?.pat;
+  const workspaceId = env("TOOLJET_WORKSPACE_ID");
+  if (stored) {
+    return {
+      apiUrl: stored.apiUrl,
+      appUrl: explicitAppUrl ?? stored.apiUrl,
+      pat: stored.pat,
+      ...env("TOOLJET_BRANCH_ID") ? { branchId: env("TOOLJET_BRANCH_ID") } : {}
+    };
+  }
+  if (!pat && !sessionToken) {
+    throw new Error(`TOOLJET_SESSION_TOKEN or TOOLJET_PAT is required. For a standalone server, create a personal access token in ToolJet under Settings \u2192 Access tokens, in the workspace you want this server to act on, and set TOOLJET_PAT. A shared HTTP server instead receives the acting user per request via the ${SESSION_TOKEN_HEADER} header. Or sign in once with \`tooljet auth login\`.`);
+  }
+  if (sessionToken && !workspaceId) {
+    throw new Error("TOOLJET_WORKSPACE_ID is required alongside TOOLJET_SESSION_TOKEN.");
+  }
+  return {
+    apiUrl,
+    appUrl,
+    viewerUrl: appUrl,
+    pat,
+    sessionToken,
+    workspaceId,
+    workspaceSlug: env("TOOLJET_WORKSPACE_SLUG"),
+    ...env("TOOLJET_BRANCH_ID") ? { branchId: env("TOOLJET_BRANCH_ID") } : {}
+  };
+}
+createRequire(import.meta.url);
 var Position = class {
   line;
   column;
@@ -3083,39 +3336,49 @@ export {
   getCatalog as b7,
   defaultPack as b8,
   serverLibraryPacks as b9,
-  newPackSet as bA,
-  editContractSchema as bB,
-  generateEditContract as bC,
-  verifyLibrarySelection as bD,
-  workspaceUserActionTools as bE,
-  readCatalogBytes as bF,
-  allComponentSchemas as bG,
+  listWorkspaceUsersTool as bA,
+  manageWorkspaceUsersTool as bB,
+  updateAppSettingsTool as bC,
+  newPackSet as bD,
+  editContractSchema as bE,
+  generateEditContract as bF,
+  verifyLibrarySelection as bG,
+  workspaceUserActionTools as bH,
+  readCatalogBytes as bI,
+  allComponentSchemas as bJ,
+  withBranchContext as bK,
+  allowedApiOrigins as bL,
+  ALLOWED_API_ORIGINS_VAR as bM,
+  identityFromHeaders as bN,
+  SESSION_TOKEN_HEADER as bO,
+  BASE_URL_HEADER as bP,
+  PAT_HEADER as bQ,
   getLegacyComponentReplacement as ba,
   packRowSlotNames as bb,
   packSlotNames as bc,
-  fail as bd,
-  ok as be,
-  activePackSet as bf,
-  registerComponentSchemas as bg,
-  registerLibraryPacks as bh,
-  componentLibraryChoices as bi,
-  downgradeFlexForLibrary as bj,
-  resolveComponentLibrary as bk,
-  toLibraryComponent as bl,
-  missingLibraryPins as bm,
-  libraryTypeOf as bn,
-  savedComponentLibrary as bo,
-  checkedLibrarySelection as bp,
-  COMPONENT_PACK_DESCRIPTION as bq,
-  exposeActions as br,
-  componentLibraryWarnings as bs,
-  unpinnedLibraries as bt,
-  inPackSet as bu,
-  listWorkspaceAppsTool as bv,
-  listWorkspaceFoldersTool as bw,
-  listWorkspaceUsersTool as bx,
-  manageWorkspaceUsersTool as by,
-  updateAppSettingsTool as bz,
+  currentBranchId as bd,
+  fail as be,
+  ok as bf,
+  activePackSet as bg,
+  registerComponentSchemas as bh,
+  registerLibraryPacks as bi,
+  componentLibraryChoices as bj,
+  branchIdFor as bk,
+  downgradeFlexForLibrary as bl,
+  resolveComponentLibrary as bm,
+  toLibraryComponent as bn,
+  missingLibraryPins as bo,
+  libraryTypeOf as bp,
+  savedComponentLibrary as bq,
+  checkedLibrarySelection as br,
+  COMPONENT_PACK_DESCRIPTION as bs,
+  exposeActions as bt,
+  componentLibraryWarnings as bu,
+  unpinnedLibraries as bv,
+  loadConfig as bw,
+  inPackSet as bx,
+  listWorkspaceAppsTool as by,
+  listWorkspaceFoldersTool as bz,
   isIdentifierChar as c,
   tokenIsLiteralPropertyName as d,
   ScopeFlag as e,

@@ -1,268 +1,17 @@
 import { createRequire } from "node:module";
-import { d as decodeComponentParent, c as componentSlotSchema, r as resolveParentRef, a as applyResolvedParent, i as isPackContainerType, e as encodeComponentParent, b as introducedLintFindings, l as lintComponentSlots, f as lintComponentSpec, g as lintUnusableTextGeometry, h as lintNestedContainerWidths, j as lintStandardSingleLineInputHeight, k as lintTextGeometry, m as lintRenderedGeometry } from "./chunk-Cc3Om4ya.js";
-import { b3 as external_exports, bd as fail, be as ok, bf as activePackSet, bg as registerComponentSchemas, bh as registerLibraryPacks, bi as componentLibraryChoices, b7 as getCatalog, b5 as internalComponentTypeNote, b0 as getComponentSchema, ba as getLegacyComponentReplacement } from "./chunk-Q8aKr51Z.js";
-import { AsyncLocalStorage } from "node:async_hooks";
+import { b3 as external_exports, bd as currentBranchId, be as fail, bf as ok, bg as activePackSet, bh as registerComponentSchemas, bi as registerLibraryPacks, bj as componentLibraryChoices, b7 as getCatalog, b5 as internalComponentTypeNote, b0 as getComponentSchema, ba as getLegacyComponentReplacement } from "./chunk-BHS3oEzs.js";
+import { d as decodeComponentParent, c as componentSlotSchema, r as resolveParentRef, a as applyResolvedParent, i as isPackContainerType, e as encodeComponentParent, b as introducedLintFindings, l as lintComponentSlots, f as lintComponentSpec, g as lintUnusableTextGeometry, h as lintNestedContainerWidths, j as lintStandardSingleLineInputHeight, k as lintTextGeometry, m as lintRenderedGeometry } from "./chunk-mwIN67m9.js";
+import { h as resolvePackSlot, v as packSlotsFromManifest, w as describePackSlots } from "./chunk-D0gJd-gJ.js";
 import { readFileSync, mkdtempSync, rmSync, existsSync, mkdirSync, writeFileSync, statSync, readdirSync, renameSync, lstatSync, realpathSync, utimesSync, openSync, closeSync } from "node:fs";
-import { homedir, tmpdir } from "node:os";
-import { join, resolve, dirname, relative, sep, basename, isAbsolute } from "node:path";
-import { h as resolvePackSlot, v as packSlotsFromManifest, w as describePackSlots } from "./chunk-W5QqLR8E.js";
+import { resolve, dirname, join, relative, sep, basename, isAbsolute } from "node:path";
 import { fileURLToPath } from "node:url";
 import { execFile, execFileSync } from "node:child_process";
 import { promisify } from "node:util";
+import { AsyncLocalStorage } from "node:async_hooks";
 import { createHash, randomUUID } from "node:crypto";
+import { tmpdir, homedir } from "node:os";
 import { Script } from "node:vm";
 createRequire(import.meta.url);
-var branchContext = new AsyncLocalStorage();
-var withBranchContext = (branchId, fn) => branchContext.run(branchId, fn);
-var currentBranchId = () => branchContext.getStore();
-function branchIdFor(config) {
-  const requested = branchContext.getStore();
-  if (config.branchId && requested && config.branchId !== requested) {
-    throw new Error("This build is pinned to another branch. Start a build from the intended branch.");
-  }
-  return config.branchId ?? requested;
-}
-var SESSION_TOKEN_HEADER = "x-tooljet-session";
-var WORKSPACE_ID_HEADER = "x-tooljet-workspace-id";
-var WORKSPACE_SLUG_HEADER = "x-tooljet-workspace-slug";
-var BRANCH_ID_HEADER = "x-tooljet-branch-id";
-var PAT_HEADER = "x-tooljet-pat";
-var BASE_URL_HEADER = "x-tooljet-url";
-var CUSTOMER_ID_HEADER = "x-tooljet-customer-id";
-var ALLOWED_API_ORIGINS_VAR = "MCP_ALLOWED_API_ORIGINS";
-var GATEWAY_URL_VAR = "MCP_GATEWAY_URL";
-var GATEWAY_TOKEN_VAR = "MCP_GATEWAY_TOKEN";
-function storedCliLogin(explicitApiUrl) {
-  const file = env("TOOLJET_CREDENTIALS_FILE") ?? join(homedir(), ".tooljet", "credentials.json");
-  let store;
-  try {
-    store = JSON.parse(readFileSync(file, "utf8"));
-  } catch {
-    return void 0;
-  }
-  const entry = store?.default ? store.workspaces?.[store.default] : void 0;
-  if (!entry?.url || !entry.apiToken)
-    return void 0;
-  let origin;
-  try {
-    origin = new URL(entry.url).origin;
-  } catch {
-    return void 0;
-  }
-  if (explicitApiUrl) {
-    try {
-      if (new URL(explicitApiUrl).origin !== origin)
-        return void 0;
-    } catch {
-      return void 0;
-    }
-  }
-  return { apiUrl: origin, pat: entry.apiToken };
-}
-function env(name2) {
-  const value = process.env[name2]?.trim();
-  return value ? value : void 0;
-}
-function allowedApiOrigins() {
-  const raw = env(ALLOWED_API_ORIGINS_VAR);
-  if (!raw)
-    return [];
-  return raw.split(",").map((entry) => entry.trim()).filter(Boolean).map((entry) => {
-    let parsed;
-    try {
-      parsed = new URL(entry);
-    } catch {
-      throw new Error(`${ALLOWED_API_ORIGINS_VAR} contains an entry that is not a valid URL: "${entry}".`);
-    }
-    if (parsed.protocol !== "https:") {
-      throw new Error(`${ALLOWED_API_ORIGINS_VAR} entry "${entry}" must use https \u2014 it could never match a request.`);
-    }
-    return parsed.origin;
-  });
-}
-function readHeader(headers, name2) {
-  const raw = headers[name2] ?? headers[name2.toLowerCase()];
-  const value = Array.isArray(raw) ? raw[0] : raw;
-  const trimmed = value?.trim();
-  return trimmed ? trimmed : void 0;
-}
-var gatewayOriginCache = /* @__PURE__ */ new Map();
-var GATEWAY_CACHE_TTL_MS = 6e4;
-async function checkOriginWithGateway(customerId, origin) {
-  const cacheKey = `${customerId} ${origin}`;
-  const cached2 = gatewayOriginCache.get(cacheKey);
-  if (cached2 && cached2.expiresAt > Date.now())
-    return cached2.allowed;
-  const gatewayUrl = env(GATEWAY_URL_VAR);
-  const gatewayToken = env(GATEWAY_TOKEN_VAR);
-  if (!gatewayUrl || !gatewayToken)
-    return false;
-  let allowed = false;
-  try {
-    const res = await fetch(new URL("/internal/mcp/verify-origin", gatewayUrl), {
-      method: "POST",
-      headers: { authorization: gatewayToken, "content-type": "application/json" },
-      body: JSON.stringify({ customer_id: customerId, origin }),
-      signal: AbortSignal.timeout(5e3)
-    });
-    if (res.ok) {
-      const body = await res.json();
-      allowed = body.allowed === true;
-    }
-  } catch {
-    allowed = false;
-  }
-  gatewayOriginCache.set(cacheKey, { allowed, expiresAt: Date.now() + GATEWAY_CACHE_TTL_MS });
-  return allowed;
-}
-var gatewayResolveCache = /* @__PURE__ */ new Map();
-async function resolveApiUrlFromGateway(customerId) {
-  const cached2 = gatewayResolveCache.get(customerId);
-  if (cached2 && cached2.expiresAt > Date.now())
-    return cached2.result;
-  const gatewayUrl = env(GATEWAY_URL_VAR);
-  const gatewayToken = env(GATEWAY_TOKEN_VAR);
-  let result = { url: void 0, verified: false };
-  if (gatewayUrl && gatewayToken) {
-    try {
-      const res = await fetch(new URL("/internal/mcp/verify-origin", gatewayUrl), {
-        method: "POST",
-        headers: { authorization: gatewayToken, "content-type": "application/json" },
-        body: JSON.stringify({ customer_id: customerId }),
-        signal: AbortSignal.timeout(5e3)
-      });
-      if (res.ok) {
-        const body = await res.json();
-        if ("host_name" in body) {
-          const path = body.subpath ? `/${body.subpath.replace(/^\/+|\/+$/g, "")}` : "";
-          result = { url: body.host_name ? `https://${body.host_name}${path}` : void 0, verified: true };
-        }
-      }
-    } catch {
-      result = { url: void 0, verified: false };
-    }
-  }
-  gatewayResolveCache.set(customerId, { result, expiresAt: Date.now() + GATEWAY_CACHE_TTL_MS });
-  return result;
-}
-async function validateApiUrl(raw, customerId) {
-  let parsed;
-  try {
-    parsed = new URL(raw);
-  } catch {
-    throw new Error(`${BASE_URL_HEADER} must be a valid absolute URL.`);
-  }
-  if (parsed.protocol !== "https:") {
-    throw new Error(`${BASE_URL_HEADER} must use https.`);
-  }
-  if (parsed.search || parsed.hash || parsed.username || parsed.password) {
-    throw new Error(`${BASE_URL_HEADER} must carry no query, hash, or credentials.`);
-  }
-  const inStaticList = allowedApiOrigins().includes(parsed.origin);
-  const verifiedViaGateway = !inStaticList && customerId ? await checkOriginWithGateway(customerId, parsed.origin) : false;
-  if (!inStaticList && !verifiedViaGateway) {
-    throw new Error(`${BASE_URL_HEADER} origin "${parsed.origin}" is not in ${ALLOWED_API_ORIGINS_VAR} and did not verify against the Gateway. Add it to that comma-separated list, or confirm ${CUSTOMER_ID_HEADER} is being sent.`);
-  }
-  const path = parsed.pathname === "/" ? "" : parsed.pathname.replace(/\/$/, "");
-  return { apiUrl: parsed.origin + path, customerVerified: verifiedViaGateway ? true : void 0 };
-}
-async function identityFromHeaders(headers, { allowPat = true } = {}) {
-  const sessionToken = readHeader(headers, SESSION_TOKEN_HEADER);
-  const workspaceId = readHeader(headers, WORKSPACE_ID_HEADER);
-  const branchId = readHeader(headers, BRANCH_ID_HEADER);
-  const pat = readHeader(headers, PAT_HEADER);
-  const rawApiUrl = readHeader(headers, BASE_URL_HEADER);
-  const customerId = readHeader(headers, CUSTOMER_ID_HEADER);
-  let apiUrl;
-  let customerVerified;
-  if (rawApiUrl) {
-    const validated = await validateApiUrl(rawApiUrl, customerId);
-    apiUrl = validated.apiUrl;
-    customerVerified = validated.customerVerified;
-  } else if (customerId) {
-    const resolved = await resolveApiUrlFromGateway(customerId);
-    apiUrl = resolved.url;
-    customerVerified = resolved.verified ? true : void 0;
-  }
-  if (pat) {
-    if (!allowPat) {
-      throw new Error(`${PAT_HEADER} is not accepted by this server. It acts only on behalf of a signed-in user: send ${SESSION_TOKEN_HEADER} with ${WORKSPACE_ID_HEADER}.`);
-    }
-    if (sessionToken)
-      throw new Error(`Send either ${PAT_HEADER} or ${SESSION_TOKEN_HEADER}, not both.`);
-    return { pat, apiUrl, customerVerified, ...branchId ? { branchId } : {} };
-  }
-  if (!sessionToken && !workspaceId) {
-    return apiUrl || customerVerified ? { apiUrl, customerVerified } : void 0;
-  }
-  if (!sessionToken) {
-    throw new Error(`${WORKSPACE_ID_HEADER} was sent without ${SESSION_TOKEN_HEADER}.`);
-  }
-  if (!workspaceId) {
-    throw new Error(`${SESSION_TOKEN_HEADER} was sent without ${WORKSPACE_ID_HEADER}.`);
-  }
-  return {
-    sessionToken,
-    workspaceId,
-    ...branchId ? { branchId } : {},
-    workspaceSlug: readHeader(headers, WORKSPACE_SLUG_HEADER),
-    apiUrl,
-    customerVerified
-  };
-}
-function loadConfig(identity) {
-  const explicitApiUrl = env("TOOLJET_URL");
-  const explicitAppUrl = env("TOOLJET_DEPLOYMENT_URL") ?? env("TOOLJET_APP_URL");
-  const staticApiUrl = explicitApiUrl ?? explicitAppUrl ?? "http://localhost:3000";
-  if (identity) {
-    const apiUrl2 = identity.apiUrl ?? staticApiUrl;
-    const appUrl2 = identity.appUrl ?? explicitAppUrl ?? identity.apiUrl ?? explicitApiUrl ?? "http://localhost:8082";
-    const viewerUrl = identity.viewerUrl ?? appUrl2;
-    if (identity.pat)
-      return { apiUrl: apiUrl2, appUrl: appUrl2, viewerUrl, pat: identity.pat, ...identity.branchId ? { branchId: identity.branchId } : {} };
-    return {
-      apiUrl: apiUrl2,
-      appUrl: appUrl2,
-      viewerUrl,
-      sessionToken: identity.sessionToken,
-      isOAuthDelegation: identity.isOAuthDelegation,
-      oauthGrantId: identity.oauthGrantId,
-      workspaceId: identity.workspaceId,
-      workspaceSlug: identity.workspaceSlug,
-      ...identity.branchId ? { branchId: identity.branchId } : {}
-    };
-  }
-  const apiUrl = staticApiUrl;
-  const appUrl = explicitAppUrl ?? explicitApiUrl ?? "http://localhost:8082";
-  const sessionToken = env("TOOLJET_SESSION_TOKEN");
-  const stored = !env("TOOLJET_PAT") && !sessionToken ? storedCliLogin(explicitApiUrl ?? explicitAppUrl) : void 0;
-  const pat = env("TOOLJET_PAT") ?? stored?.pat;
-  const workspaceId = env("TOOLJET_WORKSPACE_ID");
-  if (stored) {
-    return {
-      apiUrl: stored.apiUrl,
-      appUrl: explicitAppUrl ?? stored.apiUrl,
-      pat: stored.pat,
-      ...env("TOOLJET_BRANCH_ID") ? { branchId: env("TOOLJET_BRANCH_ID") } : {}
-    };
-  }
-  if (!pat && !sessionToken) {
-    throw new Error(`TOOLJET_SESSION_TOKEN or TOOLJET_PAT is required. For a standalone server, create a personal access token in ToolJet under Settings \u2192 Access tokens, in the workspace you want this server to act on, and set TOOLJET_PAT. A shared HTTP server instead receives the acting user per request via the ${SESSION_TOKEN_HEADER} header. Or sign in once with \`tooljet auth login\`.`);
-  }
-  if (sessionToken && !workspaceId) {
-    throw new Error("TOOLJET_WORKSPACE_ID is required alongside TOOLJET_SESSION_TOKEN.");
-  }
-  return {
-    apiUrl,
-    appUrl,
-    viewerUrl: appUrl,
-    pat,
-    sessionToken,
-    workspaceId,
-    workspaceSlug: env("TOOLJET_WORKSPACE_SLUG"),
-    ...env("TOOLJET_BRANCH_ID") ? { branchId: env("TOOLJET_BRANCH_ID") } : {}
-  };
-}
 var APP_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 function sameVersionId(a, b) {
   return typeof a === "string" && typeof b === "string" && a.toLowerCase() === b.toLowerCase();
@@ -1458,7 +1207,7 @@ async function packProject(dir) {
   const { stdout } = await run("tar", ["-czf", "-", "--exclude=node_modules", "--exclude=frontend/dist", "-C", dir, "app.json", "frontend"], { encoding: "buffer", maxBuffer: 64 * 1024 * 1024, env: { PATH: process.env.PATH ?? "/usr/bin:/bin", COPYFILE_DISABLE: "1" } });
   return stdout;
 }
-async function buildInService(dir, env2, fetchImpl = fetch) {
+async function buildInService(dir, env, fetchImpl = fetch) {
   const base2 = buildServiceUrl();
   if (!base2)
     throw new Error("MCP_CODE_BUILD_WORKER_URL is not set");
@@ -1477,7 +1226,7 @@ async function buildInService(dir, env2, fetchImpl = fetch) {
   let id;
   try {
     const body = await packProject(dir);
-    const res = await fetchImpl(`${base2}/jobs?env=${env2}`, bounded({ method: "POST", headers: { ...headers, "content-type": "application/gzip" }, body: new Uint8Array(body) }));
+    const res = await fetchImpl(`${base2}/jobs?env=${env}`, bounded({ method: "POST", headers: { ...headers, "content-type": "application/gzip" }, body: new Uint8Array(body) }));
     if (res.status !== 202)
       return unreachable(`HTTP ${res.status} ${(await res.text()).trim().slice(0, 200)}`);
     id = (await res.json()).id;
@@ -1641,8 +1390,8 @@ function nonRegistrySpec(spec) {
   return void 0;
 }
 var DEPENDENCY_FIELDS = ["dependencies", "devDependencies", "optionalDependencies", "peerDependencies"];
-function configuredRegistry(env2 = process.env) {
-  const raw = env2.npm_config_registry || env2.NPM_CONFIG_REGISTRY || DEFAULT_REGISTRY;
+function configuredRegistry(env = process.env) {
+  const raw = env.npm_config_registry || env.NPM_CONFIG_REGISTRY || DEFAULT_REGISTRY;
   return raw.endsWith("/") ? raw : `${raw}/`;
 }
 function foreignResolved(resolved, registry2 = configuredRegistry()) {
@@ -1971,6 +1720,7 @@ var authorizeApp = async (appId, need) => {
     throw new Error(`App ${appId} is a module, and Code mode is for apps only: its code cannot be read, changed, built or installed here. Nothing was changed. For a Code mode build, create an app with create_app build_mode "code".`);
   }
   const versionId = app?.editing_version?.id ?? app?.editingVersion?.id;
+  rememberEditingVersion(appId, app);
   let access;
   try {
     if (!versionId)
@@ -2114,13 +1864,13 @@ process.once("exit", () => {
 });
 var cliEnv = () => {
   const active = current();
-  const env2 = {};
+  const env = {};
   for (const name2 of [...HOST_ENV, ...operatorEnv()])
     if (process.env[name2] !== void 0)
-      env2[name2] = process.env[name2];
+      env[name2] = process.env[name2];
   const { sessionToken, pat } = active.credential ?? {};
   return {
-    ...env2,
+    ...env,
     HOME: buildHome(),
     USERPROFILE: buildHome(),
     FORCE_COLOR: "0",
@@ -2166,12 +1916,12 @@ var codeCliProblem = () => {
     return Promise.resolve(void 0);
   cliReady ??= (async () => {
     const [cmd, pre] = process.env.TOOLJET_CLI ? ["node", [process.env.TOOLJET_CLI]] : ["tooljet", []];
-    const env2 = { HOME: buildHome(), USERPROFILE: buildHome(), FORCE_COLOR: "0", NODE_ENV: "production", TOOLJET_CLI_SERVER_MODE: "1" };
+    const env = { HOME: buildHome(), USERPROFILE: buildHome(), FORCE_COLOR: "0", NODE_ENV: "production", TOOLJET_CLI_SERVER_MODE: "1" };
     for (const name2 of HOST_ENV)
       if (process.env[name2] !== void 0)
-        env2[name2] = process.env[name2];
+        env[name2] = process.env[name2];
     try {
-      const { stdout, stderr } = await run2(cmd, [...pre, "app", "server-mode"], { timeout: 6e4, env: env2 });
+      const { stdout, stderr } = await run2(cmd, [...pre, "app", "server-mode"], { timeout: 6e4, env });
       if (strip2(stdout + stderr).includes("tooljet-server-mode:1"))
         return void 0;
       return CLI_TOO_OLD;
@@ -2290,6 +2040,8 @@ function codeAppScaffoldTool(context) {
             if (install.code !== 0)
               throw new Error(`tooljet app install failed: ${install.output}`);
           }
+          if (await followRequestBranch(dir))
+            await ensureFresh(dir);
           const pull = await cli(dir, ["app", "pull"]);
           if (pull.code !== 0)
             throw new Error(`tooljet app pull failed: ${pull.output}`);
@@ -2419,9 +2171,19 @@ function noteWrite(dir) {
   markAgentWrites(dir);
 }
 async function ensureFresh(dir) {
-  if (freshProjects.has(dir))
+  const switched = switchedVersion.has(dir);
+  if (freshProjects.has(dir) && !switched)
     return {};
-  const sync = await syncEditorEdits(dir, { force: !unstoredWrites(dir) });
+  const sync = await syncEditorEdits(dir, { force: switched || !unstoredWrites(dir) });
+  if (switched) {
+    if (sync.sync_warning)
+      throw new Error(`This request's branch draft could not be loaded into the project, so nothing was changed. ${sync.sync_warning}`);
+    if (nothingStored.has(dir))
+      throw new Error("This request's branch draft has no stored code, and the project holds another branch's code, so nothing was changed. Open the app on this branch in ToolJet, then try again.");
+    switchedVersion.delete(dir);
+    wroteHere.delete(dir);
+    clearAgentWrites(dir);
+  }
   if (!sync.sync_warning)
     freshProjects.add(dir);
   return sync;
@@ -2561,6 +2323,7 @@ function codeAppReadFilesTool(context) {
       try {
         const dir = await locateProject(args, "read");
         return await onProject(dir, async () => {
+          await followRequestBranch(dir);
           if (!freshProjects.has(dir))
             await followDraft(dir);
           const sync = !freshProjects.has(dir) ? await ensureFresh(dir) : syncedRecently(dir) ? {} : await syncEditorEdits(dir);
@@ -2600,6 +2363,7 @@ function codeAppWriteFilesTool(context) {
         return await onProject(dir, async () => {
           if (!args.files?.length && !args.edits?.length)
             throw new Error(`Nothing was written: this call had no files and no edits, so it sent no code${args.rewrite ? " (rewrite: true only allows a rewrite, it carries none)" : ""}. Send the code in this call: files: [{ path, content }] with the whole file, or edits: [{ path, find, replace }].`);
+          await followRequestBranch(dir);
           if (!freshProjects.has(dir))
             await followDraft(dir);
           const first = await ensureFresh(dir);
@@ -2678,6 +2442,83 @@ function codeAppWriteFilesTool(context) {
       }
     })
   };
+}
+var BRANCH_PIN = join(".tooljet", "branch-draft.json");
+var switchedVersion = /* @__PURE__ */ new Set();
+var editingVersions = /* @__PURE__ */ new Map();
+var readJsonFile = (file) => {
+  try {
+    const value = JSON.parse(readFileSync(file, "utf8"));
+    return value && typeof value === "object" && !Array.isArray(value) ? value : void 0;
+  } catch {
+    return void 0;
+  }
+};
+var editingVersionKey = (appId) => {
+  const active = current();
+  return `${active.deployment}\0${active.workspace}\0${appId}\0${currentBranchId() ?? ""}`;
+};
+function rememberEditingVersion(appId, app) {
+  const editing = app?.editing_version ?? app?.editingVersion;
+  const type = String(editing?.version_type ?? editing?.versionType ?? "").toLowerCase();
+  const version = typeof editing?.id === "string" ? { id: editing.id, name: String(editing.display_name ?? editing.displayName ?? editing.name ?? editing.id), branch: type === "branch" } : void 0;
+  editingVersions.set(editingVersionKey(appId), { at: Date.now(), version });
+  return version;
+}
+async function requestEditingVersion(appId) {
+  const known = editingVersions.get(editingVersionKey(appId));
+  if (known && Date.now() - known.at < grantTtlMs())
+    return known.version;
+  return rememberEditingVersion(appId, await current().client.getApp(appId));
+}
+async function followRequestBranch(dir) {
+  const file = join(dir, "app.json");
+  const app = readJsonFile(file);
+  if (typeof app?.appId !== "string")
+    return false;
+  const markerFile = join(dir, BRANCH_PIN);
+  const ours = readJsonFile(markerFile)?.versionId;
+  const branchId = currentBranchId();
+  if (!branchId && typeof ours !== "string")
+    return switchedVersion.has(dir);
+  const editing = await requestEditingVersion(app.appId);
+  if (branchId && !editing)
+    throw new Error(`ToolJet has no draft of app ${app.appId} on this request's branch, so nothing was changed. Open the app on that branch in ToolJet, then try again.`);
+  if (!editing?.branch && typeof ours !== "string")
+    return switchedVersion.has(dir);
+  const pinned = app.version?.id;
+  let next = app;
+  if (editing?.branch) {
+    if (pinned !== editing.id)
+      next = { ...app, version: { id: editing.id, name: editing.name } };
+    if (ours !== editing.id) {
+      mkdirSync(dirname(markerFile), { recursive: true });
+      writeFileSync(markerFile, JSON.stringify({ versionId: editing.id }) + "\n");
+    }
+  } else {
+    if (pinned === ours) {
+      next = { ...app };
+      delete next.version;
+    }
+    rmSync(markerFile, { force: true });
+  }
+  if (next !== app)
+    writeFileSync(file, JSON.stringify(next, null, 2) + "\n");
+  const nextPin = next.version?.id;
+  const target = editing?.branch ? editing.id : typeof nextPin === "string" ? nextPin : editing?.id;
+  const recorded = readJsonFile(join(dir, ".tooljet", "source.json"))?.versionId;
+  const local = typeof recorded === "string" ? recorded : pinned;
+  if (typeof local !== "string" || typeof target !== "string" || local === target)
+    return switchedVersion.has(dir);
+  switchedVersion.add(dir);
+  freshProjects.delete(dir);
+  lastSynced.delete(dir);
+  nothingStored.delete(dir);
+  for (const map of [readHashes, ownWrites, scaffoldHashes])
+    for (const key of [...map.keys()])
+      if (key.startsWith(`${dir}\0`))
+        map.delete(key);
+  return true;
 }
 async function followDraft(dir) {
   let pinned;
@@ -2784,6 +2625,7 @@ function codeAppBuildTool(context) {
   };
 }
 async function buildProject(dir, appId) {
+  await followRequestBranch(dir);
   const followed = await followDraft(dir);
   const sync = await ensureFresh(dir);
   const unstored = removeUnstoredSource(dir);
@@ -2923,6 +2765,7 @@ function codeAppInstallTool(context, options = {}) {
 async function installProject(dir) {
   const t0 = Date.now();
   const lap = {};
+  await followRequestBranch(dir);
   const followed = await followDraft(dir);
   const sync = await ensureFresh(dir);
   lap.sync_ms = Date.now() - t0;
@@ -3001,6 +2844,8 @@ function codeAppAddDependencyTool(context) {
         return await onProject(dir, async () => {
           if (!args.packages.length && !args.remove?.length)
             throw new Error("Pass packages to add, or names to remove.");
+          if (await followRequestBranch(dir))
+            await ensureFresh(dir);
           const local = args.packages.flatMap((spec) => {
             const at = spec.indexOf("@", 1);
             const why = at > 0 ? nonRegistrySpec(spec.slice(at + 1)) : void 0;
@@ -3593,59 +3438,49 @@ var nodeCatalog = {
   limitations: ["Publishing uses release_app; management tools configure schedules and webhooks", "No concurrent-edit protection", "No automatic execution during authoring", "Unknown node types are preserved but not authored"]
 };
 export {
-  BASE_URL_HEADER as $,
   APP_UUID as A,
-  FLEX_GROW_DESCRIPTION as B,
-  FLEX_WIDTH_PX_DESCRIPTION as C,
-  FLEX_FILL_WIDTH_DESCRIPTION as D,
-  mapKeyRefusal as E,
+  FLEX_WIDTH_PX_DESCRIPTION as B,
+  FLEX_FILL_WIDTH_DESCRIPTION as C,
+  mapKeyRefusal as D,
+  nodeSchema as E,
   FLEX_MIN_WIDTH_PX_DESCRIPTION as F,
-  currentBranchId as G,
-  nodeSchema as H,
-  loadConfig as I,
-  loadInstalledPacks as J,
-  codeAppScaffoldTool as K,
-  codeAppReadFilesTool as L,
-  codeAppWriteFilesTool as M,
-  codeAppBuildTool as N,
-  codeAppInstallTool as O,
-  codeAppAddDependencyTool as P,
-  getComponentCatalogTool as Q,
-  updateLayoutTool as R,
-  noCodeIdentity as S,
-  browserUserBindings as T,
-  browserUserMessage as U,
+  loadInstalledPacks as G,
+  codeAppScaffoldTool as H,
+  codeAppReadFilesTool as I,
+  codeAppWriteFilesTool as J,
+  codeAppBuildTool as K,
+  codeAppInstallTool as L,
+  codeAppAddDependencyTool as M,
+  getComponentCatalogTool as N,
+  updateLayoutTool as O,
+  noCodeIdentity as P,
+  browserUserBindings as Q,
+  browserUserMessage as R,
   VersionMismatchError as V,
-  withBranchContext as W,
-  allowedApiOrigins as X,
-  ALLOWED_API_ORIGINS_VAR as Y,
-  identityFromHeaders as Z,
-  SESSION_TOKEN_HEADER as _,
-  bodyParentId as a,
-  PAT_HEADER as a0,
-  branchIdFor as b,
-  batchChildOrders as c,
-  childOrderProperty as d,
-  appendedChildOrders as e,
-  isCodeModeApp as f,
-  versionBranchMismatch as g,
+  batchChildOrders as a,
+  bodyParentId as b,
+  childOrderProperty as c,
+  appendedChildOrders as d,
+  isCodeModeApp as e,
+  versionBranchMismatch as f,
+  definition as g,
   hasNonEmptyDefinition as h,
   isFlexContainerType as i,
-  definition as j,
-  codeCliProblem as k,
-  validateGraph as l,
-  specSchema as m,
+  codeCliProblem as j,
+  validateGraph as k,
+  specSchema as l,
+  compileGraph as m,
   nodeCatalog as n,
-  compileGraph as o,
+  assertWorkflowJavaScript as o,
   packDefaultDefinition as p,
-  assertWorkflowJavaScript as q,
-  controlFlowEdges as r,
+  controlFlowEdges as q,
+  humanConfigurationErrors as r,
   sameVersionId as s,
-  humanConfigurationErrors as t,
-  strictEntry as u,
+  strictEntry as t,
+  readVersionForWrite as u,
   versionIdentityOf as v,
-  readVersionForWrite as w,
-  resolveRef as x,
-  resolveAuthoredChildOrder as y,
-  reparentAdditions as z
+  resolveRef as w,
+  resolveAuthoredChildOrder as x,
+  reparentAdditions as y,
+  FLEX_GROW_DESCRIPTION as z
 };
