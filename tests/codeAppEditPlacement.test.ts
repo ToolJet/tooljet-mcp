@@ -234,6 +234,18 @@ describe('placeEdit', () => {
     expect(content(placeEdit(file, { path: 'x', find: '<p>Same</p>', replace: '<p>New</p>', near_line: 2 }))).toBe('<p>Same</p>\n<p>New</p>\n');
   });
 
+  it('refuses to move lines whose template literal boundary escaped backticks blur', () => {
+    const file = 'if (x) {\n    const s = `x \\`\n    y \\` z`;\n}\n';
+    expect(refusal(placeEdit(file, { path: 'x', find: '  const s = `x \\`\n  y \\` z`;', replace: '  const s = `w \\`\n  y \\` z`;' }))).toMatch(/template literal runs across its lines/);
+  });
+
+  it('refuses near_line when the file is too long to look for other-indentation copies', () => {
+    const block = Array.from({ length: 51 }, (_, i) => `step${i}();`);
+    const file = [...block, ...Array.from({ length: 20_000 }, () => 'filler();'), ...block.map((l) => `  ${l}`), ''].join('\n');
+    const why = refusal(placeEdit(file, { path: 'x', find: block.join('\n'), replace: 'done();', near_line: 20_060 }));
+    expect(why).toMatch(/too long to look for copies with other indentation near near_line/);
+  });
+
   it('refuses an empty find, which the schema no longer does', () => {
     expect(refusal(placeEdit('a\n', { path: 'x', find: '', replace: 'b' }))).toMatch(/the find is empty/);
   });

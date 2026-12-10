@@ -195,6 +195,8 @@ describe('Code mode edits start from the stored code', () => {
     const moved = await write({ edits: [{ path: queue, find: '<p>Same</p>', replace: '<p>New</p>', near_line: 4 }] });
     expect(moved.isError).toBe(true);
     expect(text(moved)).toMatch(/an edit written since then has moved them/);
+    await read([queue, 'frontend/src/App/missing.tsx']).catch(() => undefined); // a read that fails part way marks nothing
+    expect(text(await write({ edits: [{ path: queue, find: '<p>Same</p>', replace: '<p>New</p>', near_line: 6 }] }))).toMatch(/an edit written since then has moved them/);
     await read([queue]);
     expect((await write({ edits: [{ path: queue, find: '<p>Same</p>', replace: '<p>New</p>', near_line: 6 }] })).isError).toBeFalsy();
     expect(readFileSync(join(project(), queue), 'utf8')).toBe(['// top', '// added', '// added', '<p>Same</p>', '<div>', '<p>New</p>', '</div>', ''].join('\n'));

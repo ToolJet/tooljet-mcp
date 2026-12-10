@@ -999,10 +999,11 @@ const bare = (line: string): string => {
  * The 0-based lines where a find's lines begin once every line is trimmed: whole lines only, never all-blank, and, for
  * a find that ends with a line break, only lines with one after them.
  */
-function looseStarts(lines: string[], find: string): number[] {
+function looseStarts(lines: string[], find: string): number[] | undefined {
   const wanted = linesOf(find).map(bare);
-  // The scan costs file lines by find lines: past ALIGN_LIMIT there is no loose match (an exact one still places).
-  if (!wanted.some(Boolean) || lines.length * wanted.length > ALIGN_LIMIT) return [];
+  if (!wanted.some(Boolean)) return [];
+  // The scan costs file lines by find lines: past ALIGN_LIMIT it is not run (undefined, not "none found").
+  if (lines.length * wanted.length > ALIGN_LIMIT) return undefined;
   const end = lines.length - (endsWithBreak(find) ? 1 : 0);
   const trimmed = lines.map(bare);
   const starts: number[] = [];
@@ -1049,7 +1050,7 @@ export function findHint(content: string, find: string, showLines = false, asRea
   }
   if (at.length === 1) return '';
   // Indentation or trailing spaces: the same lines once each is trimmed.
-  const starts = looseStarts(lines, find).map((i) => i + 1);
+  const starts = (looseStarts(lines, find) ?? []).map((i) => i + 1);
   if (starts.length === 1)
     return ` The same lines are at line ${starts[0]} with different indentation or spacing; copy them exactly as the file has them.`;
   if (starts.length > 1)
@@ -1159,7 +1160,7 @@ function placeLooselyAt(before: string, lines: string[], start: number, edit: Co
     return { refusal: `the find matches ${span} only with other whitespace, and the replace changes nothing but whitespace: copy the find exactly as the file has it.` };
   // A template literal across lines holds text, not code: moving its lines would change the string.
   const opensLiteral = (l: string): boolean => (l.match(/`/g) ?? []).length % 2 === 1;
-  if (from !== to && [...findLines, ...replaceLines].some(opensLiteral))
+  if (from !== to && [...findLines, ...replaceLines].some((l) => opensLiteral(l) || l.includes('\\`')))
     return { refusal: `the find matches ${span}${copy} (a template literal runs across its lines, and moving them would change its text).` };
   // Lines the replace keeps from the find character for character, aligned exactly: copied from the file as they are.
   const kept = sameLines(findLines, replaceLines);
@@ -1225,7 +1226,11 @@ export function placeEdit(
   const lines = before.split('\n');
   const exactLines = new Set(exact.map(lineAt));
   // The loose scan costs file lines by find lines: for replace_all, whose note is all it feeds, only when that is small.
-  const loose = usable ? looseStarts(lines, edit.find) : [];
+  const scanned = usable ? looseStarts(lines, edit.find) : [];
+  // near_line weighs every copy, other indentation too: without the scan the nearest cannot be known.
+  if (scanned === undefined && edit.near_line)
+    return { refusal: 'the file and the find are too long to look for copies with other indentation near near_line: add neighbouring lines so the find matches one place exactly, without near_line.' };
+  const loose = scanned ?? [];
   const looseOnly = loose.filter((i) => !exactLines.has(i + 1)).map((i) => i + 1);
   if (edit.replace_all) {
     if (!exact.length)
@@ -1296,17 +1301,18 @@ export function codeAppReadFilesTool(context: CodeContext): ToolDef {
           if (!freshProjects.has(dir)) await followDraft(dir);
           const sync = !freshProjects.has(dir) ? await ensureFresh(dir) : syncedRecently(dir) ? {} : await syncEditorEdits(dir);
           if (!args.paths?.length) return ok({ project_dir: dir, ...sync, files: listFiles(dir) });
-          const files = Object.fromEntries(
-            args.paths.map((p) => {
-              // Real paths, and no link followed: an installed file: dependency linked node_modules/<name> to any folder.
-              const full = insideProject(dir, p);
-              const rel = relative(dir, full).split(sep).join('/');
-              const content = readFileSync(full, 'utf8');
-              readHashes.set(readKey(dir, rel), sha(content));
-              editedSinceRead.delete(readKey(dir, rel));
-              return [p, content];
-            })
-          );
+          const read = args.paths.map((p) => {
+            // Real paths, and no link followed: an installed file: dependency linked node_modules/<name> to any folder.
+            const full = insideProject(dir, p);
+            const rel = relative(dir, full).split(sep).join('/');
+            return { p, rel, content: readFileSync(full, 'utf8') };
+          });
+          // Only once every path has been read: a read that fails part way gives the agent none of the files.
+          for (const { rel, content } of read) {
+            readHashes.set(readKey(dir, rel), sha(content));
+            editedSinceRead.delete(readKey(dir, rel));
+          }
+          const files = Object.fromEntries(read.map(({ p, content }) => [p, content]));
           return ok({ project_dir: dir, ...sync, files });
         });
       } catch (err) {
@@ -1442,6 +1448,7 @@ export function codeAppWriteFilesTool(context: CodeContext): ToolDef {
           for (const [rel, entry] of next) {
             const { full } = entry;
             let { content } = entry;
+            const sent = content;
             if (rel === 'app.json') {
               const keptPage = keepCodePage(full, content);
               content = keptPage.content;
@@ -1450,7 +1457,7 @@ export function codeAppWriteFilesTool(context: CodeContext): ToolDef {
             mkdirSync(dirname(full), { recursive: true });
             writeFileSync(full, content);
             readHashes.set(readKey(dir, rel), sha(content)); // the agent knows what it just wrote
-            if (edited.has(rel)) editedSinceRead.add(readKey(dir, rel));
+            if (edited.has(rel) || content !== sent) editedSinceRead.add(readKey(dir, rel)); // lines the agent has not seen
             else editedSinceRead.delete(readKey(dir, rel));
             ownWrites.set(readKey(dir, rel), sha(content));
             written.push(rel);
