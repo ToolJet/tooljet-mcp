@@ -1,6 +1,6 @@
 import { createRequire } from "node:module";
-import { b0 as getComponentSchema, b1 as isLibraryPackType } from "./chunk-Dz3lem1Y.js";
-import { p as parseExpression, a as parse } from "./chunk-DDUVw980.js";
+import { b0 as getComponentSchema, b1 as isLibraryPackType } from "./chunk-Q8aKr51Z.js";
+import { p as parseExpression, a as parse } from "./chunk-BHc9j5fY.js";
 import { e8 as __commonJS, e9 as __toESM } from "./chunk-ClD2P6QX.js";
 createRequire(import.meta.url);
 var UI2_COMMON_RENAMES = {

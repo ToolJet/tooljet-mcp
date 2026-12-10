@@ -361,7 +361,7 @@ function detectVersion(schema, defaultTarget) {
   }
   return defaultTarget ?? "draft-2020-12";
 }
-function resolveRef$1(ref, ctx) {
+function resolveRef(ref, ctx) {
   if (!ref.startsWith("#")) {
     throw new Error("External $ref is not supported, only local refs (#/...) are allowed");
   }
@@ -412,7 +412,7 @@ function convertBaseSchema(schema, ctx) {
       });
     }
     ctx.processing.add(refPath);
-    const resolved = resolveRef$1(refPath, ctx);
+    const resolved = resolveRef(refPath, ctx);
     const zodSchema2 = convertSchema(resolved, ctx);
     ctx.refs.set(refPath, zodSchema2);
     ctx.processing.delete(refPath);
@@ -1724,28 +1724,6 @@ var workspaceUsers = [
 ];
 function workspaceUserActionTools(source) {
   return exposeActions(source, workspaceUsers);
-}
-createRequire(import.meta.url);
-function resolveRef(candidates, ref, kind, scope, describe = (candidate) => `${candidate.name ?? "(unnamed)"}=${candidate.id}`) {
-  const byId = candidates.find((candidate) => candidate.id === ref);
-  if (byId)
-    return { ok: true, target: byId };
-  const byName = candidates.filter((candidate) => candidate.name === ref);
-  if (byName.length === 1)
-    return { ok: true, target: byName[0] };
-  if (byName.length > 1) {
-    return {
-      ok: false,
-      error: `${kind} name "${ref}" is ambiguous ${scope} (${byName.length} share it). Pass the id instead: ${byName.map((candidate) => candidate.id).join(", ")}.`
-    };
-  }
-  const available = candidates.map(describe).join(", ");
-  return {
-    ok: false,
-    // The "do not re-read" clause matters: the previous phrasing ("does not exist") invited exactly
-    // the re-read that caused the loop.
-    error: `No ${kind.toLowerCase()} with id or name "${ref}" ${scope}. Do not re-read \u2014 it currently holds: ${available || "(none)"}.`
-  };
 }
 createRequire(import.meta.url);
 var Position = class {
@@ -3105,40 +3083,39 @@ export {
   getCatalog as b7,
   defaultPack as b8,
   serverLibraryPacks as b9,
-  updateAppSettingsTool as bA,
-  newPackSet as bB,
-  editContractSchema as bC,
-  generateEditContract as bD,
-  verifyLibrarySelection as bE,
-  workspaceUserActionTools as bF,
-  readCatalogBytes as bG,
-  allComponentSchemas as bH,
+  newPackSet as bA,
+  editContractSchema as bB,
+  generateEditContract as bC,
+  verifyLibrarySelection as bD,
+  workspaceUserActionTools as bE,
+  readCatalogBytes as bF,
+  allComponentSchemas as bG,
   getLegacyComponentReplacement as ba,
   packRowSlotNames as bb,
   packSlotNames as bc,
   fail as bd,
-  resolveRef as be,
-  ok as bf,
-  activePackSet as bg,
-  registerComponentSchemas as bh,
-  registerLibraryPacks as bi,
-  componentLibraryChoices as bj,
-  downgradeFlexForLibrary as bk,
-  resolveComponentLibrary as bl,
-  toLibraryComponent as bm,
-  missingLibraryPins as bn,
-  libraryTypeOf as bo,
-  savedComponentLibrary as bp,
-  checkedLibrarySelection as bq,
-  COMPONENT_PACK_DESCRIPTION as br,
-  exposeActions as bs,
-  componentLibraryWarnings as bt,
-  unpinnedLibraries as bu,
-  inPackSet as bv,
-  listWorkspaceAppsTool as bw,
-  listWorkspaceFoldersTool as bx,
-  listWorkspaceUsersTool as by,
-  manageWorkspaceUsersTool as bz,
+  ok as be,
+  activePackSet as bf,
+  registerComponentSchemas as bg,
+  registerLibraryPacks as bh,
+  componentLibraryChoices as bi,
+  downgradeFlexForLibrary as bj,
+  resolveComponentLibrary as bk,
+  toLibraryComponent as bl,
+  missingLibraryPins as bm,
+  libraryTypeOf as bn,
+  savedComponentLibrary as bo,
+  checkedLibrarySelection as bp,
+  COMPONENT_PACK_DESCRIPTION as bq,
+  exposeActions as br,
+  componentLibraryWarnings as bs,
+  unpinnedLibraries as bt,
+  inPackSet as bu,
+  listWorkspaceAppsTool as bv,
+  listWorkspaceFoldersTool as bw,
+  listWorkspaceUsersTool as bx,
+  manageWorkspaceUsersTool as by,
+  updateAppSettingsTool as bz,
   isIdentifierChar as c,
   tokenIsLiteralPropertyName as d,
   ScopeFlag as e,
