@@ -187,6 +187,18 @@ describe('Code mode edits start from the stored code', () => {
     expect(text(nothing)).toMatch(/every edit of this call has the same find and replace/);
   });
 
+  it('refuses an empty find even when its replace is empty too, and writes nothing of the call', async () => {
+    await write({ files: [{ path: queue, content: QUEUE('bg-card', 'Report an issue') }] });
+    await read([queue]);
+    const result = await write({ edits: [
+      { path: queue, find: 'Report an issue', replace: 'Report a problem' },
+      { path: queue, find: '', replace: '' },
+    ] });
+    expect(result.isError).toBe(true);
+    expect(text(result)).toContain(`${queue}: the find is empty`);
+    expect(readFileSync(join(project(), queue), 'utf8')).toBe(QUEUE('bg-card', 'Report an issue'));
+  });
+
   it('writes an edit whose lines came with other indentation, and notes it', async () => {
     await write({ files: [{ path: queue, content: QUEUE('bg-card', 'Report an issue') }] });
     await read([queue]);

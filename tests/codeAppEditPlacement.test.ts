@@ -174,11 +174,34 @@ describe('placeEdit', () => {
 
   it('refuses a dedent across tabs and spaces, and a loose match over a byte order mark', () => {
     expect(refusal(placeEdit('\thead\n\ttail\n', { path: 'x', find: '  head\n  tail', replace: '  head\n TAIL' }))).toMatch(/cannot be indented to fit/);
-    expect(refusal(placeEdit('\uFEFFimport a;\r\nimport b;\r\n', { path: 'x', find: 'import a;\nimport b;', replace: 'import c;\nimport b;' }))).toMatch(/byte order mark/);
+    const bom = '\uFEFFimport a;\r\nimport b;\r\n';
+    expect(refusal(placeEdit(bom, { path: 'x', find: 'import a;\nimport b;', replace: 'import c;\nimport b;' }))).toMatch(/appears 0 times/); // a BOM is not whitespace here
+    expect(refusal(placeEdit(bom, { path: 'x', find: '\uFEFFimport a;\nimport b;', replace: 'import c;\nimport b;' }))).toMatch(/byte order mark/);
   });
 
   it('says when replace_all replaced overlapping matches once each', () => {
     expect(placeEdit('a\n\n\n\nb\n', { path: 'x', find: '\n\n', replace: '\n', replace_all: true })).toMatchObject({ note: expect.stringMatching(/overlap were replaced once each: 2 of 3/) });
+  });
+
+  it('sets aside only spaces and tabs in a loose match, which placement can put back', () => {
+    const text = 'const s = `\n\u00a0red\n\u00a0blue\n`;\n';
+    expect(refusal(placeEdit(text, { path: 'x', find: 'red\nblue', replace: 'green\nblue' }))).toMatch(/appears 0 times/);
+    expect(content(placeEdit('if (x) {\n\t\tred();\n\t\tblue();\n}\n', { path: 'x', find: 'red();\nblue();', replace: 'green();\nblue();' }))).toBe('if (x) {\n\t\tgreen();\n\t\tblue();\n}\n');
+  });
+
+  it('skips the loose scan past its budget, quickly', () => {
+    const text = 'x\n'.repeat(2000);
+    const find = Array.from({ length: 600 }, () => '  x').join('\n');
+    const started = Date.now();
+    expect(refusal(placeEdit(text, { path: 'x', find, replace: 'y' }))).toMatch(/appears 0 times/);
+    expect(Date.now() - started).toBeLessThan(1000);
+  });
+
+  it("labels the excerpt as this call's earlier edits left it when one changed the file", () => {
+    const file = ['<section>', '  <h1>Orders</h1>', '  <Field label="Address" value={order.address} />', '</section>', ''].join('\n');
+    const edit = { path: 'x', find: '<Field label=Address value={order.address} />', replace: '' };
+    expect(refusal(placeEdit(file, edit, { showLines: true }))).toContain('as the file has them now:');
+    expect(refusal(placeEdit(file, edit, { showLines: true, changedInCall: true }))).toContain("as this call's earlier edits left them (a refused call writes none of them):");
   });
 
   it('refuses an empty find, which the schema no longer does', () => {
@@ -197,9 +220,11 @@ describe('placeEdit', () => {
   it('refuses a replace_all that would make the file huge, and a loose edit too long to align', () => {
     const many = 'x;\n'.repeat(50_000);
     expect(refusal(placeEdit(many, { path: 'x', find: 'x;', replace: 'y'.repeat(100), replace_all: true }))).toMatch(/make the file \d+ characters long/);
-    const long = Array.from({ length: 1_100 }, (_, i) => `  line${i};`).join('\n');
-    const find = Array.from({ length: 1_100 }, (_, i) => `line${i};`).join('\n');
-    expect(refusal(placeEdit(long, { path: 'x', find, replace: `${find}\nmore();` }))).toMatch(/or send a smaller edit/);
+    // 960 file lines by 950 find lines is within the scan budget; 950 by 1,100 replace lines is past the alignment one.
+    const long = Array.from({ length: 960 }, (_, i) => `  line${i};`).join('\n');
+    const find = Array.from({ length: 950 }, (_, i) => `line${i};`).join('\n');
+    const replace = [find, ...Array.from({ length: 150 }, (_, i) => `more${i}();`)].join('\n');
+    expect(refusal(placeEdit(long, { path: 'x', find, replace }))).toMatch(/or send a smaller edit/);
   });
 
   it('refuses a loose edit whose replace changes nothing but whitespace', () => {

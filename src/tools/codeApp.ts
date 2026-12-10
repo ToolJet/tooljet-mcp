@@ -982,16 +982,20 @@ const startsOf = (text: string, find: string): number[] => {
 /** A find's lines, without the line break it may end with. */
 const linesOf = (find: string): string[] => find.replace(/\r?\n$/, '').split(/\r?\n/);
 const endsWithBreak = (text: string): boolean => /\r?\n$/.test(text);
+/** A line without its leading spaces and tabs and its trailing spaces, tabs and \r: what a loose match sets aside, and
+ * no more (trim() would also drop a no-break space that placement could not put back). */
+const bare = (line: string): string => line.replace(/^[ \t]+|[ \t\r]+$/g, '');
 
 /**
  * The 0-based lines where a find's lines begin once every line is trimmed: whole lines only, never all-blank, and, for
  * a find that ends with a line break, only lines with one after them.
  */
 function looseStarts(lines: string[], find: string): number[] {
-  const wanted = linesOf(find).map((l) => l.trim());
-  if (!wanted.some(Boolean)) return [];
+  const wanted = linesOf(find).map(bare);
+  // The scan costs file lines by find lines: past ALIGN_LIMIT there is no loose match (an exact one still places).
+  if (!wanted.some(Boolean) || lines.length * wanted.length > ALIGN_LIMIT) return [];
   const end = lines.length - (endsWithBreak(find) ? 1 : 0);
-  const trimmed = lines.map((l) => l.trim());
+  const trimmed = lines.map(bare);
   const starts: number[] = [];
   for (let i = 0; i + wanted.length <= end; i++) if (wanted.every((w, k) => trimmed[i + k] === w)) starts.push(i);
   return starts;
@@ -1018,8 +1022,10 @@ function nearest<T extends { line: number; last: number }>(candidates: T[], line
  * the file, the lines that come closest. In the purchase approvals build and edits (2026-11-02) 16 of 38 write calls were refused
  * this way, and the repair turns cost 52 s and 23k output tokens. With showLines, the closest lines come with the
  * stretch of the file around them as it is now, so the retry can copy its find instead of reading the file again.
+ * asRead: content is the file as read, no earlier change of this call in it (near_line can be offered, and the excerpt
+ * is labelled as the file's).
  */
-export function findHint(content: string, find: string, showLines = false, nearLine = true): string {
+export function findHint(content: string, find: string, showLines = false, asRead = true): string {
   const lines = content.split('\n');
   const lineAt = lineFinder(content);
   const at = startsOf(content, find).slice(0, 6).map(lineAt);
@@ -1028,7 +1034,7 @@ export function findHint(content: string, find: string, showLines = false, nearL
     const sameLine = new Set(at).size < at.length;
     return (
       ` It is at ${shown.join('; ')}${at.length > 5 ? '; and more' : ''}. Add a neighbouring line to the find so it matches one place` +
-      (nearLine && !sameLine ? ', or send near_line with the line of the one to change' : '') +
+      (asRead && !sameLine ? ', or send near_line with the line of the one to change' : '') +
       ' (replace_all: true changes every one).'
     );
   }
@@ -1038,7 +1044,7 @@ export function findHint(content: string, find: string, showLines = false, nearL
   if (starts.length === 1)
     return ` The same lines are at line ${starts[0]} with different indentation or spacing; copy them exactly as the file has them.`;
   if (starts.length > 1)
-    return ` The same lines, with other indentation, are at lines ${starts.slice(0, 5).join(', ')}: add a neighbouring line${nearLine ? ', or send near_line with the line of the one to change' : ''}.`;
+    return ` The same lines, with other indentation, are at lines ${starts.slice(0, 5).join(', ')}: add a neighbouring line${asRead ? ', or send near_line with the line of the one to change' : ''}.`;
   // Otherwise the lines sharing the most words with the find's longest line.
   const wanted = find.split('\n').map((l) => l.trim());
   const words = (l: string) => new Set(l.match(/[A-Za-z_$][\w$]*|\d+/g) ?? []);
@@ -1068,7 +1074,8 @@ export function findHint(content: string, find: string, showLines = false, nearL
   if (scored[0].n > top + size - 3) top = Math.max(1, scored[0].n - size + 3); // the closest line, and two after it
   const bottom = Math.min(lines.length, top + size - 1);
   const stretch = lines.slice(top - 1, bottom).map((l) => (l.length > 200 ? `${l.slice(0, 200)}...` : l));
-  return `${closest} Lines ${top}-${bottom} as the file has them now:\n${stretch.join('\n')}`;
+  const which = asRead ? 'as the file has them now' : "as this call's earlier edits left them (a refused call writes none of them)";
+  return `${closest} Lines ${top}-${bottom} ${which}:\n${stretch.join('\n')}`;
 }
 
 /** The most characters a replace_all may make a file: a bulk edit that grows a file past this is a mistake. */
@@ -1117,7 +1124,7 @@ function placeLooselyAt(before: string, lines: string[], start: number, edit: Co
   const copy = ` only with other whitespace: copy it exactly as the file has it`;
   if (start === 0 && before.startsWith('\uFEFF')) return { refusal: `the find matches ${span}${copy} (the file starts with a byte order mark).` };
   if (findLines.length * replaceLines.length > ALIGN_LIMIT) return { refusal: `the find matches ${span}${copy}, or send a smaller edit.` };
-  const first = findLines.findIndex((l) => l.trim());
+  const first = findLines.findIndex((l) => bare(l));
   const from = indentOf(findLines[first]);
   const to = indentOf(matched[first]);
   // A line's indentation moved by what the find's first line is off by: deeper lines keep their extra, shallower ones
@@ -1134,9 +1141,9 @@ function placeLooselyAt(before: string, lines: string[], start: number, edit: Co
     const line = shifted(l);
     return line === undefined || indentOf(line) !== indentOf(matched[k]);
   };
-  if (findLines.some((l, k) => l.trim() && matched[k].trim() && offBy(l, k)))
+  if (findLines.some((l, k) => bare(l) && bare(matched[k]) && offBy(l, k)))
     return { refusal: `the find matches ${span} only with its lines indented differently from the file's, and not all by the same amount: copy them exactly as the file has them.` };
-  const kept = sameLines(findLines.map((l) => l.trim()), replaceLines.map((l) => l.trim()));
+  const kept = sameLines(findLines.map(bare), replaceLines.map(bare));
   if (kept.size === findLines.length && kept.size === replaceLines.length && endsWithBreak(edit.find) === endsWithBreak(edit.replace))
     return { refusal: `the find matches ${span} only with other whitespace, and the replace changes nothing but whitespace: copy the find exactly as the file has it.` };
   const out: string[] = [];
@@ -1144,7 +1151,7 @@ function placeLooselyAt(before: string, lines: string[], start: number, edit: Co
     const k = kept.get(j);
     // The line as the find had it, character for character: the file's own line, whitespace and all.
     if (k !== undefined && l === findLines[k]) out.push(matched[k].replace(/\r$/, ''));
-    else if (!l.trim()) out.push(l);
+    else if (!bare(l)) out.push(l);
     else {
       const line = shifted(l);
       if (line === undefined) return { refusal: `the find matches ${span}${copy}; line ${j + 1} of the replace cannot be indented to fit it.` };
@@ -1193,7 +1200,7 @@ export function placeEdit(before: string, edit: CodeEdit, options: { showLines?:
   const lines = before.split('\n');
   const exactLines = new Set(exact.map(lineAt));
   // The loose scan costs file lines by find lines: for replace_all, whose note is all it feeds, only when that is small.
-  const loose = !usable || (edit.replace_all && lines.length * linesOf(edit.find).length > ALIGN_LIMIT) ? [] : looseStarts(lines, edit.find);
+  const loose = usable ? looseStarts(lines, edit.find) : [];
   const looseOnly = loose.filter((i) => !exactLines.has(i + 1)).map((i) => i + 1);
   if (edit.replace_all) {
     if (!exact.length)
@@ -1367,6 +1374,7 @@ export function codeAppWriteFilesTool(context: CodeContext): ToolDef {
             const rel = relative(dir, full).split(sep).join('/');
             // An edit whose find is its replace changes nothing whether it matches or not: 303 of 1,535 edits in
             // refused calls (2026-11-26..12-09) were these, and one that matched nothing refused the whole call.
+            if (!edit.find) { refusals.push(`${rel}: the find is empty: send the text to change, copied from the file as it is now.`); continue; }
             if (edit.find === edit.replace) { unchanged.set(rel, (unchanged.get(rel) ?? 0) + 1); continue; }
             const why = stale(rel, full);
             if (why) { refusals.push(why); continue; }
@@ -1380,7 +1388,7 @@ export function codeAppWriteFilesTool(context: CodeContext): ToolDef {
             }
             const placed = placeEdit(before, edit, { showLines: stretches < 3, changedInCall: next.has(rel) });
             if ('refusal' in placed) {
-              if (placed.refusal.includes(' as the file has them now:')) stretches++;
+              if (/ Lines \d+-\d+ as /.test(placed.refusal)) stretches++;
               refusals.push(`${rel}: ${placed.refusal}`);
               continue;
             }
