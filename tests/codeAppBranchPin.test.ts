@@ -27,12 +27,23 @@ const BRANCH_MAIN = '0d0d0d0d-0d0d-4d0d-8d0d-0d0d0d0d0d00';
 const DRAFT_A = '0b0b0b0b-0b0b-4b0b-8b0b-0b0b0b0b0b0a';
 const DRAFT_B = '0b0b0b0b-0b0b-4b0b-8b0b-0b0b0b0b0b0b';
 const DRAFT_MAIN = '0b0b0b0b-0b0b-4b0b-8b0b-0b0b0b0b0b00';
+// Without git sync: an older draft open in the editor, and the released version.
+const DRAFT_V2 = '0b0b0b0b-0b0b-4b0b-8b0b-0b0b0b0b0b02';
+const RELEASED = '0b0b0b0b-0b0b-4b0b-8b0b-0b0b0b0b0b01';
 
 // ToolJet's answer to GET /api/apps/:id with the request's branch: that branch's draft.
 const drafts: Record<string, { id: string; version_type: string; name: string; display_name?: string }> = {
   [BRANCH_A]: { id: DRAFT_A, version_type: 'branch', name: 'a-head', display_name: 'feature-a' },
   [BRANCH_B]: { id: DRAFT_B, version_type: 'branch', name: 'b-head', display_name: 'feature-b' },
   [BRANCH_MAIN]: { id: DRAFT_MAIN, version_type: 'version', name: 'v1' },
+};
+// ToolJet's answer to the versioned read of each version (getAppSummary with a version_id).
+const summaries: Record<string, Record<string, unknown>> = {
+  [DRAFT_A]: { version_id: DRAFT_A, branch_id: BRANCH_A, version_type: 'branch' },
+  [DRAFT_B]: { version_id: DRAFT_B, branch_id: BRANCH_B, version_type: 'branch' },
+  [DRAFT_MAIN]: { version_id: DRAFT_MAIN, version_type: 'version' },
+  [DRAFT_V2]: { version_id: DRAFT_V2, version_type: 'version' },
+  [RELEASED]: { version_id: RELEASED, version_type: 'version', editor_frozen: true },
 };
 let appReads: Array<string | undefined>;
 let branchOf: () => string | undefined;
@@ -44,6 +55,11 @@ const context = () =>
         appReads.push(branch);
         return { organizationId: WORKSPACE, editing_version: drafts[branch ?? BRANCH_MAIN] };
       },
+      getAppSummary: async (appId: string, versionId: string) => {
+        const summary = summaries[versionId];
+        if (!summary) throw new Error(`ToolJet getAppSummary failed (404): version ${versionId} not found`);
+        return { app_id: appId, is_stub: false, ...summary };
+      },
     } as any,
   });
 
@@ -54,7 +70,7 @@ const text = (r: any) => r.content[0].text as string;
 const json = (r: any) => JSON.parse(text(r));
 const calls = () => readFileSync(join(base, 'cli.log'), 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l) as string[]);
 const appJson = () => JSON.parse(readFileSync(join(project(), 'app.json'), 'utf8'));
-const marker = () => join(project(), '.tooljet', 'branch-draft.json');
+const marker = () => join(project(), '.tooljet', 'version-pin.json');
 const stored = (version: string, rel: string) =>
   existsSync(join(store(version), 'src', rel)) ? readFileSync(join(store(version), 'src', rel), 'utf8') : undefined;
 const local = (rel: string) => readFileSync(join(project(), 'frontend', 'src', rel), 'utf8');
@@ -234,6 +250,69 @@ describe('default-branch and git-off requests keep the CLI choosing, as before',
     const r = await read(BRANCH_MAIN, ['frontend/src/App/index.tsx']);
     expect(r.isError).toBeFalsy();
     expect(json(r).sync_warning).toBeUndefined();
+    expect(appJson().version).toBeUndefined();
+    expect(existsSync(marker())).toBe(false);
+    expect(json(r).files['frontend/src/App/index.tsx']).toBe('export const Title = "main";\n');
+  });
+});
+
+describe('a call that names its version works on that version (several drafts, no git sync)', () => {
+  // The CLI's own choice is the app's editing version: the most recently changed draft, not the one open in the editor.
+  beforeEach(() => {
+    seed(DRAFT_V2, 'export const Title = "v2";\n');
+    seed(RELEASED, 'export const Title = "released";\n');
+    lastUsed(DRAFT_MAIN);
+    checkedOut(DRAFT_MAIN, 'export const Title = "main";\n');
+  });
+  const readV = (versionId: string) =>
+    onBranch(undefined, () => codeAppReadFilesTool(context()).handler({ name: 'desk', version_id: versionId, paths: ['frontend/src/App/index.tsx'] } as any));
+  const editV = (versionId: string, from: string, to: string) =>
+    onBranch(undefined, () =>
+      codeAppWriteFilesTool(context()).handler({ name: 'desk', version_id: versionId, edits: [{ path: 'frontend/src/App/index.tsx', find: from, replace: to }] } as any)
+    );
+  const installV = (versionId: string) => onBranch(undefined, () => codeAppInstallTool(context()).handler({ name: 'desk', version_id: versionId } as any));
+
+  it('an edit asked on the older draft open in the editor lands in it, not in the newest draft', async () => {
+    const r = await readV(DRAFT_V2);
+    expect(r.isError).toBeFalsy();
+    expect(json(r).files['frontend/src/App/index.tsx']).toBe('export const Title = "v2";\n');
+    expect((await editV(DRAFT_V2, '"v2"', '"Hello"')).isError).toBeFalsy();
+    expect((await installV(DRAFT_V2)).isError).toBeFalsy();
+
+    expect(stored(DRAFT_V2, 'App/index.tsx')).toBe('export const Title = "Hello";\n');
+    expect(stored(DRAFT_MAIN, 'App/index.tsx')).toBe('export const Title = "main";\n');
+    expect(appJson().version.id).toBe(DRAFT_V2);
+    expect(calls().every((c) => c.at(-1) === `@${DRAFT_V2}`)).toBe(true);
+    // The named version is the one to work on: no move to "the app's draft".
+    expect(calls().some((c) => c[1] === 'checkout')).toBe(false);
+  });
+
+  it('reads a released version but refuses to change it', async () => {
+    expect(json(await readV(RELEASED)).files['frontend/src/App/index.tsx']).toBe('export const Title = "released";\n');
+    const w = await editV(RELEASED, '"released"', '"x"');
+    expect(w.isError).toBe(true);
+    expect(text(w)).toMatch(/is released or locked, so its code cannot be changed/);
+    expect(local('App/index.tsx')).toBe('export const Title = "released";\n');
+    expect(calls().some((c) => c[1] === 'dev')).toBe(false);
+  });
+
+  it("refuses another branch's version, and a version ToolJet does not serve, before touching the folder", async () => {
+    const other = await onBranch(BRANCH_A, () =>
+      codeAppWriteFilesTool(context()).handler({ name: 'desk', version_id: DRAFT_B, files: [{ path: 'frontend/src/App/x.tsx', content: 'x' }] } as any)
+    );
+    expect(other.isError).toBe(true);
+    expect(text(other)).toMatch(/branch/i);
+    const unknown = await editV('0b0b0b0b-0b0b-4b0b-8b0b-0b0b0b0b0bff', '"main"', '"x"');
+    expect(unknown.isError).toBe(true);
+    expect(appJson().version).toBeUndefined();
+    expect(calls()).toEqual([]);
+  });
+
+  it('a later call that names no version goes back to the CLI choosing', async () => {
+    expect((await readV(DRAFT_V2)).isError).toBeFalsy();
+    expect(appJson().version.id).toBe(DRAFT_V2);
+    const r = await read(undefined, ['frontend/src/App/index.tsx']);
+    expect(r.isError).toBeFalsy();
     expect(appJson().version).toBeUndefined();
     expect(existsSync(marker())).toBe(false);
     expect(json(r).files['frontend/src/App/index.tsx']).toBe('export const Title = "main";\n');
