@@ -3831,7 +3831,7 @@ function deleteEventTool(client) {
     }
   };
 }
-var TOOLJET_MCP_VERSION = "1.1.0";
+var TOOLJET_MCP_VERSION = "1.2.0";
 function snapshot(path) {
   try {
     const stat = statSync(path);
