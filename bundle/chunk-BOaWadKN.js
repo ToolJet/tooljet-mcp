@@ -2242,8 +2242,10 @@ var bare = (line) => {
 };
 function looseStarts(lines, find) {
   const wanted = linesOf(find).map(bare);
-  if (!wanted.some(Boolean) || lines.length * wanted.length > ALIGN_LIMIT)
+  if (!wanted.some(Boolean))
     return [];
+  if (lines.length * wanted.length > ALIGN_LIMIT)
+    return void 0;
   const end = lines.length - (endsWithBreak(find) ? 1 : 0);
   const trimmed = lines.map(bare);
   const starts = [];
@@ -2275,7 +2277,7 @@ function findHint(content, find, showLines = false, asRead = true, offerNearLine
   }
   if (at.length === 1)
     return "";
-  const starts = looseStarts(lines, find).map((i) => i + 1);
+  const starts = (looseStarts(lines, find) ?? []).map((i) => i + 1);
   if (starts.length === 1)
     return ` The same lines are at line ${starts[0]} with different indentation or spacing; copy them exactly as the file has them.`;
   if (starts.length > 1)
@@ -2361,7 +2363,7 @@ function placeLooselyAt(before, lines, start, edit) {
   if (same.size === findLines.length && same.size === replaceLines.length && endsWithBreak(edit.find) === endsWithBreak(edit.replace))
     return { refusal: `the find matches ${span} only with other whitespace, and the replace changes nothing but whitespace: copy the find exactly as the file has it.` };
   const opensLiteral = (l) => (l.match(/`/g) ?? []).length % 2 === 1;
-  if (from !== to && [...findLines, ...replaceLines].some(opensLiteral))
+  if (from !== to && [...findLines, ...replaceLines].some((l) => opensLiteral(l) || l.includes("\\`")))
     return { refusal: `the find matches ${span}${copy} (a template literal runs across its lines, and moving them would change its text).` };
   const kept = sameLines(findLines, replaceLines);
   const out = [];
@@ -2410,7 +2412,10 @@ function placeEdit(before, edit, options = {}) {
   const lineAt = lineFinder(before);
   const lines = before.split("\n");
   const exactLines = new Set(exact.map(lineAt));
-  const loose = usable ? looseStarts(lines, edit.find) : [];
+  const scanned = usable ? looseStarts(lines, edit.find) : [];
+  if (scanned === void 0 && edit.near_line)
+    return { refusal: "the file and the find are too long to look for copies with other indentation near near_line: add neighbouring lines so the find matches one place exactly, without near_line." };
+  const loose = scanned ?? [];
   const looseOnly = loose.filter((i) => !exactLines.has(i + 1)).map((i) => i + 1);
   if (edit.replace_all) {
     if (!exact.length)
@@ -2475,14 +2480,16 @@ function codeAppReadFilesTool(context) {
           const sync = !freshProjects.has(dir) ? await ensureFresh(dir) : syncedRecently(dir) ? {} : await syncEditorEdits(dir);
           if (!args.paths?.length)
             return ok({ project_dir: dir, ...sync, files: listFiles(dir) });
-          const files = Object.fromEntries(args.paths.map((p) => {
+          const read = args.paths.map((p) => {
             const full = insideProject(dir, p);
             const rel = relative(dir, full).split(sep).join("/");
-            const content = readFileSync(full, "utf8");
+            return { p, rel, content: readFileSync(full, "utf8") };
+          });
+          for (const { rel, content } of read) {
             readHashes.set(readKey(dir, rel), sha(content));
             editedSinceRead.delete(readKey(dir, rel));
-            return [p, content];
-          }));
+          }
+          const files = Object.fromEntries(read.map(({ p, content }) => [p, content]));
           return ok({ project_dir: dir, ...sync, files });
         });
       } catch (err) {
@@ -2609,6 +2616,7 @@ function codeAppWriteFilesTool(context) {
           for (const [rel, entry] of next) {
             const { full } = entry;
             let { content } = entry;
+            const sent = content;
             if (rel === "app.json") {
               const keptPage = keepCodePage(full, content);
               content = keptPage.content;
@@ -2618,7 +2626,7 @@ function codeAppWriteFilesTool(context) {
             mkdirSync(dirname(full), { recursive: true });
             writeFileSync(full, content);
             readHashes.set(readKey(dir, rel), sha(content));
-            if (edited.has(rel))
+            if (edited.has(rel) || content !== sent)
               editedSinceRead.add(readKey(dir, rel));
             else
               editedSinceRead.delete(readKey(dir, rel));
