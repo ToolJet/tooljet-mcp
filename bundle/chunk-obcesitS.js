@@ -2078,6 +2078,7 @@ var freshProjects = /* @__PURE__ */ new Set();
 var nothingStored = /* @__PURE__ */ new Set();
 var scaffoldHashes = /* @__PURE__ */ new Map();
 var readHashes = /* @__PURE__ */ new Map();
+var editedSinceRead = /* @__PURE__ */ new Set();
 var ownWrites = /* @__PURE__ */ new Map();
 var lastSynced = /* @__PURE__ */ new Map();
 var readSyncWindowMs = () => Number(process.env.MCP_CODE_APP_READ_SYNC_MS ?? 2e4);
@@ -2205,23 +2206,83 @@ function changedLines(before, after) {
   return changed;
 }
 var clip = (line) => line.trim().length > 100 ? `${line.trim().slice(0, 100)}...` : line.trim();
-var lineAt = (text, index) => text.slice(0, index).split("\n").length;
-function findHint(content, find) {
-  const lines = content.split("\n");
+function lineFinder(text) {
+  const starts = [0];
+  for (let i = text.indexOf("\n"); i >= 0; i = text.indexOf("\n", i + 1))
+    starts.push(i + 1);
+  return (index) => {
+    let lo = 0;
+    let hi = starts.length - 1;
+    while (lo < hi) {
+      const mid = lo + hi + 1 >> 1;
+      if (starts[mid] <= index)
+        lo = mid;
+      else
+        hi = mid - 1;
+    }
+    return lo + 1;
+  };
+}
+var startsOf = (text, find) => {
   const at = [];
-  for (let i = content.indexOf(find); i >= 0 && at.length < 6; i = content.indexOf(find, i + 1))
-    at.push(lineAt(content, i));
+  for (let i = text.indexOf(find); i >= 0; i = text.indexOf(find, i + 1))
+    at.push(i);
+  return at;
+};
+var linesOf = (find) => find.replace(/\r?\n$/, "").split(/\r?\n/);
+var endsWithBreak = (text) => /\r?\n$/.test(text);
+var bare = (line) => {
+  let a = 0;
+  let b = line.length;
+  while (a < b && (line[a] === " " || line[a] === "	"))
+    a++;
+  while (b > a && (line[b - 1] === " " || line[b - 1] === "	" || line[b - 1] === "\r"))
+    b--;
+  return line.slice(a, b);
+};
+function looseStarts(lines, find) {
+  const wanted = linesOf(find).map(bare);
+  if (!wanted.some(Boolean))
+    return [];
+  if (lines.length * wanted.length > ALIGN_LIMIT)
+    return void 0;
+  const end = lines.length - (endsWithBreak(find) ? 1 : 0);
+  const trimmed = lines.map(bare);
+  const starts = [];
+  for (let i = 0; i + wanted.length <= end; i++)
+    if (wanted.every((w, k) => trimmed[i + k] === w))
+      starts.push(i);
+  return starts;
+}
+function nearest(candidates, line) {
+  let best = Infinity;
+  let tied = [];
+  for (const c of candidates) {
+    const d = line < c.line ? c.line - line : line > c.last ? line - c.last : 0;
+    if (d < best)
+      [best, tied] = [d, [c]];
+    else if (d === best)
+      tied.push(c);
+  }
+  return tied.length === 1 ? { pick: tied[0], tied } : { tied };
+}
+function findHint(content, find, showLines = false, asRead = true, offerNearLine = asRead) {
+  const lines = content.split("\n");
+  const lineAt = lineFinder(content);
+  const at = startsOf(content, find).slice(0, 6).map(lineAt);
   if (at.length > 1) {
     const shown = at.slice(0, 5).map((n) => `line ${n}${n > 1 ? ` (after "${clip(lines[n - 2])}")` : ""}`);
-    return ` It is at ${shown.join("; ")}${at.length > 5 ? "; and more" : ""}. Add a neighbouring line to the find so it matches one place.`;
+    const sameLine = new Set(at).size < at.length;
+    return ` It is at ${shown.join("; ")}${at.length > 5 ? "; and more" : ""}. Add a neighbouring line to the find so it matches one place` + (offerNearLine && !sameLine ? ", or send near_line with the line of the one to change" : "") + " (replace_all: true changes every one).";
   }
   if (at.length === 1)
     return "";
-  const wanted = find.split("\n").map((l) => l.trim());
-  const trimmed = lines.map((l) => l.trim());
-  const starts = trimmed.flatMap((l, i) => wanted.every((w, k) => trimmed[i + k] === w) ? [i + 1] : []);
+  const starts = (looseStarts(lines, find) ?? []).map((i) => i + 1);
   if (starts.length === 1)
     return ` The same lines are at line ${starts[0]} with different indentation or spacing; copy them exactly as the file has them.`;
+  if (starts.length > 1)
+    return ` The same lines, with other indentation, are at lines ${starts.slice(0, 5).join(", ")}: add a neighbouring line${offerNearLine ? ", or send near_line with the line of the one to change" : ""}.`;
+  const wanted = find.split("\n").map((l) => l.trim());
   const words2 = (l) => new Set(l.match(/[A-Za-z_$][\w$]*|\d+/g) ?? []);
   const key = wanted.reduce((a, b) => b.length > a.length ? b : a, "");
   const target = words2(key);
@@ -2232,7 +2293,172 @@ function findHint(content, find) {
     const shared = [...target].filter((t) => w.has(t)).length;
     return { n: i + 1, l, score: shared / Math.max(target.size, w.size) };
   }).filter((x) => x.score >= 0.5).sort((a, b) => b.score - a.score).slice(0, 2);
-  return scored.length ? ` Closest: ${scored.map((x) => `line ${x.n}: "${clip(x.l)}"`).join("; ")}.` : "";
+  if (!scored.length)
+    return "";
+  const quotes = !find.includes('"') && scored.some((x) => x.l.includes('"')) ? ' The file has double quotes on those lines and the find has none: copy them as they are (\\" inside the JSON string), not left out or rewritten.' : "";
+  const closest = ` Closest: ${scored.map((x) => `line ${x.n}: "${clip(x.l)}"`).join("; ")}.${quotes}`;
+  if (!showLines)
+    return closest;
+  const size = Math.min(wanted.length + 4, 14);
+  let top = Math.max(1, scored[0].n - wanted.indexOf(key) - 2);
+  if (scored[0].n > top + size - 3)
+    top = Math.max(1, scored[0].n - size + 3);
+  const bottom = Math.min(lines.length, top + size - 1);
+  const cut = " [line cut here]";
+  const stretch = lines.slice(top - 1, bottom).map((l) => l.length > 200 ? `${l.slice(0, 200)}${cut}` : l);
+  const cutNote = stretch.some((l) => l.endsWith(cut)) ? `; "${cut.trim()}" is not in the file: copy only what comes before it` : "";
+  const which = asRead ? "as the file has them now" : "as this call's earlier edits left them (a refused call writes none of them)";
+  return `${closest} Lines ${top}-${bottom} ${which}${cutNote}:
+${stretch.join("\n")}`;
+}
+var REPLACE_ALL_LIMIT = 2e6;
+var spliceAt = (text, at, length, insert) => text.slice(0, at) + insert + text.slice(at + length);
+var indentOf = (line) => /^[ \t]*/.exec(line)[0];
+var ALIGN_LIMIT = 1e6;
+function sameLines(a, b) {
+  const pairs = /* @__PURE__ */ new Map();
+  const [n, m] = [a.length, b.length];
+  const longest = Array.from({ length: n + 1 }, () => new Uint32Array(m + 1));
+  for (let i = n - 1; i >= 0; i--)
+    for (let j = m - 1; j >= 0; j--)
+      longest[i][j] = a[i] === b[j] ? longest[i + 1][j + 1] + 1 : Math.max(longest[i + 1][j], longest[i][j + 1]);
+  for (let i = 0, j = 0; i < n && j < m; ) {
+    if (a[i] === b[j])
+      pairs.set(j++, i++);
+    else if (longest[i + 1][j] >= longest[i][j + 1])
+      i++;
+    else
+      j++;
+  }
+  return pairs;
+}
+function placeLooselyAt(before, lines, start, edit) {
+  const findLines = linesOf(edit.find);
+  const matched = lines.slice(start, start + findLines.length);
+  const span = matched.length > 1 ? `lines ${start + 1}-${start + matched.length}` : `line ${start + 1}`;
+  const replaceLines = edit.replace === "" ? [] : linesOf(edit.replace);
+  const copy = ` only with other whitespace: copy it exactly as the file has it`;
+  if (start === 0 && before.startsWith("\uFEFF"))
+    return { refusal: `the find matches ${span}${copy} (the file starts with a byte order mark).` };
+  if (findLines.length * replaceLines.length > ALIGN_LIMIT)
+    return { refusal: `the find matches ${span}${copy}, or send a smaller edit.` };
+  const first = findLines.findIndex((l) => bare(l));
+  const from = indentOf(findLines[first]);
+  const to = indentOf(matched[first]);
+  const shifted = (l) => {
+    const own = indentOf(l);
+    if (own.startsWith(from))
+      return to + l.slice(from.length);
+    if (from.startsWith(own) && to.endsWith(from.slice(own.length)))
+      return to.slice(0, to.length - (from.length - own.length)) + l.slice(own.length);
+    return void 0;
+  };
+  const offBy = (l, k) => {
+    const line = shifted(l);
+    return line === void 0 || indentOf(line) !== indentOf(matched[k]);
+  };
+  if (findLines.some((l, k) => bare(l) && bare(matched[k]) && offBy(l, k)))
+    return { refusal: `the find matches ${span} only with its lines indented differently from the file's, and not all by the same amount: copy them exactly as the file has them.` };
+  const same = sameLines(findLines.map(bare), replaceLines.map(bare));
+  if (same.size === findLines.length && same.size === replaceLines.length && endsWithBreak(edit.find) === endsWithBreak(edit.replace))
+    return { refusal: `the find matches ${span} only with other whitespace, and the replace changes nothing but whitespace: copy the find exactly as the file has it.` };
+  const opensLiteral = (l) => (l.match(/`/g) ?? []).length % 2 === 1;
+  if (from !== to && [...findLines, ...replaceLines].some((l) => opensLiteral(l) || l.includes("\\`")))
+    return { refusal: `the find matches ${span}${copy} (a template literal runs across its lines, and moving them would change its text).` };
+  const kept = sameLines(findLines, replaceLines);
+  const out = [];
+  for (const [j, l] of replaceLines.entries()) {
+    const k = kept.get(j);
+    if (k !== void 0)
+      out.push(matched[k].replace(/\r$/, ""));
+    else if (!bare(l))
+      out.push(l);
+    else {
+      const line = shifted(l);
+      if (line === void 0)
+        return { refusal: `the find matches ${span}${copy}; line ${j + 1} of the replace cannot be indented to fit it.` };
+      out.push(line);
+    }
+  }
+  const eol = start < lines.length - 1 ? matched[0].endsWith("\r") ? "\r\n" : "\n" : /\r?\n/.exec(before)?.[0] ?? "\n";
+  const insert = out.join(eol) + (endsWithBreak(edit.replace) ? eol : "");
+  let offset = 0;
+  for (let i = 0; i < start; i++)
+    offset += lines[i].length + 1;
+  const withBreak = endsWithBreak(edit.find) && start + matched.length < lines.length;
+  const length = matched.reduce((n, l) => n + l.length + 1, 0) - 1 + (withBreak ? 1 : matched[matched.length - 1].endsWith("\r") ? -1 : 0);
+  return {
+    content: spliceAt(before, offset, length, insert),
+    note: `the find matched ${span} once indentation and trailing spaces were set aside; the lines it changed were indented to fit`
+  };
+}
+function placeEdit(before, edit, options = {}) {
+  if (!edit.find)
+    return { refusal: "the find is empty: send the text to change, copied from the file as it is now." };
+  if (edit.near_line && edit.replace_all)
+    return { refusal: "near_line picks one place and replace_all changes every one: send one of them." };
+  const usable = !options.changedInCall;
+  const anchored = usable && !options.movedSinceRead;
+  if (edit.near_line && !usable)
+    return { refusal: "near_line counts lines of the file as you read it, and an earlier change of this call already changed this file: add a neighbouring line to the find so it matches one place, or send this edit in a call of its own after reading the file again." };
+  if (edit.near_line && !anchored)
+    return { refusal: "near_line counts lines of the file as you last read it, and an edit written since then has moved them: add a neighbouring line to the find so it matches one place, or read the file again and send the line it has now." };
+  const exact = startsOf(before, edit.find);
+  const splice = (at) => ({ content: spliceAt(before, at, edit.find.length, edit.replace) });
+  if (exact.length === 1 && !edit.near_line && !edit.replace_all)
+    return splice(exact[0]);
+  if (exact.length > 1 && !edit.near_line && !edit.replace_all)
+    return { refusal: `the find text appears ${exact.length} times; it must match exactly once (copy it from the file as it is now).${findHint(before, edit.find, options.showLines, usable, anchored)}` };
+  const lineAt = lineFinder(before);
+  const lines = before.split("\n");
+  const exactLines = new Set(exact.map(lineAt));
+  const scanned = anchored ? looseStarts(lines, edit.find) : [];
+  if (scanned === void 0 && edit.near_line)
+    return { refusal: "the file and the find are too long to look for copies with other indentation near near_line: add neighbouring lines so the find matches one place exactly, without near_line." };
+  const loose = scanned ?? [];
+  const looseOnly = loose.filter((i) => !exactLines.has(i + 1)).map((i) => i + 1);
+  if (edit.replace_all) {
+    if (!exact.length)
+      return { refusal: `replace_all changes the places the find occurs exactly, and it occurs 0 times (copy it from the file as it is now).${findHint(before, edit.find, options.showLines, usable, anchored)}` };
+    const count = before.split(edit.find).length - 1;
+    const size = before.length + count * (edit.replace.length - edit.find.length);
+    if (size > REPLACE_ALL_LIMIT)
+      return { refusal: `replace_all would change ${count} places and make the file ${size} characters long: send a narrower find.` };
+    const content = before.split(edit.find).join(edit.replace);
+    const notes = [
+      ...count > 1 ? [`replaced all ${count} places the find occurs`] : [],
+      ...count < exact.length ? [`matches that overlap were replaced once each: ${count} of ${exact.length}`] : [],
+      ...looseOnly.length ? ["replace_all changes exact copies only: lines that match it with other indentation were left as they are"] : []
+    ];
+    return { content, ...notes.length ? { note: notes.join("; ") } : {} };
+  }
+  if (edit.near_line) {
+    const size = linesOf(edit.find).length;
+    const candidates = [
+      ...exact.map((at) => ({ exact: true, at, line: lineAt(at), last: lineAt(at + edit.find.length - 1) })),
+      ...looseOnly.map((line) => ({ exact: false, at: line - 1, line, last: line + size - 1 }))
+    ];
+    if (candidates.length) {
+      const { pick, tied } = nearest(candidates, edit.near_line);
+      if (!pick) {
+        const at = [...new Set(tied.map((c) => c.line))];
+        return {
+          refusal: at.length === 1 ? `the find occurs ${tied.length} times on line ${at[0]}, and near_line cannot tell them apart: make the find longer, with the text around the one to change.` : `the find could mean lines ${at.join(" and ")}, equally near line ${edit.near_line}: send the line of the one to change.`
+        };
+      }
+      if (!pick.exact)
+        return placeLooselyAt(before, lines, pick.at, edit);
+      return candidates.length > 1 ? { ...splice(pick.at), note: `the find could mean ${candidates.length} places; changed the one at line ${pick.line}, nearest line ${edit.near_line}` } : splice(pick.at);
+    }
+  }
+  if (exact.length === 1)
+    return splice(exact[0]);
+  if (!exact.length && loose.length === 1)
+    return placeLooselyAt(before, lines, loose[0], edit);
+  const moved = !exact.length && usable && !anchored ? " An earlier write changed this file since you last read it, so only an exact match places an edit: read it again first (what this edit asks for may already be there)." : "";
+  return {
+    refusal: `the find text appears ${exact.length} times; it must match exactly once (copy it from the file as it is now).${moved}${findHint(before, edit.find, options.showLines, usable, anchored)}`
+  };
 }
 var isRewrite = (before, after) => {
   const changed = changedLines(before, after);
@@ -2255,13 +2481,16 @@ function codeAppReadFilesTool(context) {
           const sync = !freshProjects.has(dir) ? await ensureFresh(dir) : syncedRecently(dir) ? {} : await syncEditorEdits(dir);
           if (!args.paths?.length)
             return ok({ project_dir: dir, ...sync, files: listFiles(dir) });
-          const files = Object.fromEntries(args.paths.map((p) => {
+          const read = args.paths.map((p) => {
             const full = insideProject(dir, p);
             const rel = relative(dir, full).split(sep).join("/");
-            const content = readFileSync(full, "utf8");
+            return { p, rel, content: readFileSync(full, "utf8") };
+          });
+          for (const { rel, content } of read) {
             readHashes.set(readKey(dir, rel), sha(content));
-            return [p, content];
-          }));
+            editedSinceRead.delete(readKey(dir, rel));
+          }
+          const files = Object.fromEntries(read.map(({ p, content }) => [p, content]));
           return ok({ project_dir: dir, ...sync, files });
         });
       } catch (err) {
@@ -2275,12 +2504,21 @@ function codeAppWriteFilesTool(context) {
     name: "code_app_write_files",
     title: "Write Code Mode Files",
     annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
-    description: "Write into a Code mode project: app.json (name and routes [{id, path, title}]; its codePage stays as the scaffold set it), frontend/styles/theme.css (tokens), frontend/styles/global.css (page-wide rules and library overrides) and anything under frontend/src/. To change an existing file, read it first (code_app_read_files) and pass edits: [{ path, find, replace }] with the exact text to change; a file you wrote in this build needs no read first, and before the first install may be sent whole again. files: [{ path, content }] is for new files and for replacing a file still as the template left it, or for a rewrite the request needs (then rewrite: true, as well as the files). A write to a file that changed in the ToolJet editor since you read it is refused: read it again and apply your change to what is there. Read data with useAppQuery from ../tooljet.gen; write by awaiting a query's run({ ...parameters }); route with AppRouter, react-router <Routes>/<Route> whose paths are exactly app.json's, and routePath(id, params). A type_check in the result lists the project's type errors after this write: fix them before code_app_build. Then code_app_build." + USER_WORDS,
+    description: "Write into a Code mode project: app.json (name and routes [{id, path, title}]; its codePage stays as the scaffold set it), frontend/styles/theme.css (tokens), frontend/styles/global.css (page-wide rules and library overrides) and anything under frontend/src/. To change an existing file, read it first (code_app_read_files) and pass edits: [{ path, find, replace }] with the exact text to change, copied with its quotes; a find whose whole lines differ from the file only in indentation still lands in a file not edited since you read it (the replace is indented to fit), and one that occurs several times needs near_line (the line of the one to change) or replace_all: true; a file you wrote in this build needs no read first, and before the first install may be sent whole again. files: [{ path, content }] is for new files and for replacing a file still as the template left it, or for a rewrite the request needs (then rewrite: true, as well as the files). A write to a file that changed in the ToolJet editor since you read it is refused: read it again and apply your change to what is there. Read data with useAppQuery from ../tooljet.gen; write by awaiting a query's run({ ...parameters }); route with AppRouter, react-router <Routes>/<Route> whose paths are exactly app.json's, and routePath(id, params). A type_check in the result lists the project's type errors after this write: fix them before code_app_build. Then code_app_build." + USER_WORDS,
     inputSchema: {
       app_id: APP_ID,
       name: PROJECT_NAME,
       files: external_exports.array(external_exports.object({ path: external_exports.string(), content: external_exports.string() })).max(40).optional(),
-      edits: external_exports.array(external_exports.object({ path: external_exports.string(), find: external_exports.string().min(1), replace: external_exports.string() })).max(60).optional().describe("Targeted changes to existing files: each find must appear exactly once in the file as it is now"),
+      edits: external_exports.array(external_exports.object({
+        path: external_exports.string(),
+        // No minLength: OpenRouter's Together host decodes a string with one under a grammar that has no escapes, so a
+        // find could hold no double quote or line break (0 of 2,796 Together finds did, 2026-11-26..12-09, against 24%
+        // and 43% on Wafer; an A/B call with the production schema reproduced it). placeEdit refuses an empty find.
+        find: external_exports.string(),
+        replace: external_exports.string(),
+        near_line: external_exports.number().int().positive().optional().describe("When the find occurs several times: the line of the one to change (the nearest is changed)"),
+        replace_all: external_exports.boolean().optional().describe("Change every place the find occurs")
+      })).max(60).optional().describe("Targeted changes to existing files: each find must appear once in the file as it is now, unless near_line or replace_all says which"),
       rewrite: external_exports.boolean().optional().describe("Allow files to replace most of an existing file (only when the request needs it)")
     },
     handler: inScope(context, async (args) => {
@@ -2306,6 +2544,7 @@ function codeAppWriteFilesTool(context) {
             return void 0;
           };
           const refusals = [];
+          const edited = /* @__PURE__ */ new Set();
           for (const file of args.files ?? []) {
             const full = editable(dir, file.path);
             const rel = relative(dir, full).split(sep).join("/");
@@ -2319,9 +2558,20 @@ function codeAppWriteFilesTool(context) {
               refusals.push(`${rel}: this replaces most of the file; change only what the request needs with edits (find/replace), or, if the request really is a rewrite, send these files again with rewrite: true in the same call`);
             next.set(rel, { full, content: file.content });
           }
+          const notes = [];
+          const unchanged = /* @__PURE__ */ new Map();
+          let stretches = 0;
           for (const edit of args.edits ?? []) {
             const full = editable(dir, edit.path);
             const rel = relative(dir, full).split(sep).join("/");
+            if (!edit.find) {
+              refusals.push(`${rel}: the find is empty: send the text to change, copied from the file as it is now.`);
+              continue;
+            }
+            if (edit.find === edit.replace) {
+              unchanged.set(rel, (unchanged.get(rel) ?? 0) + 1);
+              continue;
+            }
             const why = stale2(rel, full);
             if (why) {
               refusals.push(why);
@@ -2332,21 +2582,42 @@ function codeAppWriteFilesTool(context) {
               refusals.push(`${rel} does not exist: create it with files`);
               continue;
             }
-            const found = before.split(edit.find).length - 1;
-            if (found !== 1) {
-              refusals.push(`${rel}: the find text appears ${found} times; it must match exactly once (copy it from the file as it is now).${findHint(before, edit.find)}`);
+            if (next.has(rel) && !before.includes(edit.find) && existsSync(full) && readFileSync(full, "utf8").includes(edit.find)) {
+              refusals.push(`${rel}: the find text appears 0 times now: this call's own earlier change to the file already took these lines away. Make the two one edit, or take this find from what that change wrote.`);
               continue;
             }
-            next.set(rel, { full, content: before.replace(edit.find, () => edit.replace) });
+            const placed = placeEdit(before, edit, {
+              showLines: stretches < 3,
+              changedInCall: next.has(rel),
+              movedSinceRead: editedSinceRead.has(readKey(dir, rel))
+            });
+            if ("refusal" in placed) {
+              if (/ Lines \d+-\d+ as /.test(placed.refusal))
+                stretches++;
+              refusals.push(`${rel}: ${placed.refusal}`);
+              continue;
+            }
+            if (placed.note)
+              notes.push(`${rel}: ${placed.note}`);
+            if (placed.content !== before) {
+              next.set(rel, { full, content: placed.content });
+              edited.add(rel);
+            }
           }
           if (refusals.length)
             return fail(new Error("Not written:\n" + refusals.map((r) => `- ${r}`).join("\n")));
+          if (!next.size && !notes.length)
+            throw new Error("Nothing was written: every edit of this call has the same find and replace, so none changes anything. Put the new text in replace.");
+          for (const [rel, n] of unchanged)
+            notes.push(`${rel}: skipped ${n === 1 ? "an edit whose find and replace are" : `${n} edits whose find and replace are`} the same (no change)`);
+          if (!next.size)
+            return ok({ project_dir: dir, ...sync, written: [], notes });
           noteWrite(dir);
           const written = [];
-          const notes = [];
           for (const [rel, entry] of next) {
             const { full } = entry;
             let { content } = entry;
+            const sent = content;
             if (rel === "app.json") {
               const keptPage = keepCodePage(full, content);
               content = keptPage.content;
@@ -2356,6 +2627,10 @@ function codeAppWriteFilesTool(context) {
             mkdirSync(dirname(full), { recursive: true });
             writeFileSync(full, content);
             readHashes.set(readKey(dir, rel), sha(content));
+            if (edited.has(rel) || content !== sent)
+              editedSinceRead.add(readKey(dir, rel));
+            else
+              editedSinceRead.delete(readKey(dir, rel));
             ownWrites.set(readKey(dir, rel), sha(content));
             written.push(rel);
           }
