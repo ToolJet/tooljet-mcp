@@ -170,6 +170,127 @@ describe('Code mode edits start from the stored code', () => {
     expect(readFileSync(join(project(), queue), 'utf8')).toBe(QUEUE('bg-card', 'Report an issue'));
   });
 
+  // 2026-11-26..12-09: 303 of 1,535 edits in refused calls had find equal to replace, and one that matched nothing
+  // refused the whole call.
+  it('skips an edit whose find is its replace, even one that matches nothing, and says so', async () => {
+    await write({ files: [{ path: queue, content: QUEUE('bg-card', 'Report an issue') }] });
+    await read([queue]);
+    const result = await write({ edits: [
+      { path: queue, find: 'Report an issue', replace: 'Report a problem' },
+      { path: queue, find: '<h1>Queue page</h1>', replace: '<h1>Queue page</h1>' },
+    ] });
+    expect(result.isError).toBeFalsy();
+    expect(json(result).notes).toContain(`${queue}: skipped an edit whose find and replace are the same (no change)`);
+    expect(readFileSync(join(project(), queue), 'utf8')).toBe(QUEUE('bg-card', 'Report a problem'));
+    const nothing = await write({ edits: [{ path: queue, find: 'px-4', replace: 'px-4' }] });
+    expect(nothing.isError).toBe(true);
+    expect(text(nothing)).toMatch(/every edit of this call has the same find and replace/);
+  });
+
+  it('refuses near_line after an earlier call wrote edits to the file, until it is read again', async () => {
+    const same = ['// top', '<p>Same</p>', '<div>', '<p>Same</p>', '</div>', ''].join('\n');
+    await write({ files: [{ path: queue, content: same }] });
+    await read([queue]);
+    expect((await write({ edits: [{ path: queue, find: '// top', replace: '// top\n// added\n// added' }] })).isError).toBeFalsy();
+    const moved = await write({ edits: [{ path: queue, find: '<p>Same</p>', replace: '<p>New</p>', near_line: 4 }] });
+    expect(moved.isError).toBe(true);
+    expect(text(moved)).toMatch(/an edit written since then has moved them/);
+    await read([queue, 'frontend/src/App/missing.tsx']).catch(() => undefined); // a read that fails part way marks nothing
+    expect(text(await write({ edits: [{ path: queue, find: '<p>Same</p>', replace: '<p>New</p>', near_line: 6 }] }))).toMatch(/an edit written since then has moved them/);
+    await read([queue]);
+    expect((await write({ edits: [{ path: queue, find: '<p>Same</p>', replace: '<p>New</p>', near_line: 6 }] })).isError).toBeFalsy();
+    expect(readFileSync(join(project(), queue), 'utf8')).toBe(['// top', '// added', '// added', '<p>Same</p>', '<div>', '<p>New</p>', '</div>', ''].join('\n'));
+  });
+
+  it('refuses an empty find even when its replace is empty too, and writes nothing of the call', async () => {
+    await write({ files: [{ path: queue, content: QUEUE('bg-card', 'Report an issue') }] });
+    await read([queue]);
+    const result = await write({ edits: [
+      { path: queue, find: 'Report an issue', replace: 'Report a problem' },
+      { path: queue, find: '', replace: '' },
+    ] });
+    expect(result.isError).toBe(true);
+    expect(text(result)).toContain(`${queue}: the find is empty`);
+    expect(readFileSync(join(project(), queue), 'utf8')).toBe(QUEUE('bg-card', 'Report an issue'));
+  });
+
+  it('writes an edit whose lines came with other indentation, and notes it', async () => {
+    await write({ files: [{ path: queue, content: QUEUE('bg-card', 'Report an issue') }] });
+    await read([queue]);
+    const result = await write({ edits: [{ path: queue, find: '<h1>Queue</h1>\n<button>Report an issue</button>', replace: '<h1>Requests</h1>\n<button>Report an issue</button>' }] });
+    expect(result.isError).toBeFalsy();
+    expect(json(result).notes[0]).toMatch(/lines 5-6 once indentation and trailing spaces were set aside/);
+    expect(readFileSync(join(project(), queue), 'utf8')).toBe(QUEUE('bg-card', 'Report an issue').replace('<h1>Queue</h1>', '<h1>Requests</h1>'));
+  });
+
+  it('a call sent again after it landed does not change a copy with other indentation', async () => {
+    const start = ['save();', 'load();', 'if (x) {', '  save();', '  load();', '}', ''].join('\n');
+    const once = ['store();', 'if (x) {', '  save();', '  load();', '}', ''].join('\n');
+    await write({ files: [{ path: queue, content: start }] });
+    await read([queue]);
+    const call = { edits: [{ path: queue, find: 'save();\nload();', replace: 'store();' }] };
+    expect((await write(call)).isError).toBeFalsy();
+    const again = await write(call);
+    expect(again.isError).toBe(true);
+    expect(text(again)).toMatch(/An earlier write changed this file since you last read it/);
+    expect(readFileSync(join(project(), queue), 'utf8')).toBe(once);
+    // Once read again, the agent has seen the file, and a match by indentation is its call.
+    await read([queue]);
+    expect((await write(call)).isError).toBeFalsy();
+    expect(readFileSync(join(project(), queue), 'utf8')).toBe(['store();', 'if (x) {', '  store();', '}', ''].join('\n'));
+  });
+
+  it('takes near_line only in a call that has not changed the file yet', async () => {
+    await write({ files: [{ path: queue, content: ['// top', '<p>Same</p>', '<div>', '<p>Same</p>', '</div>', ''].join('\n') }] });
+    await read([queue]);
+    const second = { path: queue, find: '<p>Same</p>', replace: '<p>Second</p>', near_line: 4 };
+    const together = await write({ edits: [{ path: queue, find: '<div>\n', replace: '<div>\n<h1>T</h1>\n<h2>S</h2>\n' }, second] });
+    expect(together.isError).toBe(true);
+    expect(text(together)).toMatch(/an earlier change of this call already changed this file/);
+    expect((await write({ edits: [second] })).isError).toBeFalsy();
+    expect(readFileSync(join(project(), queue), 'utf8')).toBe(['// top', '<p>Same</p>', '<div>', '<p>Second</p>', '</div>', ''].join('\n'));
+  });
+
+  it('refuses near_line on a file the same call sends whole', async () => {
+    await read([]);
+    const result = await write({
+      files: [{ path: 'frontend/src/App/New.tsx', content: 'a\nsave();\nb\nsave();\n' }],
+      edits: [{ path: 'frontend/src/App/New.tsx', find: 'save();', replace: 'retry();', near_line: 4 }],
+    });
+    expect(result.isError).toBe(true);
+    expect(text(result)).toMatch(/near_line counts lines of the file as you read it/);
+  });
+
+  it('refuses an edit whose exact find an earlier edit of the call changed, though other lines match it loosely', async () => {
+    await write({ files: [{ path: queue, content: ['a();', 'b();', 'if (x) {', '  a();', '  b();', '}', ''].join('\n') }] });
+    await read([queue]);
+    const result = await write({ edits: [
+      { path: queue, find: 'a();\nb();', replace: 'c();' },
+      { path: queue, find: 'a();\nb();', replace: 'd();' },
+    ] });
+    expect(result.isError).toBe(true);
+    expect(text(result)).toMatch(/earlier change to the file already took these lines away/);
+  });
+
+  it('says when an earlier edit of the same call took the find away', async () => {
+    await write({ files: [{ path: queue, content: QUEUE('bg-card', 'Report an issue') }] });
+    await read([queue]);
+    const result = await write({ edits: [
+      { path: queue, find: '<h1>Queue</h1>', replace: '<h1>Requests</h1>' },
+      { path: queue, find: '<h1>Queue</h1>\n        <button>', replace: '<h1>Queue</h1>\n        <button type="button">' },
+    ] });
+    expect(result.isError).toBe(true);
+    expect(text(result)).toMatch(/this call's own earlier change to the file already took these lines away/);
+    expect(readFileSync(join(project(), queue), 'utf8')).toBe(QUEUE('bg-card', 'Report an issue'));
+    // A find that is still in the text, twice, is not blamed on the earlier change.
+    const twice = await write({ edits: [
+      { path: queue, find: '<h1>Queue</h1>', replace: '<h1>Requests</h1>' },
+      { path: queue, find: '</', replace: '</ ' },
+    ] });
+    expect(text(twice)).toMatch(/appears \d+ times/);
+    expect(text(twice)).not.toMatch(/earlier change/);
+  });
+
   it('pulls the stored code once per build, not before every call', async () => {
     writeFileSync(join(store(), 'store.json'), JSON.stringify({ revision: 1 }));
     mkdirSync(join(store(), 'frontend', 'src', 'App'), { recursive: true });
