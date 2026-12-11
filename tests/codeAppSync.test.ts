@@ -223,6 +223,23 @@ describe('Code mode edits start from the stored code', () => {
     expect(readFileSync(join(project(), queue), 'utf8')).toBe(QUEUE('bg-card', 'Report an issue').replace('<h1>Queue</h1>', '<h1>Requests</h1>'));
   });
 
+  it('a call sent again after it landed does not change a copy with other indentation', async () => {
+    const start = ['save();', 'load();', 'if (x) {', '  save();', '  load();', '}', ''].join('\n');
+    const once = ['store();', 'if (x) {', '  save();', '  load();', '}', ''].join('\n');
+    await write({ files: [{ path: queue, content: start }] });
+    await read([queue]);
+    const call = { edits: [{ path: queue, find: 'save();\nload();', replace: 'store();' }] };
+    expect((await write(call)).isError).toBeFalsy();
+    const again = await write(call);
+    expect(again.isError).toBe(true);
+    expect(text(again)).toMatch(/An earlier write changed this file since you last read it/);
+    expect(readFileSync(join(project(), queue), 'utf8')).toBe(once);
+    // Once read again, the agent has seen the file, and a match by indentation is its call.
+    await read([queue]);
+    expect((await write(call)).isError).toBeFalsy();
+    expect(readFileSync(join(project(), queue), 'utf8')).toBe(['store();', 'if (x) {', '  store();', '}', ''].join('\n'));
+  });
+
   it('takes near_line only in a call that has not changed the file yet', async () => {
     await write({ files: [{ path: queue, content: ['// top', '<p>Same</p>', '<div>', '<p>Same</p>', '</div>', ''].join('\n') }] });
     await read([queue]);

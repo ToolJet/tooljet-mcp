@@ -1209,7 +1209,8 @@ export function placeEdit(
   // A file an earlier change of the call touched: its lines have moved and its text is no longer what was read, so only
   // an exact match places an edit (no near_line, no match by whitespace alone).
   const usable = !options.changedInCall;
-  // near_line counts lines of the file as last read: an earlier call's edits since then moved them too.
+  // The same holds for a file an earlier call's edits changed since the last read: its lines moved, and a retry of a
+  // call whose reply was lost would find, once its exact match was replaced, a copy with other indentation.
   const anchored = usable && !options.movedSinceRead;
   // near_line counts lines of the file as read; once an earlier change of the call moved them, which place it named
   // cannot be told.
@@ -1226,7 +1227,7 @@ export function placeEdit(
   const lines = before.split('\n');
   const exactLines = new Set(exact.map(lineAt));
   // The loose scan costs file lines by find lines: for replace_all, whose note is all it feeds, only when that is small.
-  const scanned = usable ? looseStarts(lines, edit.find) : [];
+  const scanned = anchored ? looseStarts(lines, edit.find) : [];
   // near_line weighs every copy, other indentation too: without the scan the nearest cannot be known.
   if (scanned === undefined && edit.near_line)
     return { refusal: 'the file and the find are too long to look for copies with other indentation near near_line: add neighbouring lines so the find matches one place exactly, without near_line.' };
@@ -1273,8 +1274,11 @@ export function placeEdit(
   }
   if (exact.length === 1) return splice(exact[0]);
   if (!exact.length && loose.length === 1) return placeLooselyAt(before, lines, loose[0], edit);
+  const moved = !exact.length && usable && !anchored
+    ? ' An earlier write changed this file since you last read it, so only an exact match places an edit: read it again first (what this edit asks for may already be there).'
+    : '';
   return {
-    refusal: `the find text appears ${exact.length} times; it must match exactly once (copy it from the file as it is now).${findHint(before, edit.find, options.showLines, usable, anchored)}`,
+    refusal: `the find text appears ${exact.length} times; it must match exactly once (copy it from the file as it is now).${moved}${findHint(before, edit.find, options.showLines, usable, anchored)}`,
   };
 }
 
@@ -1330,7 +1334,7 @@ export function codeAppWriteFilesTool(context: CodeContext): ToolDef {
     description:
       'Write into a Code mode project: app.json (name and routes [{id, path, title}]; its codePage stays as the scaffold set it), frontend/styles/theme.css (tokens), frontend/styles/global.css (page-wide rules and library overrides) and anything under frontend/src/. ' +
       'To change an existing file, read it first (code_app_read_files) and pass edits: [{ path, find, replace }] with the exact text to change, copied with its quotes; ' +
-      'a find whose whole lines differ from the file only in indentation still lands (the replace is indented to fit), and one that occurs several times needs near_line (the line of the one to change) or replace_all: true; ' +
+      'a find whose whole lines differ from the file only in indentation still lands in a file not edited since you read it (the replace is indented to fit), and one that occurs several times needs near_line (the line of the one to change) or replace_all: true; ' +
       'a file you wrote in this build needs no read first, and before the first install may be sent whole again. ' +
       'files: [{ path, content }] is for new files and for replacing a file still as the template left it, or for a rewrite the request needs (then rewrite: true, as well as the files). A write to a file that changed ' +
       'in the ToolJet editor since you read it is refused: read it again and apply your change to what is there. ' +

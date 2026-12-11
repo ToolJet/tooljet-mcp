@@ -227,6 +227,18 @@ describe('placeEdit', () => {
     expect(why).toContain(`${long.slice(0, 200)} [line cut here]`);
   });
 
+  it('matches only exactly once an edit written since the last read changed the file', () => {
+    // A retried call whose reply was lost: its exact match was replaced, and a copy with other indentation is left.
+    const after = 'store();\nif (x) {\n  save();\n  load();\n}\n';
+    const retry = { path: 'x', find: 'save();\nload();', replace: 'store();' };
+    const why = refusal(placeEdit(after, retry, { movedSinceRead: true }));
+    expect(why).toMatch(/appears 0 times/);
+    expect(why).toMatch(/An earlier write changed this file since you last read it, so only an exact match places an edit: read it again first/);
+    expect(content(placeEdit(after, retry))).toBe('store();\nif (x) {\n  store();\n}\n');
+    expect(content(placeEdit('save();\nload();\n', retry, { movedSinceRead: true }))).toBe('store();\n');
+    expect(refusal(placeEdit(after, { path: 'x', find: 'gone();', replace: 'x();' }, { changedInCall: true }))).not.toMatch(/An earlier write/);
+  });
+
   it('refuses near_line once an edit written since the last read moved the lines', () => {
     const file = '<p>Same</p>\n<p>Same</p>\n';
     expect(refusal(placeEdit(file, { path: 'x', find: '<p>Same</p>', replace: '<p>New</p>', near_line: 2 }, { movedSinceRead: true }))).toMatch(/an edit written since then has moved them/);
