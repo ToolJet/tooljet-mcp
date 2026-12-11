@@ -2390,8 +2390,7 @@ function placeLooselyAt(before, lines, start, edit) {
   const same = sameLines(findLines.map(bare), replaceLines.map(bare));
   if (same.size === findLines.length && same.size === replaceLines.length && endsWithBreak(edit.find) === endsWithBreak(edit.replace))
     return { refusal: `the find matches ${span} only with other whitespace, and the replace changes nothing but whitespace: copy the find exactly as the file has it.` };
-  const opensLiteral = (l) => (l.match(/`/g) ?? []).length % 2 === 1;
-  if (from !== to && [...findLines, ...replaceLines].some((l) => opensLiteral(l) || l.includes("\\`")))
+  if (from !== to && [...findLines, ...replaceLines].some((l) => l.includes("`")))
     return { refusal: `the find matches ${span}${copy} (a template literal runs across its lines, and moving them would change its text).` };
   const kept = sameLines(findLines, replaceLines);
   let offset = 0;
@@ -2412,6 +2411,12 @@ function placeLooselyAt(before, lines, start, edit) {
         rewritten.add(i);
     [lastFind, lastReplace] = [k, j];
   }
+  const keptFind = new Set(kept.values());
+  const added = new Set(replaceLines.filter((_, j) => !kept.has(j)).map(bare));
+  findLines.forEach((l, k) => {
+    if (!keptFind.has(k) && added.has(bare(l)))
+      rewritten.add(k);
+  });
   const ends = findLines.findIndex((l, k) => rewritten.has(k) && bare(matched[k]) !== "" && trailing(l) !== trailing(matched[k]));
   if (ends >= 0)
     return { refusal: `the find matches ${span}${copy} (line ${start + ends + 1} ends in other spaces or tabs than the find's, and the edit changes that line).` };
