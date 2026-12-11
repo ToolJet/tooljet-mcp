@@ -2225,8 +2225,36 @@ function lineFinder(text) {
 }
 var startsOf = (text, find) => {
   const at = [];
-  for (let i = text.indexOf(find); i >= 0; i = text.indexOf(find, i + 1))
-    at.push(i);
+  if (!find)
+    return at;
+  const fail2 = new Int32Array(find.length);
+  for (let i = 1, k = 0; i < find.length; i++) {
+    while (k > 0 && find[i] !== find[k])
+      k = fail2[k - 1];
+    if (find[i] === find[k])
+      k++;
+    fail2[i] = k;
+  }
+  if (fail2[find.length - 1] === 0) {
+    for (let i = text.indexOf(find); i >= 0; i = text.indexOf(find, i + find.length))
+      at.push(i);
+    return at;
+  }
+  for (let i = 0, k = 0; i < text.length; i++) {
+    if (k === 0) {
+      i = text.indexOf(find[0], i);
+      if (i < 0)
+        break;
+    }
+    while (k > 0 && text[i] !== find[k])
+      k = fail2[k - 1];
+    if (text[i] === find[k])
+      k++;
+    if (k === find.length) {
+      at.push(i - k + 1);
+      k = fail2[k - 1];
+    }
+  }
   return at;
 };
 var linesOf = (find) => find.replace(/\r?\n$/, "").split(/\r?\n/);
@@ -2366,6 +2394,18 @@ function placeLooselyAt(before, lines, start, edit) {
   if (from !== to && [...findLines, ...replaceLines].some((l) => opensLiteral(l) || l.includes("\\`")))
     return { refusal: `the find matches ${span}${copy} (a template literal runs across its lines, and moving them would change its text).` };
   const kept = sameLines(findLines, replaceLines);
+  let offset = 0;
+  for (let i = 0; i < start; i++)
+    offset += lines[i].length + 1;
+  const ticks = (s) => (s.match(/(?<!\\)`/g) ?? []).length;
+  const trailing = (l) => /[ \t]*$/.exec(l.replace(/\r$/, ""))[0];
+  const keptLines = new Set(kept.values());
+  let open = ticks(before.slice(0, offset)) % 2 === 1;
+  for (const [k, l] of findLines.entries()) {
+    open = open !== (ticks(matched[k]) % 2 === 1);
+    if (open && !keptLines.has(k) && trailing(l) !== trailing(matched[k]))
+      return { refusal: `the find matches ${span}${copy} (line ${start + k + 1} ends inside a template literal with other spaces or tabs than the find's, and the edit changes that line).` };
+  }
   const out = [];
   for (const [j, l] of replaceLines.entries()) {
     const k = kept.get(j);
@@ -2382,9 +2422,6 @@ function placeLooselyAt(before, lines, start, edit) {
   }
   const eol = start < lines.length - 1 ? matched[0].endsWith("\r") ? "\r\n" : "\n" : /\r?\n/.exec(before)?.[0] ?? "\n";
   const insert = out.join(eol) + (endsWithBreak(edit.replace) ? eol : "");
-  let offset = 0;
-  for (let i = 0; i < start; i++)
-    offset += lines[i].length + 1;
   const withBreak = endsWithBreak(edit.find) && start + matched.length < lines.length;
   const length = matched.reduce((n, l) => n + l.length + 1, 0) - 1 + (withBreak ? 1 : matched[matched.length - 1].endsWith("\r") ? -1 : 0);
   return {
@@ -2403,6 +2440,9 @@ function placeEdit(before, edit, options = {}) {
     return { refusal: "near_line counts lines of the file as you read it, and an earlier change of this call already changed this file: add a neighbouring line to the find so it matches one place, or send this edit in a call of its own after reading the file again." };
   if (edit.near_line && !anchored)
     return { refusal: "near_line counts lines of the file as you last read it, and an edit written since then has moved them: add a neighbouring line to the find so it matches one place, or read the file again and send the line it has now." };
+  const lineCount = before.split("\n").length - (before.endsWith("\n") ? 1 : 0);
+  if (edit.near_line && edit.near_line > Math.max(lineCount, 1))
+    return { refusal: `near_line ${edit.near_line} is past the end of the file, which has ${lineCount} lines: send the line of the one to change.` };
   const exact = startsOf(before, edit.find);
   const splice = (at) => ({ content: spliceAt(before, at, edit.find.length, edit.replace) });
   if (exact.length === 1 && !edit.near_line && !edit.replace_all)
