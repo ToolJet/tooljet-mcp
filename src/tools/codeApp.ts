@@ -975,10 +975,39 @@ function lineFinder(text: string): (index: number) => number {
   };
 }
 
-/** Where a find occurs, left to right: every start, overlapping ones too (each is a place an edit could mean). */
-const startsOf = (text: string, find: string): number[] => {
+/**
+ * Where a find occurs, left to right: every start, overlapping ones too (each is a place an edit could mean). A find
+ * that can overlap itself is scanned in linear time (Knuth-Morris-Pratt): restarting indexOf one character past each hit
+ * rescanned most of a long find at every overlapping one (a repetitive generated file took about 460 ms for one edit).
+ */
+export const startsOf = (text: string, find: string): number[] => {
   const at: number[] = [];
-  for (let i = text.indexOf(find); i >= 0; i = text.indexOf(find, i + 1)) at.push(i);
+  if (!find) return at;
+  // fail[i]: the length of the longest proper prefix of find[0..i] that is also a suffix of it.
+  const fail = new Int32Array(find.length);
+  for (let i = 1, k = 0; i < find.length; i++) {
+    while (k > 0 && find[i] !== find[k]) k = fail[k - 1];
+    if (find[i] === find[k]) k++;
+    fail[i] = k;
+  }
+  // No proper prefix that is also a suffix: two copies cannot overlap, so indexOf may go on past each one (and is
+  // faster than the loop below on ordinary text).
+  if (fail[find.length - 1] === 0) {
+    for (let i = text.indexOf(find); i >= 0; i = text.indexOf(find, i + find.length)) at.push(i);
+    return at;
+  }
+  for (let i = 0, k = 0; i < text.length; i++) {
+    if (k === 0) {
+      i = text.indexOf(find[0], i); // nothing matched yet: skip to the next place the find can start
+      if (i < 0) break;
+    }
+    while (k > 0 && text[i] !== find[k]) k = fail[k - 1];
+    if (text[i] === find[k]) k++;
+    if (k === find.length) {
+      at.push(i - k + 1);
+      k = fail[k - 1];
+    }
+  }
   return at;
 };
 
@@ -1164,6 +1193,22 @@ function placeLooselyAt(before: string, lines: string[], start: number, edit: Co
     return { refusal: `the find matches ${span}${copy} (a template literal runs across its lines, and moving them would change its text).` };
   // Lines the replace keeps from the find character for character, aligned exactly: copied from the file as they are.
   const kept = sameLines(findLines, replaceLines);
+  // The matched lines start this many characters into the file.
+  let offset = 0;
+  for (let i = 0; i < start; i++) offset += lines[i].length + 1;
+  // A line the edit changes comes from the replace, so spaces or tabs the file ends it with and the find does not (or
+  // the other way round) are lost or added. In code that is stray whitespace; at the end of a line inside a template
+  // literal it is text (two spaces make a Markdown line break), so such an edit is refused there. Inside: an odd
+  // number of unescaped backticks before the line's end.
+  const ticks = (s: string): number => (s.match(/(?<!\\)`/g) ?? []).length;
+  const trailing = (l: string): string => /[ \t]*$/.exec(l.replace(/\r$/, ''))![0];
+  const keptLines = new Set(kept.values());
+  let open = ticks(before.slice(0, offset)) % 2 === 1;
+  for (const [k, l] of findLines.entries()) {
+    open = open !== (ticks(matched[k]) % 2 === 1);
+    if (open && !keptLines.has(k) && trailing(l) !== trailing(matched[k]))
+      return { refusal: `the find matches ${span}${copy} (line ${start + k + 1} ends inside a template literal with other spaces or tabs than the find's, and the edit changes that line).` };
+  }
   const out: string[] = [];
   for (const [j, l] of replaceLines.entries()) {
     const k = kept.get(j);
@@ -1181,8 +1226,6 @@ function placeLooselyAt(before: string, lines: string[], start: number, edit: Co
   const insert = out.join(eol) + (endsWithBreak(edit.replace) ? eol : '');
   // The matched lines as characters: from the first line's start to the last one's end, and past its line break when
   // the find ended with one (a line's \r stays with its line break).
-  let offset = 0;
-  for (let i = 0; i < start; i++) offset += lines[i].length + 1;
   const withBreak = endsWithBreak(edit.find) && start + matched.length < lines.length;
   const length = matched.reduce((n, l) => n + l.length + 1, 0) - 1 + (withBreak ? 1 : matched[matched.length - 1].endsWith('\r') ? -1 : 0);
   return {
@@ -1218,6 +1261,10 @@ export function placeEdit(
     return { refusal: 'near_line counts lines of the file as you read it, and an earlier change of this call already changed this file: add a neighbouring line to the find so it matches one place, or send this edit in a call of its own after reading the file again.' };
   if (edit.near_line && !anchored)
     return { refusal: 'near_line counts lines of the file as you last read it, and an edit written since then has moved them: add a neighbouring line to the find so it matches one place, or read the file again and send the line it has now.' };
+  // A line past the end names no place: the nearest copy would be a guess.
+  const lineCount = before.split('\n').length - (before.endsWith('\n') ? 1 : 0);
+  if (edit.near_line && edit.near_line > Math.max(lineCount, 1))
+    return { refusal: `near_line ${edit.near_line} is past the end of the file, which has ${lineCount} lines: send the line of the one to change.` };
   const exact = startsOf(before, edit.find);
   const splice = (at: number) => ({ content: spliceAt(before, at, edit.find.length, edit.replace) });
   if (exact.length === 1 && !edit.near_line && !edit.replace_all) return splice(exact[0]);

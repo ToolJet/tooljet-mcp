@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { findHint, placeEdit } from '../src/tools/codeApp.js';
+import { findHint, placeEdit, startsOf } from '../src/tools/codeApp.js';
 
 // code_app_write_files refused 652 of 2,164 calls in 2026-11-26..12-09 traces, almost all for a find that did not match
 // exactly once. These are the cases the tool now places itself, and the ones it still refuses with a better hint.
@@ -227,6 +227,28 @@ describe('placeEdit', () => {
     expect(why).toContain(`${long.slice(0, 200)} [line cut here]`);
   });
 
+  it('refuses near_line past the end of the file', () => {
+    const three = 'save();\nx\nsave();\n';
+    expect(refusal(placeEdit(three, { path: 'x', find: 'save();', replace: 'go();', near_line: 500 }))).toMatch(/near_line 500 is past the end of the file, which has 3 lines/);
+    expect(content(placeEdit(three, { path: 'x', find: 'save();', replace: 'go();', near_line: 3 }))).toBe('save();\nx\ngo();\n');
+  });
+
+  it('refuses to change a line that ends inside a template literal with other trailing spaces, where they are text', () => {
+    const md = ['const note = `', '  Title  ', '  Hello ${name}  ', '`;', ''].join('\n');
+    expect(refusal(placeEdit(md, { path: 'x', find: 'Title\nHello ${name}', replace: 'Title\nHello ${user}' }))).toMatch(
+      /line 3 ends inside a template literal with other spaces or tabs than the find's/
+    );
+    // Lines the edit keeps are copied from the file, spaces and all.
+    expect(content(placeEdit(md, { path: 'x', find: 'Title\nHello ${name}', replace: 'Title\nHello ${name}\nBye' }))).toBe(
+      ['const note = `', '  Title  ', '  Hello ${name}  ', '  Bye', '`;', ''].join('\n')
+    );
+    // In code, stray trailing spaces on a changed line still go, as before.
+    const code = ['function f() {', '  title();  ', '  hello(name);  ', '}', ''].join('\n');
+    expect(content(placeEdit(code, { path: 'x', find: 'title();\nhello(name);', replace: 'title();\nhello(user);' }))).toBe(
+      ['function f() {', '  title();  ', '  hello(user);', '}', ''].join('\n')
+    );
+  });
+
   it('matches only exactly once an edit written since the last read changed the file', () => {
     // A retried call whose reply was lost: its exact match was replaced, and a copy with other indentation is left.
     const after = 'store();\nif (x) {\n  save();\n  load();\n}\n';
@@ -333,5 +355,31 @@ describe('findHint', () => {
   it('does not mention quotes when the find has them, or the file has none there', () => {
     expect(findHint(file, '<Field label="Street" value={order.address} />')).not.toMatch(/double quotes/);
     expect(findHint(file, '<button onClick={saveAll}>Save</button>\n<p>x</p>')).not.toMatch(/double quotes/);
+  });
+});
+
+describe('startsOf', () => {
+  const naive = (text: string, find: string): number[] => {
+    const at: number[] = [];
+    for (let i = text.indexOf(find); i >= 0; i = text.indexOf(find, i + 1)) at.push(i);
+    return at;
+  };
+
+  it('finds every start, overlapping ones too, as restarting indexOf did', () => {
+    let seed = 7;
+    const rand = (n: number): number => (seed = (seed * 48271) % 2147483647) % n;
+    const word = (n: number): string => Array.from({ length: n }, () => 'ab\n'[rand(3)]).join('');
+    for (let i = 0; i < 3000; i++) {
+      const text = word(rand(80));
+      const find = word(1 + rand(7));
+      expect(startsOf(text, find)).toEqual(naive(text, find));
+    }
+    expect(startsOf('aaaa', 'aa')).toEqual([0, 1, 2]);
+    expect(startsOf('abc', '')).toEqual([]);
+  });
+
+  it('stays linear on a long find over a repetitive file', () => {
+    const rows = 'row,1\n'.repeat(200_000);
+    expect(startsOf(rows, 'row,1\n'.repeat(2_000))).toHaveLength(198_001);
   });
 });
