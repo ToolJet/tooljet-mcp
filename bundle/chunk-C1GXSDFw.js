@@ -2397,15 +2397,24 @@ function placeLooselyAt(before, lines, start, edit) {
   let offset = 0;
   for (let i = 0; i < start; i++)
     offset += lines[i].length + 1;
-  const ticks = (s) => (s.match(/(?<!\\)`/g) ?? []).length;
-  const trailing = (l) => /[ \t]*$/.exec(l.replace(/\r$/, ""))[0];
-  const keptLines = new Set(kept.values());
-  let open = ticks(before.slice(0, offset)) % 2 === 1;
-  for (const [k, l] of findLines.entries()) {
-    open = open !== (ticks(matched[k]) % 2 === 1);
-    if (open && !keptLines.has(k) && trailing(l) !== trailing(matched[k]))
-      return { refusal: `the find matches ${span}${copy} (line ${start + k + 1} ends inside a template literal with other spaces or tabs than the find's, and the edit changes that line).` };
+  const trailing = (l) => {
+    const end = l.endsWith("\r") ? l.length - 1 : l.length;
+    let from2 = end;
+    while (from2 > 0 && (l[from2 - 1] === " " || l[from2 - 1] === "	"))
+      from2--;
+    return l.slice(from2, end);
+  };
+  const rewritten = /* @__PURE__ */ new Set();
+  let [lastFind, lastReplace] = [-1, -1];
+  for (const [j, k] of [...kept.entries(), [replaceLines.length, findLines.length]]) {
+    if (j - lastReplace > 1)
+      for (let i = lastFind + 1; i < k; i++)
+        rewritten.add(i);
+    [lastFind, lastReplace] = [k, j];
   }
+  const ends = findLines.findIndex((l, k) => rewritten.has(k) && bare(matched[k]) !== "" && trailing(l) !== trailing(matched[k]));
+  if (ends >= 0)
+    return { refusal: `the find matches ${span}${copy} (line ${start + ends + 1} ends in other spaces or tabs than the find's, and the edit changes that line).` };
   const out = [];
   for (const [j, l] of replaceLines.entries()) {
     const k = kept.get(j);
