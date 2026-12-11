@@ -1187,9 +1187,9 @@ function placeLooselyAt(before: string, lines: string[], start: number, edit: Co
   const same = sameLines(findLines.map(bare), replaceLines.map(bare));
   if (same.size === findLines.length && same.size === replaceLines.length && endsWithBreak(edit.find) === endsWithBreak(edit.replace))
     return { refusal: `the find matches ${span} only with other whitespace, and the replace changes nothing but whitespace: copy the find exactly as the file has it.` };
-  // A template literal across lines holds text, not code: moving its lines would change the string.
-  const opensLiteral = (l: string): boolean => (l.match(/`/g) ?? []).length % 2 === 1;
-  if (from !== to && [...findLines, ...replaceLines].some((l) => opensLiteral(l) || l.includes('\\`')))
+  // A template literal across lines holds text, not code: moving its lines would change the string. Counting backticks
+  // cannot tell (a nested template opens and closes on lines with an even count), so any backtick refuses a move.
+  if (from !== to && [...findLines, ...replaceLines].some((l) => l.includes('`')))
     return { refusal: `the find matches ${span}${copy} (a template literal runs across its lines, and moving them would change its text).` };
   // Lines the replace keeps from the find character for character, aligned exactly: copied from the file as they are.
   const kept = sameLines(findLines, replaceLines);
@@ -1206,14 +1206,20 @@ function placeLooselyAt(before: string, lines: string[], start: number, edit: Co
     while (from > 0 && (l[from - 1] === ' ' || l[from - 1] === '\t')) from--;
     return l.slice(from, end);
   };
-  // Rewritten: a line between two kept ones (or an end) whose stretch of the replace holds lines. One the edit only
-  // takes out loses nothing.
+  // Rewritten: a line between two kept ones (or an end) whose stretch of the replace holds lines, or one the replace
+  // puts somewhere else (the in-order alignment sees a moved line as taken out here and added there). One the edit
+  // only takes out loses nothing.
   const rewritten = new Set<number>();
   let [lastFind, lastReplace] = [-1, -1];
   for (const [j, k] of [...kept.entries(), [replaceLines.length, findLines.length] as const]) {
     if (j - lastReplace > 1) for (let i = lastFind + 1; i < k; i++) rewritten.add(i);
     [lastFind, lastReplace] = [k, j];
   }
+  const keptFind = new Set(kept.values());
+  const added = new Set(replaceLines.filter((_, j) => !kept.has(j)).map(bare));
+  findLines.forEach((l, k) => {
+    if (!keptFind.has(k) && added.has(bare(l))) rewritten.add(k);
+  });
   const ends = findLines.findIndex((l, k) => rewritten.has(k) && bare(matched[k]) !== '' && trailing(l) !== trailing(matched[k]));
   if (ends >= 0)
     return { refusal: `the find matches ${span}${copy} (line ${start + ends + 1} ends in other spaces or tabs than the find's, and the edit changes that line).` };

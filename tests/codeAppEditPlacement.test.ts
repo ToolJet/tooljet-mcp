@@ -264,6 +264,20 @@ describe('placeEdit', () => {
     );
   });
 
+  it('refuses to move lines with any backtick, and checks a line the replace moves like one it rewrites', () => {
+    // A nested template opens and closes on lines with an even number of backticks: moving its text changes it.
+    const nested = ['if (x) {', '    const s = `a ${`', '    inner', '    `} b`;', '}', ''].join('\n');
+    expect(refusal(placeEdit(nested, { path: 'x', find: '  const s = `a ${`\n  inner', replace: '  const s = `a ${`\n  other' }))).toMatch(
+      /template literal runs across its lines/
+    );
+    // Two trailing spaces after First are a Markdown line break: swapping the lines would drop them.
+    const md = ['# Notes', '  First  ', '  Second', ''].join('\n');
+    expect(refusal(placeEdit(md, { path: 'x', find: 'First\nSecond', replace: 'Second\nFirst' }))).toMatch(
+      /line 2 ends in other spaces or tabs than the find's/
+    );
+    expect(content(placeEdit(md, { path: 'x', find: 'First  \nSecond', replace: 'Second\nFirst  ' }))).toBe(['# Notes', '  Second', '  First  ', ''].join('\n'));
+  });
+
   it('matches only exactly once an edit written since the last read changed the file', () => {
     // A retried call whose reply was lost: its exact match was replaced, and a copy with other indentation is left.
     const after = 'store();\nif (x) {\n  save();\n  load();\n}\n';
