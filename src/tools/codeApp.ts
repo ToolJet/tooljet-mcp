@@ -1197,18 +1197,26 @@ function placeLooselyAt(before: string, lines: string[], start: number, edit: Co
   let offset = 0;
   for (let i = 0; i < start; i++) offset += lines[i].length + 1;
   // A line the edit changes comes from the replace, so spaces or tabs the file ends it with and the find does not (or
-  // the other way round) are lost or added. In code that is stray whitespace; at the end of a line inside a template
-  // literal it is text (two spaces make a Markdown line break), so such an edit is refused there. Inside: an odd
-  // number of unescaped backticks before the line's end.
-  const ticks = (s: string): number => (s.match(/(?<!\\)`/g) ?? []).length;
-  const trailing = (l: string): string => /[ \t]*$/.exec(l.replace(/\r$/, ''))![0];
-  const keptLines = new Set(kept.values());
-  let open = ticks(before.slice(0, offset)) % 2 === 1;
-  for (const [k, l] of findLines.entries()) {
-    open = open !== (ticks(matched[k]) % 2 === 1);
-    if (open && !keptLines.has(k) && trailing(l) !== trailing(matched[k]))
-      return { refusal: `the find matches ${span}${copy} (line ${start + k + 1} ends inside a template literal with other spaces or tabs than the find's, and the edit changes that line).` };
+  // the other way round) would be lost or added. They can be text (in a template literal or Markdown, two make a line
+  // break), and whether they are cannot be told from the lines, so such an edit needs the line as the file has it.
+  // Scanned back from the line's end: a regex anchored at $ retries from every space of a long run inside the line.
+  const trailing = (l: string): string => {
+    const end = l.endsWith('\r') ? l.length - 1 : l.length;
+    let from = end;
+    while (from > 0 && (l[from - 1] === ' ' || l[from - 1] === '\t')) from--;
+    return l.slice(from, end);
+  };
+  // Rewritten: a line between two kept ones (or an end) whose stretch of the replace holds lines. One the edit only
+  // takes out loses nothing.
+  const rewritten = new Set<number>();
+  let [lastFind, lastReplace] = [-1, -1];
+  for (const [j, k] of [...kept.entries(), [replaceLines.length, findLines.length] as const]) {
+    if (j - lastReplace > 1) for (let i = lastFind + 1; i < k; i++) rewritten.add(i);
+    [lastFind, lastReplace] = [k, j];
   }
+  const ends = findLines.findIndex((l, k) => rewritten.has(k) && bare(matched[k]) !== '' && trailing(l) !== trailing(matched[k]));
+  if (ends >= 0)
+    return { refusal: `the find matches ${span}${copy} (line ${start + ends + 1} ends in other spaces or tabs than the find's, and the edit changes that line).` };
   const out: string[] = [];
   for (const [j, l] of replaceLines.entries()) {
     const k = kept.get(j);

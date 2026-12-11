@@ -60,10 +60,14 @@ describe('placeEdit', () => {
     expect(content(loose)).toContain('    <section>\n      <header>\n        <h1>Orders</h1>\n      </header>\n      <button');
   });
 
-  it('ignores trailing spaces, and keeps CRLF line endings', () => {
+  it('ignores trailing spaces on lines the edit keeps, and keeps CRLF line endings', () => {
     const crlf = 'const a = 1;  \r\nconst b = 2;\r\nconst c = 3;\r\n';
-    expect(content(placeEdit(crlf, { path: 'x', find: 'const a = 1;\nconst b = 2;', replace: 'const a = 10;\nconst b = 20;' }))).toBe(
-      'const a = 10;\r\nconst b = 20;\r\nconst c = 3;\r\n'
+    expect(content(placeEdit(crlf, { path: 'x', find: 'const a = 1;\nconst b = 2;', replace: 'const a = 1;\nconst b = 20;' }))).toBe(
+      'const a = 1;  \r\nconst b = 20;\r\nconst c = 3;\r\n'
+    );
+    // A line the edit changes would lose them, and they can be text: that line has to come as the file has it.
+    expect(refusal(placeEdit(crlf, { path: 'x', find: 'const a = 1;\nconst b = 2;', replace: 'const a = 10;\nconst b = 20;' }))).toMatch(
+      /line 1 ends in other spaces or tabs than the find's, and the edit changes that line/
     );
     // And a find sent with CRLF over a file with LF leaves no carriage return behind.
     expect(content(placeEdit('a\n  b\n  c\n', { path: 'x', find: 'b\r\nc\r\n', replace: 'B\r\nc\r\n' }))).toBe('a\n  B\n  c\n');
@@ -233,19 +237,30 @@ describe('placeEdit', () => {
     expect(content(placeEdit(three, { path: 'x', find: 'save();', replace: 'go();', near_line: 3 }))).toBe('save();\nx\ngo();\n');
   });
 
-  it('refuses to change a line that ends inside a template literal with other trailing spaces, where they are text', () => {
-    const md = ['const note = `', '  Title  ', '  Hello ${name}  ', '`;', ''].join('\n');
+  it('refuses to change a line whose trailing spaces differ from the find, since they can be text', () => {
+    // Two trailing spaces make a Markdown line break, here in a template literal after a quoted backtick.
+    const md = ["const tick = '`';", 'const note = `', '  Title  ', '  Hello ${name}  ', '`;', ''].join('\n');
     expect(refusal(placeEdit(md, { path: 'x', find: 'Title\nHello ${name}', replace: 'Title\nHello ${user}' }))).toMatch(
-      /line 3 ends inside a template literal with other spaces or tabs than the find's/
+      /line 4 ends in other spaces or tabs than the find's, and the edit changes that line/
     );
     // Lines the edit keeps are copied from the file, spaces and all.
     expect(content(placeEdit(md, { path: 'x', find: 'Title\nHello ${name}', replace: 'Title\nHello ${name}\nBye' }))).toBe(
-      ['const note = `', '  Title  ', '  Hello ${name}  ', '  Bye', '`;', ''].join('\n')
+      ["const tick = '`';", 'const note = `', '  Title  ', '  Hello ${name}  ', '  Bye', '`;', ''].join('\n')
     );
-    // In code, stray trailing spaces on a changed line still go, as before.
-    const code = ['function f() {', '  title();  ', '  hello(name);  ', '}', ''].join('\n');
+    // A changed line whose trailing spaces the find has too lands, and so does one with none on either side.
+    expect(content(placeEdit(md, { path: 'x', find: 'Title\nHello ${name}  ', replace: 'Title\nHello ${user}  ' }))).toBe(
+      ["const tick = '`';", 'const note = `', '  Title  ', '  Hello ${user}  ', '`;', ''].join('\n')
+    );
+    const code = ['function f() {', '  title();', '  hello(name);', '}', ''].join('\n');
     expect(content(placeEdit(code, { path: 'x', find: 'title();\nhello(name);', replace: 'title();\nhello(user);' }))).toBe(
-      ['function f() {', '  title();  ', '  hello(user);', '}', ''].join('\n')
+      ['function f() {', '  title();', '  hello(user);', '}', ''].join('\n')
+    );
+    // A long run of spaces inside a line is scanned once.
+    const wide = `  a\n  x${' '.repeat(40_000)}y\n`;
+    expect(content(placeEdit(wide, { path: 'x', find: 'a\nx' + ' '.repeat(40_000) + 'y', replace: 'a\nz' }))).toBe('  a\n  z\n');
+    // A line the edit only takes out loses nothing.
+    expect(content(placeEdit(md, { path: 'x', find: 'Title\nHello ${name}', replace: 'Title' }))).toBe(
+      ["const tick = '`';", 'const note = `', '  Title  ', '`;', ''].join('\n')
     );
   });
 
@@ -326,8 +341,14 @@ describe('placeEdit', () => {
   });
 
   it('lets the replace take away the line break a find ends with', () => {
-    const text = 'function f() {\n  return  \n    x;\n}\n';
-    expect(content(placeEdit(text, { path: 'x', find: 'return\n', replace: 'return ' }))).toBe('function f() {\n  return     x;\n}\n');
+    const text = 'function f() {\n  if (a) {\n    return\n      x;\n  }\n}\n';
+    expect(content(placeEdit(text, { path: 'x', find: 'if (a) {\n  return\n', replace: 'if (a) {\n  return ' }))).toBe(
+      'function f() {\n  if (a) {\n    return       x;\n  }\n}\n'
+    );
+    // Not over a line whose trailing spaces the find leaves out: the changed line would lose them.
+    expect(refusal(placeEdit('function f() {\n  return  \n    x;\n}\n', { path: 'x', find: 'return\n', replace: 'return ' }))).toMatch(
+      /line 2 ends in other spaces or tabs than the find's/
+    );
   });
 
   it('finds the nearest of many matches in a large file quickly', () => {
