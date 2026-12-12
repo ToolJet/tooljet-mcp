@@ -3,6 +3,9 @@ import type { AppSettingsSnapshot, ToolJetClient } from '../src/tooljetClient.js
 import { getAppSettingsTool } from '../src/tools/getAppSettings.js';
 import { listAppThemesTool } from '../src/tools/listAppThemes.js';
 import { updateAppSettingsTool } from '../src/tools/updateAppSettings.js';
+import { createAppTool } from '../src/tools/createApp.js';
+import { inPackSet, newPackSet } from '../src/packScope.js';
+import { loadInstalledPacks } from '../src/packCatalog.js';
 
 function textOf(result: { content: Array<{ text: string }> }): any {
   return JSON.parse(result.content[0]!.text);
@@ -86,6 +89,57 @@ describe('app settings tools', () => {
     const failed = await updateAppSettingsTool(lost).handler({ app_id: 'app1', version_id: versionId, component_library: 'ui1' });
     expect(failed.isError).toBe(true);
     expect(failed.content[0]!.text).toMatch(/component_library did not persist/);
+  });
+
+  it('saves a library selection sent with a component_library and pack that name the same library', async () => {
+    // Every selection is a UI 2.0 library, so "ui2" and the selection's own pack agree with it: the selection is saved
+    // alone. A pack other than the agent's default (shadcn) shows the selection, not the default, is what is saved.
+    await inPackSet(newPackSet(), async () => {
+      await loadInstalledPacks(async () => [], async () => [
+        { info: { pack: 'polar', displayName: 'Polar Design', version: '2', hash: 'p' }, manifest: { components: { Button: { props: [] } } } },
+        { info: { pack: 'tundra', displayName: 'Tundra Kit', version: '2', hash: 't' }, manifest: { components: { Button: { props: [] } } } },
+      ]);
+      const after = { ...before, global_settings: { ...before.global_settings, componentLibrary: 'pack:polar' } };
+      for (const extra of [{}, { component_library: 'ui2' as const }, { component_pack: 'polar' }, { component_library: 'ui2' as const, component_pack: 'Polar' }]) {
+        const client = {
+          getAppSettings: vi.fn().mockResolvedValueOnce(before).mockResolvedValueOnce(after),
+          updateAppSettings: vi.fn().mockResolvedValue(undefined),
+        } as unknown as ToolJetClient;
+        const result = await updateAppSettingsTool(client).handler({ app_id: 'app1', version_id: versionId, library_selection: 'pack:polar', ...extra });
+        expect(result.isError, JSON.stringify(extra)).toBeFalsy();
+        expect(client.updateAppSettings).toHaveBeenCalledWith({ appId: 'app1', versionId, globalSettings: { componentLibrary: 'pack:polar' } });
+        expect(textOf(result).settings.component_library).toBe('pack:polar');
+      }
+      // A component_library or pack naming another library would save something else: still refused, nothing written.
+      for (const extra of [{ component_library: 'ui1' as const }, { component_pack: 'tundra' }, { component_library: 'ui2' as const, component_pack: 'tundra' }]) {
+        const client = { getAppSettings: vi.fn(), updateAppSettings: vi.fn() } as unknown as ToolJetClient;
+        const result = await updateAppSettingsTool(client).handler({ app_id: 'app1', version_id: versionId, library_selection: 'pack:polar', ...extra });
+        expect(result.isError, JSON.stringify(extra)).toBe(true);
+        expect(result.content[0]!.text).toMatch(/Provide only one library selection/);
+        expect(client.updateAppSettings).not.toHaveBeenCalled();
+      }
+
+      const created = { app_id: 'app2', version_id: 'v2', name: 'Desk' };
+      const make = () => ({
+        createApp: vi.fn().mockResolvedValue(created),
+        listAppThemes: vi.fn().mockResolvedValue([{ id: 'theme-std', name: 'ToolJet Modern', definition: {} }]),
+        updateAppSettings: vi.fn().mockResolvedValue(undefined),
+      });
+      const agreeing = make();
+      const made = await createAppTool(agreeing as unknown as ToolJetClient).handler({
+        name: 'Desk', component_library: 'ui2', component_pack: 'polar', library_selection: 'pack:polar',
+      });
+      expect(made.isError).toBeFalsy();
+      expect(agreeing.updateAppSettings).toHaveBeenCalledWith(expect.objectContaining({
+        globalSettings: expect.objectContaining({ componentLibrary: 'pack:polar' }),
+      }));
+      const conflicting = make();
+      const refused = await createAppTool(conflicting as unknown as ToolJetClient).handler({
+        name: 'Desk', component_library: 'ui1', library_selection: 'pack:polar',
+      });
+      expect(refused.isError).toBe(true);
+      expect(conflicting.createApp).not.toHaveBeenCalled();
+    });
   });
 
   it('distinguishes the app header, whole navigation menu, and individual page visibility', () => {

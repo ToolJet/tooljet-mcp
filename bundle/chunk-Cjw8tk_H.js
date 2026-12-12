@@ -1,5 +1,903 @@
 import { createRequire } from "node:module";
-import { _ as __export, m as meta, d as describe, a as _uppercase, b as _trim, c as _toUpperCase, e as _toLowerCase, f as _startsWith, g as _slugify, h as _size, i as _regex, j as _property, k as _positive, l as _overwrite, n as _normalize, o as _nonpositive, p as _nonnegative, q as _negative, r as _multipleOf, s as _minSize, t as _minLength, u as _mime, v as _maxSize, w as _maxLength, x as _lte, y as _lt, z as _lowercase, A as _length, B as _includes, C as _gte, D as _gt, E as _endsWith, $ as $constructor, F as _isoDateTime, G as _isoDate, H as _isoTime, I as _isoDuration, J as _string, K as _email, L as _guid, M as _uuid, N as _uuidv4, O as _uuidv6, P as _uuidv7, Q as _url, R as util_exports, S as regexes_exports, T as _emoji, U as _nanoid, V as _cuid, W as _cuid2, X as _ulid, Y as _xid, Z as _ksuid, a0 as _ipv4, a1 as _mac, a2 as _ipv6, a3 as _cidrv4, a4 as _cidrv6, a5 as _base64, a6 as _base64url, a7 as _e164, a8 as _jwt, a9 as _stringFormat, aa as _number, ab as _int, ac as _float32, ad as _float64, ae as _int32, af as _uint32, ag as _boolean, ah as _bigint, ai as _int64, aj as _uint64, ak as _symbol, al as _undefined, am as _null, an as _any, ao as _unknown, ap as _never, aq as _void, ar as _date, as as _array, at as clone, au as _file, av as _nan, aw as $ZodCheck, ax as _custom, ay as _refine, az as _superRefine, aA as _stringbool, aB as $ZodType, aC as _safeParseAsync, aD as _safeParse, aE as _safeEncodeAsync, aF as _safeEncode, aG as _safeDecodeAsync, aH as _safeDecode, aI as _parseAsync, aJ as _parse, aK as _encodeAsync, aL as _encode, aM as _decodeAsync, aN as _decode, aO as $ZodError, aP as jsonStringifyReplacer, aQ as flattenError, aR as formatError, aS as $ZodISODateTime, aT as $ZodISODate, aU as $ZodISOTime, aV as $ZodISODuration, aW as createStandardJSONSchemaMethod, aX as createToJSONSchemaMethod, aY as globalRegistry, aZ as $ZodString, a_ as stringProcessor, a$ as $ZodStringFormat, b0 as $ZodEmail, b1 as $ZodGUID, b2 as $ZodUUID, b3 as $ZodURL, b4 as $ZodEmoji, b5 as $ZodNanoID, b6 as $ZodCUID, b7 as $ZodCUID2, b8 as $ZodULID, b9 as $ZodXID, ba as $ZodKSUID, bb as $ZodIPv4, bc as $ZodMAC, bd as $ZodIPv6, be as $ZodCIDRv4, bf as $ZodCIDRv6, bg as $ZodBase64, bh as $ZodBase64URL, bi as $ZodE164, bj as $ZodJWT, bk as $ZodCustomStringFormat, bl as $ZodNumber, bm as numberProcessor, bn as $ZodNumberFormat, bo as $ZodBoolean, bp as booleanProcessor, bq as $ZodBigInt, br as bigintProcessor, bs as $ZodBigIntFormat, bt as $ZodSymbol, bu as symbolProcessor, bv as $ZodUndefined, bw as undefinedProcessor, bx as $ZodNull, by as nullProcessor, bz as $ZodAny, bA as anyProcessor, bB as $ZodUnknown, bC as unknownProcessor, bD as $ZodNever, bE as neverProcessor, bF as $ZodVoid, bG as voidProcessor, bH as $ZodDate, bI as dateProcessor, bJ as $ZodArray, bK as arrayProcessor, bL as $ZodObjectJIT, bM as objectProcessor, bN as $ZodUnion, bO as unionProcessor, bP as $ZodXor, bQ as $ZodDiscriminatedUnion, bR as $ZodIntersection, bS as intersectionProcessor, bT as $ZodTuple, bU as tupleProcessor, bV as $ZodRecord, bW as recordProcessor, bX as $ZodMap, bY as mapProcessor, bZ as $ZodSet, b_ as setProcessor, b$ as $ZodEnum, c0 as enumProcessor, c1 as $ZodLiteral, c2 as literalProcessor, c3 as $ZodFile, c4 as fileProcessor, c5 as $ZodTransform, c6 as transformProcessor, c7 as $ZodEncodeError, c8 as $ZodOptional, c9 as optionalProcessor, ca as $ZodExactOptional, cb as $ZodNullable, cc as nullableProcessor, cd as $ZodDefault, ce as defaultProcessor, cf as $ZodPrefault, cg as prefaultProcessor, ch as $ZodNonOptional, ci as nonoptionalProcessor, cj as $ZodSuccess, ck as successProcessor, cl as $ZodCatch, cm as catchProcessor, cn as $ZodNaN, co as nanProcessor, cp as $ZodPipe, cq as pipeProcessor, cr as $ZodCodec, cs as $ZodPreprocess, ct as $ZodReadonly, cu as readonlyProcessor, cv as $ZodTemplateLiteral, cw as templateLiteralProcessor, cx as $ZodLazy, cy as lazyProcessor, cz as $ZodPromise, cA as promiseProcessor, cB as $ZodFunction, cC as functionProcessor, cD as $ZodCustom, cE as customProcessor, cF as joinValues, cG as stringifyPrimitive, cH as parsedType } from "./chunk-ClD2P6QX.js";
+import { g as globalRegistry, a as getEnumValues, _ as __export, m as meta, d as describe, b as _uppercase, c as _trim, e as _toUpperCase, f as _toLowerCase, h as _startsWith, i as _slugify, j as _size, k as _regex, l as _property, n as _positive, o as _overwrite, p as _normalize, q as _nonpositive, r as _nonnegative, s as _negative, t as _multipleOf, u as _minSize, v as _minLength, w as _mime, x as _maxSize, y as _maxLength, z as _lte, A as _lt, B as _lowercase, C as _length, D as _includes, E as _gte, F as _gt, G as _endsWith, $ as $constructor, H as _isoDateTime, I as _isoDate, J as _isoTime, K as _isoDuration, L as _string, M as _email, N as _guid, O as _uuid, P as _uuidv4, Q as _uuidv6, R as _uuidv7, S as _url, T as util_exports, U as regexes_exports, V as _emoji, W as _nanoid, X as _cuid, Y as _cuid2, Z as _ulid, a0 as _xid, a1 as _ksuid, a2 as _ipv4, a3 as _mac, a4 as _ipv6, a5 as _cidrv4, a6 as _cidrv6, a7 as _base64, a8 as _base64url, a9 as _e164, aa as _jwt, ab as _stringFormat, ac as _number, ad as _int, ae as _float32, af as _float64, ag as _int32, ah as _uint32, ai as _boolean, aj as _bigint, ak as _int64, al as _uint64, am as _symbol, an as _undefined, ao as _null, ap as _any, aq as _unknown, ar as _never, as as _void, at as _date, au as _array, av as clone, aw as _file, ax as _nan, ay as $ZodCheck, az as _custom, aA as _refine, aB as _superRefine, aC as _stringbool, aD as $ZodType, aE as _safeParseAsync, aF as _safeParse, aG as _safeEncodeAsync, aH as _safeEncode, aI as _safeDecodeAsync, aJ as _safeDecode, aK as _parseAsync, aL as _parse, aM as _encodeAsync, aN as _encode, aO as _decodeAsync, aP as _decode, aQ as $ZodError, aR as jsonStringifyReplacer, aS as flattenError, aT as formatError, aU as $ZodISODateTime, aV as $ZodISODate, aW as $ZodISOTime, aX as $ZodISODuration, aY as $ZodString, aZ as $ZodStringFormat, a_ as $ZodEmail, a$ as $ZodGUID, b0 as $ZodUUID, b1 as $ZodURL, b2 as $ZodEmoji, b3 as $ZodNanoID, b4 as $ZodCUID, b5 as $ZodCUID2, b6 as $ZodULID, b7 as $ZodXID, b8 as $ZodKSUID, b9 as $ZodIPv4, ba as $ZodMAC, bb as $ZodIPv6, bc as $ZodCIDRv4, bd as $ZodCIDRv6, be as $ZodBase64, bf as $ZodBase64URL, bg as $ZodE164, bh as $ZodJWT, bi as $ZodCustomStringFormat, bj as $ZodNumber, bk as $ZodNumberFormat, bl as $ZodBoolean, bm as $ZodBigInt, bn as $ZodBigIntFormat, bo as $ZodSymbol, bp as $ZodUndefined, bq as $ZodNull, br as $ZodAny, bs as $ZodUnknown, bt as $ZodNever, bu as $ZodVoid, bv as $ZodDate, bw as $ZodArray, bx as $ZodObjectJIT, by as $ZodUnion, bz as $ZodXor, bA as $ZodDiscriminatedUnion, bB as $ZodIntersection, bC as $ZodTuple, bD as $ZodRecord, bE as $ZodMap, bF as $ZodSet, bG as $ZodEnum, bH as $ZodLiteral, bI as $ZodFile, bJ as $ZodTransform, bK as $ZodEncodeError, bL as $ZodOptional, bM as $ZodExactOptional, bN as $ZodNullable, bO as $ZodDefault, bP as $ZodPrefault, bQ as $ZodNonOptional, bR as $ZodSuccess, bS as $ZodCatch, bT as $ZodNaN, bU as $ZodPipe, bV as $ZodCodec, bW as $ZodPreprocess, bX as $ZodReadonly, bY as $ZodTemplateLiteral, bZ as $ZodLazy, b_ as $ZodPromise, b$ as $ZodFunction, c0 as $ZodCustom, c1 as joinValues, c2 as stringifyPrimitive, c3 as parsedType } from "./chunk-DKy6YRw7.js";
+createRequire(import.meta.url);
+function initializeContext(params) {
+  let target = params?.target ?? "draft-2020-12";
+  if (target === "draft-4")
+    target = "draft-04";
+  if (target === "draft-7")
+    target = "draft-07";
+  return {
+    processors: params.processors ?? {},
+    metadataRegistry: params?.metadata ?? globalRegistry,
+    target,
+    unrepresentable: params?.unrepresentable ?? "throw",
+    override: params?.override ?? (() => {
+    }),
+    io: params?.io ?? "output",
+    counter: 0,
+    seen: /* @__PURE__ */ new Map(),
+    cycles: params?.cycles ?? "ref",
+    reused: params?.reused ?? "inline",
+    external: params?.external ?? void 0
+  };
+}
+function process(schema, ctx, _params = { path: [], schemaPath: [] }) {
+  var _a;
+  const def = schema._zod.def;
+  const seen = ctx.seen.get(schema);
+  if (seen) {
+    seen.count++;
+    const isCycle = _params.schemaPath.includes(schema);
+    if (isCycle) {
+      seen.cycle = _params.path;
+    }
+    return seen.schema;
+  }
+  const result = { schema: {}, count: 1, cycle: void 0, path: _params.path };
+  ctx.seen.set(schema, result);
+  const overrideSchema = schema._zod.toJSONSchema?.();
+  if (overrideSchema) {
+    result.schema = overrideSchema;
+  } else {
+    const params = {
+      ..._params,
+      schemaPath: [..._params.schemaPath, schema],
+      path: _params.path
+    };
+    if (schema._zod.processJSONSchema) {
+      schema._zod.processJSONSchema(ctx, result.schema, params);
+    } else {
+      const _json = result.schema;
+      const processor = ctx.processors[def.type];
+      if (!processor) {
+        throw new Error(`[toJSONSchema]: Non-representable type encountered: ${def.type}`);
+      }
+      processor(schema, ctx, _json, params);
+    }
+    const parent = schema._zod.parent;
+    if (parent) {
+      if (!result.ref)
+        result.ref = parent;
+      process(parent, ctx, params);
+      ctx.seen.get(parent).isParent = true;
+    }
+  }
+  const meta3 = ctx.metadataRegistry.get(schema);
+  if (meta3)
+    Object.assign(result.schema, meta3);
+  if (ctx.io === "input" && isTransforming(schema)) {
+    delete result.schema.examples;
+    delete result.schema.default;
+  }
+  if (ctx.io === "input" && "_prefault" in result.schema)
+    (_a = result.schema).default ?? (_a.default = result.schema._prefault);
+  delete result.schema._prefault;
+  const _result = ctx.seen.get(schema);
+  return _result.schema;
+}
+function extractDefs(ctx, schema) {
+  const root = ctx.seen.get(schema);
+  if (!root)
+    throw new Error("Unprocessed schema. This is a bug in Zod.");
+  const idToSchema = /* @__PURE__ */ new Map();
+  for (const entry of ctx.seen.entries()) {
+    const id = ctx.metadataRegistry.get(entry[0])?.id;
+    if (id) {
+      const existing = idToSchema.get(id);
+      if (existing && existing !== entry[0]) {
+        throw new Error(`Duplicate schema id "${id}" detected during JSON Schema conversion. Two different schemas cannot share the same id when converted together.`);
+      }
+      idToSchema.set(id, entry[0]);
+    }
+  }
+  const makeURI = (entry) => {
+    const defsSegment = ctx.target === "draft-2020-12" ? "$defs" : "definitions";
+    if (ctx.external) {
+      const externalId = ctx.external.registry.get(entry[0])?.id;
+      const uriGenerator = ctx.external.uri ?? ((id2) => id2);
+      if (externalId) {
+        return { ref: uriGenerator(externalId) };
+      }
+      const id = entry[1].defId ?? entry[1].schema.id ?? `schema${ctx.counter++}`;
+      entry[1].defId = id;
+      return { defId: id, ref: `${uriGenerator("__shared")}#/${defsSegment}/${id}` };
+    }
+    if (entry[1] === root) {
+      return { ref: "#" };
+    }
+    const uriPrefix = `#`;
+    const defUriPrefix = `${uriPrefix}/${defsSegment}/`;
+    const defId = entry[1].schema.id ?? `__schema${ctx.counter++}`;
+    return { defId, ref: defUriPrefix + defId };
+  };
+  const extractToDef = (entry) => {
+    if (entry[1].schema.$ref) {
+      return;
+    }
+    const seen = entry[1];
+    const { ref, defId } = makeURI(entry);
+    seen.def = { ...seen.schema };
+    if (defId)
+      seen.defId = defId;
+    const schema2 = seen.schema;
+    for (const key in schema2) {
+      delete schema2[key];
+    }
+    schema2.$ref = ref;
+  };
+  if (ctx.cycles === "throw") {
+    for (const entry of ctx.seen.entries()) {
+      const seen = entry[1];
+      if (seen.cycle) {
+        throw new Error(`Cycle detected: #/${seen.cycle?.join("/")}/<root>
+
+Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.`);
+      }
+    }
+  }
+  for (const entry of ctx.seen.entries()) {
+    const seen = entry[1];
+    if (schema === entry[0]) {
+      extractToDef(entry);
+      continue;
+    }
+    if (ctx.external) {
+      const ext = ctx.external.registry.get(entry[0])?.id;
+      if (schema !== entry[0] && ext) {
+        extractToDef(entry);
+        continue;
+      }
+    }
+    const id = ctx.metadataRegistry.get(entry[0])?.id;
+    if (id) {
+      extractToDef(entry);
+      continue;
+    }
+    if (seen.cycle) {
+      extractToDef(entry);
+      continue;
+    }
+    if (seen.count > 1) {
+      if (ctx.reused === "ref") {
+        extractToDef(entry);
+        continue;
+      }
+    }
+  }
+}
+function finalize(ctx, schema) {
+  const root = ctx.seen.get(schema);
+  if (!root)
+    throw new Error("Unprocessed schema. This is a bug in Zod.");
+  const flattenRef = (zodSchema) => {
+    const seen = ctx.seen.get(zodSchema);
+    if (seen.ref === null)
+      return;
+    const schema2 = seen.def ?? seen.schema;
+    const _cached = { ...schema2 };
+    const ref = seen.ref;
+    seen.ref = null;
+    if (ref) {
+      flattenRef(ref);
+      const refSeen = ctx.seen.get(ref);
+      const refSchema = refSeen.schema;
+      if (refSchema.$ref && (ctx.target === "draft-07" || ctx.target === "draft-04" || ctx.target === "openapi-3.0")) {
+        schema2.allOf = schema2.allOf ?? [];
+        schema2.allOf.push(refSchema);
+      } else {
+        Object.assign(schema2, refSchema);
+      }
+      Object.assign(schema2, _cached);
+      const isParentRef = zodSchema._zod.parent === ref;
+      if (isParentRef) {
+        for (const key in schema2) {
+          if (key === "$ref" || key === "allOf")
+            continue;
+          if (!(key in _cached)) {
+            delete schema2[key];
+          }
+        }
+      }
+      if (refSchema.$ref && refSeen.def) {
+        for (const key in schema2) {
+          if (key === "$ref" || key === "allOf")
+            continue;
+          if (key in refSeen.def && JSON.stringify(schema2[key]) === JSON.stringify(refSeen.def[key])) {
+            delete schema2[key];
+          }
+        }
+      }
+    }
+    const parent = zodSchema._zod.parent;
+    if (parent && parent !== ref) {
+      flattenRef(parent);
+      const parentSeen = ctx.seen.get(parent);
+      if (parentSeen?.schema.$ref) {
+        schema2.$ref = parentSeen.schema.$ref;
+        if (parentSeen.def) {
+          for (const key in schema2) {
+            if (key === "$ref" || key === "allOf")
+              continue;
+            if (key in parentSeen.def && JSON.stringify(schema2[key]) === JSON.stringify(parentSeen.def[key])) {
+              delete schema2[key];
+            }
+          }
+        }
+      }
+    }
+    ctx.override({
+      zodSchema,
+      jsonSchema: schema2,
+      path: seen.path ?? []
+    });
+  };
+  for (const entry of [...ctx.seen.entries()].reverse()) {
+    flattenRef(entry[0]);
+  }
+  const result = {};
+  if (ctx.target === "draft-2020-12") {
+    result.$schema = "https://json-schema.org/draft/2020-12/schema";
+  } else if (ctx.target === "draft-07") {
+    result.$schema = "http://json-schema.org/draft-07/schema#";
+  } else if (ctx.target === "draft-04") {
+    result.$schema = "http://json-schema.org/draft-04/schema#";
+  } else if (ctx.target === "openapi-3.0") ;
+  else ;
+  if (ctx.external?.uri) {
+    const id = ctx.external.registry.get(schema)?.id;
+    if (!id)
+      throw new Error("Schema is missing an `id` property");
+    result.$id = ctx.external.uri(id);
+  }
+  Object.assign(result, root.def ?? root.schema);
+  const rootMetaId = ctx.metadataRegistry.get(schema)?.id;
+  if (rootMetaId !== void 0 && result.id === rootMetaId)
+    delete result.id;
+  const defs = ctx.external?.defs ?? {};
+  for (const entry of ctx.seen.entries()) {
+    const seen = entry[1];
+    if (seen.def && seen.defId) {
+      if (seen.def.id === seen.defId)
+        delete seen.def.id;
+      defs[seen.defId] = seen.def;
+    }
+  }
+  if (ctx.external) ;
+  else {
+    if (Object.keys(defs).length > 0) {
+      if (ctx.target === "draft-2020-12") {
+        result.$defs = defs;
+      } else {
+        result.definitions = defs;
+      }
+    }
+  }
+  try {
+    const finalized = JSON.parse(JSON.stringify(result));
+    Object.defineProperty(finalized, "~standard", {
+      value: {
+        ...schema["~standard"],
+        jsonSchema: {
+          input: createStandardJSONSchemaMethod(schema, "input", ctx.processors),
+          output: createStandardJSONSchemaMethod(schema, "output", ctx.processors)
+        }
+      },
+      enumerable: false,
+      writable: false
+    });
+    return finalized;
+  } catch (_err) {
+    throw new Error("Error converting schema to JSON.");
+  }
+}
+function isTransforming(_schema, _ctx) {
+  const ctx = _ctx ?? { seen: /* @__PURE__ */ new Set() };
+  if (ctx.seen.has(_schema))
+    return false;
+  ctx.seen.add(_schema);
+  const def = _schema._zod.def;
+  if (def.type === "transform")
+    return true;
+  if (def.type === "array")
+    return isTransforming(def.element, ctx);
+  if (def.type === "set")
+    return isTransforming(def.valueType, ctx);
+  if (def.type === "lazy")
+    return isTransforming(def.getter(), ctx);
+  if (def.type === "promise" || def.type === "optional" || def.type === "nonoptional" || def.type === "nullable" || def.type === "readonly" || def.type === "default" || def.type === "prefault") {
+    return isTransforming(def.innerType, ctx);
+  }
+  if (def.type === "intersection") {
+    return isTransforming(def.left, ctx) || isTransforming(def.right, ctx);
+  }
+  if (def.type === "record" || def.type === "map") {
+    return isTransforming(def.keyType, ctx) || isTransforming(def.valueType, ctx);
+  }
+  if (def.type === "pipe") {
+    if (_schema._zod.traits.has("$ZodCodec"))
+      return true;
+    return isTransforming(def.in, ctx) || isTransforming(def.out, ctx);
+  }
+  if (def.type === "object") {
+    for (const key in def.shape) {
+      if (isTransforming(def.shape[key], ctx))
+        return true;
+    }
+    return false;
+  }
+  if (def.type === "union") {
+    for (const option of def.options) {
+      if (isTransforming(option, ctx))
+        return true;
+    }
+    return false;
+  }
+  if (def.type === "tuple") {
+    for (const item of def.items) {
+      if (isTransforming(item, ctx))
+        return true;
+    }
+    if (def.rest && isTransforming(def.rest, ctx))
+      return true;
+    return false;
+  }
+  return false;
+}
+var createToJSONSchemaMethod = (schema, processors = {}) => (params) => {
+  const ctx = initializeContext({ ...params, processors });
+  process(schema, ctx);
+  extractDefs(ctx, schema);
+  return finalize(ctx, schema);
+};
+var createStandardJSONSchemaMethod = (schema, io, processors = {}) => (params) => {
+  const { libraryOptions, target } = params ?? {};
+  const ctx = initializeContext({ ...libraryOptions ?? {}, target, io, processors });
+  process(schema, ctx);
+  extractDefs(ctx, schema);
+  return finalize(ctx, schema);
+};
+var formatMap = {
+  guid: "uuid",
+  url: "uri",
+  datetime: "date-time",
+  json_string: "json-string",
+  regex: ""
+  // do not set
+};
+var stringProcessor = (schema, ctx, _json, _params) => {
+  const json2 = _json;
+  json2.type = "string";
+  const { minimum, maximum, format, patterns, contentEncoding } = schema._zod.bag;
+  if (typeof minimum === "number")
+    json2.minLength = minimum;
+  if (typeof maximum === "number")
+    json2.maxLength = maximum;
+  if (format) {
+    json2.format = formatMap[format] ?? format;
+    if (json2.format === "")
+      delete json2.format;
+    if (format === "time") {
+      delete json2.format;
+    }
+  }
+  if (contentEncoding)
+    json2.contentEncoding = contentEncoding;
+  if (patterns && patterns.size > 0) {
+    const regexes = [...patterns];
+    if (regexes.length === 1)
+      json2.pattern = regexes[0].source;
+    else if (regexes.length > 1) {
+      json2.allOf = [
+        ...regexes.map((regex) => ({
+          ...ctx.target === "draft-07" || ctx.target === "draft-04" || ctx.target === "openapi-3.0" ? { type: "string" } : {},
+          pattern: regex.source
+        }))
+      ];
+    }
+  }
+};
+var numberProcessor = (schema, ctx, _json, _params) => {
+  const json2 = _json;
+  const { minimum, maximum, format, multipleOf, exclusiveMaximum, exclusiveMinimum } = schema._zod.bag;
+  if (typeof format === "string" && format.includes("int"))
+    json2.type = "integer";
+  else
+    json2.type = "number";
+  const exMin = typeof exclusiveMinimum === "number" && exclusiveMinimum >= (minimum ?? Number.NEGATIVE_INFINITY);
+  const exMax = typeof exclusiveMaximum === "number" && exclusiveMaximum <= (maximum ?? Number.POSITIVE_INFINITY);
+  const legacy = ctx.target === "draft-04" || ctx.target === "openapi-3.0";
+  if (exMin) {
+    if (legacy) {
+      json2.minimum = exclusiveMinimum;
+      json2.exclusiveMinimum = true;
+    } else {
+      json2.exclusiveMinimum = exclusiveMinimum;
+    }
+  } else if (typeof minimum === "number") {
+    json2.minimum = minimum;
+  }
+  if (exMax) {
+    if (legacy) {
+      json2.maximum = exclusiveMaximum;
+      json2.exclusiveMaximum = true;
+    } else {
+      json2.exclusiveMaximum = exclusiveMaximum;
+    }
+  } else if (typeof maximum === "number") {
+    json2.maximum = maximum;
+  }
+  if (typeof multipleOf === "number")
+    json2.multipleOf = multipleOf;
+};
+var booleanProcessor = (_schema, _ctx, json2, _params) => {
+  json2.type = "boolean";
+};
+var bigintProcessor = (_schema, ctx, _json, _params) => {
+  if (ctx.unrepresentable === "throw") {
+    throw new Error("BigInt cannot be represented in JSON Schema");
+  }
+};
+var symbolProcessor = (_schema, ctx, _json, _params) => {
+  if (ctx.unrepresentable === "throw") {
+    throw new Error("Symbols cannot be represented in JSON Schema");
+  }
+};
+var nullProcessor = (_schema, ctx, json2, _params) => {
+  if (ctx.target === "openapi-3.0") {
+    json2.type = "string";
+    json2.nullable = true;
+    json2.enum = [null];
+  } else {
+    json2.type = "null";
+  }
+};
+var undefinedProcessor = (_schema, ctx, _json, _params) => {
+  if (ctx.unrepresentable === "throw") {
+    throw new Error("Undefined cannot be represented in JSON Schema");
+  }
+};
+var voidProcessor = (_schema, ctx, _json, _params) => {
+  if (ctx.unrepresentable === "throw") {
+    throw new Error("Void cannot be represented in JSON Schema");
+  }
+};
+var neverProcessor = (_schema, _ctx, json2, _params) => {
+  json2.not = {};
+};
+var anyProcessor = (_schema, _ctx, _json, _params) => {
+};
+var unknownProcessor = (_schema, _ctx, _json, _params) => {
+};
+var dateProcessor = (_schema, ctx, _json, _params) => {
+  if (ctx.unrepresentable === "throw") {
+    throw new Error("Date cannot be represented in JSON Schema");
+  }
+};
+var enumProcessor = (schema, _ctx, json2, _params) => {
+  const def = schema._zod.def;
+  const values = getEnumValues(def.entries);
+  if (values.every((v) => typeof v === "number"))
+    json2.type = "number";
+  if (values.every((v) => typeof v === "string"))
+    json2.type = "string";
+  json2.enum = values;
+};
+var literalProcessor = (schema, ctx, json2, _params) => {
+  const def = schema._zod.def;
+  const vals = [];
+  for (const val of def.values) {
+    if (val === void 0) {
+      if (ctx.unrepresentable === "throw") {
+        throw new Error("Literal `undefined` cannot be represented in JSON Schema");
+      }
+    } else if (typeof val === "bigint") {
+      if (ctx.unrepresentable === "throw") {
+        throw new Error("BigInt literals cannot be represented in JSON Schema");
+      } else {
+        vals.push(Number(val));
+      }
+    } else {
+      vals.push(val);
+    }
+  }
+  if (vals.length === 0) ;
+  else if (vals.length === 1) {
+    const val = vals[0];
+    json2.type = val === null ? "null" : typeof val;
+    if (ctx.target === "draft-04" || ctx.target === "openapi-3.0") {
+      json2.enum = [val];
+    } else {
+      json2.const = val;
+    }
+  } else {
+    if (vals.every((v) => typeof v === "number"))
+      json2.type = "number";
+    if (vals.every((v) => typeof v === "string"))
+      json2.type = "string";
+    if (vals.every((v) => typeof v === "boolean"))
+      json2.type = "boolean";
+    if (vals.every((v) => v === null))
+      json2.type = "null";
+    json2.enum = vals;
+  }
+};
+var nanProcessor = (_schema, ctx, _json, _params) => {
+  if (ctx.unrepresentable === "throw") {
+    throw new Error("NaN cannot be represented in JSON Schema");
+  }
+};
+var templateLiteralProcessor = (schema, _ctx, json2, _params) => {
+  const _json = json2;
+  const pattern = schema._zod.pattern;
+  if (!pattern)
+    throw new Error("Pattern not found in template literal");
+  _json.type = "string";
+  _json.pattern = pattern.source;
+};
+var fileProcessor = (schema, _ctx, json2, _params) => {
+  const _json = json2;
+  const file2 = {
+    type: "string",
+    format: "binary",
+    contentEncoding: "binary"
+  };
+  const { minimum, maximum, mime } = schema._zod.bag;
+  if (minimum !== void 0)
+    file2.minLength = minimum;
+  if (maximum !== void 0)
+    file2.maxLength = maximum;
+  if (mime) {
+    if (mime.length === 1) {
+      file2.contentMediaType = mime[0];
+      Object.assign(_json, file2);
+    } else {
+      Object.assign(_json, file2);
+      _json.anyOf = mime.map((m) => ({ contentMediaType: m }));
+    }
+  } else {
+    Object.assign(_json, file2);
+  }
+};
+var successProcessor = (_schema, _ctx, json2, _params) => {
+  json2.type = "boolean";
+};
+var customProcessor = (_schema, ctx, _json, _params) => {
+  if (ctx.unrepresentable === "throw") {
+    throw new Error("Custom types cannot be represented in JSON Schema");
+  }
+};
+var functionProcessor = (_schema, ctx, _json, _params) => {
+  if (ctx.unrepresentable === "throw") {
+    throw new Error("Function types cannot be represented in JSON Schema");
+  }
+};
+var transformProcessor = (_schema, ctx, _json, _params) => {
+  if (ctx.unrepresentable === "throw") {
+    throw new Error("Transforms cannot be represented in JSON Schema");
+  }
+};
+var mapProcessor = (_schema, ctx, _json, _params) => {
+  if (ctx.unrepresentable === "throw") {
+    throw new Error("Map cannot be represented in JSON Schema");
+  }
+};
+var setProcessor = (_schema, ctx, _json, _params) => {
+  if (ctx.unrepresentable === "throw") {
+    throw new Error("Set cannot be represented in JSON Schema");
+  }
+};
+var arrayProcessor = (schema, ctx, _json, params) => {
+  const json2 = _json;
+  const def = schema._zod.def;
+  const { minimum, maximum } = schema._zod.bag;
+  if (typeof minimum === "number")
+    json2.minItems = minimum;
+  if (typeof maximum === "number")
+    json2.maxItems = maximum;
+  json2.type = "array";
+  json2.items = process(def.element, ctx, {
+    ...params,
+    path: [...params.path, "items"]
+  });
+};
+var objectProcessor = (schema, ctx, _json, params) => {
+  const json2 = _json;
+  const def = schema._zod.def;
+  json2.type = "object";
+  json2.properties = {};
+  const shape = def.shape;
+  for (const key in shape) {
+    json2.properties[key] = process(shape[key], ctx, {
+      ...params,
+      path: [...params.path, "properties", key]
+    });
+  }
+  const allKeys = new Set(Object.keys(shape));
+  const requiredKeys = new Set([...allKeys].filter((key) => {
+    const v = def.shape[key]._zod;
+    if (ctx.io === "input") {
+      return v.optin === void 0;
+    } else {
+      return v.optout === void 0;
+    }
+  }));
+  if (requiredKeys.size > 0) {
+    json2.required = Array.from(requiredKeys);
+  }
+  if (def.catchall?._zod.def.type === "never") {
+    json2.additionalProperties = false;
+  } else if (!def.catchall) {
+    if (ctx.io === "output")
+      json2.additionalProperties = false;
+  } else if (def.catchall) {
+    json2.additionalProperties = process(def.catchall, ctx, {
+      ...params,
+      path: [...params.path, "additionalProperties"]
+    });
+  }
+};
+var unionProcessor = (schema, ctx, json2, params) => {
+  const def = schema._zod.def;
+  const isExclusive = def.inclusive === false;
+  const options = def.options.map((x, i) => process(x, ctx, {
+    ...params,
+    path: [...params.path, isExclusive ? "oneOf" : "anyOf", i]
+  }));
+  if (isExclusive) {
+    json2.oneOf = options;
+  } else {
+    json2.anyOf = options;
+  }
+};
+var intersectionProcessor = (schema, ctx, json2, params) => {
+  const def = schema._zod.def;
+  const a = process(def.left, ctx, {
+    ...params,
+    path: [...params.path, "allOf", 0]
+  });
+  const b = process(def.right, ctx, {
+    ...params,
+    path: [...params.path, "allOf", 1]
+  });
+  const isSimpleIntersection = (val) => "allOf" in val && Object.keys(val).length === 1;
+  const allOf = [
+    ...isSimpleIntersection(a) ? a.allOf : [a],
+    ...isSimpleIntersection(b) ? b.allOf : [b]
+  ];
+  json2.allOf = allOf;
+};
+var tupleProcessor = (schema, ctx, _json, params) => {
+  const json2 = _json;
+  const def = schema._zod.def;
+  json2.type = "array";
+  const prefixPath = ctx.target === "draft-2020-12" ? "prefixItems" : "items";
+  const restPath = ctx.target === "draft-2020-12" ? "items" : ctx.target === "openapi-3.0" ? "items" : "additionalItems";
+  const prefixItems = def.items.map((x, i) => process(x, ctx, {
+    ...params,
+    path: [...params.path, prefixPath, i]
+  }));
+  const rest = def.rest ? process(def.rest, ctx, {
+    ...params,
+    path: [...params.path, restPath, ...ctx.target === "openapi-3.0" ? [def.items.length] : []]
+  }) : null;
+  if (ctx.target === "draft-2020-12") {
+    json2.prefixItems = prefixItems;
+    if (rest) {
+      json2.items = rest;
+    }
+  } else if (ctx.target === "openapi-3.0") {
+    json2.items = {
+      anyOf: prefixItems
+    };
+    if (rest) {
+      json2.items.anyOf.push(rest);
+    }
+    json2.minItems = prefixItems.length;
+    if (!rest) {
+      json2.maxItems = prefixItems.length;
+    }
+  } else {
+    json2.items = prefixItems;
+    if (rest) {
+      json2.additionalItems = rest;
+    }
+  }
+  const { minimum, maximum } = schema._zod.bag;
+  if (typeof minimum === "number")
+    json2.minItems = minimum;
+  if (typeof maximum === "number")
+    json2.maxItems = maximum;
+};
+var recordProcessor = (schema, ctx, _json, params) => {
+  const json2 = _json;
+  const def = schema._zod.def;
+  json2.type = "object";
+  const keyType = def.keyType;
+  const keyBag = keyType._zod.bag;
+  const patterns = keyBag?.patterns;
+  if (def.mode === "loose" && patterns && patterns.size > 0) {
+    const valueSchema = process(def.valueType, ctx, {
+      ...params,
+      path: [...params.path, "patternProperties", "*"]
+    });
+    json2.patternProperties = {};
+    for (const pattern of patterns) {
+      json2.patternProperties[pattern.source] = valueSchema;
+    }
+  } else {
+    if (ctx.target === "draft-07" || ctx.target === "draft-2020-12") {
+      json2.propertyNames = process(def.keyType, ctx, {
+        ...params,
+        path: [...params.path, "propertyNames"]
+      });
+    }
+    json2.additionalProperties = process(def.valueType, ctx, {
+      ...params,
+      path: [...params.path, "additionalProperties"]
+    });
+  }
+  const keyValues = keyType._zod.values;
+  if (keyValues) {
+    const validKeyValues = [...keyValues].filter((v) => typeof v === "string" || typeof v === "number");
+    if (validKeyValues.length > 0) {
+      json2.required = validKeyValues;
+    }
+  }
+};
+var nullableProcessor = (schema, ctx, json2, params) => {
+  const def = schema._zod.def;
+  const inner = process(def.innerType, ctx, params);
+  const seen = ctx.seen.get(schema);
+  if (ctx.target === "openapi-3.0") {
+    seen.ref = def.innerType;
+    json2.nullable = true;
+  } else {
+    json2.anyOf = [inner, { type: "null" }];
+  }
+};
+var nonoptionalProcessor = (schema, ctx, _json, params) => {
+  const def = schema._zod.def;
+  process(def.innerType, ctx, params);
+  const seen = ctx.seen.get(schema);
+  seen.ref = def.innerType;
+};
+var defaultProcessor = (schema, ctx, json2, params) => {
+  const def = schema._zod.def;
+  process(def.innerType, ctx, params);
+  const seen = ctx.seen.get(schema);
+  seen.ref = def.innerType;
+  json2.default = JSON.parse(JSON.stringify(def.defaultValue));
+};
+var prefaultProcessor = (schema, ctx, json2, params) => {
+  const def = schema._zod.def;
+  process(def.innerType, ctx, params);
+  const seen = ctx.seen.get(schema);
+  seen.ref = def.innerType;
+  if (ctx.io === "input")
+    json2._prefault = JSON.parse(JSON.stringify(def.defaultValue));
+};
+var catchProcessor = (schema, ctx, json2, params) => {
+  const def = schema._zod.def;
+  process(def.innerType, ctx, params);
+  const seen = ctx.seen.get(schema);
+  seen.ref = def.innerType;
+  let catchValue;
+  try {
+    catchValue = def.catchValue(void 0);
+  } catch {
+    throw new Error("Dynamic catch values are not supported in JSON Schema");
+  }
+  json2.default = catchValue;
+};
+var pipeProcessor = (schema, ctx, _json, params) => {
+  const def = schema._zod.def;
+  const inIsTransform = def.in._zod.traits.has("$ZodTransform");
+  const innerType = ctx.io === "input" ? inIsTransform ? def.out : def.in : def.out;
+  process(innerType, ctx, params);
+  const seen = ctx.seen.get(schema);
+  seen.ref = innerType;
+};
+var readonlyProcessor = (schema, ctx, json2, params) => {
+  const def = schema._zod.def;
+  process(def.innerType, ctx, params);
+  const seen = ctx.seen.get(schema);
+  seen.ref = def.innerType;
+  json2.readOnly = true;
+};
+var promiseProcessor = (schema, ctx, _json, params) => {
+  const def = schema._zod.def;
+  process(def.innerType, ctx, params);
+  const seen = ctx.seen.get(schema);
+  seen.ref = def.innerType;
+};
+var optionalProcessor = (schema, ctx, _json, params) => {
+  const def = schema._zod.def;
+  process(def.innerType, ctx, params);
+  const seen = ctx.seen.get(schema);
+  seen.ref = def.innerType;
+};
+var lazyProcessor = (schema, ctx, _json, params) => {
+  const innerType = schema._zod.innerType;
+  process(innerType, ctx, params);
+  const seen = ctx.seen.get(schema);
+  seen.ref = innerType;
+};
+var allProcessors = {
+  string: stringProcessor,
+  number: numberProcessor,
+  boolean: booleanProcessor,
+  bigint: bigintProcessor,
+  symbol: symbolProcessor,
+  null: nullProcessor,
+  undefined: undefinedProcessor,
+  void: voidProcessor,
+  never: neverProcessor,
+  any: anyProcessor,
+  unknown: unknownProcessor,
+  date: dateProcessor,
+  enum: enumProcessor,
+  literal: literalProcessor,
+  nan: nanProcessor,
+  template_literal: templateLiteralProcessor,
+  file: fileProcessor,
+  success: successProcessor,
+  custom: customProcessor,
+  function: functionProcessor,
+  transform: transformProcessor,
+  map: mapProcessor,
+  set: setProcessor,
+  array: arrayProcessor,
+  object: objectProcessor,
+  union: unionProcessor,
+  intersection: intersectionProcessor,
+  tuple: tupleProcessor,
+  record: recordProcessor,
+  nullable: nullableProcessor,
+  nonoptional: nonoptionalProcessor,
+  default: defaultProcessor,
+  prefault: prefaultProcessor,
+  catch: catchProcessor,
+  pipe: pipeProcessor,
+  readonly: readonlyProcessor,
+  promise: promiseProcessor,
+  optional: optionalProcessor,
+  lazy: lazyProcessor
+};
+function toJSONSchema(input, params) {
+  if ("_idmap" in input) {
+    const registry = input;
+    const ctx2 = initializeContext({ ...params, processors: allProcessors });
+    const defs = {};
+    for (const entry of registry._idmap.entries()) {
+      const [_, schema] = entry;
+      process(schema, ctx2);
+    }
+    const schemas = {};
+    const external = {
+      registry,
+      uri: params?.uri,
+      defs
+    };
+    ctx2.external = external;
+    for (const entry of registry._idmap.entries()) {
+      const [key, schema] = entry;
+      extractDefs(ctx2, schema);
+      schemas[key] = finalize(ctx2, schema);
+    }
+    if (Object.keys(defs).length > 0) {
+      const defsSegment = ctx2.target === "draft-2020-12" ? "$defs" : "definitions";
+      schemas.__shared = {
+        [defsSegment]: defs
+      };
+    }
+    return { schemas };
+  }
+  const ctx = initializeContext({ ...params, processors: allProcessors });
+  process(input, ctx);
+  extractDefs(ctx, input);
+  return finalize(ctx, input);
+}
 createRequire(import.meta.url);
 var schemas_exports = {};
 __export(schemas_exports, {
@@ -2343,195 +3241,203 @@ function ru_default() {
   };
 }
 export {
-  never as $,
-  string as A,
-  strictObject as B,
-  set as C,
-  safeParseAsync as D,
-  safeParse as E,
-  safeEncodeAsync as F,
-  safeEncode as G,
-  safeDecodeAsync as H,
-  safeDecode as I,
-  refine as J,
-  record as K,
-  readonly as L,
-  promise as M,
-  preprocess as N,
-  prefault as O,
-  pipe as P,
-  partialRecord as Q,
-  parseAsync as R,
-  parse as S,
-  optional as T,
-  object as U,
-  number as V,
-  nullish as W,
-  nullable as X,
-  _null2 as Y,
-  nonoptional as Z,
+  parse as $,
+  tuple as A,
+  transform as B,
+  templateLiteral as C,
+  symbol as D,
+  superRefine as E,
+  success as F,
+  stringbool as G,
+  stringFormat as H,
+  string as I,
+  strictObject as J,
+  set as K,
+  safeParseAsync as L,
+  safeParse as M,
+  safeEncodeAsync as N,
+  safeEncode as O,
+  safeDecodeAsync as P,
+  safeDecode as Q,
+  refine as R,
+  record as S,
+  readonly as T,
+  promise as U,
+  preprocess as V,
+  prefault as W,
+  pipe as X,
+  partialRecord as Y,
+  parseAsync as Z,
   _void2 as _,
-  he_default as a,
-  ZodUnknown as a$,
-  nativeEnum as a0,
-  nanoid as a1,
-  nan as a2,
-  meta2 as a3,
-  map as a4,
-  mac as a5,
-  looseRecord as a6,
-  looseObject as a7,
-  literal as a8,
-  lazy as a9,
-  emoji as aA,
-  email as aB,
-  e164 as aC,
-  discriminatedUnion as aD,
-  describe2 as aE,
-  decodeAsync as aF,
-  decode as aG,
-  date2 as aH,
-  custom as aI,
-  cuid2 as aJ,
-  cuid as aK,
-  codec as aL,
-  cidrv6 as aM,
-  cidrv4 as aN,
-  check as aO,
-  _catch as aP,
-  boolean as aQ,
-  bigint as aR,
-  base64url as aS,
-  base64 as aT,
-  array as aU,
-  any as aV,
-  _default as aW,
-  _ZodString as aX,
-  ZodXor as aY,
-  ZodXID as aZ,
-  ZodVoid as a_,
-  ksuid as aa,
-  keyof as ab,
-  jwt as ac,
-  json as ad,
-  iso_exports as ae,
-  ipv6 as af,
-  ipv4 as ag,
-  invertCodec as ah,
-  intersection as ai,
-  int64 as aj,
-  int32 as ak,
-  int as al,
-  _instanceof as am,
-  httpUrl as an,
-  hostname as ao,
-  hex as ap,
-  hash as aq,
-  guid as ar,
-  _function as as,
-  float64 as at,
-  float32 as au,
-  file as av,
-  exactOptional as aw,
-  _enum as ax,
-  encodeAsync as ay,
-  encode as az,
-  be_default as b,
-  ZodCIDRv4 as b$,
-  ZodUnion as b0,
-  ZodUndefined as b1,
-  ZodUUID as b2,
-  ZodURL as b3,
-  ZodULID as b4,
-  ZodType as b5,
-  ZodTuple as b6,
-  ZodTransform as b7,
-  ZodTemplateLiteral as b8,
-  ZodSymbol as b9,
-  ZodJWT as bA,
-  ZodIntersection as bB,
-  ZodISOTime as bC,
-  ZodISODuration as bD,
-  ZodISODateTime as bE,
-  ZodISODate as bF,
-  ZodIPv6 as bG,
-  ZodIPv4 as bH,
-  ZodGUID as bI,
-  ZodFunction as bJ,
-  ZodFile as bK,
-  ZodExactOptional as bL,
-  ZodError as bM,
-  ZodEnum as bN,
-  ZodEmoji as bO,
-  ZodEmail as bP,
-  ZodE164 as bQ,
-  ZodDiscriminatedUnion as bR,
-  ZodDefault as bS,
-  ZodDate as bT,
-  ZodCustomStringFormat as bU,
-  ZodCustom as bV,
-  ZodCodec as bW,
-  ZodCatch as bX,
-  ZodCUID2 as bY,
-  ZodCUID as bZ,
-  ZodCIDRv6 as b_,
-  ZodSuccess as ba,
-  ZodStringFormat as bb,
-  ZodString as bc,
-  ZodSet as bd,
-  ZodRecord as be,
-  ZodRealError as bf,
-  ZodReadonly as bg,
-  ZodPromise as bh,
-  ZodPreprocess as bi,
-  ZodPrefault as bj,
-  ZodPipe as bk,
-  ZodOptional as bl,
-  ZodObject as bm,
-  ZodNumberFormat as bn,
-  ZodNumber as bo,
-  ZodNullable as bp,
-  ZodNull as bq,
-  ZodNonOptional as br,
-  ZodNever as bs,
-  ZodNanoID as bt,
-  ZodNaN as bu,
-  ZodMap as bv,
-  ZodMAC as bw,
-  ZodLiteral as bx,
-  ZodLazy as by,
-  ZodKSUID as bz,
-  xid as c,
-  ZodBoolean as c0,
-  ZodBigIntFormat as c1,
-  ZodBigInt as c2,
-  ZodBase64URL as c3,
-  ZodBase64 as c4,
-  ZodArray as c5,
-  ZodAny as c6,
-  checks_exports as c7,
-  schemas_exports as c8,
-  uuidv6 as d,
-  uuidv4 as e,
-  uuid as f,
-  url as g,
+  createStandardJSONSchemaMethod as a,
+  base64 as a$,
+  optional as a0,
+  object as a1,
+  number as a2,
+  nullish as a3,
+  nullable as a4,
+  _null2 as a5,
+  nonoptional as a6,
+  never as a7,
+  nativeEnum as a8,
+  nanoid as a9,
+  _function as aA,
+  float64 as aB,
+  float32 as aC,
+  file as aD,
+  exactOptional as aE,
+  _enum as aF,
+  encodeAsync as aG,
+  encode as aH,
+  emoji as aI,
+  email as aJ,
+  e164 as aK,
+  discriminatedUnion as aL,
+  describe2 as aM,
+  decodeAsync as aN,
+  decode as aO,
+  date2 as aP,
+  custom as aQ,
+  cuid2 as aR,
+  cuid as aS,
+  codec as aT,
+  cidrv6 as aU,
+  cidrv4 as aV,
+  check as aW,
+  _catch as aX,
+  boolean as aY,
+  bigint as aZ,
+  base64url as a_,
+  nan as aa,
+  meta2 as ab,
+  map as ac,
+  mac as ad,
+  looseRecord as ae,
+  looseObject as af,
+  literal as ag,
+  lazy as ah,
+  ksuid as ai,
+  keyof as aj,
+  jwt as ak,
+  json as al,
+  iso_exports as am,
+  ipv6 as an,
+  ipv4 as ao,
+  invertCodec as ap,
+  intersection as aq,
+  int64 as ar,
+  int32 as as,
+  int as at,
+  _instanceof as au,
+  httpUrl as av,
+  hostname as aw,
+  hex as ax,
+  hash as ay,
+  guid as az,
+  ta_default as b,
+  ZodDate as b$,
+  array as b0,
+  any as b1,
+  _default as b2,
+  _ZodString as b3,
+  ZodXor as b4,
+  ZodXID as b5,
+  ZodVoid as b6,
+  ZodUnknown as b7,
+  ZodUnion as b8,
+  ZodUndefined as b9,
+  ZodNever as bA,
+  ZodNanoID as bB,
+  ZodNaN as bC,
+  ZodMap as bD,
+  ZodMAC as bE,
+  ZodLiteral as bF,
+  ZodLazy as bG,
+  ZodKSUID as bH,
+  ZodJWT as bI,
+  ZodIntersection as bJ,
+  ZodISOTime as bK,
+  ZodISODuration as bL,
+  ZodISODateTime as bM,
+  ZodISODate as bN,
+  ZodIPv6 as bO,
+  ZodIPv4 as bP,
+  ZodGUID as bQ,
+  ZodFunction as bR,
+  ZodFile as bS,
+  ZodExactOptional as bT,
+  ZodError as bU,
+  ZodEnum as bV,
+  ZodEmoji as bW,
+  ZodEmail as bX,
+  ZodE164 as bY,
+  ZodDiscriminatedUnion as bZ,
+  ZodDefault as b_,
+  ZodUUID as ba,
+  ZodURL as bb,
+  ZodULID as bc,
+  ZodType as bd,
+  ZodTuple as be,
+  ZodTransform as bf,
+  ZodTemplateLiteral as bg,
+  ZodSymbol as bh,
+  ZodSuccess as bi,
+  ZodStringFormat as bj,
+  ZodString as bk,
+  ZodSet as bl,
+  ZodRecord as bm,
+  ZodRealError as bn,
+  ZodReadonly as bo,
+  ZodPromise as bp,
+  ZodPreprocess as bq,
+  ZodPrefault as br,
+  ZodPipe as bs,
+  ZodOptional as bt,
+  ZodObject as bu,
+  ZodNumberFormat as bv,
+  ZodNumber as bw,
+  ZodNullable as bx,
+  ZodNull as by,
+  ZodNonOptional as bz,
+  createToJSONSchemaMethod as c,
+  ZodCustomStringFormat as c0,
+  ZodCustom as c1,
+  ZodCodec as c2,
+  ZodCatch as c3,
+  ZodCUID2 as c4,
+  ZodCUID as c5,
+  ZodCIDRv6 as c6,
+  ZodCIDRv4 as c7,
+  ZodBoolean as c8,
+  ZodBigIntFormat as c9,
+  ZodBigInt as ca,
+  ZodBase64URL as cb,
+  ZodBase64 as cc,
+  ZodArray as cd,
+  ZodAny as ce,
+  checks_exports as cf,
+  schemas_exports as cg,
+  he_default as d,
+  extractDefs as e,
+  finalize as f,
+  be_default as g,
   hy_default as h,
-  unknown as i,
-  union as j,
-  _undefined2 as k,
-  ulid as l,
-  uint64 as m,
-  uint32 as n,
-  tuple as o,
-  transform as p,
-  templateLiteral as q,
+  initializeContext as i,
+  allProcessors as j,
+  xid as k,
+  uuidv6 as l,
+  uuidv4 as m,
+  uuid as n,
+  url as o,
+  process as p,
+  unknown as q,
   ru_default as r,
-  symbol as s,
-  ta_default as t,
+  union as s,
+  toJSONSchema as t,
   uuidv7 as u,
-  superRefine as v,
-  success as w,
+  _undefined2 as v,
+  ulid as w,
   xor as x,
-  stringbool as y,
-  stringFormat as z
+  uint64 as y,
+  uint32 as z
 };
