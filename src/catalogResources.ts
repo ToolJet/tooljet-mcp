@@ -165,6 +165,29 @@ const metadataOf = (resource: CatalogResource, catalog: string | undefined) => {
     ...(dataVersion ? { _meta: { data_version: dataVersion, ...(catalog ? { catalog_version: catalog } : {}) } } : {}),
   };
 };
+/** The packs decide the components part (readPart), so its data_version and every part's catalog_version. */
+const PACK_PART = 'component-schemas.json';
+const catalogUris = new Map(CATALOG_RESOURCES.map((resource) => [resource.uri, resource]));
+
+/** A resources/list result without the versions the workspace's packs decide, for a list answered before its packs
+ *  were read: a client that holds listed versions to read ones (the agent's page compiler) then reads instead of
+ *  matching a version a later read, after the packs, will not return. Other resources and other fields are kept. */
+export function withoutPackVersions<T>(result: T): T {
+  const resources = (result as { resources?: unknown } | undefined)?.resources;
+  if (!Array.isArray(resources)) return result;
+  return {
+    ...result,
+    resources: resources.map((entry: { uri?: unknown; _meta?: Record<string, unknown> }) => {
+      const resource = typeof entry?.uri === 'string' ? catalogUris.get(entry.uri) : undefined;
+      if (!resource || !entry._meta) return entry;
+      const { catalog_version: _catalog, data_version: dataVersion, ...meta } = entry._meta;
+      if (resource.file !== PACK_PART && dataVersion !== undefined) meta.data_version = dataVersion;
+      const { _meta: _dropped, ...rest } = entry;
+      return Object.keys(meta).length ? { ...rest, _meta: meta } : rest;
+    }),
+  };
+}
+
 type Registered = Array<{ resource: CatalogResource; handle: { update: (u: { metadata: Record<string, unknown> }) => void } }>;
 /** Each server's resource handles, by the pack set it was registered in: a refresh re-lists that server's only. */
 const registered = new WeakMap<PackSet, Registered>();

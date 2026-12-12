@@ -2,11 +2,11 @@ import { createHash } from 'node:crypto';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { resolve } from 'node:path';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { readCatalogBytes } from '../lib/catalogFiles.js';
-import { CATALOG_RESOURCES } from '../src/catalogResources.js';
+import { CATALOG_RESOURCES, withoutPackVersions } from '../src/catalogResources.js';
 import { buildServer } from '../src/server.js';
 
 /*
@@ -55,12 +55,35 @@ const listen = async (name: string, server: Server) => {
   urls[name] = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 };
 
+/** Holds the packs requests until the test releases them (packs slower than the server's bounded wait), then answers
+ *  them and every later one at once. */
+const waiting: Array<() => void> = [];
+let released = false;
+const release = () => {
+  released = true;
+  for (const answer of waiting.splice(0)) answer();
+};
+const held = createServer((req, res) => {
+  res.setHeader('content-type', 'application/json');
+  if (req.url === '/api/personal-access-tokens/session') return res.end(JSON.stringify({ authToken: 'jwt', organizationId: 'ws-1' }));
+  if (req.url === '/api/builtin-packs' || req.url === '/api/custom-component-libraries') {
+    const answer = () => {
+      res.statusCode = req.url === '/api/builtin-packs' ? 404 : 200;
+      res.end(JSON.stringify(req.url === '/api/builtin-packs' ? {} : [LIBRARY]));
+    };
+    return void (released ? answer() : waiting.push(answer));
+  }
+  res.end('{}');
+});
+
 beforeAll(async () => {
+  await listen('held', held);
   await listen('packs', backend([LIBRARY], PACK_DELAY_MS));
   await listen('none', backend([], PACK_DELAY_MS));
   await listen('broken', backend([LIBRARY], PACK_DELAY_MS, 500));
 });
 afterAll(() => {
+  release();
   for (const server of servers) server.close();
 });
 
@@ -111,5 +134,51 @@ describe('the catalog resource list names what a read returns', () => {
       const payload = await read(await fresh(workspace), resource.uri);
       expect(list[resource.uri], resource.uri).toEqual({ data_version: payload.data_version, catalog_version: payload.catalog_version });
     }
+  });
+});
+
+describe('a list answered before the packs were read', () => {
+  it('leaves out the versions the packs decide, so a version-checking client reads instead of matching', async () => {
+    const client = await fresh('held');
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    let list: Record<string, Meta | undefined>;
+    try {
+      const pending = listed(client);
+      await vi.advanceTimersByTimeAsync(8000);
+      list = await pending;
+    } finally {
+      vi.useRealTimers();
+    }
+    for (const resource of CATALOG_RESOURCES) {
+      if (resource.file === 'component-schemas.json') expect(list[resource.uri], resource.uri).toBeUndefined();
+      else expect(list[resource.uri], resource.uri).toEqual({ data_version: fileVersion(resource.file) });
+    }
+    // Once the packs are in, the same server lists the versions a read returns again.
+    release();
+    const payload = await read(client, 'tooljet://catalog/components');
+    expect(Object.keys(payload.data)).toContain('Lib_acmewidgets_Gauge');
+    expect((await listed(client))['tooljet://catalog/components']).toEqual({ data_version: payload.data_version, catalog_version: payload.catalog_version });
+  });
+
+  it('keeps everything else in the list as it is', () => {
+    const other = { uri: 'tooljet://other', name: 'other', _meta: { data_version: 'x', catalog_version: 'y' } };
+    const result = withoutPackVersions({
+      resources: [
+        { uri: 'tooljet://catalog/components', name: 'c', mimeType: 'application/json', _meta: { data_version: 'a', catalog_version: 'k' } },
+        { uri: 'tooljet://catalog/page-icons', name: 'p', _meta: { data_version: 'b', catalog_version: 'k', note: 1 } },
+        other,
+      ],
+      nextCursor: 'n',
+    });
+    expect(result).toEqual({
+      resources: [
+        { uri: 'tooljet://catalog/components', name: 'c', mimeType: 'application/json' },
+        { uri: 'tooljet://catalog/page-icons', name: 'p', _meta: { data_version: 'b', note: 1 } },
+        other,
+      ],
+      nextCursor: 'n',
+    });
+    expect(withoutPackVersions(undefined)).toBeUndefined();
+    expect(withoutPackVersions({})).toEqual({});
   });
 });

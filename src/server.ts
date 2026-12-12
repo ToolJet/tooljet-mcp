@@ -5,7 +5,7 @@ import { loadConfig, type Config, type RequestIdentity } from './config.js';
 import { createAuth } from './auth.js';
 import { createClient } from './tooljetClient.js';
 import { registerTools } from './tools/index.js';
-import { refreshCatalogResources, registerCatalogResources } from './catalogResources.js';
+import { refreshCatalogResources, registerCatalogResources, withoutPackVersions } from './catalogResources.js';
 import { TOOLJET_MCP_VERSION } from './runtimeFreshness.js';
 import { inPackSet, newPackSet, type PackSet } from './packScope.js';
 
@@ -30,11 +30,16 @@ const PACKS_WAIT_MS = 8000;
 function scopeHandlers(server: McpServer, packs: PackSet, ready: Promise<unknown>): void {
   let done = false;
   void ready.finally(() => (done = true));
-  const settled = async (): Promise<void> => {
-    if (done) return;
+  /** Waits (bounded) for the packs; true when they were read in time, false when the wait ran out first. */
+  const settled = async (): Promise<boolean> => {
+    if (done) return true;
     let timer: NodeJS.Timeout | undefined;
-    await Promise.race([ready, new Promise((resolve) => (timer = setTimeout(resolve, PACKS_WAIT_MS)))]);
+    const inTime = await Promise.race([
+      ready.then(() => true),
+      new Promise<boolean>((resolve) => (timer = setTimeout(() => resolve(false), PACKS_WAIT_MS))),
+    ]);
     clearTimeout(timer);
+    return inTime;
   };
   const registerTool = server.registerTool.bind(server) as (...args: unknown[]) => unknown;
   (server as unknown as { registerTool: unknown }).registerTool = (name: string, config: unknown, callback: (...args: unknown[]) => unknown) =>
@@ -55,12 +60,15 @@ function scopeHandlers(server: McpServer, packs: PackSet, ready: Promise<unknown
   // The shared HTTP server builds a fresh server per request, so a list answered without this wait always predates
   // the packs: it advertised the data file's versions while every read (which waits) served the packs', and a client
   // that holds the two to each other (the agent's page compiler) refused the catalog on every workspace with packs.
+  // When the wait runs out first, the versions the packs decide are left out of the list rather than guessed: a read
+  // that comes after may already see the packs, and such a client then reads instead of matching a stale version.
   const protocol = server.server;
   const setRequestHandler = protocol.setRequestHandler.bind(protocol) as (...args: unknown[]) => unknown;
   (protocol as unknown as { setRequestHandler: unknown }).setRequestHandler = (schema: unknown, handler: (...a: unknown[]) => unknown) =>
     setRequestHandler(schema, methodOf(schema) !== LIST_RESOURCES ? handler : async (...a: unknown[]) => {
-      await settled();
-      return inPackSet(packs, () => handler(...a));
+      const inTime = await settled();
+      const listed = await inPackSet(packs, () => handler(...a));
+      return inTime ? listed : withoutPackVersions(listed);
     });
 }
 
