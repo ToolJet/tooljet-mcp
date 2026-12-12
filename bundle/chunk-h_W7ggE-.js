@@ -1,15 +1,14 @@
 import { createRequire } from "node:module";
-import { b3 as external_exports, bd as fail, be as resolveRef, bf as ok, bg as activePackSet, bh as registerComponentSchemas, bi as registerLibraryPacks, bj as componentLibraryChoices, b7 as getCatalog, b5 as internalComponentTypeNote, b0 as getComponentSchema, ba as getLegacyComponentReplacement } from "./chunk-Dz3lem1Y.js";
-import { d as decodeComponentParent, c as componentSlotSchema, r as resolveParentRef, a as applyResolvedParent, i as isPackContainerType, e as encodeComponentParent, b as introducedLintFindings, l as lintComponentSlots, f as lintComponentSpec, g as lintUnusableTextGeometry, h as lintNestedContainerWidths, j as lintStandardSingleLineInputHeight, k as lintTextGeometry, m as lintRenderedGeometry } from "./chunk-BfiE0R2n.js";
-import { h as resolvePackSlot, v as packSlotsFromManifest, w as describePackSlots } from "./chunk-D3RNxCc-.js";
-import { readFileSync, mkdtempSync, rmSync, existsSync, mkdirSync, writeFileSync, statSync, readdirSync, renameSync, lstatSync, realpathSync, utimesSync, openSync, closeSync } from "node:fs";
-import { resolve, dirname, join, relative, sep, basename, isAbsolute } from "node:path";
-import { fileURLToPath } from "node:url";
+import { b0 as external_exports, b2 as fail, b3 as resolveRef, b4 as ok, b5 as componentLibraryChoices } from "./chunk-Dzw8WasG.js";
+import { d as decodeComponentParent, c as componentSlotSchema, r as resolveParentRef, a as applyResolvedParent, i as isPackContainerType, e as encodeComponentParent, b as introducedLintFindings, l as lintComponentSlots, f as lintComponentSpec, g as lintUnusableTextGeometry, h as lintNestedContainerWidths, j as lintStandardSingleLineInputHeight, k as lintTextGeometry, m as lintRenderedGeometry } from "./chunk-CKtxDPUp.js";
+import { dA as resolvePackSlot, dB as getCatalog, dy as internalComponentTypeNote, dm as getComponentSchema, dC as getLegacyComponentReplacement } from "./chunk-DKy6YRw7.js";
 import { execFile, execFileSync } from "node:child_process";
 import { promisify } from "node:util";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { createHash, randomUUID } from "node:crypto";
+import { mkdtempSync, rmSync, existsSync, mkdirSync, writeFileSync, readFileSync, statSync, readdirSync, renameSync, lstatSync, realpathSync, utimesSync, openSync, closeSync } from "node:fs";
 import { tmpdir, homedir } from "node:os";
+import { join, relative, sep, dirname, resolve, basename, isAbsolute } from "node:path";
 import { Script } from "node:vm";
 createRequire(import.meta.url);
 function strictEntry(shape, describeUnknown) {
@@ -336,276 +335,6 @@ function updateLayoutTool(client) {
   };
 }
 createRequire(import.meta.url);
-var cached;
-var SAMPLE_BLANKS = {
-  ShadHero: { eyebrow: "", subtitle: "", meta: "{{[]}}", actionLabel: "" },
-  ShadCardGrid: { badgeField: "", descriptionField: "", metaFields: "" },
-  ShadRecordList: { metaFields: "", valueField: "", valueFormat: "auto" },
-  // The sample's budget fields (spent, budget, note, status) are not a build's data: the config's own names stand.
-  ShadProgressList: {
-    labelField: "label",
-    valueField: "value",
-    targetField: "target",
-    captionField: "",
-    statusField: "",
-    valueFormat: "auto"
-  },
-  ShadSchedule: { resourceField: "resource", resourceTitle: "" },
-  // The sample's delivery stops (customer, address, eta, driver) are not a build's data: no rows, generic fields.
-  ShadMap: { data: "{{[]}}", titleField: "name", subtitleField: "", popupFields: "" },
-  // 'auto' reads money from a figure's label; the 'currency' default showed counts of rooms as dollars.
-  ShadSummaryStrip: { valueFormat: "auto" },
-  ShadTags: { tags: "{{[]}}", tagColors: "{{{}}}" },
-  ShadAvatar: { names: "" },
-  ShadLink: { linkTarget: "" },
-  ShadCombobox: { searchPlaceholder: "Search..." },
-  ShadMultiselect: { searchPlaceholder: "Search..." },
-  ShadTagsInput: { suggestions: "{{[]}}" },
-  // The sample greeting talks about orders, invoices and deliveries; a build's chat starts from its own history.
-  ShadChat: { initialChat: "{{[]}}" },
-  // The sample's 'set up your workspace' line is not a build's; completeTitle alone reads fine.
-  ShadQuestionnaire: { completeText: "" }
-};
-var PACK_SAMPLE_TEXT = ["label", "title", "resourceTitle", "subTitle", "message"];
-function registerPackDefinitions(extra) {
-  packDefaultDefinition("");
-  const defs = extra;
-  for (const def of Object.values(defs)) {
-    for (const key of PACK_SAMPLE_TEXT) {
-      const entry = def?.properties?.[key];
-      if (entry && typeof entry.value === "string" && entry.value && !entry.value.trim().startsWith("{{"))
-        def.properties[key] = { ...entry, value: "" };
-    }
-  }
-  Object.assign(activePackSet().definitions, defs);
-}
-function packDefaultDefinition(type) {
-  if (!cached) {
-    try {
-      const path = resolve(dirname(fileURLToPath(import.meta.url)), "../data/pack-default-definitions.json");
-      cached = JSON.parse(readFileSync(path, "utf8")).definitions ?? {};
-      for (const [type2, blanks] of Object.entries(SAMPLE_BLANKS)) {
-        const def = cached[type2];
-        if (!def?.properties)
-          continue;
-        for (const [key, value] of Object.entries(blanks)) {
-          if (key in def.properties)
-            def.properties[key] = { ...def.properties[key], value };
-        }
-      }
-    } catch {
-      cached = {};
-    }
-  }
-  return activePackSet().definitions[type] ?? cached[type];
-}
-createRequire(import.meta.url);
-var words = (s) => s.replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/^./, (c) => c.toUpperCase());
-var eventLabel = (s) => words(s).replace(/ (\w)/g, (_, c) => ` ${c.toLowerCase()}`);
-var VALUE_TYPE = { string: "string", number: "number", boolean: "boolean", array: "array", object: "object", enumeration: "string" };
-var stamp = (p) => {
-  if (p.default === void 0)
-    return p.type === "boolean" ? "{{false}}" : "";
-  if (p.type === "boolean")
-    return `{{${p.default}}}`;
-  if (p.type === "enumeration" || p.type === "string")
-    return String(p.default);
-  return `{{${JSON.stringify(p.default)}}}`;
-};
-var SAMPLE_TEXT = /^(eyebrow|subtitle|description|meta|actionLabel|secondaryActionLabel|asideValue|asideLabel|changeLabel|change)$/;
-var SAMPLE_LABELS = /* @__PURE__ */ new Set(["label", "title", "resourceTitle", "subTitle", "message"]);
-var NEUTRAL_TEXT = /* @__PURE__ */ new Set(["Empty.description", "ListView.actionLabel"]);
-var sampleBlank = (component, p) => {
-  if (p.type === "boolean" || NEUTRAL_TEXT.has(`${component}.${p.name}`))
-    return void 0;
-  if (SAMPLE_TEXT.test(p.name))
-    return p.type === "array" ? "{{[]}}" : "";
-  const literal = typeof p.default === "string" && p.default !== "" && !p.default.trim().startsWith("{{");
-  return SAMPLE_LABELS.has(p.name) && literal ? "" : void 0;
-};
-function legacyPackId(lib) {
-  const name2 = lib.manifest?.manifestVersion === 2 ? lib.manifest.pack || lib.name : "";
-  return typeof name2 === "string" ? name2.toLowerCase().replace(/[^a-z0-9]+/g, "") : "";
-}
-function packFromLibrary(lib, occupied = /* @__PURE__ */ new Set()) {
-  const manifest = lib.manifest;
-  if (lib.codeMode || !lib.revisions?.[0]?.version || !manifest?.components || !Object.keys(manifest.components).length)
-    return null;
-  if (manifest.manifestVersion !== void 0 && manifest.manifestVersion !== 2)
-    return null;
-  const legacy = legacyPackId(lib);
-  const packId = legacy && !occupied.has(legacy) ? legacy : `lib${lib.id.replace(/-/g, "")}`;
-  return packFromManifest(packId, lib.name, lib.revisions[0].version, manifest, {
-    kind: "library",
-    libraryId: lib.id,
-    correlationId: lib.correlationId
-  });
-}
-function packFromBuiltin(info, manifest) {
-  if (!manifest?.components)
-    return null;
-  const packId = info.pack.toLowerCase().replace(/[^a-z0-9]+/g, "");
-  return packFromManifest(packId, info.displayName || info.pack, info.version ?? "", manifest, {
-    kind: "builtin",
-    libraryId: "",
-    correlationId: "",
-    serverPack: info.pack
-  });
-}
-function packFromManifest(packId, libraryName, version, manifest, identity) {
-  const { serverPack, ...packIdentity } = identity;
-  if (!manifest.components)
-    return null;
-  const lib = { name: libraryName };
-  const prefix = `Lib_${packId}_`;
-  const schemas = {};
-  const definitions = {};
-  const components = {};
-  const manifestListsSlots = Object.values(manifest.components).some((entry) => entry.slots !== void 0);
-  for (const [name2, entry] of Object.entries(manifest.components)) {
-    const type = `${prefix}${name2}`;
-    const allProps = entry.props ?? [];
-    const runtimeValue = (p) => p.name === "value" && p.inspector === "hidden" && allProps.some((q) => q.name === "defaultValue");
-    const props = allProps.filter((p) => !runtimeValue(p));
-    const fits = entry.fit === true;
-    const slotInfo = packSlotsFromManifest(entry.slots ?? (manifestListsSlots ? [] : void 0), allProps);
-    components[name2] = {
-      type,
-      props: props.map((p) => p.name),
-      events: (entry.events ?? []).map((e) => e.name),
-      styles: (entry.styles ?? []).map((s) => s.name),
-      actions: (entry.actions ?? []).map((a) => a.name),
-      fit: fits,
-      ...entry.role ? { role: entry.role } : {},
-      ...entry.roleProps ? { roleProps: entry.roleProps } : {},
-      ...entry.roleEvents ? { roleEvents: entry.roleEvents } : {},
-      ...entry.roleActions ? { roleActions: entry.roleActions } : {},
-      // Preserve whether this manifest supplies slot metadata, including explicit empty lists.
-      slotsKnown: manifestListsSlots,
-      // The canvases a child may go on (lint.ts lintPackItemSlots), as the offline catalog lists them.
-      ...entry.slots?.length ? { slots: entry.slots } : {}
-    };
-    schemas[type] = {
-      type,
-      name: type,
-      // Read by the AI compiler, which plans in roles and resolves a role to this pack's component (libSwap.ts).
-      pack: {
-        id: packId,
-        component: name2,
-        ...entry.role ? { role: entry.role } : {},
-        ...entry.roleProps ? { roleProps: entry.roleProps } : {},
-        ...entry.roleEvents ? { roleEvents: entry.roleEvents } : {},
-        ...entry.roleActions ? { roleActions: entry.roleActions } : {},
-        ...entry.roleValues ? { roleValues: entry.roleValues } : {},
-        ...entry.labelCase ? { labelCase: entry.labelCase } : {},
-        slots: entry.slots ?? [],
-        ...slotInfo ? { slotInfo } : {},
-        ...manifest.surface ? { surface: manifest.surface } : {},
-        ...manifest.themeMode ? { themeMode: manifest.themeMode } : {}
-      },
-      description: [
-        `${entry.displayName ?? words(name2)} from the ${lib.name} pack.`,
-        entry.usage,
-        describePackSlots(slotInfo),
-        fits ? "Sizes to its content in the app (Dynamic height on)." : "Drawn at the height you give it."
-      ].filter(Boolean).join(" "),
-      defaultSize: { width: entry.defaultWidth ?? 6, height: (entry.defaultHeight ?? 4) * 10 },
-      properties: [
-        ...props.map((p) => ({
-          key: p.name,
-          label: p.label ?? words(p.name),
-          valueType: VALUE_TYPE[p.type] ?? "string",
-          ...p.default !== void 0 ? { default: stamp(p) } : {},
-          ...p.enumValues ? { allowedValues: p.enumValues } : {},
-          ...p.description ? { description: p.description } : {}
-        })),
-        { key: "visibility", label: "Visibility", valueType: "boolean", default: "{{true}}" },
-        // ToolJet's PackComponent saves it on every pack component; the host frees a hidden one's space with it.
-        { key: "collapseWhenHidden", label: "Collapse when hidden", valueType: "boolean", default: "{{false}}" },
-        { key: "loadingState", label: "Loading state", valueType: "boolean", default: "{{false}}" },
-        { key: "disabledState", label: "Disable", valueType: "boolean", default: "{{false}}" },
-        { key: "dynamicHeight", label: "Dynamic height", valueType: "boolean", default: fits ? "{{true}}" : "{{false}}" }
-      ],
-      styles: [
-        ...(entry.styles ?? []).map((s) => ({ key: s.name, label: s.label ?? words(s.name), valueType: VALUE_TYPE[s.type] ?? "string" })),
-        { key: "boxShadow", label: "Box shadow", valueType: "string" }
-      ],
-      events: (entry.events ?? []).map((e) => ({ id: e.name, label: e.displayName ?? eventLabel(e.name) })),
-      actions: [
-        ...(entry.actions ?? []).map((a) => ({
-          handle: a.name,
-          displayName: a.displayName ?? words(a.name),
-          ...a.params?.length ? { params: a.params.map((p) => ({ handle: p.handle, displayName: p.displayName ?? words(p.handle) })) } : {}
-        })),
-        { handle: "setVisibility", displayName: "Set visibility", params: [{ handle: "visibility", displayName: "Value", defaultValue: "{{false}}" }] },
-        { handle: "setLoading", displayName: "Set loading", params: [{ handle: "loading", displayName: "Value", defaultValue: "{{false}}" }] },
-        { handle: "setDisable", displayName: "Set disable", params: [{ handle: "disable", displayName: "Value", defaultValue: "{{false}}" }] }
-      ],
-      exposedVariables: [
-        // The default an agent-built component starts with: a blanked sample is advertised blank, as it is saved.
-        ...allProps.map((p) => {
-          const blank = p.default !== void 0 ? sampleBlank(name2, p) : void 0;
-          const advertised = blank === void 0 ? p.default : blank === "{{[]}}" ? [] : "";
-          return { name: p.name, ...advertised !== void 0 ? { default: advertised } : {} };
-        }),
-        { name: "isVisible", default: true },
-        { name: "isLoading", default: false },
-        { name: "isDisabled", default: false },
-        ...entry.validation ? [{ name: "isValid", default: true }, { name: "isMandatory", default: false }] : []
-      ]
-    };
-    definitions[type] = {
-      properties: {
-        ...Object.fromEntries(props.map((p) => [p.name, { value: sampleBlank(name2, p) ?? stamp(p) }])),
-        visibility: { value: "{{true}}" },
-        collapseWhenHidden: { value: "{{false}}" },
-        loadingState: { value: "{{false}}" },
-        disabledState: { value: "{{false}}" },
-        dynamicHeight: { value: fits ? "{{true}}" : "{{false}}" }
-      },
-      styles: { boxShadow: { value: "0px 0px 0px 0px #00000040" } },
-      others: { showOnDesktop: { value: "{{true}}" }, showOnMobile: { value: "{{false}}" } }
-    };
-  }
-  return {
-    pack: { pack: serverPack ?? packId, prefix, ...packIdentity, libraryName, version, components },
-    schemas,
-    definitions
-  };
-}
-async function loadInstalledPacks(listLibraries, listBuiltin) {
-  const builtin = await listBuiltin?.().catch(() => null);
-  const libraries = await listLibraries().catch(() => []);
-  const packs = (builtin ?? []).map((b) => packFromBuiltin(b.info, b.manifest)).filter((p) => !!p);
-  const occupied = new Set(packs.map((p) => p.pack.prefix.slice(4, -1)));
-  const nameCounts = /* @__PURE__ */ new Map();
-  for (const lib of libraries) {
-    occupied.add(`lib${lib.id.replace(/-/g, "")}`);
-    if (lib.codeMode || !lib.revisions?.[0]?.version)
-      continue;
-    const name2 = legacyPackId(lib);
-    nameCounts.set(name2, (nameCounts.get(name2) ?? 0) + 1);
-  }
-  for (const [name2, count] of nameCounts)
-    if (count > 1)
-      occupied.add(name2);
-  for (const lib of libraries) {
-    try {
-      const built = packFromLibrary(lib, occupied);
-      if (built)
-        packs.push(built);
-    } catch {
-      console.error(`tooljet-mcp: skipped invalid component manifest for library ${lib.id}`);
-    }
-  }
-  if (!packs.length)
-    return [];
-  registerComponentSchemas(Object.assign({}, ...packs.map((p) => p.schemas)));
-  registerPackDefinitions(Object.assign({}, ...packs.map((p) => p.definitions)));
-  registerLibraryPacks(packs.map((p) => p.pack));
-  return packs.map((p) => `${p.pack.libraryName} ${p.pack.version}`);
-}
-createRequire(import.meta.url);
 async function mapKeyRefusal(client, componentTypes, library) {
   if (![...componentTypes].includes("Map") || typeof client?.hasGoogleMapsKey !== "function")
     return void 0;
@@ -692,8 +421,8 @@ function packSuggestions(requestedType) {
   return [...new Set(PACK_CONCEPTS.filter(([pattern]) => pattern.test(rest)).flatMap(([, types]) => types))];
 }
 function nearbyTypes(requestedType) {
-  const words2 = requestedType.split(/(?=[A-Z])|[\s_-]+/).map((word) => word.toLowerCase()).filter((word) => word.length >= 4);
-  return getCatalog().map((entry) => entry.type).filter((type) => words2.some((word) => type.toLowerCase().includes(word))).slice(0, 6);
+  const words = requestedType.split(/(?=[A-Z])|[\s_-]+/).map((word) => word.toLowerCase()).filter((word) => word.length >= 4);
+  return getCatalog().map((entry) => entry.type).filter((type) => words.some((word) => type.toLowerCase().includes(word))).slice(0, 6);
 }
 function selectEntries(entries, keys, detail) {
   const selected = keys?.length ? entries.filter((entry) => keys.includes(entry.key)) : entries;
@@ -2222,13 +1951,13 @@ function findHint(content, find) {
   const starts = trimmed.flatMap((l, i) => wanted.every((w, k) => trimmed[i + k] === w) ? [i + 1] : []);
   if (starts.length === 1)
     return ` The same lines are at line ${starts[0]} with different indentation or spacing; copy them exactly as the file has them.`;
-  const words2 = (l) => new Set(l.match(/[A-Za-z_$][\w$]*|\d+/g) ?? []);
+  const words = (l) => new Set(l.match(/[A-Za-z_$][\w$]*|\d+/g) ?? []);
   const key = wanted.reduce((a, b) => b.length > a.length ? b : a, "");
-  const target = words2(key);
+  const target = words(key);
   if (!target.size)
     return "";
   const scored = lines.map((l, i) => {
-    const w = words2(l);
+    const w = words(l);
     const shared = [...target].filter((t) => w.has(t)).length;
     return { n: i + 1, l, score: shared / Math.max(target.size, w.size) };
   }).filter((x) => x.score >= 0.5).sort((a, b) => b.score - a.score).slice(0, 2);
@@ -3282,18 +3011,16 @@ var nodeCatalog = {
   limitations: ["Publishing uses release_app; management tools configure schedules and webhooks", "No concurrent-edit protection", "No automatic execution during authoring", "Unknown node types are preserved but not authored"]
 };
 export {
-  codeAppScaffoldTool as A,
-  codeAppReadFilesTool as B,
-  codeAppWriteFilesTool as C,
-  codeAppBuildTool as D,
-  codeAppInstallTool as E,
+  codeAppWriteFilesTool as A,
+  codeAppBuildTool as B,
+  codeAppInstallTool as C,
+  codeAppAddDependencyTool as D,
+  getComponentCatalogTool as E,
   FLEX_MIN_WIDTH_PX_DESCRIPTION as F,
-  codeAppAddDependencyTool as G,
-  getComponentCatalogTool as H,
-  updateLayoutTool as I,
-  noCodeIdentity as J,
-  browserUserBindings as K,
-  browserUserMessage as L,
+  updateLayoutTool as G,
+  noCodeIdentity as H,
+  browserUserBindings as I,
+  browserUserMessage as J,
   batchChildOrders as a,
   bodyParentId as b,
   childOrderProperty as c,
@@ -3309,15 +3036,15 @@ export {
   humanConfigurationErrors as m,
   nodeCatalog as n,
   strictEntry as o,
-  packDefaultDefinition as p,
-  reparentAdditions as q,
+  reparentAdditions as p,
+  FLEX_GROW_DESCRIPTION as q,
   resolveAuthoredChildOrder as r,
   specSchema as s,
-  FLEX_GROW_DESCRIPTION as t,
-  FLEX_WIDTH_PX_DESCRIPTION as u,
+  FLEX_WIDTH_PX_DESCRIPTION as t,
+  FLEX_FILL_WIDTH_DESCRIPTION as u,
   validateGraph as v,
-  FLEX_FILL_WIDTH_DESCRIPTION as w,
-  mapKeyRefusal as x,
-  nodeSchema as y,
-  loadInstalledPacks as z
+  mapKeyRefusal as w,
+  nodeSchema as x,
+  codeAppScaffoldTool as y,
+  codeAppReadFilesTool as z
 };
