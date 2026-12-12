@@ -1,5 +1,6 @@
 import { loadInstalledPacks } from './packCatalog.js';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { ListResourcesRequestSchema } from '@modelcontextprotocol/sdk/types.js';
 import { loadConfig, type Config, type RequestIdentity } from './config.js';
 import { createAuth } from './auth.js';
 import { createClient } from './tooljetClient.js';
@@ -18,7 +19,8 @@ import { inPackSet, newPackSet, type PackSet } from './packScope.js';
 /** Settles when the workspace's component packs are in the catalogue (or failed to load): the last server built. */
 export let packsReady: Promise<string[]> = Promise.resolve([]);
 
-/** How long a tool call waits for its workspace's packs before it runs with the offline catalogue. */
+/** How long a tool call, a resource read or a resource list waits for its workspace's packs before it answers with
+ *  the offline catalogue. */
 const PACKS_WAIT_MS = 8000;
 
 /**
@@ -48,7 +50,22 @@ function scopeHandlers(server: McpServer, packs: PackSet, ready: Promise<unknown
       return inPackSet(packs, () => callback(...a));
     });
   };
+  // resources/list answers from each resource's registered metadata, and the catalog resources' data_version there
+  // must name what a read of this server returns, packs included (catalogResources.ts re-lists once they are read).
+  // The shared HTTP server builds a fresh server per request, so a list answered without this wait always predates
+  // the packs: it advertised the data file's versions while every read (which waits) served the packs', and a client
+  // that holds the two to each other (the agent's page compiler) refused the catalog on every workspace with packs.
+  const protocol = server.server;
+  const setRequestHandler = protocol.setRequestHandler.bind(protocol) as (...args: unknown[]) => unknown;
+  (protocol as unknown as { setRequestHandler: unknown }).setRequestHandler = (schema: unknown, handler: (...a: unknown[]) => unknown) =>
+    setRequestHandler(schema, methodOf(schema) !== LIST_RESOURCES ? handler : async (...a: unknown[]) => {
+      await settled();
+      return inPackSet(packs, () => handler(...a));
+    });
 }
+
+const LIST_RESOURCES = ListResourcesRequestSchema.shape.method.value;
+const methodOf = (schema: unknown): unknown => (schema as { shape?: { method?: { value?: unknown } } } | undefined)?.shape?.method?.value;
 
 /**
  * `hosted`: this request came over HTTP, so only the credential it brought may act for it. On stdio the process belongs to
