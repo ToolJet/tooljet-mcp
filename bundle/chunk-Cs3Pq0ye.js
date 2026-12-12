@@ -1,6 +1,6 @@
 import { createRequire } from "node:module";
 import { dm as getComponentSchema, dq as isLibraryPackType } from "./chunk-DKy6YRw7.js";
-import { p as parseExpression, a as parse } from "./chunk-BpuaBwht.js";
+import { p as parseExpression, a as parse } from "./chunk-q10cBMiJ.js";
 createRequire(import.meta.url);
 var UI2_COMMON_RENAMES = {
   actions: { visibility: "setVisibility", disable: "setDisable", loading: "setLoading" }

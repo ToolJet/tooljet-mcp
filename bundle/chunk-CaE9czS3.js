@@ -1369,14 +1369,20 @@ function componentLibraryChoices() {
   }));
 }
 function checkedLibrarySelection(value, library, pack) {
-  const choice = componentLibraryChoices().find((item) => item.value === value);
+  const choices = componentLibraryChoices();
+  const choice = choices.find((item) => item.value === value);
   if (!choice) {
     throw new Error(`Component library "${value}" is unavailable in this workspace. Read get_app_summary for the available choices.`);
   }
   const id = pack?.trim().toLowerCase();
-  const samePack = id === void 0 || id === choice.pack.toLowerCase() || value.toLowerCase() === `pack:${id}`;
-  if (library !== void 0 && library !== "ui2" || !samePack) {
-    throw new Error("Provide only one library selection: library_selection on its own (component_library and component_pack name a different library).");
+  const namesOther = id !== void 0 && choices.some((item) => item.value !== value && item.value.toLowerCase() === `pack:${id}`);
+  const samePack = id === void 0 || value.toLowerCase() === `pack:${id}` || id === choice.pack.toLowerCase() && !namesOther;
+  const conflicting = [
+    ...library !== void 0 && library !== "ui2" ? ["component_library"] : [],
+    ...samePack ? [] : ["component_pack"]
+  ];
+  if (conflicting.length) {
+    throw new Error(`Provide only one library selection: library_selection on its own (${conflicting.join(" and ")} ${conflicting.length > 1 ? "name" : "names"} a different library).`);
   }
   return value;
 }
