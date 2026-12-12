@@ -20,6 +20,16 @@ describe('workspace library selection', () => {
       expect(checkedLibrarySelection(value)).toBe(value);
       expect(() => checkedLibrarySelection('lib:draft')).toThrow(/unavailable/);
       expect(() => checkedLibrarySelection(value, 'ui1')).toThrow(/only one/);
+      // What names the same library is left to the selection: every selection is UI 2.0, and a pack ID that is its own.
+      expect(checkedLibrarySelection(value, 'ui2')).toBe(value);
+      expect(checkedLibrarySelection('pack:polar', 'ui2', 'polar')).toBe('pack:polar');
+      expect(checkedLibrarySelection('pack:polar', undefined, ' POLAR ')).toBe('pack:polar');
+      expect(checkedLibrarySelection(value, 'ui2', pack.prefix.slice(4, -1))).toBe(value);
+      expect(() => checkedLibrarySelection(value, 'ui2', 'polar')).toThrow(/only one/);
+      expect(() => checkedLibrarySelection('pack:polar', 'ui1', 'polar')).toThrow(/only one/);
+      // An unavailable selection says so first: sending it alone would not help.
+      expect(() => checkedLibrarySelection('pack:missing', 'ui2')).toThrow(/unavailable/);
+      expect(() => checkedLibrarySelection('pack:missing')).toThrow(/unavailable/);
       const native = { id: 'old', type: 'Button' };
       const gauge = { id: 'new', type: pack.prefix + 'Gauge' };
       expect(verifyLibrarySelection(pick, [{ components: [native, gauge] }], value, ['old'])).toEqual([]);

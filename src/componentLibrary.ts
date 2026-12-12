@@ -26,10 +26,25 @@ export function componentLibraryChoices() {
   }));
 }
 
+/**
+ * A library_selection checked against the workspace's choices. A component_library or component_pack sent with it must
+ * name the same library: every selection is a UI 2.0 library, so "ui2" agrees, and so does the pack ID it selects (the
+ * selection's own ID or its catalog ID). The caller then saves the selection alone. Anything else would save a different
+ * library and is refused. Models sent component_library "ui2" with a pack's library_selection, the pair
+ * get_app_summary reports, and each was refused and retried with the selection alone (15 times in one day's builds).
+ */
 export function checkedLibrarySelection(value: string, library?: string, pack?: string): string {
-  if (library !== undefined || pack !== undefined) throw new Error('Provide only one library selection.');
-  if (!componentLibraryChoices().some(choice => choice.value === value)) {
+  const choice = componentLibraryChoices().find(item => item.value === value);
+  if (!choice) {
     throw new Error(`Component library "${value}" is unavailable in this workspace. Read get_app_summary for the available choices.`);
+  }
+  const id = pack?.trim().toLowerCase();
+  const samePack = id === undefined || id === choice.pack.toLowerCase() || value.toLowerCase() === `pack:${id}`;
+  if ((library !== undefined && library !== 'ui2') || !samePack) {
+    throw new Error(
+      'Provide only one library selection: library_selection on its own (component_library and component_pack name a ' +
+        'different library).'
+    );
   }
   return value;
 }
