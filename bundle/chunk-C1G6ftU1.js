@@ -1346,6 +1346,17 @@ var RESERVED_SUGGESTIONS = {
 function normalized(value) {
   return value.trim().toLowerCase();
 }
+function ownIdColumnWithoutPrimaryKey(columns) {
+  if (columns.some((column) => column.primaryKey))
+    return void 0;
+  return columns.find((column) => column.name === "id");
+}
+function ownIdColumnError(tableName, columns) {
+  const own = ownIdColumnWithoutPrimaryKey(columns);
+  if (!own || normalizeType(own.type) === "serial")
+    return void 0;
+  return `Table "${tableName}" declares column "id" as "${own.type}" but marks no column primaryKey, so ToolJet DB would add its own serial "id" primary key beside it and refuse the table. Drop the "id" column (a serial id primary key is added automatically), or mark it primaryKey: true to key the table on it.`;
+}
 function validateTableBatch(tables) {
   const errors = [];
   const tablesByName = /* @__PURE__ */ new Map();
@@ -1372,6 +1383,9 @@ function validateTableBatch(tables) {
         errors.push(`Table "${table.tableName}" column "${column.name}" has type "${column.type}", which ToolJet DB does not accept. Use one of: string, integer, bigint, serial, number (double precision), boolean, timestamp, jsonb.` + (/^(numeric|money|dec)/i.test(column.type.trim()) ? " numeric is not supported. For money choose on purpose: integer cents where sums must be exact, or number shown with a currency format for prices; never swap one in silently." : ""));
       }
     }
+    const ownIdError = ownIdColumnError(table.tableName, table.columns);
+    if (ownIdError)
+      errors.push(ownIdError);
     for (const foreignKey of table.foreignKeys ?? []) {
       if (foreignKey.columns.length !== foreignKey.referencedColumns.length) {
         errors.push(`Table "${table.tableName}" foreign key to "${foreignKey.referencedTable}" must have the same number of local and referenced columns.`);
@@ -2889,12 +2903,16 @@ function createClient(auth, config) {
         throw new Error(`ToolJet createTable failed: foreign key references missing local columns: ${missing.join(", ")}`);
       }
     }
+    const ownIdError = ownIdColumnError(params.tableName, params.columns);
+    if (ownIdError)
+      throw new Error(`ToolJet createTable failed: ${ownIdError}`);
+    const ownId = ownIdColumnWithoutPrimaryKey(params.columns);
     const orgId = await auth.getOrganizationId();
-    let cols = params.columns.map(tableColumnDto);
+    let cols = params.columns.map((column) => tableColumnDto(column === ownId ? { ...column, primaryKey: true } : column));
     if (params.columns.some((column) => column.primaryKey) && !params.columns.some((column) => column.name.toLowerCase() === "id")) {
       cols = [...cols, { column_name: "id", data_type: "serial", constraints_type: { is_not_null: true, is_primary_key: false, is_unique: true } }];
     }
-    if (!params.columns.some((column) => column.primaryKey)) {
+    if (!params.columns.some((column) => column.primaryKey) && !ownId) {
       cols = [
         {
           column_name: "id",
