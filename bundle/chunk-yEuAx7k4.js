@@ -1630,16 +1630,20 @@ var TOOLJET_DB_DATA_TYPES = /* @__PURE__ */ new Set([
   "timestamp with time zone",
   "jsonb"
 ]);
+function columnDefaultDto(dataType, defaultValue) {
+  return dataType === "boolean" && typeof defaultValue === "boolean" ? String(defaultValue) : defaultValue;
+}
 function tableColumnDto(column) {
+  const dataType = normalizeType(column.type);
   return {
     column_name: column.name,
-    data_type: normalizeType(column.type),
+    data_type: dataType,
     constraints_type: {
       is_not_null: !!column.notNull || !!column.primaryKey,
       is_primary_key: !!column.primaryKey,
       is_unique: !!column.unique || !!column.primaryKey
     },
-    ...column.defaultValue !== void 0 ? { column_default: column.defaultValue } : {},
+    ...column.defaultValue !== void 0 ? { column_default: columnDefaultDto(dataType, column.defaultValue) } : {},
     ...column.configurations ? { configurations: column.configurations } : {}
   };
 }

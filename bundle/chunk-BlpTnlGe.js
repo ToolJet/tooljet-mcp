@@ -1,7 +1,7 @@
 import { createRequire } from "node:module";
 import { p as plannedCurrency, n as normalizeComponentSpec } from "./chunk-BtLOOUte.js";
 import { b0 as getComponentSchema, be as resolveRef } from "./chunk-Dz3lem1Y.js";
-import { v as validateTableBatch, i as indexComponentReferences, c as componentRef, n as normalizeType } from "./chunk-BXP8VHDl.js";
+import { v as validateTableBatch, i as indexComponentReferences, c as componentRef, n as normalizeType } from "./chunk-yEuAx7k4.js";
 import { p as packDefaultDefinition } from "./chunk-BcoTL-Jp.js";
 import { x as pageIconError, y as lintComponents, e as encodeComponentParent, b as introducedLintFindings, l as lintComponentSlots, z as validateAppStructure, A as isModalV2Type, d as decodeComponentParent, B as minimumTextHeight, C as unifyChartAccents, t as slotFindingKey } from "./chunk-BfiE0R2n.js";
 import { m as lintComponentStateBindings, i as retiredUi2Name } from "./chunk-D3RNxCc-.js";
