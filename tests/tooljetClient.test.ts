@@ -1637,11 +1637,40 @@ describe('createClient', () => {
         ],
       });
       const body = JSON.parse(auth.authedFetch.mock.calls[0][1].body);
-      expect(body.columns[2]).toMatchObject({ column_name: 'active', column_default: false });
+      expect(body.columns[2]).toMatchObject({ column_name: 'active', column_default: 'false' });
       expect(body.columns[3]).toMatchObject({ column_default: 'now()', configurations: { timezone: 'UTC' } });
       expect(body.foreign_keys).toEqual([
         { column_names: ['customer_id'], referenced_table_name: 'customers', referenced_column_names: ['id'], on_delete: 'CASCADE' },
       ]);
+    });
+
+    it('sends a boolean column default as the string ToolJet accepts on every version', async () => {
+      auth.authedFetch.mockResolvedValueOnce(mockResponse({ status: 201, json: { result: { id: 't4', table_name: 'flags' } } }));
+      const client = createClient(auth, config);
+      await client.createTable({
+        tableName: 'flags',
+        columns: [
+          { name: 'is_active', type: 'boolean', defaultValue: true },
+          { name: 'is_archived', type: 'bool', defaultValue: false },
+          { name: 'is_public', type: 'boolean', defaultValue: 'true' },
+          { name: 'is_hidden', type: 'boolean', defaultValue: 'false' },
+          { name: 'meta', type: 'jsonb', defaultValue: true },
+          { name: 'label', type: 'string', defaultValue: '' },
+          { name: 'qty', type: 'integer', defaultValue: 0 },
+        ],
+      });
+      const columns = JSON.parse(auth.authedFetch.mock.calls[0][1].body).columns as Record<string, unknown>[];
+      const defaults = Object.fromEntries(columns.filter((c) => c.column_name !== 'id').map((c) => [c.column_name, c.column_default]));
+      expect(defaults).toEqual({
+        is_active: 'true',
+        is_archived: 'false',
+        is_public: 'true',
+        is_hidden: 'false',
+        // jsonb keeps the JSON value, so ToolJet stores the JSON boolean, not the string "true"
+        meta: true,
+        label: '',
+        qty: 0,
+      });
     });
 
     it('rejects malformed foreign keys before sending a request', async () => {
@@ -1690,6 +1719,21 @@ describe('createClient', () => {
       expect(JSON.parse(init.body)).toMatchObject({
         column: { column_name: 'customer_id', data_type: 'integer', column_default: 0 },
         foreign_keys: [{ column_names: ['customer_id'], referenced_table_name: 'customers', referenced_column_names: ['id'] }],
+      });
+    });
+
+    it.each([
+      [true, 'true'],
+      [false, 'false'],
+      ['false', 'false'],
+    ])('adds a boolean column with the default %j sent as %j', async (defaultValue, expected) => {
+      auth.authedFetch.mockResolvedValueOnce(mockResponse({ status: 200, json: {} }));
+      const client = createClient(auth, config);
+      await client.addTableColumn({ tableName: 'orders', column: { name: 'is_paid', type: 'boolean', defaultValue } });
+      expect(JSON.parse(auth.authedFetch.mock.calls[0][1].body).column).toMatchObject({
+        column_name: 'is_paid',
+        data_type: 'boolean',
+        column_default: expected,
       });
     });
 

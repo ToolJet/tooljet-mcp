@@ -938,16 +938,25 @@ export const TOOLJET_DB_DATA_TYPES = new Set([
   'character varying', 'integer', 'bigint', 'serial', 'double precision', 'boolean', 'timestamp with time zone', 'jsonb',
 ]);
 
+/**
+ * A boolean column's true/false default goes as "true"/"false". ToolJet DB answers a JSON boolean default with a 500
+ * since its sanitize-html 2.18 upgrade, and older servers silently stored true as false. The string works on both.
+ */
+function columnDefaultDto(dataType: string, defaultValue: unknown): unknown {
+  return dataType === 'boolean' && typeof defaultValue === 'boolean' ? String(defaultValue) : defaultValue;
+}
+
 function tableColumnDto(column: TableColumn): Record<string, unknown> {
+  const dataType = normalizeType(column.type);
   return {
     column_name: column.name,
-    data_type: normalizeType(column.type),
+    data_type: dataType,
     constraints_type: {
       is_not_null: !!column.notNull || !!column.primaryKey,
       is_primary_key: !!column.primaryKey,
       is_unique: !!column.unique || !!column.primaryKey,
     },
-    ...(column.defaultValue !== undefined ? { column_default: column.defaultValue } : {}),
+    ...(column.defaultValue !== undefined ? { column_default: columnDefaultDto(dataType, column.defaultValue) } : {}),
     ...(column.configurations ? { configurations: column.configurations } : {}),
   };
 }
