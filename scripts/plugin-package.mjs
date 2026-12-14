@@ -5,7 +5,7 @@ import { MAX_FILE_BYTES } from './reviewable-bundle.mjs';
 
 export const PLUGIN_PACKAGE = 'plugins/tooljet-standalone';
 const ENTRIES = [
-  'bundle', 'data', 'lib', 'skills/tooljet-app-builder',
+  'bundle', 'data', 'lib', 'skills/tooljet-app-builder', 'skills/tooljet-mcp-import-react-app',
   '.claude-plugin/plugin.json', '.codex-plugin/plugin.json',
   '.mcp.json', 'mcp.json', 'plugin.json', 'README.md', 'LICENSE', 'PRIVACY.md',
 ];
