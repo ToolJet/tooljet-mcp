@@ -16,6 +16,7 @@ import { primitiveWriteBindingEntries } from './writeBindingShape.js';
 import { conditionalWriteWarning } from './arithmeticWriteContract.js';
 import { mongoArrayReplacementIssues } from './mongoWriteContract.js';
 import { normalizeWorkflowQueryOptions, workflowQueryIssues } from './workflowQueryOptions.js';
+import { TOOLJETDB_EDITOR_STATE_KEYS, TOOLJETDB_SQL_OPERATION, TOOLJETDB_SQL_TAB, normalizeToolJetDbSqlMode } from './toolJetDbSqlMode.js';
 
 export interface QueryValidationIssue {
   code: string;
@@ -191,7 +192,7 @@ function tableStateWarnings(options: Record<string, unknown>): QueryValidationIs
  *
  * Quoting the binding ('{{...}}') makes the empty case `col = ''` — valid SQL that simply matches
  * nothing — so the surrounding OR-guard then works as intended. */
-function unquotedSqlBindingIssues(sql: string): QueryValidationIssue[] {
+export function unquotedSqlBindingIssues(sql: string): QueryValidationIssue[] {
   const issues: QueryValidationIssue[] = [];
   // A binding with no adjacent quote, either as the right-hand side of a comparison/LIKE or as a
   // function argument. The argument case is just as fatal — `CONCAT('%', {{search}}, '%')` becomes
@@ -231,7 +232,7 @@ function unquotedSqlBindingIssues(sql: string): QueryValidationIssue[] {
    A warning rather than an error: a dropdown with fixed options is safe in practice, and blocking
    every such query would stall builds over a risk that depends on what is bound. The danger is that
    the query stays exactly as written when someone later points it at a text input. */
-function interpolatedSqlBindingIssues(sql: string): QueryValidationIssue[] {
+export function interpolatedSqlBindingIssues(sql: string): QueryValidationIssue[] {
   const quoted = /'\s*\{\{[^}]*\}\}\s*'/g;
   if (!quoted.test(sql)) return [];
   return [
@@ -715,6 +716,18 @@ export function validateQueryOptions(kind: string, options: Record<string, unkno
   // `table` for `get_table_name`; catalog sweep 2026-09-26). The plugin drops the key and runs without the field, so it is
   // an error. Other unknown keys (an upstream wrapper, a legacy key) stay warnings: the plugin ignores them harmlessly.
   const own = [...allowedTopLevel].filter((k) => !(k in COMMON_QUERY_OPTION_FIELDS));
+  // The ToolJet DB editor saves its own state beside the plugin options (its Mode dropdown, the GUI operation to restore)
+  // and reads it back; it is not a misplaced plugin field, and dropping it would reopen a SQL query in GUI mode.
+  if (kind === 'tooljetdb') for (const key of TOOLJETDB_EDITOR_STATE_KEYS) allowedTopLevel.add(key);
+  if (kind === 'tooljetdb' && operation === TOOLJETDB_SQL_OPERATION && options.activeTab !== TOOLJETDB_SQL_TAB) {
+    // Every MCP write adds it (normalizeQueryOptions); this finds a query saved before that, or by another client.
+    warnings.push({
+      code: 'tooljetdb_sql_mode_tab',
+      path: 'activeTab',
+      message: `ToolJet DB SQL query whose activeTab is not "${TOOLJETDB_SQL_TAB}": it runs its SQL, but the editor does not ` +
+        'open it in SQL mode, so its SQL is hidden. Save it again with update_query and the same options; MCP sets activeTab.',
+    });
+  }
   for (const key of Object.keys(options)) {
     if (allowedTopLevel.has(key)) continue;
     const exactReplacement = KNOWN_IGNORED_KEYS[key];
@@ -1073,10 +1086,14 @@ function normalizeWriteColumnMap(columns: unknown): Record<string, unknown> | nu
   return normalized;
 }
 
-/** Normalize a tooljetdb create_row / update_rows column map in place-ish (returns a new options
- * object when something changed, else the original). Call this on every authoring path so a
- * persisted query is never the silently-broken flat shape. */
-export function normalizeQueryOptions(kind: string, rawOptions: Record<string, unknown>): Record<string, unknown> {
+/** Normalize a tooljetdb query's SQL mode (toolJetDbSqlMode.ts) and its create_row / update_rows column map in
+ * place-ish (returns a new options object when something changed, else the original). Call this on every authoring
+ * path so a persisted query is never the silently-broken flat shape, nor a SQL query the editor opens in GUI mode. */
+export function normalizeQueryOptions(
+  kind: string,
+  rawOptions: Record<string, unknown>,
+  { toolJetDbAliases = true }: { toolJetDbAliases?: boolean } = {},
+): Record<string, unknown> {
   const options = normalizeQueryToggles(rawOptions);
   if (kind === 'workflows') return normalizeWorkflowQueryOptions(options);
   if (kind === 'mongodb' && isObject(options)) {
@@ -1093,6 +1110,11 @@ export function normalizeQueryOptions(kind: string, rawOptions: Record<string, u
     return result;
   }
   if (kind !== 'tooljetdb' || !isObject(options)) return options;
+  // SQL mode first: it may set the operation (a SQL query sent in another shape) that the write repairs below key on.
+  return normalizeToolJetDbWriteMaps(normalizeToolJetDbSqlMode(options, { aliases: toolJetDbAliases }).options);
+}
+
+function normalizeToolJetDbWriteMaps(options: Record<string, unknown>): Record<string, unknown> {
   const operation = typeof options.operation === 'string' ? options.operation : '';
 
   if (operation === 'create_row') {

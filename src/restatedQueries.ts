@@ -1,6 +1,7 @@
 import type { AppSummary } from './tooljetClient.js';
 import { matchDatasourceByName } from './datasourceNameMatch.js';
 import { prepareQueryOptionsForWrite } from './queryPersistence.js';
+import { normalizeToolJetDbSqlMode } from './toolJetDbSqlMode.js';
 
 /**
  * Plan queries that say again, word for word, what the app already holds.
@@ -17,6 +18,7 @@ interface PlanQuery {
   datasource_name?: string;
   kind?: string;
   table_ref?: string;
+  update?: boolean;
   options: Record<string, unknown>;
 }
 
@@ -50,7 +52,12 @@ export function restatedQueryNames(
     }
     const prepared = prepareQueryOptionsForWrite(datasource.kind, options, `Query "${query.name}"`);
     if (prepared.errors.length) continue;
-    if (stable(prepared.options) === stable(existing.options ?? {})) restated.push(query.name);
+    // A ToolJet DB query saved with an editor mode that does not match its operation (a SQL query saved before writes
+    // set activeTab) is still the same query: restating it stays a use of it, as it was, rather than a name collision.
+    // Marked update: true, it is compared as saved, so the update that repairs the mode is kept.
+    const stored = (existing.options ?? {}) as Record<string, unknown>;
+    const comparable = datasource.kind === 'tooljetdb' && !query.update ? normalizeToolJetDbSqlMode(stored, { aliases: false }).options : stored;
+    if (stable(prepared.options) === stable(comparable)) restated.push(query.name);
   }
   return restated;
 }

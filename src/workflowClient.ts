@@ -5,6 +5,7 @@ import type { Auth } from './auth.js';
 import { branchIdFor, type Config } from './config.js';
 import type { ToolJetClient } from './tooljetClient.js';
 import { definition, type Definition } from './workflows/graph.js';
+import { normalizeToolJetDbSqlMode } from './toolJetDbSqlMode.js';
 
 export interface WorkflowSnapshot {
   workflow_id: string; version_id: string; workspace_id: string; environment_id: string;
@@ -140,6 +141,8 @@ export function createWorkflowClient(auth: Auth, config: Config, queries: Pick<T
       options: Record<string, unknown>; dataSourceId?: string;
     }) {
       if (params.dataSourceId) await queries.assertDatasourceAllowed(params.dataSourceId, params.versionId);
+      // The planner normalized these already; a ToolJet DB SQL node opens in SQL mode for any other caller too.
+      if (params.kind === 'tooljetdb') params = { ...params, options: normalizeToolJetDbSqlMode(params.options, { aliases: false }).options };
       const body = record(await request('/api/data-queries/workflow-node', {
         app_id: params.workflowId,
         app_version_id: params.versionId,

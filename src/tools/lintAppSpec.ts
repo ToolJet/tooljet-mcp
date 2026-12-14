@@ -14,6 +14,7 @@ import { missingCreateRowColumns, type RequiredColumn } from '../createRowRequir
 import { invalidSeedTimestamps } from '../seedTimestampValidation.js';
 import { replaceView, danglingAfterReplace, replaceFingerprint } from '../pageReplace.js';
 import { restatedQueryNames } from '../restatedQueries.js';
+import { isToolJetDbSqlQuery } from '../toolJetDbSqlMode.js';
 import { COMPONENT_FX_GUIDANCE } from '../componentFxGuidance.js';
 import { frozenAppRefusal } from '../frozenApp.js';
 import { mapKeyRefusal } from '../mapKeyGuard.js';
@@ -129,11 +130,16 @@ export function lintAppSpecTool(client: ToolJetClient): ToolDef {
             }
           }
         }
-        const hasSql = args.queries?.some(query =>
-          query.options?.operation === 'sql_execution' || query.options?.sql_execution !== undefined);
         const datasources = args.queries?.length && args.version_id
           ? await client.listDatasources(args.version_id)
           : [];
+        const hasSql = args.queries?.some(query => {
+          if (query.options?.operation === 'sql_execution' || query.options?.sql_execution !== undefined) return true;
+          // A ToolJet DB SQL query in another shape the write accepts ({ mode: "sql", query }) names tables as well.
+          const sourceId = query.datasource_id ?? matchDatasourceByName(datasources, query.datasource_name)?.id;
+          const kind = datasources.find((source) => source.id === sourceId)?.kind ?? query.kind;
+          return kind === 'tooljetdb' && isToolJetDbSqlQuery(query.options);
+        });
         // A plan query that says again, word for word, what the app already holds is a use of that query, not a new
         // definition (restatedQueries.ts): it leaves the plan, and refs to its name resolve to the query in the app.
         if (fetchedSummary && args.queries?.length) {

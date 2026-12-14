@@ -16,6 +16,7 @@ import { isMisplacedStyleKey } from './lint.js';
 import { packDefaultDefinition } from './packDefaults.js';
 import { downgradeFlexForLibrary, libraryTypeOf, missingLibraryPins, toLibraryComponent } from './libraryPack.js';
 import { assertPersistableQueryToggles } from './queryToggles.js';
+import { normalizeToolJetDbSqlMode } from './toolJetDbSqlMode.js';
 import { hasNonEmptyDefinition } from './strictEntry.js';
 import { decodeComponentParent, encodeComponentParent, isPackContainerType, type ComponentSlotName } from './componentParent.js';
 import { resolvePackSlot } from './packSlots.js';
@@ -2761,6 +2762,9 @@ export function createClient(auth: Auth, config: Config): ToolJetClient {
   async function createQueryUnqueued(params: CreateQueryParams): Promise<CreateQueryResult> {
     assertPersistableQueryToggles(params.options, `ToolJet createQuery refused query "${params.name}"`);
     const kind = params.kind ?? (await resolveDatasourceKind(params.versionId, params.dataSourceId));
+    // The tools prepare this already (prepareQueryOptionsForWrite); here the editor mode follows a native operation for
+    // every caller. Other SQL shapes are not rewritten: a supplied kind is not checked against the datasource.
+    if (kind === 'tooljetdb') params = { ...params, options: normalizeToolJetDbSqlMode(params.options, { aliases: false }).options };
     if (kind === 'workflows') {
       params = { ...params, options: normalizeWorkflowQueryOptions(params.options) };
       params = { ...params, options: (await resolveWorkflowReference(auth, params.options, params.versionId)).options };
@@ -3239,6 +3243,8 @@ export function createClient(auth: Auth, config: Config): ToolJetClient {
     assertPersistableQueryToggles(params.options, `ToolJet updateQuery refused query "${params.queryId}"`);
     const query = await assertQueryDatasourceAllowed(params.queryId, params.versionId);
     // A bare-ID update only learns the saved kind at this point.
+    // ToolJet DB: a SQL query saved without activeTab "SQL mode" opens in the editor in GUI mode (toolJetDbSqlMode.ts).
+    if (query.kind === 'tooljetdb') params = { ...params, options: normalizeToolJetDbSqlMode(params.options, { aliases: false }).options };
     if (query.kind === 'runpy') {
       const message = runpyReturnError(params.options.code);
       if (message) throw new Error(message);
