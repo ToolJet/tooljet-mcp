@@ -1,16 +1,16 @@
 import { createRequire } from "node:module";
-import { b3 as external_exports, bv as inPackSet, bw as listWorkspaceAppsTool, bx as listWorkspaceFoldersTool, by as listWorkspaceUsersTool, bz as manageWorkspaceUsersTool, bA as updateAppSettingsTool, bg as activePackSet, bB as newPackSet, bf as ok, bd as fail, bC as editContractSchema, bD as generateEditContract, bE as verifyLibrarySelection, be as resolveRef, bF as workspaceUserActionTools, bG as readCatalogBytes, bH as allComponentSchemas } from "./chunk-Dz3lem1Y.js";
-import { o as strictEntry, s as specSchema, y as nodeSchema, z as loadInstalledPacks, A as codeAppScaffoldTool, B as codeAppReadFilesTool, C as codeAppWriteFilesTool, D as codeAppBuildTool, E as codeAppInstallTool, G as codeAppAddDependencyTool, H as getComponentCatalogTool, I as updateLayoutTool, J as noCodeIdentity, n as nodeCatalog, v as validateGraph, x as mapKeyRefusal, K as browserUserBindings, e as isCodeModeApp, L as browserUserMessage } from "./chunk-BcoTL-Jp.js";
-import { l as loadConfig, f as createClient, g as createAppTool, m as manageThemeTool, h as capabilityRequestSchema, j as getWorkflowCapabilities, k as lint, o as apply, p as deleteNode, R as ReleaseScanTimeout, v as validateTableBatch, q as ToolJetHttpError, P as PartialWriteError, t as themeActionTools, r as workflowOperations, s as branchIdFor, u as withBranchContext } from "./chunk-BXP8VHDl.js";
-import { r as require_extension, a as require_permessage_deflate, b as require_receiver, c as require_sender, d as require_subprotocol, e as require_websocket, f as require_websocket_server, m as manageAppPermissionsTool, i as inspectDatasourceSchemaTool, u as updateComponentsTool, g as datasourceMetadataTools, n as normalizeComponentSpec, C as COMPONENT_FX_GUIDANCE, h as appPermissionActionTools } from "./chunk-BtLOOUte.js";
-import { K as require_ipaddr, W as WebStandardStreamableHTTPServerTransport, N as getRequestListener, O as listWorkspaceGroupsTool, Q as manageWorkspaceGroupsTool, U as workspaceGroupActionTools } from "./chunk-CDwLJz_3.js";
-import { d as dbColumnTypeSchema, c as componentInputSchema, v as verifyPageRenderTool, l as lintAppSpecTool, a as applyAppPhaseTool, r as runQueryTool, b as renameAppTool, p as plannedTableSchema, e as validatePersistedAppSummary, f as libraryPinErrors, g as checkQueryScripts, i as inspectUpdateCompatibility, n as normalizePlanBindingAliases, h as enablesTransformation, j as containsComponentBinding, k as runUnattended, q as queryResultBindingHint, m as failureRecovery, o as failureVerification, s as schemaNameHint, t as redactRunResult, u as capUnattendedOutput, w as redactQueryText, x as prepareComponentBatch } from "./chunk-CPOCBl5v.js";
-import { h as containsExactValue, a as prepareQueryOptionsForWrite, i as containsNamedBinding, g as autoReadPreflight, c as normalizePlannedLayouts, d as materializeRequiredDefaultChildren, v as validateEvents, e as expandQueryLifecycles, b as persistedEventSpecs, j as persistedEventIds } from "./chunk-CsJ8Y3f3.js";
-import { e9 as __toESM, e8 as __commonJS, ea as __require, ej as projectJavascriptRuntime, e7 as projectAppSettings, ek as compactTheme, eg as literalCanvasColor } from "./chunk-ClD2P6QX.js";
-import { M as McpServer } from "./chunk-grWbH26w.js";
-import { D as pageIconSchema, q as componentNameSchema, y as lintComponents, r as resolveParentRef, a as applyResolvedParent, b as introducedLintFindings, l as lintComponentSlots, G as lintRenderedGeometryBlocking, H as lintRenderedGeometryAdvisory, d as decodeComponentParent, I as FORM_SCHEMA_FIELD_TYPE_SET, J as SAFE_GENERATED_FORM_FIELD_TYPE_SET } from "./chunk-BfiE0R2n.js";
-import { b as resolveStaticBindings, g as emptyViewerOnlyParams, h as emptyParamsNote, u as unresolvedNote } from "./chunk-BgIzBF42.js";
-import { k as connectableDatasourceNames, m as getDatasourceCatalog, n as selectDatasourceQuerySchema, g as getDatasourceQuerySchema } from "./chunk-C1n9Vet_.js";
+import { b3 as external_exports, bv as inPackSet, bw as listWorkspaceAppsTool, bx as listWorkspaceFoldersTool, by as listWorkspaceUsersTool, bz as manageWorkspaceUsersTool, bA as updateAppSettingsTool, bg as activePackSet, bB as newPackSet, bf as ok, bd as fail, bC as editContractSchema, bD as generateEditContract, bE as verifyLibrarySelection, be as resolveRef, bF as workspaceUserActionTools, bG as readCatalogBytes, bH as allComponentSchemas } from "./chunk-CDQG-265.js";
+import { o as strictEntry, s as specSchema, x as nodeSchema, y as loadInstalledPacks, z as codeAppScaffoldTool, A as codeAppReadFilesTool, B as codeAppWriteFilesTool, C as codeAppBuildTool, D as codeAppInstallTool, E as codeAppAddDependencyTool, G as updateLayoutTool, H as noCodeIdentity, n as nodeCatalog, v as validateGraph, I as browserUserBindings, e as isCodeModeApp, J as browserUserMessage } from "./chunk-Km9X48TD.js";
+import { l as loadConfig, f as createClient, g as createAppTool, h as listQueryFoldersTool, j as createQueryFoldersTool, m as moveQueriesTool, r as renameQueryFolderTool, k as deleteQueryFolderTool, o as manageThemeTool, R as ReleaseScanTimeout, v as validateTableBatch, p as ToolJetHttpError, q as resolveQueryFolderIds, P as PartialWriteError, t as themeActionTools, s as workflowOperations, u as branchIdFor, x as withBranchContext } from "./chunk-BH5ybHO7.js";
+import { W as WebStandardStreamableHTTPServerTransport, U as manageAppPermissionsTool, V as inspectDatasourceSchemaTool, X as getComponentCatalogTool, Y as updateComponentsTool, Z as datasourceMetadataTools, _ as capabilityRequestSchema, $ as getWorkflowCapabilities, a0 as lint, a1 as apply, a2 as deleteNode, n as normalizeComponentSpec, m as mapKeyRefusal, C as COMPONENT_FX_GUIDANCE, a3 as appPermissionActionTools } from "./chunk-DIK1p4Po.js";
+import { r as require_extension, a as require_permessage_deflate, b as require_receiver, c as require_sender, d as require_subprotocol, e as require_websocket, f as require_websocket_server, g as require_ipaddr, h as getRequestListener, l as listWorkspaceGroupsTool, m as manageWorkspaceGroupsTool, w as workspaceGroupActionTools } from "./chunk-C43nzVG8.js";
+import { d as dbColumnTypeSchema, c as componentInputSchema, v as verifyPageRenderTool, l as lintAppSpecTool, a as applyAppPhaseTool, r as runQueryTool, b as renameAppTool, p as plannedTableSchema, e as validatePersistedAppSummary, f as libraryPinErrors, g as checkQueryScripts, i as inspectUpdateCompatibility, n as normalizePlanBindingAliases, h as enablesTransformation, j as containsComponentBinding, k as runUnattended, q as queryResultBindingHint, m as failureRecovery, o as failureVerification, s as schemaNameHint, t as redactRunResult, u as capUnattendedOutput, w as redactQueryText, x as prepareComponentBatch } from "./chunk-BEAwojym.js";
+import { h as containsExactValue, a as prepareQueryOptionsForWrite, i as containsNamedBinding, g as autoReadPreflight, c as normalizePlannedLayouts, d as materializeRequiredDefaultChildren, v as validateEvents, e as expandQueryLifecycles, b as persistedEventSpecs, j as persistedEventIds } from "./chunk-DO9fMvds.js";
+import { e9 as __toESM, e8 as __commonJS, ea as __require, ej as projectJavascriptRuntime, e7 as projectAppSettings, ek as compactTheme, eg as literalCanvasColor } from "./chunk-DPS93mWD.js";
+import { M as McpServer } from "./chunk-Ci3W1Lmv.js";
+import { D as pageIconSchema, q as componentNameSchema, y as lintComponents, r as resolveParentRef, a as applyResolvedParent, b as introducedLintFindings, l as lintComponentSlots, G as lintRenderedGeometryBlocking, H as lintRenderedGeometryAdvisory, d as decodeComponentParent, I as FORM_SCHEMA_FIELD_TYPE_SET, J as SAFE_GENERATED_FORM_FIELD_TYPE_SET } from "./chunk-DtUN__ga.js";
+import { b as resolveStaticBindings, g as emptyViewerOnlyParams, h as emptyParamsNote, u as unresolvedNote } from "./chunk-vIzZu_x0.js";
+import { k as connectableDatasourceNames, m as getDatasourceCatalog, n as selectDatasourceQuerySchema, g as getDatasourceQuerySchema } from "./chunk-C6tYqZeK.js";
 import { createHash, randomUUID } from "node:crypto";
 import { isIP } from "node:net";
 import { createServer } from "node:http";
@@ -1335,7 +1335,8 @@ var querySchema = external_exports.object({
   datasource_id: external_exports.string(),
   name: external_exports.string(),
   options: external_exports.record(external_exports.string(), external_exports.any()),
-  kind: external_exports.string().optional()
+  kind: external_exports.string().optional(),
+  folder_id: external_exports.string().optional().describe("An existing query folder (id or exact name, from list_query_folders or create_query_folders) to save the query in, at its top. Needs ToolJet 3.20.146-lts or 3.21.23-beta or later; omit to save it at the top level.")
 });
 function addQueriesTool(client) {
   return {
@@ -1346,7 +1347,7 @@ function addQueriesTool(client) {
       destructiveHint: false,
       openWorldHint: false
     },
-    description: "Save query definitions in the ToolJet app editor; this is an authoring operation. It never executes the SQL, code, API requests, or datasource operations described by options. Options are stored configuration for later app use, not commands invoked during this call. Create MANY queries in a single call (all share version_id). Prefer this over repeated add_query when building an app. Each query names its own datasource_id and options. Call get_datasource_query_schema for the operations you use before constructing those options. The batch resolves datasource kinds once, contract-validates every query before any writes, and returns {queries,warnings,validation}. ToolJet has no query bulk transaction: a rare partial failure names every persisted query; do not retry the whole batch. Creates are serialized per version within this MCP client. Optional client_ref aliases declared in this batch are resolved in its query bindings/RunJS when unambiguous; existing runtime names take precedence. Pass app_id for a Code mode app: its queries must read the signed-in user as {{globals.server.currentUser.*}} (resolved on the server), and {{globals.currentUser.*}} (resolved in the browser) is refused.",
+    description: "Save query definitions in the ToolJet app editor; this is an authoring operation. It never executes the SQL, code, API requests, or datasource operations described by options. Options are stored configuration for later app use, not commands invoked during this call. Create MANY queries in a single call (all share version_id). Prefer this over repeated add_query when building an app. Each query names its own datasource_id and options. Call get_datasource_query_schema for the operations you use before constructing those options. The batch resolves datasource kinds once, contract-validates every query before any writes, and returns {queries,warnings,validation}. ToolJet has no query bulk transaction: a rare partial failure names every persisted query; do not retry the whole batch. Creates are serialized per version within this MCP client. Optional client_ref aliases declared in this batch are resolved in its query bindings/RunJS when unambiguous; existing runtime names take precedence. Pass app_id for a Code mode app: its queries must read the signed-in user as {{globals.server.currentUser.*}} (resolved on the server), and {{globals.currentUser.*}} (resolved in the browser) is refused. Optional folder_id per query saves it inside an existing query folder; an unknown folder fails before any write.",
     inputSchema: {
       version_id: external_exports.string(),
       app_id: external_exports.string().optional().describe("the owning app; use with script queries or transformations on a pinned version"),
@@ -1398,13 +1399,15 @@ function addQueriesTool(client) {
           kind,
           options: query.options
         }))));
+        const folderIds = await resolveQueryFolderIds(client, args.version_id, resolved.map(({ query }) => query.folder_id));
         const result = await client.createQueries({
           versionId: args.version_id,
-          queries: resolved.map(({ query, kind }) => ({
+          queries: resolved.map(({ query, kind }, index) => ({
             dataSourceId: query.datasource_id,
             name: query.name,
             options: query.options,
-            kind
+            kind,
+            ...folderIds[index] ? { folderId: folderIds[index] } : {}
           }))
         });
         return ok({ queries: result, warnings, validation: validations });
@@ -4369,6 +4372,11 @@ function registerTools(server, client, runtime = runtimeFreshness, code = noCode
     addQueriesTool(client),
     updateQueryTool(client),
     deleteQueryTool(client),
+    listQueryFoldersTool(client),
+    createQueryFoldersTool(client),
+    moveQueriesTool(client),
+    renameQueryFolderTool(client),
+    deleteQueryFolderTool(client),
     runQueryTool(client),
     runQueriesTool(client),
     addComponentTool(client),
