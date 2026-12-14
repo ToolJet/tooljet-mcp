@@ -32,6 +32,7 @@ import { booleanBindingValue, isCanonicalStaticBooleanBinding, staticBooleanBind
 import { invalidSeedTimestamps } from './seedTimestampValidation.js';
 import { z } from 'zod';
 import { isCodeModeApp } from './serverUserBindings.js';
+import type { FolderReorderItem, QueryFoldersResponse } from './queryFolders.js';
 
 export interface CreateAppResult {
   branch_id?: string;
@@ -144,6 +145,17 @@ const workspaceFoldersResponse = z.object({
   })),
 });
 
+// GET /api/data-query-folders (queryFolders.ts). Only the fields the tree needs; extra fields are ignored.
+const queryFoldersResponse = z.object({
+  folders: z.array(z.object({ id: z.string().min(1), name: z.string() }).loose()),
+  folderMappings: z.array(z.object({
+    parentId: z.string().nullable().optional(),
+    childId: z.string().min(1),
+    childType: z.string(),
+    index: z.number(),
+  }).loose()),
+}).loose();
+
 const workspaceAppsResponse = z.object({
   apps: z.array(z.object({ id: z.string().min(1) }).loose()),
   meta: z.object({ folder_count: z.number().int().nonnegative() }).loose(),
@@ -248,6 +260,8 @@ export interface CreateQueryParams {
   options: Record<string, unknown>;
   /** Query kind = the datasource's kind (tooljetdb/postgresql/runjs/servicenow/…). Resolved from the datasource if omitted. */
   kind?: string;
+  /** Existing query folder id (ToolJet 3.20.146-lts / 3.21.21-beta and later): ToolJet saves the query at the top of it. */
+  folderId?: string;
 }
 
 export interface CreateQueryResult {
@@ -358,6 +372,8 @@ export interface QuerySpec {
   name: string;
   options: Record<string, unknown>;
   kind?: string;
+  /** Existing query folder id; see CreateQueryParams.folderId. */
+  folderId?: string;
 }
 
 export interface CreateQueriesParams {
@@ -752,6 +768,14 @@ export interface ToolJetClient {
   deleteQuery(params: { queryId: string; versionId: string }): Promise<{ deleted: boolean }>;
   getQueries(versionId: string): Promise<QuerySummary[]>;
   getQuery(queryId: string, versionId: string): Promise<QuerySummary>;
+  /** The version's query folders and their mappings (GET /api/data-query-folders); see queryFolders.ts. */
+  listQueryFolders(versionId: string): Promise<QueryFoldersResponse>;
+  createQueryFolder(versionId: string, name: string): Promise<{ id: string; name: string }>;
+  renameQueryFolder(folderId: string, name: string): Promise<void>;
+  /** Deletes the folder only: ToolJet moves its queries to the top level (mode folder_only), never deletes them. */
+  deleteQueryFolder(folderId: string): Promise<void>;
+  /** Writes exact positions in one ToolJet transaction (PATCH /api/data-query-folders/batch-reorder). */
+  reorderQueryFolderItems(items: FolderReorderItem[]): Promise<void>;
   runQuery(params: { queryId: string; versionId: string; environmentId?: string; resolvedOptions?: Record<string, unknown> }): Promise<RunQueryResult>;
   assertDatasourceAllowed(dataSourceId: string, versionId?: string, environmentId?: string): Promise<void>;
   invokeDatasourceMethod(params: InvokeDatasourceMethodParams): Promise<RunQueryResult>;
@@ -2771,7 +2795,8 @@ export function createClient(auth: Auth, config: Config): ToolJetClient {
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ kind, name: params.name, options: params.options }),
+        // folder_id only when asked: a server older than query folders may refuse a property it does not know.
+        body: JSON.stringify({ kind, name: params.name, options: params.options, ...(params.folderId ? { folder_id: params.folderId } : {}) }),
       }
     );
     await assertOk(res, 'createQuery');
@@ -2806,6 +2831,7 @@ export function createClient(auth: Auth, config: Config): ToolJetClient {
           name: q.name,
           options: q.options,
           kind: q.kind,
+          ...(q.folderId ? { folderId: q.folderId } : {}),
         }, batchCheck)
       )
     );
@@ -3338,6 +3364,54 @@ export function createClient(auth: Auth, config: Config): ToolJetClient {
     }));
   }
 
+  async function listQueryFolders(versionId: string): Promise<QueryFoldersResponse> {
+    const res = await auth.authedFetch(`/api/data-query-folders?appVersionId=${encodeURIComponent(versionId)}`);
+    await assertOk(res, 'listQueryFolders');
+    const parsed = queryFoldersResponse.safeParse(await res.json());
+    if (!parsed.success) throw new Error('Unexpected query folders response from ToolJet.');
+    return parsed.data;
+  }
+
+  async function createQueryFolder(versionId: string, name: string): Promise<{ id: string; name: string }> {
+    const res = await auth.authedFetch('/api/data-query-folders', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name, appVersionId: versionId }),
+    });
+    await assertOk(res, 'createQueryFolder');
+    const body = (await res.json()) as { folder?: { id?: unknown; name?: unknown } };
+    if (typeof body.folder?.id !== 'string') throw new Error('Unexpected create query folder response from ToolJet.');
+    return { id: body.folder.id, name: typeof body.folder.name === 'string' ? body.folder.name : name };
+  }
+
+  async function renameQueryFolder(folderId: string, name: string): Promise<void> {
+    const res = await auth.authedFetch(`/api/data-query-folders/${encodeURIComponent(folderId)}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name }),
+    });
+    await assertOk(res, 'renameQueryFolder');
+  }
+
+  async function deleteQueryFolder(folderId: string): Promise<void> {
+    const res = await auth.authedFetch(`/api/data-query-folders/${encodeURIComponent(folderId)}`, {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json' },
+      // folder_and_queries would delete the queries without delete_query's reference checks: never sent.
+      body: JSON.stringify({ mode: 'folder_only' }),
+    });
+    await assertOk(res, 'deleteQueryFolder');
+  }
+
+  async function reorderQueryFolderItems(items: FolderReorderItem[]): Promise<void> {
+    const res = await auth.authedFetch('/api/data-query-folders/batch-reorder', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ items }),
+    });
+    await assertOk(res, 'reorderQueryFolderItems');
+  }
+
   async function getQuery(queryId: string, versionId: string): Promise<QuerySummary> {
     const query = (await getQueries(versionId)).find((candidate) => candidate.id === queryId);
     if (!query) throw new Error(`ToolJet getQuery failed: query ${queryId} not found in version ${versionId}`);
@@ -3630,6 +3704,11 @@ export function createClient(auth: Auth, config: Config): ToolJetClient {
     updateQueryDatasource,
     deleteQuery,
     getQueries,
+    listQueryFolders,
+    createQueryFolder,
+    renameQueryFolder,
+    deleteQueryFolder,
+    reorderQueryFolderItems,
     getQuery,
     hasRows,
     runQuery,

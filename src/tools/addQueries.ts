@@ -6,6 +6,7 @@ import { ok, fail, type ToolDef } from './types.js';
 import { inspectUpdateCompatibility } from '../tableQueryCompatibility.js';
 import { normalizePlanBindingAliases } from '../planBindingAliases.js';
 import { browserUserBindings, browserUserMessage, isCodeModeApp } from '../serverUserBindings.js';
+import { resolveQueryFolderIds } from './queryFolders.js';
 
 const querySchema = z.object({
   client_ref: z.string().optional(),
@@ -13,6 +14,10 @@ const querySchema = z.object({
   name: z.string(),
   options: z.record(z.string(), z.any()),
   kind: z.string().optional(),
+  folder_id: z.string().optional().describe(
+    'An existing query folder (id or exact name, from list_query_folders or create_query_folders) to save the query in, ' +
+      'at its top. Needs ToolJet 3.20.146-lts or 3.21.21-beta or later; omit to save it at the top level.'
+  ),
 });
 
 export function addQueriesTool(client: ToolJetClient): ToolDef {
@@ -36,7 +41,8 @@ export function addQueriesTool(client: ToolJetClient): ToolDef {
       'Creates are serialized per version within this MCP client. Optional client_ref aliases declared in this batch ' +
       'are resolved in its query bindings/RunJS when unambiguous; existing runtime names take precedence. ' +
       'Pass app_id for a Code mode app: its queries must read the signed-in user as {{globals.server.currentUser.*}} ' +
-      '(resolved on the server), and {{globals.currentUser.*}} (resolved in the browser) is refused.',
+      '(resolved on the server), and {{globals.currentUser.*}} (resolved in the browser) is refused. ' +
+      'Optional folder_id per query saves it inside an existing query folder; an unknown folder fails before any write.',
     inputSchema: {
       version_id: z.string(),
       app_id: z.string().optional().describe("the owning app; use with script queries or transformations on a pinned version"),
@@ -47,7 +53,7 @@ export function addQueriesTool(client: ToolJetClient): ToolDef {
     async handler(args: {
       version_id: string;
       app_id?: string;
-      queries: Array<{ client_ref?: string; datasource_id: string; name: string; options: Record<string, unknown>; kind?: string }>;
+      queries: Array<{ client_ref?: string; datasource_id: string; name: string; options: Record<string, unknown>; kind?: string; folder_id?: string }>;
     }) {
       try {
         await refuseBrowserUser(client, args.app_id, args.queries);
@@ -96,13 +102,16 @@ export function addQueriesTool(client: ToolJetClient): ToolDef {
         warnings.push(...await inspectUpdateCompatibility(client, resolved.map(({ query, kind }) => ({
           name: query.name, kind, options: query.options,
         }))));
+        // Only read when a query names a folder, so a call without folder_id is unchanged on every ToolJet.
+        const folderIds = await resolveQueryFolderIds(client, args.version_id, resolved.map(({ query }) => query.folder_id));
         const result = await client.createQueries({
           versionId: args.version_id,
-          queries: resolved.map(({ query, kind }) => ({
+          queries: resolved.map(({ query, kind }, index) => ({
             dataSourceId: query.datasource_id,
             name: query.name,
             options: query.options,
             kind,
+            ...(folderIds[index] ? { folderId: folderIds[index] } : {}),
           })),
         });
         return ok({ queries: result, warnings, validation: validations });

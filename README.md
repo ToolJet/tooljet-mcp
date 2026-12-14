@@ -307,12 +307,16 @@ Codex should: `list_datasources` → `create_app` → `lint_app_spec` → `apply
 | `get_app_summary({app_id, sections?, filters?, *_fields?})` | Selectively inspect actual persisted values |
 | `add_pages(...)` / `update_pages(...)` | Add pages, then rename, restyle, reorder, or hide individual non-Home pages; use `update_app_settings.navigation_hidden` for the whole menu |
 | `delete_page(..., confirm:true)` | Permanently delete one non-Home/non-group page after checking event and component references |
-| `add_queries(...)` | Create one or more datasource queries; use the schema tool for `options` |
+| `add_queries(...)` | Create one or more datasource queries; use the schema tool for `options`; optional `folder_id` per query saves it in a query folder |
+| `list_query_folders(version_id)` / `create_query_folders(...)` / `move_queries(...)` | Read the query panel tree, add query folders, and move queries into, between, or out of folders or reorder them (one batch write, read back) |
+| `rename_query_folder(...)` / `delete_query_folder(..., confirm:true)` | Rename a query folder, or delete it while its queries move to the top level (never deleted) |
 | `add_components(...)` / `add_component_batches(...)` | Place one page or several independent pages, including atomic parent/child batches and native header/body/footer slots |
 | `add_events(...)` / `add_query_lifecycles(...)` | Add arbitrary interactions or expand standard mutation success/failure flows in one batch |
 | `update_*` / confirmed `delete_*` / `run_query(...)` | Repair apps in place; require exact-target confirmation for deletion and explicit approval for large/billable reads |
 
 To browse a folder, call `list_workspace_folders({search_text:"Nursery"})`, then pass its returned ID to `list_workspace_apps({folder_id:"<returned-id>",page:1})`. Folder search matches folder names; app search matches app names and can be combined with `folder_id`. Both tools use the current connection's workspace and ToolJet permissions. They list front-end app folders, not workflow or query folders.
+
+Query folders group an app version's queries in the editor's query panel. They need ToolJet 3.20.146-lts or 3.21.21-beta (or a later release); changes also need Enterprise or Cloud. On an older server every query-folder tool answers with that version requirement and changes nothing, Community Edition lists every query at the top level and refuses folder changes with an edition message, and the other query tools behave exactly as before. Folders hold queries only and do not nest, as in the editor.
 
 Each app includes `folders: [{id,name}]`, with an empty array for unfiled apps. The app-list response includes `folder` (the selected folder or `null`), `meta.workspace_folder_count` (all visible app folders), and `meta.folder_app_count` (accessible apps matching the search in the selected folder, or `null` without a folder filter). The ambiguous backend `meta.folder_count` field is omitted from MCP responses; use the explicit counts above. `meta.total_count` remains the workspace-wide count of matching apps even with `folder_id`; use `meta.folder_app_count` for the folder. `meta.total_pages` follows the selected folder when filtered. Folder discovery makes one API request; app listing makes two regardless of the number of apps on the page.
 
