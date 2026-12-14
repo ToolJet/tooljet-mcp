@@ -86,9 +86,12 @@ function fakeToolJet(mode: 'ee' | 'old' | 'community' = 'ee') {
       return json(folder);
     }
     if (method === 'DELETE' && body.mode === 'folder_only') {
+      // As ToolJet does: shift the top level down by the child count, then move the children up keeping their index.
+      const children = mappings.filter((m) => m.parentId === id);
+      if (children.length) for (const mapping of mappings) if (mapping.parentId === null) mapping.index += children.length;
+      for (const mapping of children) mapping.parentId = null;
       folders.splice(folders.indexOf(folder), 1);
       mappings.splice(mappings.findIndex((m) => m.childId === id), 1);
-      for (const mapping of mappings) if (mapping.parentId === id) mapping.parentId = null;
       return json({});
     }
     throw new Error(`Unexpected route: ${method} ${path}`);
@@ -110,14 +113,21 @@ describe('list_query_folders', () => {
     expect(listed).toMatchObject({ version_id: VERSION, folder_count: 1, query_count: 4, top_level_query_count: 2 });
   });
 
-  it('shows a folder without a mapping and a query under a missing folder at the top level', () => {
+  it('keeps a query under a missing folder at its top-level index, as the editor does, and lists an unmapped folder last', () => {
     const items = buildLayout(
-      { folders: [{ id: 'f1', name: 'Loose' }], folderMappings: [{ parentId: 'gone', childId: 'q1', childType: 'query', index: 0 }] },
+      {
+        folders: [{ id: 'f1', name: 'Loose' }, { id: 'f2', name: 'Mapped' }],
+        folderMappings: [
+          { parentId: null, childId: 'f2', childType: 'folder', index: 1 },
+          { parentId: 'gone', childId: 'q1', childType: 'query', index: 0 },
+        ],
+      },
       [{ id: 'q1', name: 'orphan' }]
     );
     expect(items).toEqual([
-      { type: 'folder', id: 'f1', name: 'Loose', queries: [] },
       { type: 'query', id: 'q1', name: 'orphan' },
+      { type: 'folder', id: 'f2', name: 'Mapped', queries: [] },
+      { type: 'folder', id: 'f1', name: 'Loose', queries: [] },
     ]);
   });
 });
@@ -146,6 +156,16 @@ describe('create_query_folders', () => {
       expect(result.content[0]!.text).toMatch(/Nothing was created/);
     }
     expect(tj.authedFetch).not.toHaveBeenCalled();
+  });
+
+  it('reads only the folders, and refuses a name two existing folders share instead of picking one', async () => {
+    const tj = fakeToolJet();
+    tj.folders.push({ id: UUID(11), name: 'Orders', appVersionId: VERSION });
+    const result = await createQueryFoldersTool(tj.client).handler({ version_id: VERSION, names: ['Reports', 'Orders'] });
+    expect(result.isError).toBe(true);
+    expect(result.content[0]!.text).toMatch(new RegExp(`2 query folders are already named "Orders" \\(${UUID(10)}, ${UUID(11)}\\).*Nothing was created`));
+    expect(tj.writes).toEqual([]);
+    expect(tj.authedFetch.mock.calls.map(([path]) => path)).toEqual([`/api/data-query-folders?appVersionId=${VERSION}`]);
   });
 });
 
@@ -203,6 +223,7 @@ describe('move_queries', () => {
       [{ query_id: 'listOrders', folder_id: 'Orders' }, /exactly one of query_id/],
       [{ position: 0 }, /exactly one of query_id/],
       [{ query_id: 'listOrders', to_folder_id: 'Orders', to_top_level: true }, /not both/],
+      [{ query_id: ' ' }, /query_id is empty/],
     ] as const;
     for (const [move, message] of cases) {
       const result = await moveQueriesTool(tj.client).handler({ version_id: VERSION, moves: [move] });
@@ -210,6 +231,28 @@ describe('move_queries', () => {
       expect(result.content[0]!.text).toMatch(message);
     }
     expect(tj.writes).toEqual([]);
+  });
+
+  it('refuses a malformed move before reading anything', async () => {
+    const tj = fakeToolJet();
+    const result = await moveQueriesTool(tj.client).handler({ version_id: VERSION, moves: [{ query_id: 'listOrders' }, { position: 1 }] });
+    expect(result.content[0]!.text).toMatch(/moves\[1\]: name exactly one of query_id.*Nothing was moved/);
+    expect(tj.authedFetch).not.toHaveBeenCalled();
+  });
+
+  it('says a move ToolJet accepted may have been saved when reading it back fails', async () => {
+    const tj = fakeToolJet();
+    let reads = 0;
+    const listQueryFolders = vi.fn(async (versionId: string) => {
+      if (++reads > 1) throw new Error('ToolJet listQueryFolders failed (502): Bad Gateway');
+      return tj.client.listQueryFolders(versionId);
+    });
+    const client = { ...tj.client, listQueryFolders } as ToolJetClient;
+    const result = await moveQueriesTool(client).handler({ version_id: VERSION, moves: [{ query_id: 'listCustomers', to_folder_id: 'Orders' }] });
+    expect(result.isError).toBe(true);
+    expect(result.content[0]!.text).toMatch(/ToolJet accepted the move \(\d+ positions\), but reading the folders back failed.*502.*may have been saved/);
+    expect(result.content[0]!.text).not.toMatch(/Nothing was changed/);
+    expect(tj.writes).toHaveLength(1);
   });
 
   it('reports a read-back that does not match instead of claiming success', async () => {
@@ -245,7 +288,22 @@ describe('rename_query_folder and delete_query_folder', () => {
     expect(tj.writes).toEqual([{ path: `/api/data-query-folders/${UUID(10)}`, method: 'DELETE', body: { mode: 'folder_only' } }]);
     const listed = body(await listQueryFoldersTool(tj.client).handler({ version_id: VERSION }));
     expect(listed.folder_count).toBe(0);
-    expect(listed.query_count).toBe(4);
+    // ToolJet puts the folder's queries at the top, ahead of the rest of the top level.
+    expect(names(listed.items)).toEqual(['legacyReport', 'listOrders', 'updateOrder', 'listCustomers']);
+  });
+
+  it('reports only the queries the read-back shows at the top level', async () => {
+    const tj = fakeToolJet();
+    const deleteQueryFolder = vi.fn(async (folderId: string) => {
+      await tj.client.deleteQueryFolder(folderId);
+      // Someone else moved updateOrder into another folder meanwhile.
+      tj.folders.push({ id: UUID(12), name: 'Archive', appVersionId: VERSION });
+      tj.mappings.push({ id: UUID(13), parentId: null, childId: UUID(12), childType: 'folder', index: 9 });
+      Object.assign(tj.mappings.find((m) => m.childId === UUID(2))!, { parentId: UUID(12), index: 0 });
+    });
+    const client = { ...tj.client, deleteQueryFolder } as ToolJetClient;
+    const result = body(await deleteQueryFolderTool(client).handler({ version_id: VERSION, folder_id: 'Orders', confirm: true }));
+    expect(result.queries_moved_to_top_level).toEqual([{ id: UUID(1), name: 'listOrders' }]);
   });
 
   it('needs confirm:true through the MCP transport', async () => {
@@ -280,7 +338,7 @@ describe('a ToolJet without query folders', () => {
     const tj = fakeToolJet('old');
     const result = await call(tj.client);
     expect(result.isError).toBe(true);
-    expect(result.content[0]!.text).toMatch(/Query folders need ToolJet 3\.20\.146-lts or 3\.21\.21-beta, or a later release/);
+    expect(result.content[0]!.text).toMatch(/Query folders need ToolJet 3\.20\.146-lts or 3\.21\.23-beta, or a later release/);
     expect(result.content[0]!.text).toMatch(/Nothing was changed/);
     expect(tj.writes).toEqual([]);
   });
@@ -299,6 +357,18 @@ describe('a ToolJet without query folders', () => {
     tj.authedFetch.mockImplementationOnce(async () => new Response(JSON.stringify({ statusCode: 404, message: 'App version not found' }), { status: 404 }));
     const result = await listQueryFoldersTool(tj.client).handler({ version_id: VERSION });
     expect(result.content[0]!.text).toMatch(/listQueryFolders failed \(404\).*App version not found/);
+    expect(result.content[0]!.text).not.toMatch(/need ToolJet/);
+  });
+
+  it('does not blame the folder API for a plain 404 from the query list', async () => {
+    const tj = fakeToolJet();
+    const client = { ...tj.client, getQueries: vi.fn(async () => tj.client.getQueries('missing-version')) } as ToolJetClient;
+    tj.authedFetch.mockImplementation(async (path: string) =>
+      path === '/api/data-queries/missing-version'
+        ? new Response('Not Found', { status: 404 })
+        : new Response(JSON.stringify({ folders: [], folderMappings: [] }), { status: 200 }));
+    const result = await listQueryFoldersTool(client).handler({ version_id: VERSION });
+    expect(result.isError).toBe(true);
     expect(result.content[0]!.text).not.toMatch(/need ToolJet/);
   });
 });
@@ -339,6 +409,16 @@ describe('add_queries folder_id', () => {
     });
     expect(client.listQueryFolders).not.toHaveBeenCalled();
     expect(client.createQueries.mock.calls[0]![0].queries[0]).not.toHaveProperty('folderId');
+  });
+
+  it('refuses an empty folder_id instead of saving the query at the top level', async () => {
+    const client = addClient(folders);
+    const result = await addQueriesTool(client as unknown as ToolJetClient).handler({
+      version_id: VERSION, queries: [{ datasource_id: 'js', name: 'q', options: { code: 'return 1;' }, folder_id: ' ' }],
+    });
+    expect(result.content[0]!.text).toMatch(/queries\[0\]\.folder_id is empty.*No query was written/);
+    expect(client.listQueryFolders).not.toHaveBeenCalled();
+    expect(client.createQueries).not.toHaveBeenCalled();
   });
 
   it('fails before any write for an unknown folder or an older ToolJet', async () => {

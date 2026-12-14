@@ -16,7 +16,7 @@ const querySchema = z.object({
   kind: z.string().optional(),
   folder_id: z.string().optional().describe(
     'An existing query folder (id or exact name, from list_query_folders or create_query_folders) to save the query in, ' +
-      'at its top. Needs ToolJet 3.20.146-lts or 3.21.21-beta or later; omit to save it at the top level.'
+      'at its top. Needs ToolJet 3.20.146-lts or 3.21.23-beta or later; omit to save it at the top level.'
   ),
 });
 

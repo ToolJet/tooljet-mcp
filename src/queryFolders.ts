@@ -5,11 +5,12 @@ import { resolveRef } from './refResolution.js';
  * Query folders: the folders an app version's queries are grouped in, in the editor's query panel.
  *
  * ToolJet stores them as folders plus mappings (parent, child, child type, index) and serves them on
- * /api/data-query-folders. The first releases with that API are 3.20.146-lts and 3.21.21-beta; older
- * servers answer 404, and Community Edition lists no folders and refuses writes (451). The editor nests
- * one level only (folders sit at the top level, queries inside them or at the top level), so this does too.
+ * /api/data-query-folders. The first releases with the API and its Enterprise implementation are 3.20.146-lts
+ * and 3.21.23-beta (3.21.21-beta has the routes without it); older servers answer 404, and Community Edition
+ * lists no folders and refuses writes (451). The editor nests one level only (folders sit at the top level,
+ * queries inside them or at the top level), so this does too.
  */
-export const QUERY_FOLDERS_MIN_TOOLJET = '3.20.146-lts or 3.21.21-beta';
+export const QUERY_FOLDERS_MIN_TOOLJET = '3.20.146-lts or 3.21.23-beta';
 
 /** What ToolJet's folder-name validation accepts (CreateFolderDto / RenameFolderDto). */
 const FOLDER_NAME = /^[a-zA-Z0-9 ]+$/;
@@ -56,10 +57,11 @@ export interface LayoutFolder {
 export type LayoutItem = LayoutFolder | LayoutQuery;
 
 /**
- * The query panel's tree, in the order the editor shows it (QueryFolderTree buildFlatItems): queries with no
- * mapping first (the panel puts them on top), then the top-level folders and queries by index; each folder's
- * queries by index. A folder mapped under another folder, or a query under a folder that no longer exists,
- * is shown at the top level: the editor nests one level only.
+ * The query panel's tree in the editor's Custom order (QueryFolderTree buildFlatItems + buildTree, before any
+ * Name/Type sort or search filter): queries with no mapping first (the panel puts them on top), then the
+ * top-level folders and queries by index; each folder's queries by index. A query under a folder that no longer
+ * exists stays at the top level at its index, as in the editor. A folder mapped under another folder is shown at
+ * the top level: the editor nests one level only.
  */
 export function buildLayout(raw: QueryFoldersResponse, queries: ReadonlyArray<{ id: string; name?: string }>): LayoutItem[] {
   const folders = new Map(raw.folders.map((folder) => [folder.id, folder]));
@@ -86,7 +88,7 @@ export function buildLayout(raw: QueryFoldersResponse, queries: ReadonlyArray<{ 
       if (!query || mappedQueries.has(query.id)) continue;
       mappedQueries.add(query.id);
       const item: LayoutQuery = { type: 'query', id: query.id, ...(query.name !== undefined ? { name: query.name } : {}) };
-      if (mapping.parentId) pendingChildren.push({ parentId: mapping.parentId, item });
+      if (mapping.parentId && folders.has(mapping.parentId)) pendingChildren.push({ parentId: mapping.parentId, item });
       else top.push(item);
     }
   }
@@ -97,11 +99,7 @@ export function buildLayout(raw: QueryFoldersResponse, queries: ReadonlyArray<{ 
     folderItems.set(folder.id, item);
     top.push(item);
   }
-  for (const { parentId, item } of pendingChildren) {
-    const folder = folderItems.get(parentId);
-    if (folder) folder.queries.push(item);
-    else top.push(item);
-  }
+  for (const { parentId, item } of pendingChildren) folderItems.get(parentId)!.queries.push(item);
   const unmapped: LayoutQuery[] = queries
     .filter((query) => !mappedQueries.has(query.id))
     .map((query) => ({ type: 'query', id: query.id, ...(query.name !== undefined ? { name: query.name } : {}) }));
@@ -162,6 +160,24 @@ export interface FolderMove {
   position?: number;
 }
 
+/** What is wrong with a move's shape, before anything is read; undefined when it is well formed. */
+export function moveShapeProblem(move: FolderMove, index: number): string | undefined {
+  const label = `moves[${index}]`;
+  if ((move.query_id === undefined) === (move.folder_id === undefined)) {
+    return `${label}: name exactly one of query_id (a query to move) or folder_id (a folder to reposition).`;
+  }
+  for (const key of ['query_id', 'folder_id', 'to_folder_id'] as const) {
+    if (move[key] !== undefined && !move[key]!.trim()) return `${label}: ${key} is empty; pass an id or exact name, or leave it out.`;
+  }
+  if (move.to_folder_id !== undefined && move.to_top_level) {
+    return `${label}: give to_folder_id (into a folder) or to_top_level:true (out of any folder), not both.`;
+  }
+  if (move.folder_id !== undefined && move.to_folder_id !== undefined) {
+    return `${label}: folders stay at the top level (the editor nests one level), so a folder cannot move into "${move.to_folder_id}".`;
+  }
+  return undefined;
+}
+
 /**
  * Applies moves in order to a copy of the tree; each move sees the result of the ones before it.
  * Returns the new tree and the parents ("" is the top level) whose order changed.
@@ -173,17 +189,9 @@ export function applyMoves(
 ): { items: LayoutItem[]; changedParents: Set<string> } {
   const next: LayoutItem[] = items.map((item) => (item.type === 'folder' ? { ...item, queries: [...item.queries] } : item));
   for (const [index, move] of moves.entries()) {
-    const label = `moves[${index}]`;
-    if ((move.query_id === undefined) === (move.folder_id === undefined)) {
-      throw new Error(`${label}: name exactly one of query_id (a query to move) or folder_id (a folder to reposition).`);
-    }
-    if (move.to_folder_id !== undefined && move.to_top_level) {
-      throw new Error(`${label}: give to_folder_id (into a folder) or to_top_level:true (out of any folder), not both.`);
-    }
+    const problem = moveShapeProblem(move, index);
+    if (problem) throw new Error(problem);
     if (move.folder_id !== undefined) {
-      if (move.to_folder_id !== undefined) {
-        throw new Error(`${label}: folders stay at the top level (the editor nests one level), so a folder cannot move into "${move.to_folder_id}".`);
-      }
       const folder = resolveFolder(next, move.folder_id, versionId);
       next.splice(next.indexOf(folder), 1);
       insertAt(next, folder, move.position);
@@ -250,7 +258,7 @@ export function layoutMatches(expected: LayoutItem[], actual: LayoutItem[], chan
  */
 export function queryFolderError(err: unknown): unknown {
   if (!(err instanceof ToolJetHttpError)) return err;
-  if (err.status === 404 && missingFolderRoute(err.detail)) {
+  if (err.status === 404 && missingFolderRoute(err.method, err.detail)) {
     return new Error(
       `Query folders need ToolJet ${QUERY_FOLDERS_MIN_TOOLJET}, or a later release: this ToolJet server has no ` +
         `query-folder API (${err.method} answered 404). Nothing was changed. Its queries stay ungrouped, and ` +
@@ -266,8 +274,14 @@ export function queryFolderError(err: unknown): unknown {
   return err;
 }
 
-function missingFolderRoute(detail: string): boolean {
+/** The client methods that call /api/data-query-folders: only their 404s can mean the API is missing. */
+const FOLDER_METHODS = new Set([
+  'listQueryFolders', 'createQueryFolder', 'renameQueryFolder', 'deleteQueryFolder', 'reorderQueryFolderItems',
+]);
+
+function missingFolderRoute(method: string, detail: string): boolean {
   if (/Cannot (GET|POST|PATCH|PUT|DELETE) \/api\/data-query-folders/i.test(detail)) return true;
+  if (!FOLDER_METHODS.has(method)) return false;
   // ToolJet's own 404s (an id outside the workspace) are JSON with a statusCode; a proxy's page is not.
   try {
     const body = JSON.parse(detail) as unknown;

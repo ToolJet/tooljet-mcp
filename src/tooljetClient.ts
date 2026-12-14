@@ -260,7 +260,7 @@ export interface CreateQueryParams {
   options: Record<string, unknown>;
   /** Query kind = the datasource's kind (tooljetdb/postgresql/runjs/servicenow/…). Resolved from the datasource if omitted. */
   kind?: string;
-  /** Existing query folder id (ToolJet 3.20.146-lts / 3.21.21-beta and later): ToolJet saves the query at the top of it. */
+  /** Existing query folder id (ToolJet 3.20.146-lts / 3.21.23-beta and later): ToolJet saves the query at the top of it. */
   folderId?: string;
 }
 
