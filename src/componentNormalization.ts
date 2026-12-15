@@ -1,5 +1,5 @@
 import { getComponentSchema } from './catalog.js';
-import { STYLE_KEYS_IN_PROPERTIES, PROPERTY_KEY_ALIASES, isMisplacedStyleKey, nearestCatalogKey } from './lint.js';
+import { STYLE_KEYS_IN_PROPERTIES, PROPERTY_KEY_ALIASES, hasNestedBinding, hasUnclosedBinding, isMisplacedStyleKey, nearestCatalogKey } from './lint.js';
 import type { ComponentSpec } from './tooljetClient.js';
 import { separateAdjacentClosingBracesDeep } from './bindingBraces.js';
 import { retiredUi2Name } from './ui2LegacyNames.js';
@@ -138,6 +138,107 @@ export function packValueAsDefault(
   };
 }
 
+/** Auto-fix deterministic mechanical mistakes in keys authored under `properties`, in place, so they don't each cost a
+ *  lint iteration:
+ *   (a) a known alias (fontsize, bgcolor, color, disabled, …) → its correct ToolJet key;
+ *   (b) a style key placed under `properties` → moved to `styles` (ToolJet reads style keys from `styles` and silently
+ *       drops them from `properties`).
+ *  A key already set where it belongs wins, and the misplaced one is dropped.
+ *  Aliases are scoped to the component's real schema: a key that IS a property of this type is never an alias (ModalV2
+ *  `size` = modal width sm/md/lg/xl, not textSize; a pack Button's own `disabled`), and an alias only fires when its
+ *  target exists on this type (Divider has no textColor for `color` to become). Otherwise the rewrite itself creates
+ *  the unknown key the linter then warns about. Types missing from the catalog keep the unscoped behaviour.
+ *  `unambiguousOnly` (an update, whose write lands on a live component) moves a key only when nothing else could be
+ *  meant: a catalog type that is not a pack (a pack's schema is its library's latest revision, which an app pinned to an
+ *  older one may not render), never a key the schema declares (a library's own `boxShadow` property, ColorPicker's
+ *  `styles.color`), only to a key the schema declares, and never a malformed binding (lint checks bindings under
+ *  properties only, so a moved one would replace a working style). Anything else stays as written. */
+export function placePropertyKeys(
+  type: string | undefined,
+  name: string | undefined,
+  properties: Record<string, unknown>,
+  styles: Record<string, unknown>,
+  options: { unambiguousOnly?: boolean } = {}
+): { warnings: string[]; stylesChanged: boolean } {
+  const warnings: string[] = [];
+  let stylesChanged = false;
+  const strict = !!options.unambiguousOnly;
+  const schema = type ? getComponentSchema(type) : null;
+  if (strict && (!schema || /^Lib_/.test(type ?? ''))) return { warnings, stylesChanged };
+  const knownPropertyKeys = schema ? new Set(schema.properties.map((entry) => entry.key)) : undefined;
+  const knownStyleKeys = schema ? new Set(schema.styles.map((entry) => entry.key)) : undefined;
+  const aliasTargetFor = (key: string): string | undefined => {
+    if (knownPropertyKeys?.has(key)) return undefined;
+    if (strict && knownStyleKeys!.has(key)) return undefined;
+    const target = PROPERTY_KEY_ALIASES[key.toLowerCase()];
+    if (!target) return undefined;
+    if (!schema) return target;
+    return knownStyleKeys!.has(target) || knownPropertyKeys!.has(target) ? target : undefined;
+  };
+  const malformedBinding = (entry: unknown): boolean => {
+    const value = entry && typeof entry === 'object' && !Array.isArray(entry) && 'value' in entry
+      ? (entry as { value?: unknown }).value
+      : entry;
+    return typeof value === 'string' && (hasUnclosedBinding(value) || hasNestedBinding(value));
+  };
+  for (const key of Object.keys(properties)) {
+    if (strict && (knownPropertyKeys!.has(key) || malformedBinding(properties[key]))) continue;
+    const aliasTarget = aliasTargetFor(key);
+    const canonical = aliasTarget ?? key;
+    const belongsInStyles = canonical !== 'styles' && (isMisplacedStyleKey(type, canonical) ||
+      (!!aliasTarget && !!knownStyleKeys?.has(canonical) && !knownPropertyKeys?.has(canonical)));
+    if (!aliasTarget && !belongsInStyles) continue;
+    if (strict && belongsInStyles && !knownStyleKeys!.has(canonical)) continue;
+    const what = aliasTarget ? `alias "${key}"` : `style key "${key}"`;
+    if (belongsInStyles) {
+      const kept = styles[canonical] !== undefined;
+      if (!kept) styles[canonical] = properties[key];
+      delete properties[key];
+      stylesChanged = true;
+      warnings.push(
+        kept
+          ? `${type} "${name}": dropped ${what} from properties; styles.${canonical} is also set and was kept.`
+          : `${type} "${name}": moved ${what} to styles.${canonical} (ToolJet reads it from styles, not properties).`
+      );
+    } else if (canonical !== key) {
+      const kept = properties[canonical] !== undefined;
+      if (!kept) properties[canonical] = properties[key];
+      delete properties[key];
+      warnings.push(
+        kept
+          ? `${type} "${name}": dropped ${what}; properties.${canonical} is also set and was kept.`
+          : `${type} "${name}": renamed alias "${key}" to "${canonical}".`
+      );
+    }
+  }
+  return { warnings, stylesChanged };
+}
+
+/** Rewrites an update's authored `properties` keys with placePropertyKeys, so the update writes a renamed alias under
+ *  its ToolJet key and a style key under `styles`, and never the misplaced key (an update merges into the stored
+ *  definition, so a key left in the patch is persisted). Only unambiguous moves (see placePropertyKeys): a pack widget's
+ *  own key (a pack Button's `disabled`) is never renamed. Undefined when nothing moves. */
+export function placeUpdateDefinitionKeys<D extends { properties?: Record<string, unknown>; styles?: Record<string, unknown> }>(
+  type: string | undefined,
+  name: string | undefined,
+  definition: D | undefined
+): { definition: D; warnings: string[] } | undefined {
+  if (!definition?.properties) return undefined;
+  const properties = { ...definition.properties };
+  const styles = { ...(definition.styles ?? {}) };
+  const placed = placePropertyKeys(type, name, properties, styles, { unambiguousOnly: true });
+  if (!placed.warnings.length) return undefined;
+  const { properties: _authored, ...rest } = definition;
+  return {
+    definition: {
+      ...rest,
+      ...(Object.keys(properties).length ? { properties } : {}),
+      ...(placed.stylesChanged ? { styles } : {}),
+    } as D,
+    warnings: placed.warnings,
+  };
+}
+
 export function normalizeComponentSpec<T extends ComponentSpec>(
   component: T,
   options: { stripUnknownKeys?: boolean; currency?: string } = {}
@@ -163,12 +264,10 @@ export function normalizeComponentSpec<T extends ComponentSpec>(
     propertyPatch[key] = wrapped;
   };
 
-  // Auto-fix deterministic mechanical mistakes so they don't each cost a lint iteration:
-  //  (a) a known alias (fontsize, bgcolor, color, …) → its correct ToolJet key;
-  //  (b) a style key placed under `properties` → moved to `styles` (ToolJet reads style keys from
-  //      `styles` and silently drops them from `properties`).
   const stylesValue: Record<string, unknown> = normalizedSections.styles.value ?? {};
-  let stylesChanged = false;
+  const placement = placePropertyKeys(component.type, component.name, properties, stylesValue);
+  warnings.push(...placement.warnings);
+  let stylesChanged = placement.stylesChanged;
   // Write a value under `styles` (ToolJet reads size/colour keys from styles, not properties).
   const setStyle = (key: string, value: unknown): void => {
     const current = stylesValue[key];
@@ -178,41 +277,9 @@ export function normalizeComponentSpec<T extends ComponentSpec>(
     stylePatch[key] = stylesValue[key];
     normalizedSections.styles.value = stylesValue;
   };
-  // Aliases are scoped to the component's real schema: a key that IS a property of this type is never
-  // an alias (ModalV2 `size` = modal width sm/md/lg/xl, not textSize), and an alias only fires when its
-  // target exists on this type (Divider has no textColor for `color` to become). Otherwise the rewrite
-  // itself creates the unknown key the linter then warns about. Types missing from the catalog keep the
-  // unscoped behaviour.
   const schema = getComponentSchema(component.type);
   const knownPropertyKeys = schema ? new Set(schema.properties.map((entry) => entry.key)) : undefined;
   const knownStyleKeys = schema ? new Set(schema.styles.map((entry) => entry.key)) : undefined;
-  const aliasTargetFor = (key: string): string | undefined => {
-    if (knownPropertyKeys?.has(key)) return undefined;
-    const target = PROPERTY_KEY_ALIASES[key.toLowerCase()];
-    if (!target) return undefined;
-    if (!schema) return target;
-    return knownStyleKeys!.has(target) || knownPropertyKeys!.has(target) ? target : undefined;
-  };
-  for (const key of Object.keys(properties)) {
-    const aliasTarget = aliasTargetFor(key);
-    const canonical = aliasTarget ?? key;
-    const belongsInStyles = canonical !== 'styles' && (isMisplacedStyleKey(component.type, canonical) ||
-      (!!aliasTarget && !!knownStyleKeys?.has(canonical) && !knownPropertyKeys?.has(canonical)));
-    if (!aliasTarget && !belongsInStyles) continue;
-    if (belongsInStyles) {
-      if (stylesValue[canonical] === undefined) stylesValue[canonical] = properties[key];
-      delete properties[key];
-      stylesChanged = true;
-      warnings.push(
-        `${component.type} "${component.name}": moved ${aliasTarget ? `alias "${key}"` : `style key "${key}"`} ` +
-          `to styles.${canonical} (ToolJet reads it from styles, not properties).`
-      );
-    } else if (canonical !== key) {
-      if (properties[canonical] === undefined) properties[canonical] = properties[key];
-      delete properties[key];
-      warnings.push(`${component.type} "${component.name}": renamed alias "${key}" to "${canonical}".`);
-    }
-  }
   // The reverse: a key this type declares only as a property, authored under styles (FlexContainer padding,
   // which ToolJet reads from properties). Moved rather than stripped as an unknown style. New definitions only: a
   // persisted definition can carry legacy style leaves ToolJet itself wrote, which an update must not reinterpret.
