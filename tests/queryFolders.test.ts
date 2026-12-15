@@ -293,6 +293,24 @@ describe('create_query_folders when a write fails or races', () => {
     expect(unknown.content[0]!.text).not.toMatch(/Nothing was created/);
   });
 
+  it('says nothing was written when a read before any write fails', async () => {
+    const tj = fakeToolJet();
+    const down = {
+      ...tj.client,
+      listQueryFolders: vi.fn(async () => { throw new Error('ToolJet listQueryFolders failed (502): Bad Gateway'); }),
+    } as ToolJetClient;
+    const results = [
+      await createQueryFoldersTool(down).handler({ version_id: VERSION, app_id: APP, names: ['New'] }),
+      await moveQueriesTool(down).handler({ version_id: VERSION, app_id: APP, moves: [{ query_id: 'listOrders', to_top_level: true }] }),
+      await renameQueryFolderTool(down).handler({ version_id: VERSION, app_id: APP, folder_id: 'Orders', name: 'Sales' }),
+      await deleteQueryFolderTool(down).handler({ version_id: VERSION, app_id: APP, folder_id: 'Orders', confirm: true }),
+    ];
+    expect(results.map((result) => result.content[0]!.text.match(/Bad Gateway\. (Nothing was \w+\.)$/)?.[1])).toEqual([
+      'Nothing was created.', 'Nothing was moved.', 'Nothing was renamed.', 'Nothing was deleted.',
+    ]);
+    expect(tj.writes).toEqual([]);
+  });
+
   it('warns when the read-back shows two folders of a name it created', async () => {
     const tj = fakeToolJet();
     const createQueryFolder = vi.fn(async (versionId: string, name: string) => {

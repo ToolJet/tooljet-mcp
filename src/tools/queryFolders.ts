@@ -71,6 +71,16 @@ async function readFolders(client: Pick<ToolJetClient, 'listQueryFolders'>, vers
   }
 }
 
+/** A read before any write: its failure leaves the folders as they were, and the error says so. */
+async function beforeWrite<T>(read: Promise<T>, notWritten: string): Promise<T> {
+  try {
+    return await read;
+  } catch (error) {
+    if (/Nothing was \w+\./.test(errorText(error))) throw error;
+    throw new Error(`${sentence(error)} ${notWritten}`);
+  }
+}
+
 /** The read-back after a write ToolJet accepted: a failure here must not read as "nothing was changed". */
 async function readBack<T>(read: () => Promise<T>, accepted: string): Promise<T> {
   try {
@@ -182,7 +192,7 @@ export function createQueryFoldersTool(client: ToolJetClient): ToolDef {
           ? `Query folder name "${name}" is given twice.` : undefined)).filter(Boolean);
         if (problems.length) throw new Error(`${problems.join(' ')} Nothing was created.`);
 
-        const layout = await readFolders(client, args.version_id);
+        const layout = await beforeWrite(readFolders(client, args.version_id), 'Nothing was created.');
         const folders = [...layoutFolders(layout.items), ...layout.unplaced];
         const ambiguous = names.map((name) => folders.filter((folder) => folder.name === name))
           .filter((matches) => matches.length > 1)
@@ -324,14 +334,14 @@ export function moveQueriesTool(client: ToolJetClient): ToolDef {
             throw new Error(`${sentence(error)} Nothing was moved.`);
           }
         };
-        const first = await readLayout(client, args.version_id);
+        const first = await beforeWrite(readLayout(client, args.version_id), 'Nothing was moved.');
         const firstPlan = plan(first);
         if (!firstPlan.changedParents.size) {
           return ok({ changed: false, ...describeChangedLists(args.version_id, first, new Set()) });
         }
         await assertVersionEditable(client, args.version_id, args.app_id, 'Nothing was moved.');
         // Read again right before writing: the write sets whole lists, so it must start from what is saved now.
-        const current = await readLayout(client, args.version_id);
+        const current = await beforeWrite(readLayout(client, args.version_id), 'Nothing was moved.');
         const replanned = !sameLayout(first, current);
         const { layout, changedParents } = replanned ? plan(current) : firstPlan;
         if (!changedParents.size) {
@@ -383,7 +393,7 @@ export function renameQueryFolderTool(client: ToolJetClient): ToolDef {
         const name = args.name.trim();
         const problem = folderNameProblem(name);
         if (problem) throw new Error(`${problem} Nothing was renamed.`);
-        const layout = await readFolders(client, args.version_id);
+        const layout = await beforeWrite(readFolders(client, args.version_id), 'Nothing was renamed.');
         let folder: LayoutFolder;
         try {
           folder = resolveFolder(layout, args.folder_id, args.version_id);
@@ -438,7 +448,7 @@ export function deleteQueryFolderTool(client: ToolJetClient): ToolDef {
     async handler(args: { version_id: string; app_id?: string; folder_id: string; confirm: true }) {
       try {
         checkIds({ version_id: args.version_id, app_id: args.app_id }, 'Nothing was deleted.');
-        const layout = await readLayout(client, args.version_id);
+        const layout = await beforeWrite(readLayout(client, args.version_id), 'Nothing was deleted.');
         let folder: LayoutFolder;
         try {
           folder = resolveFolder(layout, args.folder_id, args.version_id);
