@@ -3,6 +3,7 @@ import type { ToolJetClient } from '../tooljetClient.js';
 import { persistedEventIds, persistedEventSpecs, validateEvents } from '../eventValidation.js';
 import { ok, fail, type ToolDef } from './types.js';
 import { strictEntry } from '../strictEntry.js';
+import { readVersionForWrite } from '../versionBranch.js';
 
 export function updateEventsTool(client: ToolJetClient): ToolDef {
   return {
@@ -47,7 +48,7 @@ export function updateEventsTool(client: ToolJetClient): ToolDef {
     }) {
       try {
         const updateType = args.update_type ?? 'update';
-        const summary = await client.getAppSummary(args.app_id);
+        const summary = await readVersionForWrite(client, args.app_id, args.version_id);
         const updatesById = new Map(args.events.map((event) => [event.event_id, event]));
         const missingIds = args.events
           .filter((event) => !summary.events.some((persisted) => persisted.id === event.event_id))

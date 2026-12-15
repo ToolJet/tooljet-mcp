@@ -2,6 +2,8 @@ import { randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import type { WorkflowClient } from '../workflowClient.js';
 import { normalizeQueryOptions, validateQueryOptions, issueMessages } from '../queryValidation.js';
+import { normalizeQueryToggles } from '../queryToggles.js';
+import { normalizeToolJetDbSqlMode } from '../toolJetDbSqlMode.js';
 import { assertWorkflowJavaScript, compileGraph, specSchema, validateGraph, type WorkflowSpec, type Compiled } from './graph.js';
 import { AI_DATASOURCE_KINDS } from './capabilities.js';
 import { workflowReadiness } from './readiness.js';
@@ -66,6 +68,11 @@ export async function prepare(client: WorkflowClient, workflowId: string, versio
     // RunJS parameters. Validate that code separately, retaining common option checks.
     if (kind === 'workflows') options = (await client.resolveReference(options, snapshot)).options;
     if (item.role === 'workflow-node' && kind === 'runjs') assertWorkflowJavaScript(options.code, label);
+    if (item.role === 'workflow-node' && kind === 'tooljetdb') {
+      // normalizeQueryOptions set the SQL mode silently; report what it rewrote, as the app routes do.
+      const { notes } = normalizeToolJetDbSqlMode(normalizeQueryToggles(requestedOptions));
+      if (notes.length) warnings.push(`${label}: ToolJet DB query: ${notes.join('; ')}.`);
+    }
     if (item.role === 'workflow-node') {
       const validation = validateQueryOptions(kind, options, 'workflow');
       if (validation.errors.length) throw new Error(issueMessages(validation.errors).join(' '));

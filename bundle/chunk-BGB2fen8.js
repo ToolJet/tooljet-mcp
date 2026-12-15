@@ -1,23 +1,20 @@
 import { createRequire } from "node:module";
-import { p as pagesUsingQuery, l as lintPlannedApp, a as prepareQueryOptionsForWrite, m as matchPlannedPage, e as expandQueryLifecycles, v as validateEvents, n as navigationReorders, b as persistedEventSpecs, c as normalizePlannedLayouts, d as materializeRequiredDefaultChildren, f as polishFlexRows, g as autoReadPreflight, N as NOT_CHECKED_AUTOMATICALLY } from "./chunk-BlpTnlGe.js";
-import { F as FLEX_MIN_WIDTH_PX_DESCRIPTION, t as FLEX_GROW_DESCRIPTION, u as FLEX_WIDTH_PX_DESCRIPTION, w as FLEX_FILL_WIDTH_DESCRIPTION, x as mapKeyRefusal, i as isFlexContainerType, a as batchChildOrders, c as childOrderProperty } from "./chunk-BcoTL-Jp.js";
-import { eg as literalCanvasColor, e5 as tableQuotaError } from "./chunk-ClD2P6QX.js";
-import { C as COMPONENT_FX_GUIDANCE, p as plannedCurrency, n as normalizeComponentSpec } from "./chunk-BtLOOUte.js";
-import { b3 as external_exports, bd as fail, bl as resolveComponentLibrary, bt as componentLibraryWarnings, bf as ok, be as resolveRef, b6 as emptyLibraryHostError, bu as unpinnedLibraries } from "./chunk-Dz3lem1Y.js";
-import { T as TOOLJET_DB_DATA_TYPES, n as normalizeType, b as invalidSeedTimestamps, c as componentRef, d as completedPartialWrites, e as currentBranchId, i as indexComponentReferences } from "./chunk-yEuAx7k4.js";
-import { q as componentNameSchema, c as componentSlotSchema, D as pageIconSchema, z as validateAppStructure, E as lintPackItemSlots, y as lintComponents, d as decodeComponentParent, e as encodeComponentParent, F as namespaceReads } from "./chunk-BfiE0R2n.js";
-import { x as suggestedHtmlHeight } from "./chunk-D3RNxCc-.js";
-import { f as arithmeticWriteWarning, v as validateQueryOptions, i as issueMessages, b as bindingSpans } from "./chunk-CMEY7gR7.js";
-import { L as LARGE_READ_ROW_THRESHOLD, a as assessQueryRead, b as resolveStaticBindings, r as resolvedReadRefusal, e as sameReadSource, f as extractRowCount, g as emptyViewerOnlyParams, h as emptyParamsNote, u as unresolvedNote, i as declaredParameterDefaults } from "./chunk-BgIzBF42.js";
-import { g as getDatasourceQuerySchema } from "./chunk-C1n9Vet_.js";
+import { p as pagesUsingQuery, l as lintPlannedApp, a as prepareQueryOptionsForWrite, m as matchPlannedPage, e as expandQueryLifecycles, v as validateEvents, n as navigationReorders, b as persistedEventSpecs, c as normalizePlannedLayouts, d as materializeRequiredDefaultChildren, f as polishFlexRows } from "./chunk-C4sXtfDB.js";
+import { F as FLEX_MIN_WIDTH_PX_DESCRIPTION, B as FLEX_GROW_DESCRIPTION, C as FLEX_WIDTH_PX_DESCRIPTION, D as FLEX_FILL_WIDTH_DESCRIPTION, r as readVersionForWrite, E as mapKeyRefusal, s as sameVersionId, k as currentBranchId, i as isFlexContainerType, c as batchChildOrders, d as childOrderProperty } from "./chunk-BHbkT3PB.js";
+import { eq as resolveComponentLibrary, ey as componentLibraryWarnings, ez as literalCanvasColor, e5 as tableQuotaError, eh as emptyLibraryHostError, eA as unpinnedLibraries } from "./chunk-CqXAPOCM.js";
+import { C as COMPONENT_FX_GUIDANCE, p as plannedCurrency, n as normalizeComponentSpec } from "./chunk-D8swpbvt.js";
+import { a as autoReadPreflight, N as NOT_CHECKED_AUTOMATICALLY } from "./chunk-D5sKGQJg.js";
+import { a$ as external_exports, b3 as fail, b5 as ok, b4 as resolveRef } from "./chunk-CCGPIoWL.js";
+import { b as TOOLJET_DB_DATA_TYPES, n as normalizeType, d as invalidSeedTimestamps, c as componentRef, e as completedPartialWrites, i as indexComponentReferences, P as PartialWriteError, T as ToolJetHttpError } from "./chunk-BPo24TOz.js";
+import { t as componentNameSchema, c as componentSlotSchema, F as pageIconSchema, B as validateAppStructure, G as lintPackItemSlots, A as lintComponents, d as decodeComponentParent, e as encodeComponentParent, H as namespaceReads } from "./chunk-BUtm9c3D.js";
+import { z as suggestedHtmlHeight } from "./chunk-DvdzIN5V.js";
+import { g as isToolJetDbSqlQuery, n as normalizeToolJetDbSqlMode, h as arithmeticWriteWarning, v as validateQueryOptions, i as issueMessages, b as bindingSpans } from "./chunk-DaYFzIbg.js";
+import { L as LARGE_READ_ROW_THRESHOLD, a as assessQueryRead, b as resolveStaticBindings, r as resolvedReadRefusal, e as sameReadSource, f as extractRowCount, g as emptyViewerOnlyParams, h as emptyParamsNote, u as unresolvedNote, i as declaredParameterDefaults } from "./chunk-D2ZKa6V2.js";
+import { g as getDatasourceQuerySchema } from "./chunk-zHagAWLD.js";
 import { randomUUID } from "node:crypto";
-import { readFileSync, mkdirSync } from "node:fs";
-import { resolve, dirname, join } from "node:path";
+import { readFileSync } from "node:fs";
+import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { tmpdir } from "node:os";
-import { createServer, request as request$1 } from "node:http";
-import { lookup } from "node:dns/promises";
-import { BlockList, isIP, connect } from "node:net";
 createRequire(import.meta.url);
 function transformationFlag(options) {
   return options?.enableTransformation;
@@ -1067,6 +1064,14 @@ function classifyQueryFailure(result) {
 function failureRecovery(query, result) {
   return classifyQueryFailure(result) === "connection" ? datasourceRecovery(query) : void 0;
 }
+function toolJetDbSqlDisabledHint(query, result) {
+  if (query.kind !== "tooljetdb" || result.status !== "failed")
+    return void 0;
+  const text = [result.message, result.description].filter((part) => typeof part === "string").join(" ");
+  if (!/SQL execution is disabled/i.test(text))
+    return void 0;
+  return "This ToolJet runs no ToolJet DB SQL: SQL mode is off on ToolJet Cloud and where TJDB_SQL_MODE_DISABLE is set. Rewrite the query with a GUI operation (list_rows, join_tables, create_row, update_rows, delete_rows) through update_query; the editor then opens it in GUI mode.";
+}
 function failureVerification(query, result) {
   if (!query.data_source_id || classifyQueryFailure(result) !== "unknown")
     return void 0;
@@ -1230,9 +1235,13 @@ function runQueryTool(client) {
         }
         const failed = result.status === "failed";
         const bindingHint = queryResultBindingHint(query, result);
-        const recovery = failed ? failureRecovery(query, result) : void 0;
-        const verification = failed ? failureVerification(query, result) : void 0;
-        const schemaHint = failed ? await schemaNameHint(client, query, result) : void 0;
+        const sqlDisabled = failed ? toolJetDbSqlDisabledHint(query, result) : void 0;
+        if (sqlDisabled)
+          warnings.push(sqlDisabled);
+        const generic = failed && !sqlDisabled;
+        const recovery = generic ? failureRecovery(query, result) : void 0;
+        const verification = generic ? failureVerification(query, result) : void 0;
+        const schemaHint = generic ? await schemaNameHint(client, query, result) : void 0;
         const output = assessment.requiresRemoteReadConfirmation ? truncateRemoteResult(result) : { result };
         if (output.warning)
           warnings.push(output.warning);
@@ -1569,7 +1578,9 @@ function restatedQueryNames(summary, queries, tables, datasources) {
     const prepared = prepareQueryOptionsForWrite(datasource.kind, options, `Query "${query.name}"`);
     if (prepared.errors.length)
       continue;
-    if (stable2(prepared.options) === stable2(existing.options ?? {}))
+    const stored = existing.options ?? {};
+    const comparable = datasource.kind === "tooljetdb" && !query.update ? normalizeToolJetDbSqlMode(stored, { aliases: false, tidy: true }).options : stored;
+    if (stable2(prepared.options) === stable2(comparable))
       restated.push(query.name);
   }
   return restated;
@@ -1608,7 +1619,7 @@ function lintAppSpecTool(client) {
         const needsTables = Boolean(args.tables?.length || args.seed_data?.length || args.queries?.some((query) => query.table_ref || typeof query.options?.table_id === "string"));
         const [existingTables, fetchedSummary] = await Promise.all([
           needsTables ? client.listTables() : Promise.resolve([]),
-          args.app_id ? client.getAppSummary(args.app_id) : Promise.resolve(void 0)
+          args.app_id ? readVersionForWrite(client, args.app_id, args.version_id) : Promise.resolve(void 0)
         ]);
         const frozen = frozenAppRefusal(fetchedSummary);
         if (frozen)
@@ -1656,11 +1667,12 @@ function lintAppSpecTool(client) {
             }
           }
         }
-        const hasSql = args.queries?.some((query) => query.options?.operation === "sql_execution" || query.options?.sql_execution !== void 0);
         const datasources = args.queries?.length && args.version_id ? await client.listDatasources(args.version_id) : [];
+        let restatedQueries = [];
         if (fetchedSummary && args.queries?.length) {
           const restated = restatedQueryNames(fetchedSummary, args.queries.filter((query) => !query.table_ref || !plannedNames.has(query.table_ref.toLowerCase())), existingTables, datasources);
           if (restated.length) {
+            restatedQueries = args.queries.filter((query) => restated.includes(query.name));
             args.queries = args.queries.filter((query) => !restated.includes(query.name));
             preflightWarnings.push(`${restated.map((name) => `"${name}"`).join(", ")}: already in the app exactly as written here, so the plan uses the existing quer` + (restated.length > 1 ? "ies" : "y") + " and defines nothing again.");
           }
@@ -1672,13 +1684,21 @@ function lintAppSpecTool(client) {
             }
           }
         }
+        const isToolJetDbSql = (query) => {
+          const sourceId = query.datasource_id ?? matchDatasourceByName(datasources, query.datasource_name)?.id;
+          const kind = datasources.find((source) => source.id === sourceId)?.kind ?? query.kind;
+          return (kind === void 0 || kind === "tooljetdb") && isToolJetDbSqlQuery(query.options);
+        };
+        const hasSql = args.queries?.some(isToolJetDbSql);
+        const restatedSql = restatedQueries.filter(isToolJetDbSql).map((query) => {
+          const execution = normalizeToolJetDbSqlMode(query.options ?? {}).options.sql_execution;
+          return typeof execution?.sqlQuery === "string" ? execution.sqlQuery : void 0;
+        });
+        const restatedSqlNames = (table) => restatedSql.some((sql) => sql === void 0 || sql.includes("{{") || new RegExp(`(^|[^A-Za-z0-9_$])${table.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}($|[^A-Za-z0-9_$])`, "i").test(sql));
         const view = fetchedSummary ? replaceView(fetchedSummary, args) : void 0;
         const existingSummary = view?.summary ?? fetchedSummary;
         if (view && fetchedSummary)
           preflightErrors.push(...danglingAfterReplace(fetchedSummary, view, args));
-        if (args.version_id && existingSummary?.version_id && args.version_id !== existingSummary.version_id) {
-          preflightErrors.push(`App "${args.app_id}" editing version is "${existingSummary.version_id}", not "${args.version_id}".`);
-        }
         const tableIds = new Map(existingTables.map((table) => [table.table_name.toLowerCase(), table.id]));
         const reservedTableNames = new Map([...tableIds, ...plannedNames]);
         const plannedNew = new Set((args.tables ?? []).map((table) => table.table_name.toLowerCase()));
@@ -1690,7 +1710,7 @@ function lintAppSpecTool(client) {
         for (const table of args.tables ?? []) {
           const key = table.table_name.toLowerCase();
           if (tableIds.has(key)) {
-            if (hasSql) {
+            if (hasSql || restatedSqlNames(table.table_name)) {
               preflightErrors.push(`Planned table "${table.table_name}" already exists and this plan contains SQL queries. Rename the planned table and update all SQL references, seed data, table_ref and foreign keys together, then lint again. To reuse the existing table, remove it from tables instead.`);
               continue;
             }
@@ -1941,7 +1961,7 @@ function lintAppSpecTool(client) {
         };
         if (!result.ok)
           return ok(result);
-        const resolvedSpec = { ...args, queries: args.queries?.map((query, index) => {
+        const resolvedSpec = { ...args, version_id: args.version_id || fetchedSummary?.version_id, queries: args.queries?.map((query, index) => {
           const { datasource_name: _name, ...rest } = query;
           return { ...rest, datasource_id: resolvedQueryIds.get(index) };
         }) };
@@ -2125,11 +2145,11 @@ function applyAppPhaseTool(client) {
       const peeked = peekAppPlan(input.plan_token);
       if (peeked) {
         const planVersion = peeked.spec.version_id;
-        const mismatch = peeked.spec.app_id && peeked.spec.app_id !== input.app_id ? `Plan app_id "${peeked.spec.app_id}" does not match "${input.app_id}".` : input.version_id && planVersion && planVersion !== input.version_id ? `Plan version_id "${planVersion}" does not match "${input.version_id}". Omit version_id to use the plan's.` : void 0;
+        const mismatch = peeked.spec.app_id && peeked.spec.app_id !== input.app_id ? `Plan app_id "${peeked.spec.app_id}" does not match "${input.app_id}".` : input.version_id && planVersion && !sameVersionId(planVersion, input.version_id) ? `Plan version_id "${planVersion}" does not match "${input.version_id}". Omit version_id to use the plan's.` : void 0;
         if (mismatch)
           return { content: [{ type: "text", text: `Error: ${mismatch} The plan_token is still valid.` }], isError: true };
       }
-      const version = input.version_id ?? peeked?.spec.version_id;
+      const version = input.version_id || peeked?.spec.version_id;
       if (!version) {
         return { content: [{ type: "text", text: "Error: apply_app_phase needs version_id: neither the call nor the plan names one." }], isError: true };
       }
@@ -2159,21 +2179,18 @@ function applyAppPhaseTool(client) {
         if (spec.app_id && spec.app_id !== args.app_id) {
           throw new Error(`Plan app_id "${spec.app_id}" does not match "${args.app_id}".`);
         }
-        if (spec.version_id && spec.version_id !== args.version_id) {
+        if (spec.version_id && !sameVersionId(spec.version_id, args.version_id)) {
           throw new Error(`Plan version_id "${spec.version_id}" does not match "${args.version_id}".`);
         }
         stage = "read current app context";
         const [initialSummary, existingTables, datasources] = await Promise.all([
-          client.getAppSummary(args.app_id),
+          readVersionForWrite(client, args.app_id, args.version_id),
           client.listTables(),
           spec.queries?.length ? client.listDatasources(args.version_id) : Promise.resolve([])
         ]);
         const frozen = frozenAppRefusal(initialSummary);
         if (frozen)
           return fail(new Error(frozen));
-        if (initialSummary.version_id && initialSummary.version_id !== args.version_id) {
-          throw new Error(`App editing version is "${initialSummary.version_id}", not "${args.version_id}".`);
-        }
         const replacing = replaceView(initialSummary, spec);
         if (replacing && replaceFingerprint(initialSummary, replacing) !== stored.replaceFingerprint) {
           const pages = replacing.replacedPageNames.length ? `"${replacing.replacedPageNames.join('", "')}"` : "The queries this plan redefines";
@@ -2544,7 +2561,7 @@ function applyAppPhaseTool(client) {
         if (componentFailures.length)
           throw new Error(componentFailures.join(" | "));
         stage = "create events and lifecycles";
-        const summaryBeforeEvents = await client.getAppSummary(args.app_id);
+        const summaryBeforeEvents = await client.getAppSummary(args.app_id, args.version_id);
         const { ordinaryEvents, lifecycleSpecs } = resolvePlannedEvents(pageTargets, queryTargets, componentTargets);
         const expanded = expandQueryLifecycles(summaryBeforeEvents, lifecycleSpecs);
         warnings.push(...expanded.warnings);
@@ -2562,14 +2579,14 @@ function applyAppPhaseTool(client) {
             existingEvents: summaryBeforeEvents.events
           });
           applied.events = newEvents.length;
-          const reorders = navigationReorders(await client.getAppSummary(args.app_id), newEvents, warnings);
+          const reorders = navigationReorders(await client.getAppSummary(args.app_id, args.version_id), newEvents, warnings);
           if (reorders.length) {
             await client.updateEvents({ appId: args.app_id, versionId: args.version_id, events: reorders, updateType: "reorder" });
             warnings.push(`Moved ${reorders.length} page switch${reorders.length > 1 ? "es" : ""} behind the handlers this phase added, so they still run.`);
           }
         }
         stage = "validate persisted phase";
-        const persisted = await client.getAppSummary(args.app_id);
+        const persisted = await client.getAppSummary(args.app_id, args.version_id);
         const validation = validatePersistedAppSummary(persisted, { canvasColor: await literalCanvasColor(client, args.app_id, persisted.version_id) });
         warnings.push(...validation.warnings);
         const relevantTableNames = /* @__PURE__ */ new Set([
@@ -2621,7 +2638,7 @@ function applyAppPhaseTool(client) {
         }
         if (Object.values(applied).some((count) => count > 0)) {
           try {
-            const current = await client.getAppSummary(args.app_id);
+            const current = await client.getAppSummary(args.app_id, args.version_id);
             recovery = " Persisted resources for targeted repair (do not recreate): " + JSON.stringify({
               pages: current.pages.map((page) => ({
                 id: page.id,
@@ -2671,1131 +2688,944 @@ function withoutExistingEvents(planned, existing) {
   return planned.filter((e) => !have.has(key(e.sourceType, e.sourceId, { eventId: e.trigger, ...e.ref ? { ref: e.ref } : {}, ...e.action })));
 }
 createRequire(import.meta.url);
-var running = 0;
-var grants = /* @__PURE__ */ new Set();
-function reserveRenderAudit(grant) {
-  const configured = Number(process.env.MCP_RENDER_AUDIT_MAX_BROWSERS ?? 2);
-  const limit = Number.isInteger(configured) && configured >= 1 && configured <= 32 ? configured : 2;
-  if (running >= limit || grant && grants.has(grant))
-    return void 0;
-  running++;
-  if (grant)
-    grants.add(grant);
-  let released = false;
-  return () => {
-    if (released)
-      return;
-    released = true;
-    running--;
-    if (grant)
-      grants.delete(grant);
+var QUERY_FOLDERS_MIN_TOOLJET = "3.20.146-lts or 3.21.23-beta";
+var FOLDER_NAME = /^[a-zA-Z0-9 ]+$/;
+var UUID = /^(?:[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/i;
+function canonicalId(value) {
+  return UUID.test(value) ? value.toLowerCase() : value;
+}
+var TOP = "";
+function itemKey(item) {
+  return `${item.type}:${item.id}`;
+}
+function buildLayout(raw, queries) {
+  const folders = new Map(raw.folders.map((folder) => [folder.id, folder]));
+  const queryById = new Map(queries.map((query) => [query.id, query]));
+  const sorted = raw.folderMappings.map((mapping, order) => ({ mapping, order })).sort((a, b) => a.mapping.index - b.mapping.index || a.order - b.order).map(({ mapping }) => mapping);
+  const entries = [];
+  const folderItems = /* @__PURE__ */ new Map();
+  const mappedQueries = /* @__PURE__ */ new Set();
+  const saved = /* @__PURE__ */ new Map();
+  for (const mapping of sorted) {
+    let item;
+    if (mapping.childType === "folder") {
+      const folder = folders.get(mapping.childId);
+      if (!folder || folderItems.has(folder.id))
+        continue;
+      item = { type: "folder", id: folder.id, name: folder.name, queries: [] };
+      folderItems.set(folder.id, item);
+    } else if (mapping.childType === "query") {
+      const query = queryById.get(mapping.childId);
+      if (!query || mappedQueries.has(query.id))
+        continue;
+      mappedQueries.add(query.id);
+      item = queryItem(query);
+    }
+    if (!item)
+      continue;
+    entries.push({ item, parentId: mapping.parentId ?? null });
+    saved.set(itemKey(item), { parentId: mapping.parentId ?? null, index: mapping.index });
+  }
+  const roots = queries.filter((query) => !mappedQueries.has(query.id)).map(queryItem);
+  for (const { item, parentId } of entries) {
+    const parent = parentId ? folderItems.get(parentId) : void 0;
+    if (parent)
+      parent.queries.push(item);
+    else
+      roots.push(item);
+  }
+  const shown = /* @__PURE__ */ new Set();
+  const mark = (list) => {
+    for (const item of list) {
+      if (shown.has(itemKey(item)))
+        continue;
+      shown.add(itemKey(item));
+      if (item.type === "folder")
+        mark(item.queries);
+    }
   };
+  mark(roots);
+  const hidden = entries.map(({ item }) => item).filter((item) => !shown.has(itemKey(item)));
+  const hiddenFolders = hidden.filter((item) => item.type === "folder");
+  const unplaced = [
+    ...raw.folders.filter((folder) => !folderItems.has(folder.id)).map((folder) => ({ type: "folder", id: folder.id, name: folder.name, queries: [] })),
+    // A folder in a loop: its saved contents are kept out of the tree, so a write never re-saves the loop.
+    ...hiddenFolders.map((folder) => ({ ...folder, queries: [] }))
+  ];
+  return { items: roots, unplaced, hidden, saved };
 }
-async function waitForRenderAudit(grant, timeoutMs = 6e4) {
-  const deadline = Date.now() + timeoutMs;
-  for (; ; ) {
-    const release = reserveRenderAudit(grant);
-    if (release || grant && grants.has(grant) || Date.now() >= deadline)
-      return release;
-    await new Promise((resolve2) => setTimeout(resolve2, 200));
-  }
+function queryItem(query) {
+  return { type: "query", id: query.id, ...query.name !== void 0 ? { name: query.name } : {} };
 }
-function httpUrl(value) {
-  const url = new URL(value);
-  if (!["http:", "https:"].includes(url.protocol) || url.username || url.password) {
-    throw new Error("Render audit URLs must use HTTP(S) without embedded credentials");
-  }
-  return url;
-}
-function renderAuditOrigins(configuredBase, additional = "") {
-  return /* @__PURE__ */ new Set([httpUrl(configuredBase).origin, ...additional.split(",").map((s) => s.trim()).filter(Boolean).map((s) => httpUrl(s).origin)]);
-}
-function isSandboxFrameDocument(url, configured = process.env.CODE_MODE_SANDBOX_URL) {
-  if (!configured || !url.pathname.endsWith("/api/code-frame/frame.html"))
-    return false;
-  try {
-    const sandbox = new URL(configured.replace("*.", "wildcard."));
-    const host = sandbox.hostname.replace(/^wildcard\./, "");
-    const hostMatches = configured.includes("*.") ? url.hostname.endsWith(`.${host}`) : url.hostname === host;
-    return hostMatches && url.protocol === sandbox.protocol && url.port === sandbox.port;
-  } catch {
-    return false;
-  }
-}
-function renderAuditUrlAllowed(value, origins) {
-  try {
-    const url = httpUrl(value);
-    return origins.has(url.origin) || isSandboxFrameDocument(url);
-  } catch {
-    return false;
-  }
-}
-function renderAuditPrivateOrigins(configuredBase) {
-  const named = [process.env.TOOLJET_URL, process.env.MCP_RENDER_AUDIT_PRIVATE_ORIGINS].filter(Boolean).join(",");
-  return renderAuditOrigins(configuredBase, named);
-}
-function renderAuditBase(configuredBase, override) {
-  const origins = renderAuditOrigins(configuredBase, process.env.MCP_RENDER_AUDIT_ALLOWED_ORIGINS);
-  const url = httpUrl(override ?? configuredBase);
-  if (!origins.has(url.origin))
-    throw new Error("viewer_url origin is not configured for render audits");
-  if (url.search || url.hash)
-    throw new Error("viewer_url must be a base URL without query or fragment");
-  return { base: url.href.replace(/\/$/, ""), origins };
-}
-function hasBinding(value) {
-  if (typeof value === "string")
-    return value.includes("{{");
-  if (Array.isArray(value))
-    return value.some(hasBinding);
-  return !!value && typeof value === "object" && Object.values(value).some(hasBinding);
-}
-function renderAuditRequest(url, method, saved) {
-  if (["GET", "HEAD", "OPTIONS"].includes(method))
-    return { allowed: true };
-  const blocked = (detail) => ({ allowed: false, detail: `${detail}; this behavior was not verified` });
-  if (method !== "POST" || !saved?.version_id)
-    return blocked("A potentially mutating request was blocked");
-  const parsed = httpUrl(url);
-  const match = parsed.pathname.match(/\/api\/data-queries\/([A-Za-z0-9_-]+)(?:\/versions\/([A-Za-z0-9_-]+))?\/run(?:\/([A-Za-z0-9_-]+))?$/);
-  if (!match || match[2] && (match[2] !== saved.version_id || !match[3] || parsed.searchParams.get("mode") !== "view") || !match[2] && match[3])
-    return blocked("An unverified query or mutating request was blocked");
-  const query = saved.queries.find((item) => item.id === match[1]);
-  if (!query)
-    return blocked("A query outside the audited app/version was blocked");
-  const options = query.options;
-  if (hasBinding(options))
-    return blocked("A query with dynamic bindings was blocked");
-  if (options?.requestConfirmation || options?.request_confirmation)
-    return blocked("A query requiring confirmation was blocked");
-  if (!autoReadPreflight(query).run)
-    return blocked("A query that is not a proven bounded read was blocked");
-  return { allowed: true, postData: JSON.stringify({ resolvedOptions: {} }) };
-}
-var INTERNAL = new BlockList();
-for (const [net, prefix] of [
-  ["0.0.0.0", 8],
-  ["10.0.0.0", 8],
-  ["100.64.0.0", 10],
-  ["127.0.0.0", 8],
-  ["169.254.0.0", 16],
-  ["172.16.0.0", 12],
-  ["192.0.0.0", 24],
-  ["192.0.2.0", 24],
-  ["192.88.99.0", 24],
-  ["192.168.0.0", 16],
-  ["198.18.0.0", 15],
-  ["198.51.100.0", 24],
-  ["203.0.113.0", 24],
-  ["224.0.0.0", 4],
-  ["240.0.0.0", 4]
-])
-  INTERNAL.addSubnet(net, prefix, "ipv4");
-for (const [net, prefix] of [
-  ["::", 128],
-  ["::1", 128],
-  ["64:ff9b:1::", 48],
-  ["100::", 64],
-  ["2001::", 23],
-  ["2001:db8::", 32],
-  ["2002::", 16],
-  ["fc00::", 7],
-  ["fe80::", 10],
-  ["fec0::", 10],
-  ["ff00::", 8]
-])
-  INTERNAL.addSubnet(net, prefix, "ipv6");
-var embeddedIpv4 = (address) => {
-  const lower = address.toLowerCase();
-  const dotted = /^(?:::ffff:|::|64:ff9b::)(\d+\.\d+\.\d+\.\d+)$/.exec(lower);
-  if (dotted)
-    return dotted[1];
-  const hex = /^(?:::ffff:|64:ff9b::)([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(lower);
-  if (!hex)
-    return void 0;
-  const hi = parseInt(hex[1], 16);
-  const lo = parseInt(hex[2], 16);
-  return `${hi >> 8}.${hi & 255}.${lo >> 8}.${lo & 255}`;
-};
-function internalAddress(address) {
-  const family = isIP(address);
-  if (family === 4)
-    return INTERNAL.check(address, "ipv4");
-  if (family !== 6)
-    return true;
-  const v4 = embeddedIpv4(address);
-  if (v4)
-    return INTERNAL.check(v4, "ipv4");
-  return INTERNAL.check(address, "ipv6");
-}
-var systemResolver = (hostname) => lookup(hostname, { all: true, verbatim: true });
-var literalHost = (hostname) => {
-  const host = hostname.toLowerCase().replace(/^\[|\]$/g, "");
-  return isIP(host) !== 0 || host === "localhost" || host.endsWith(".localhost");
-};
-function connectionKey(value) {
-  try {
-    const url = new URL(value);
-    if (!/^(https?|wss?):$/.test(url.protocol))
-      return void 0;
-    return `${url.hostname.toLowerCase()}:${url.port || defaultPort(url.protocol)}`;
-  } catch {
-    return void 0;
-  }
-}
-var HOP_BY_HOP = ["proxy-connection", "proxy-authorization", "connection", "keep-alive", "te", "trailer", "upgrade"];
-var forwardHeaders = (headers) => {
-  const out = { ...headers };
-  for (const name of HOP_BY_HOP)
-    delete out[name];
-  return out;
-};
-var defaultPort = (protocol) => protocol === "https:" || protocol === "wss:" ? "443" : "80";
-var tunnelTargets = (origins) => {
-  const targets = /* @__PURE__ */ new Set();
-  for (const origin of origins) {
-    try {
-      const url = new URL(origin);
-      targets.add(`${url.hostname.toLowerCase()}:${url.port || defaultPort(url.protocol)}`);
-    } catch {
-    }
-  }
-  return targets;
-};
-var tunnelTarget = (authority) => {
-  if (!authority || !/:\d{1,5}$/.test(authority))
-    return void 0;
-  try {
-    const url = new URL(`http://${authority}`);
-    const port = /:(\d{1,5})$/.exec(authority)[1];
-    return url.username || url.password || url.pathname !== "/" ? void 0 : `${url.hostname.toLowerCase()}:${port}`;
-  } catch {
-    return void 0;
-  }
-};
-var unbracket = (hostname) => hostname.replace(/^\[|\]$/g, "");
-async function startEgressProxy(origins, onBlocked = () => {
-}, options = {}) {
-  const tunnels = tunnelTargets(origins);
-  const mayBeInternal = tunnelTargets(new Set([...origins].filter((origin) => {
-    try {
-      return options.privateOrigins?.has(new URL(origin).origin) || literalHost(new URL(origin).hostname);
-    } catch {
-      return false;
-    }
-  })));
-  const resolver = options.resolve ?? systemResolver;
-  const pin = async (host, port) => {
-    const bare = unbracket(host);
-    const internalOk = mayBeInternal.has(`${host.toLowerCase()}:${port}`);
-    let addresses;
-    if (isIP(bare))
-      addresses = [bare];
-    else {
-      try {
-        addresses = (await resolver(bare)).map((entry) => entry.address);
-      } catch {
-        return void 0;
-      }
-    }
-    if (!addresses.length)
-      return void 0;
-    if (!internalOk && addresses.some(internalAddress))
-      return void 0;
-    return addresses[0];
-  };
-  const sockets = /* @__PURE__ */ new Set();
-  const track = (socket) => {
-    sockets.add(socket);
-    socket.once("close", () => sockets.delete(socket));
-  };
-  const refuseSocket = (socket, destination) => {
-    socket.on("error", () => socket.destroy());
-    onBlocked(destination);
-    socket.end("HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
-  };
-  const tunnel = async (client, host, port, destination, first) => {
-    client.on("error", () => client.destroy());
-    const address2 = await pin(host, port);
-    if (client.destroyed)
-      return;
-    if (!address2) {
-      refuseSocket(client, destination);
-      return;
-    }
-    const upstream = connect(port, address2, () => {
-      first(upstream);
-      upstream.pipe(client);
-      client.pipe(upstream);
-    });
-    track(upstream);
-    upstream.on("error", () => client.destroy());
-    client.on("error", () => upstream.destroy());
-  };
-  const server = createServer((req, res) => {
-    let url;
-    try {
-      url = new URL(req.url ?? "");
-    } catch {
-      res.writeHead(400).end();
-      return;
-    }
-    if (url.protocol !== "http:" || !renderAuditUrlAllowed(url.href, origins)) {
-      onBlocked(connectionKey(url.href) ?? url.origin);
-      res.writeHead(403, { "content-length": "0", connection: "close" }).end();
-      return;
-    }
-    const port = Number(url.port || 80);
-    req.on("error", () => res.destroy());
-    req.pause();
-    void pin(url.hostname, port).then((address2) => {
-      if (!address2) {
-        onBlocked(connectionKey(url.href) ?? url.origin);
-        res.writeHead(403, { "content-length": "0", connection: "close" }).end();
-        return;
-      }
-      const upstream = request$1({ host: address2, port, method: req.method, path: url.pathname + url.search, headers: forwardHeaders(req.headers) }, (answer) => {
-        const headers = { ...answer.headers };
-        for (const name of ["connection", "keep-alive", "transfer-encoding"])
-          delete headers[name];
-        res.writeHead(answer.statusCode ?? 502, answer.statusMessage, headers);
-        answer.pipe(res);
-      });
-      upstream.on("error", () => {
-        if (!res.headersSent)
-          res.writeHead(502, { "content-length": "0" });
-        res.end();
-      });
-      req.pipe(upstream);
-      req.resume();
-    }).catch(() => res.destroy());
+function savedChildren(layout, folderId) {
+  return [...layout.saved].filter(([, place]) => place.parentId === folderId).sort((a, b) => a[1].index - b[1].index).map(([key]) => {
+    const at = key.indexOf(":");
+    return { type: key.slice(0, at), id: key.slice(at + 1) };
   });
-  server.on("clientError", (_error, socket) => socket.destroy());
-  server.on("connection", track);
-  server.on("connect", (req, client, head) => {
-    const target = tunnelTarget(req.url);
-    if (!target || !tunnels.has(target)) {
-      refuseSocket(client, target ?? "an unreadable tunnel target");
-      return;
+}
+function lists(items) {
+  const result = /* @__PURE__ */ new Map([[TOP, items]]);
+  const visit = (list) => {
+    for (const item of list) {
+      if (item.type !== "folder")
+        continue;
+      result.set(item.id, item.queries);
+      visit(item.queries);
     }
-    const at = target.lastIndexOf(":");
-    void tunnel(client, target.slice(0, at), Number(target.slice(at + 1)), target, (upstream) => {
-      client.write("HTTP/1.1 200 Connection Established\r\n\r\n");
-      if (head.length)
-        upstream.write(head);
-    }).catch(() => client.destroy());
-  });
-  server.on("upgrade", (req, client, head) => {
-    let url;
-    try {
-      url = new URL(req.url ?? "");
-    } catch {
-      refuseSocket(client, "an unreadable upgrade target");
-      return;
-    }
-    const asHttp = url.href.replace(/^ws:/i, "http:");
-    if (!/^(http|ws):$/i.test(url.protocol) || !renderAuditUrlAllowed(asHttp, origins)) {
-      refuseSocket(client, connectionKey(url.href) ?? url.origin);
-      return;
-    }
-    void tunnel(client, url.hostname, Number(url.port || 80), connectionKey(url.href) ?? url.origin, (upstream) => {
-      const lines = [`${req.method} ${url.pathname}${url.search} HTTP/${req.httpVersion}`];
-      for (let i = 0; i < req.rawHeaders.length; i += 2) {
-        if (!/^proxy-/i.test(req.rawHeaders[i]))
-          lines.push(`${req.rawHeaders[i]}: ${req.rawHeaders[i + 1]}`);
-      }
-      upstream.write(lines.join("\r\n") + "\r\n\r\n");
-      if (head.length)
-        upstream.write(head);
-    }).catch(() => client.destroy());
-  });
-  await new Promise((resolve2, reject) => {
-    server.once("error", reject);
-    server.listen(0, "127.0.0.1", () => {
-      server.off("error", reject);
-      resolve2();
-    });
-  });
-  const address = server.address();
-  if (!address || typeof address === "string")
-    throw new Error("The render egress proxy has no address");
+  };
+  visit(items);
+  return result;
+}
+function layoutFolders(items) {
+  return items.flatMap((item) => item.type === "folder" ? [item, ...layoutFolders(item.queries)] : []);
+}
+function layoutQueries(items) {
+  return items.flatMap((item) => item.type === "folder" ? layoutQueries(item.queries) : [item]);
+}
+var LIST_QUERY_LIMIT = 150;
+function compactFolder(folder) {
+  const nested = folder.queries.filter((item) => item.type === "folder");
   return {
-    server: `http://127.0.0.1:${address.port}`,
-    close: () => new Promise((resolve2) => {
-      for (const socket of sockets)
-        socket.destroy();
-      server.close(() => resolve2());
-    })
+    type: "folder",
+    id: folder.id,
+    name: folder.name,
+    query_count: layoutQueries(folder.queries).length,
+    ...nested.length ? { folders: nested.map(compactFolder) } : {}
   };
 }
-var screenshotDir = () => process.env.MCP_RENDER_AUDIT_SCREENSHOTS || join(tmpdir(), "tooljet-render-audit");
-async function axeInCodePage(page) {
-  const handle = await page.$("iframe[data-tj-code-page-frame]");
-  const frame = await handle?.contentFrame();
-  if (!frame)
+function describeLayout(versionId, layout, options = {}) {
+  const queryCount = layoutQueries(layout.items).length;
+  const compact = options.compact ?? queryCount > LIST_QUERY_LIMIT;
+  return {
+    version_id: versionId,
+    items: compact ? layout.items.map((item) => item.type === "folder" ? compactFolder(item) : item) : layout.items,
+    folder_count: layoutFolders(layout.items).length,
+    query_count: queryCount,
+    top_level_query_count: layout.items.filter((item) => item.type === "query").length,
+    ...layout.unplaced.length ? {
+      unplaced_folders: layout.unplaced.map(({ id, name }) => ({
+        id,
+        name,
+        ...layout.hidden.some((item) => item.type === "folder" && item.id === id) ? { in_loop: true } : {}
+      })),
+      unplaced_note: "These folders exist but have no place in the query panel, so the editor does not show them (in_loop: saved inside each other in a loop). Place one at the top level with move_queries {version_id, moves: [{folder_id, position}]}, or delete it with delete_query_folder."
+    } : {},
+    ...layout.hidden.some((item) => item.type === "query") ? {
+      hidden_queries: layout.hidden.filter((item) => item.type === "query"),
+      hidden_note: "These queries are saved in a folder loop, so the panel does not show them; placing a folder of the loop shows its contents again."
+    } : {},
+    ...compact ? {
+      compact: true,
+      compact_note: `More than ${LIST_QUERY_LIMIT} queries: each folder shows its query_count only. Pass folder_id to list one folder's queries.`
+    } : {}
+  };
+}
+function describeFolder(versionId, layout, folder) {
+  const placed = layoutFolders(layout.items).includes(folder);
+  return {
+    version_id: versionId,
+    folder: { type: "folder", id: folder.id, name: folder.name },
+    placed,
+    items: folder.queries,
+    query_count: layoutQueries(folder.queries).length
+  };
+}
+function describeChangedLists(versionId, layout, changedParents) {
+  const all = lists(layout.items);
+  const folders = new Map(layoutFolders(layout.items).map((folder) => [folder.id, folder]));
+  return {
+    version_id: versionId,
+    changed_lists: [...changedParents].filter((parent) => all.has(parent)).map((parent) => ({
+      folder_id: parent === TOP ? null : parent,
+      ...parent === TOP ? { top_level: true } : { name: folders.get(parent).name },
+      items: parent === TOP ? all.get(TOP).map((item) => item.type === "folder" ? { type: "folder", id: item.id, name: item.name } : item) : all.get(parent)
+    })),
+    folder_count: layoutFolders(layout.items).length,
+    query_count: layoutQueries(layout.items).length,
+    top_level_query_count: layout.items.filter((item) => item.type === "query").length
+  };
+}
+function resolveFolder(layout, ref, versionId) {
+  const candidates = [...layoutFolders(layout.items), ...layout.unplaced];
+  const resolution = resolveRef(candidates, canonicalId(ref.trim()), "Query folder", `in version "${versionId}"`);
+  if (!resolution.ok) {
+    throw new Error(candidates.length ? resolution.error : `${resolution.error} This version has no query folders. A Community Edition ToolJet always lists none (query folders need Enterprise or Cloud); otherwise create one with create_query_folders.`);
+  }
+  return resolution.target;
+}
+function resolveQuery(layout, ref, versionId) {
+  const resolution = resolveRef(layoutQueries(layout.items), canonicalId(ref.trim()), "Query", `in version "${versionId}"`);
+  if (!resolution.ok)
+    throw new Error(resolution.error);
+  return resolution.target;
+}
+function folderNameProblem(name) {
+  if (!name.trim())
+    return "Query folder names cannot be empty.";
+  if (!FOLDER_NAME.test(name)) {
+    return `Query folder name "${name}" is not allowed: ToolJet accepts letters, digits and spaces only.`;
+  }
+  return void 0;
+}
+function idProblem(field, value) {
+  if (value === void 0 || UUID.test(value))
     return void 0;
-  const { default: axe } = await import("axe-core");
-  await frame.evaluate(`${axe.source}
-;void 0`);
-  return frame.evaluate(axeRunInFrame);
+  return `${field} "${value}" is not a ToolJet id (a UUID). Pass the id from get_app_summary or list_app_versions.`;
 }
-function axeRunInFrame() {
-  const refusal = '[data-cy^="code-screen-no-access"]';
-  const context = document.querySelector(refusal) ? { exclude: [refusal] } : document;
-  const textOf = (selector) => {
-    try {
-      const text = (document.querySelector(selector)?.textContent ?? "").trim().replace(/\s+/g, " ");
-      return text ? text.length > 60 ? `${text.slice(0, 57)}...` : text : void 0;
-    } catch {
-      return void 0;
-    }
+function moveShapeProblem(move, index) {
+  const label = `moves[${index}]`;
+  if (move.query_id === void 0 === (move.folder_id === void 0)) {
+    return `${label}: name exactly one of query_id (a query to move) or folder_id (a folder to reposition).`;
+  }
+  for (const key of ["query_id", "folder_id", "to_folder_id"]) {
+    if (move[key] !== void 0 && !move[key].trim())
+      return `${label}: ${key} is empty; pass an id or exact name, or leave it out.`;
+  }
+  if (move.to_folder_id !== void 0 && move.to_top_level) {
+    return `${label}: give to_folder_id (into a folder) or to_top_level:true (out of any folder), not both.`;
+  }
+  if (move.folder_id !== void 0 && move.to_folder_id !== void 0) {
+    return `${label}: a folder cannot move into another folder ("${move.to_folder_id}"): the editor nests one level.`;
+  }
+  return void 0;
+}
+function cloneItems(items) {
+  return items.map((item) => item.type === "folder" ? { ...item, queries: cloneItems(item.queries) } : item);
+}
+function holder(items, target) {
+  for (const [parent, list] of lists(items)) {
+    if (list.some((item) => item.type === target.type && item.id === target.id))
+      return { parent, list };
+  }
+  return void 0;
+}
+function applyMoves(layout, moves, versionId) {
+  const next = {
+    items: cloneItems(layout.items),
+    unplaced: layout.unplaced.map((folder) => ({ ...folder, queries: [] })),
+    hidden: layout.hidden,
+    saved: layout.saved
   };
-  return window.axe.run(context, { resultTypes: ["violations"], runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] } }).then((r) => r.violations.map((v) => {
-    const nodes = v.nodes.slice(0, 3);
-    const targets = nodes.map((n) => [].concat(n.target).join(" "));
-    const out = { id: v.id, impact: v.impact ?? null, help: v.help, nodes: v.nodes.length, targets };
-    if (v.id === "color-contrast") {
-      out.elements = nodes.map((n, i) => {
-        const data = (n.any ?? []).find((c) => c?.data?.fgColor)?.data ?? {};
-        const text = textOf(targets[i]);
-        return {
-          target: targets[i],
-          ...text ? { text } : {},
-          ...data.fgColor ? { fg: data.fgColor } : {},
-          ...data.bgColor ? { bg: data.bgColor } : {},
-          ...typeof data.contrastRatio === "number" ? { ratio: data.contrastRatio } : {},
-          ...data.expectedContrastRatio ? { needs: data.expectedContrastRatio } : {}
-        };
+  const before = lists(layout.items);
+  const targets = [];
+  const detached = /* @__PURE__ */ new Set();
+  for (const [index, move] of moves.entries()) {
+    const problem = moveShapeProblem(move, index);
+    if (problem)
+      throw new Error(problem);
+    const label = `moves[${index}]`;
+    const item = move.folder_id !== void 0 ? resolveFolder(next, move.folder_id, versionId) : resolveQuery(next, move.query_id, versionId);
+    const from = holder(next.items, item);
+    let destination;
+    let destinationKey = TOP;
+    if (move.to_top_level || !from) {
+      destination = next.items;
+    } else if (move.to_folder_id !== void 0) {
+      const folder = resolveFolder(next, move.to_folder_id, versionId);
+      if (next.unplaced.includes(folder)) {
+        throw new Error(`${label}: query folder "${folder.name}" (${folder.id}) has no place in the query panel, so the editor does not show it. Place it first with {folder_id: "${folder.id}", position}, then move queries into it.`);
+      }
+      destination = folder.queries;
+      destinationKey = folder.id;
+    } else {
+      destination = from.list;
+      destinationKey = from.parent;
+    }
+    targets.push(`${itemKey(item)}>${move.to_top_level ? "top" : move.to_folder_id !== void 0 ? destinationKey : "same"}`);
+    if (from) {
+      from.list.splice(from.list.indexOf(item), 1);
+    } else {
+      const folder = item;
+      next.unplaced.splice(next.unplaced.indexOf(folder), 1);
+      const children = savedChildren(layout, folder.id);
+      const shownHere = new Map(next.items.map((entry) => [itemKey(entry), entry]));
+      folder.queries = children.flatMap((child) => {
+        const entry = shownHere.get(itemKey(child));
+        if (entry)
+          next.items.splice(next.items.indexOf(entry), 1);
+        return entry ? [entry] : [];
       });
+      before.set(folder.id, [...folder.queries]);
     }
-    return out;
-  }));
+    if ((move.to_top_level || !from) && (layout.saved.get(itemKey(item))?.parentId ?? null) !== null)
+      detached.add(itemKey(item));
+    insertAt(destination, item, move.position);
+  }
+  const changedParents = /* @__PURE__ */ new Set();
+  for (const [parent, list] of lists(next.items)) {
+    if (!sameOrder(before.get(parent) ?? [], list))
+      changedParents.add(parent);
+  }
+  if (detached.size)
+    changedParents.add(TOP);
+  return { layout: next, changedParents, targets, before, detached };
 }
-function auditScript() {
-  const widgets = Array.from(document.querySelectorAll('[data-cy^="draggable-widget-"]'));
-  const boxes = [];
-  const findings = [];
-  const seenNames = /* @__PURE__ */ new Set();
-  const bad = /\bundefined\b|\bNaN\b|\bnull\b|Invalid date|\bTab [123]\b|Select\.\.|\\n|\[object Object\]|\{\{|\d{4}-\d{2}-\d{2}T\d{2}:\d{2}|%%|·\s*·|[$€£]\s?\d{5,}(?![,.]\d)/;
-  for (const el of widgets) {
-    const r = el.getBoundingClientRect();
-    if (r.width < 4 || r.height < 4)
-      continue;
-    const cy = el.getAttribute("data-cy") || "";
-    const type = (el.className.toString().match(/_tooljet-([A-Za-z0-9]+)/) || [])[1] || "?";
-    const name = `${type}:${cy.replace("draggable-widget-", "")}`;
-    if (seenNames.has(cy))
-      continue;
-    seenNames.add(cy);
-    const text = (el.innerText || "").trim();
-    boxes.push({ name, x: r.x, y: r.y, w: r.width, h: r.height, el });
-    const textual = /^(Html|Text|Statistics|Table|Tabs|Listview|Kanban|KeyValuePair|Timeline|Steps):/.test(name);
-    const emptyStateByName = /empty|placeholder|no_?data|nothing/i.test(cy);
-    if (textual && text.length === 0 && r.height > 30 && !emptyStateByName) {
-      findings.push({ kind: "empty_render", component: name, detail: `${Math.round(r.width)}x${Math.round(r.height)}px box renders no text (a multi-line binding or a broken expression)` });
-    }
-    const m = text.match(bad);
-    if (m)
-      findings.push({ kind: "placeholder_text", component: name, detail: `rendered text contains "${m[0]}"` });
-    let clippedHere = false;
-    for (const node of [el, ...Array.from(el.querySelectorAll("*"))]) {
-      const cs = getComputedStyle(node);
-      const hidden = cs.overflow === "hidden" || cs.overflowY === "hidden" || cs.overflowX === "hidden";
-      if (!hidden || (node.innerText || "").trim().length === 0)
-        continue;
-      if (node.scrollHeight > node.clientHeight + 6 && node.clientHeight > 12) {
-        findings.push({ kind: "clipped", component: name, detail: `"${(node.innerText || "").trim().slice(0, 40)}" needs ${node.scrollHeight}px but has ${node.clientHeight}px` });
-        clippedHere = true;
-        break;
-      }
-    }
-    if (!clippedHere && !/^(Table|Listview|Kanban|Container|Form|Tabs):/.test(name)) {
-      const leaves = Array.from(el.querySelectorAll("*")).filter((n) => n.children.length === 0 && (n.textContent || "").trim());
-      const overflow = Math.max(0, ...leaves.map((n) => n.getBoundingClientRect().bottom)) - (r.top + r.height);
-      if (overflow > 4) {
-        findings.push({ kind: "clipped", component: name, detail: `text runs ${Math.round(overflow)}px past the widget's bottom edge; the widget needs ${Math.round(r.height + overflow)}px` });
-        clippedHere = true;
-      }
-    }
-    if (/^Chart:/.test(name)) {
-      const tick = el.querySelector(".xtick text, .ytick text, .legendtext");
-      const family = tick ? getComputedStyle(tick).fontFamily.toLowerCase() : "";
-      if (family.includes("open sans") || family.includes("verdana")) {
-        findings.push({ kind: "placeholder_text", component: name, detail: "chart uses Plotly default styling (Open Sans/Verdana labels); draw it with plotFromJson and the house layout" });
-      }
-      const traces = el.querySelectorAll(".trace, .bars path, .slice, .scatterlayer path, .heatmaplayer image").length;
-      if (el.querySelector(".js-plotly-plot, .plot-container") && traces === 0) {
-        findings.push({ kind: "empty_render", component: name, detail: "chart has axes but no data trace; the query feeding it returned the wrong shape (a chart needs {data:[...], layout:{...}})" });
-      }
-      const slices = Array.from(el.querySelectorAll(".slice path, .pie path"));
-      const fills = new Set(slices.map((n) => (n.getAttribute("style") || "").match(/fill:\s*([^;]+)/)?.[1] ?? n.getAttribute("fill") ?? "").filter(Boolean));
-      if (fills.has("rgb(31, 119, 180)") && fills.has("rgb(255, 127, 14)")) {
-        findings.push({ kind: "placeholder_text", component: name, detail: "pie chart uses Plotly default rainbow colours; use the theme series palette" });
-      }
-      const drag = el.querySelector(".nsewdrag");
-      const dr = drag ? drag.getBoundingClientRect() : null;
-      if (dr) {
-        const cutLabels = Array.from(el.querySelectorAll(".bartext")).filter((t) => {
-          const tr = t.getBoundingClientRect();
-          if (tr.top >= dr.top - 1 && tr.right <= dr.right + 1)
-            return false;
-          let n = t.parentElement;
-          while (n && n !== el) {
-            if (n.getAttribute("clip-path"))
-              return true;
-            n = n.parentElement;
-          }
-          return false;
-        });
-        if (cutLabels.length)
-          findings.push({ kind: "clipped", component: name, detail: `${cutLabels.length} bar value label(s) are cut by the plot area (e.g. "${(cutLabels[0].textContent || "").trim()}"); set cliponaxis:false on the bar trace` });
-      }
-      const plotEl = el.querySelector(".js-plotly-plot");
-      for (const trace of plotEl?.data ?? []) {
-        if ((trace.type ?? "scatter") !== "bar" || !Array.isArray(trace.x))
-          continue;
-        const seen = /* @__PURE__ */ new Set();
-        const dup = trace.x.map(String).find((v) => seen.has(v) ? true : (seen.add(v), false));
-        if (dup !== void 0) {
-          findings.push({ kind: "placeholder_text", component: name, detail: `category "${dup}" appears more than once in a bar trace, so its bars stack and read as one taller bar; aggregate the rows per category in the query` });
-          break;
-        }
-      }
-      if (dr && r.height > 120 && dr.height < r.height * 0.55)
-        findings.push({ kind: "clipped", component: name, detail: `plot area is ${Math.round(dr.height)}px of a ${Math.round(r.height)}px chart (styles.padding is the Plotly margin on every side; set it to 16)` });
-      const rawLabels = Array.from(el.querySelectorAll(".bartext")).filter((t) => /^\d{5,}(\.\d+)?$/.test((t.textContent || "").trim()));
-      if (rawLabels.length)
-        findings.push({ kind: "placeholder_text", component: name, detail: `bar value labels are unformatted numbers (e.g. "${(rawLabels[0].textContent || "").trim()}"); format them with toLocaleString and the unit` });
-      const ticks = Array.from(el.querySelectorAll(".xaxislayer-above .xtick text, .xtick text"));
-      const runOff = ticks.filter((t) => t.getBoundingClientRect().bottom > r.bottom - 2);
-      if (runOff.length)
-        findings.push({ kind: "clipped", component: name, detail: `${runOff.length} category label(s) run off the bottom of the chart (e.g. "${(runOff[0].textContent || "").trim().slice(0, 30)}"); shorten the categories or draw horizontal bars (orientation 'h')` });
-    }
-    if (!clippedHere && /^Table:/.test(name)) {
-      const cut = [];
-      for (const cell of Array.from(el.querySelectorAll('td, [role="cell"], .td'))) {
-        const text2 = (cell.innerText || "").trim();
-        if (!text2)
-          continue;
-        const cellRect = cell.getBoundingClientRect();
-        const spill = Array.from(cell.querySelectorAll("*")).find((node) => {
-          if (!(node.innerText || "").trim() || node.children.length > 0)
-            return false;
-          const nr = node.getBoundingClientRect();
-          return nr.width > 0 && (nr.right > cellRect.right + 2 || nr.left < cellRect.left - 2);
-        });
-        if (spill) {
-          cut.push(text2.slice(0, 24));
-          if (cut.length >= 3)
-            break;
-          continue;
-        }
-        for (const node of [cell, ...Array.from(cell.querySelectorAll("*"))]) {
-          const cs = getComputedStyle(node);
-          if ((cs.overflow === "hidden" || cs.overflowX === "hidden") && cs.textOverflow !== "ellipsis" && node.scrollWidth > node.clientWidth + 4 && node.clientWidth > 20) {
-            cut.push(text2.slice(0, 24));
-            break;
-          }
-        }
-        if (cut.length >= 3)
-          break;
-      }
-      if (cut.length)
-        findings.push({ kind: "clipped", component: name, detail: `${cut.length}+ cells cut mid value (e.g. "${cut[0]}"); widen the column with columnSize or shorten the value` });
-      const rawHeaders = Array.from(el.querySelectorAll('th, [role="columnheader"], .th')).map((h) => (h.innerText || "").trim()).filter((text2) => /^[a-z][a-z0-9]*(_[a-z0-9]+)+$/.test(text2));
-      if (rawHeaders.length)
-        findings.push({ kind: "placeholder_text", component: name, detail: `${rawHeaders.length} column header(s) are raw field names (e.g. "${rawHeaders[0]}"); author the columns with readable names instead of letting ToolJet generate them` });
-      const scroller = Array.from(el.querySelectorAll("*")).find((node) => node.scrollWidth > node.clientWidth + 12 && node.clientWidth > 200 && /table/i.test(node.className.toString()));
-      if (scroller)
-        findings.push({ kind: "clipped", component: name, detail: `columns overflow the table by ${scroller.scrollWidth - scroller.clientWidth}px to the right (the columnSize values exceed the table width); show fewer columns or shrink them` });
-      const body = el.querySelector('.table-responsive, .tbody, tbody, [class*="table-body"]');
-      const rows = body ? Array.from(body.querySelectorAll('tr, [role="row"], .tr')) : [];
-      if (body && rows.length) {
-        const bodyBottom = body.getBoundingClientRect().bottom;
-        const sliced = rows.filter((row) => {
-          const rr = row.getBoundingClientRect();
-          return rr.top < bodyBottom - 4 && rr.bottom > bodyBottom + 6 && (row.innerText || "").trim().length > 0;
-        });
-        if (sliced.length)
-          findings.push({ kind: "clipped", component: name, detail: `a row is sliced by the table's bottom edge; size the table to whole rows (header 40 + rows x row height + footer) or enable pagination` });
-      }
-    }
-  }
-  for (let i = 0; i < boxes.length; i++) {
-    for (let j = i + 1; j < boxes.length; j++) {
-      const a = boxes[i];
-      const b = boxes[j];
-      if (/^(ModalV2|ShadDialog):/.test(a.name) || /^(ModalV2|ShadDialog):/.test(b.name))
-        continue;
-      if (a.name.split(":")[1] === b.name.split(":")[1])
-        continue;
-      if (a.el.contains(b.el) || b.el.contains(a.el))
-        continue;
-      const ix = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x);
-      const iy = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
-      if (ix > 8 && iy > 8)
-        findings.push({ kind: "overlap", component: `${a.name} and ${b.name}`, detail: `${Math.round(ix)}x${Math.round(iy)}px shared; move one` });
-    }
-  }
-  return { widgets: widgets.length, findings: findings.slice(0, 60) };
+function insertAt(list, item, position) {
+  const at = position === void 0 ? list.length : Math.max(0, Math.min(position, list.length));
+  list.splice(at, 0, item);
 }
-function codePageAuditScript(route, outside) {
-  const frame = outside ? null : document.querySelector("iframe[data-tj-code-page-frame]");
-  if (!outside && !frame)
-    return null;
-  const findings = [];
-  const doc = outside ? document : frame.contentDocument;
-  const width = outside ? outside.width : window.innerWidth;
-  const host = outside ? outside : document.scrollingElement;
-  if (host && host.scrollWidth > host.clientWidth + 1)
-    findings.push({ kind: "overflow", component: "Code mode app", detail: `the page scrolls sideways at ${width}px (${host.scrollWidth}px wide)` });
-  if (!doc || !doc.body) {
-    findings.push({ kind: "empty_render", component: "Code mode app", detail: "the Code mode frame has no document" });
-    return findings;
-  }
-  if (doc.querySelector('[data-cy^="code-screen-no-access"]')) {
-    findings.push({
-      kind: "unreachable",
-      component: "Code mode app",
-      reason: "screen_refused",
-      detail: `ToolJet showed "You don't have access to this screen"${route ? ` for ${route}` : ""}: the check's signed-in user may not open it (a screen limit), so this screen was not checked. The refusal is ToolJet's, not the app's: change nothing for it`
-    });
-  }
-  const root = doc.getElementById("tj-frame-root");
-  const text = (root?.innerText ?? "").trim();
-  if (!root || root.children.length === 0 || !text && !root.querySelector("svg,canvas,img")) {
-    findings.push({ kind: "empty_render", component: "Code mode app", detail: "the Code mode app rendered nothing" });
-    return findings;
-  }
-  const scroller = doc.scrollingElement;
-  if (scroller && scroller.scrollWidth > scroller.clientWidth + 1)
-    findings.push({ kind: "overflow", component: "Code mode app", detail: `the app scrolls sideways at ${width}px (${scroller.scrollWidth}px of content in ${scroller.clientWidth}px)` });
-  const below = outside ? outside.below : frame.getBoundingClientRect().bottom - window.innerHeight;
-  if (below > 1)
-    findings.push({ kind: "clipped", component: "Code mode app", detail: `the app runs ${Math.round(below)}px below the window` });
-  const describe = (el) => {
-    const id = el.getAttribute("data-testid") || el.id;
-    const label = (el.textContent ?? "").trim().replace(/\s+/g, " ").slice(0, 40);
-    return `${el.tagName.toLowerCase()}${id ? `#${id}` : ""}${label ? ` "${label}"` : ""}`;
-  };
-  const win = doc.defaultView;
-  const insideScroller = (el) => {
-    for (let a = el.parentElement; a && a !== doc.body; a = a.parentElement) {
-      const ox = win.getComputedStyle(a).overflowX;
-      if (ox === "auto" || ox === "scroll")
-        return true;
-    }
+function sameOrder(a, b) {
+  return a.length === b.length && a.every((item, index) => item.type === b[index].type && item.id === b[index].id);
+}
+function sameLayout(a, b) {
+  const left = lists(a.items);
+  const right = lists(b.items);
+  if (left.size !== right.size)
     return false;
+  for (const [parent, list] of left) {
+    const other = right.get(parent);
+    if (!other || !sameOrder(list, other))
+      return false;
+  }
+  const names = (layout) => new Map([...layoutFolders(layout.items), ...layoutQueries(layout.items), ...layout.unplaced].map((item) => [itemKey(item), item.name]));
+  const leftNames = names(a);
+  const rightNames = names(b);
+  if (leftNames.size !== rightNames.size)
+    return false;
+  for (const [key, name] of leftNames) {
+    if (rightNames.get(key) !== name)
+      return false;
+  }
+  return sameOrder(a.unplaced, b.unplaced);
+}
+function reorderItems(plan) {
+  const { layout, changedParents, before, detached } = plan;
+  const folderIds = new Set([...layoutFolders(layout.items), ...layout.unplaced].map(({ id }) => id));
+  const parentFor = (item, parent) => {
+    if (parent !== TOP)
+      return parent;
+    const savedParent = layout.saved.get(itemKey(item))?.parentId ?? null;
+    return savedParent && !detached.has(itemKey(item)) && folderIds.has(savedParent) ? savedParent : null;
   };
-  const cut = [];
-  const frameWidth = doc.documentElement.clientWidth;
-  for (const el of Array.from(doc.querySelectorAll("#tj-frame-root *"))) {
-    if (cut.length >= 3)
-      break;
-    const r = el.getBoundingClientRect();
-    if (r.width === 0 || r.height === 0 || r.right <= frameWidth + 1)
+  const result = [];
+  for (const [parent, list] of lists(layout.items)) {
+    if (!changedParents.has(parent))
       continue;
-    if (!insideScroller(el))
-      cut.push(describe(el));
-  }
-  if (cut.length)
-    findings.push({ kind: "clipped", component: "Code mode app", detail: `cut off at the right edge at ${width}px: ${cut.join(", ")}` });
-  const spills = (el) => {
-    const h = el;
-    if (!(h.clientWidth >= 8) || h.scrollWidth <= h.clientWidth + 4)
-      return false;
-    const cs = win.getComputedStyle(h);
-    if (cs.display === "inline" || cs.overflowX === "auto" || cs.overflowX === "scroll" || cs.textOverflow === "ellipsis")
-      return false;
-    return !insideScroller(h);
-  };
-  const spilled = Array.from(doc.querySelectorAll("#tj-frame-root *")).filter(spills);
-  const innermost = spilled.filter((el) => !spilled.some((other) => other !== el && el.contains(other)));
-  const spillLines = innermost.slice(0, 3).map((el) => {
-    const h = el;
-    const cs = win.getComputedStyle(h);
-    const widest = Array.from(h.children).reduce((best, c) => !best || c.getBoundingClientRect().width > best.getBoundingClientRect().width ? c : best, null);
-    const tracks = cs.display === "grid" && cs.gridTemplateColumns !== "none" ? `, its grid columns (${cs.gridTemplateColumns}) are wider than the box` : "";
-    const what = widest && widest.getBoundingClientRect().width > h.clientWidth + 4 ? `${describe(widest)} (${Math.round(widest.getBoundingClientRect().width)}px)` : `content ${h.scrollWidth}px wide`;
-    const clips = cs.overflowX === "hidden" || cs.overflowX === "clip" ? " and is cut off" : " and spills out";
-    return `${what} in ${describe(h)} (${h.clientWidth}px)${tracks}${clips}`;
-  });
-  if (spillLines.length)
-    findings.push({ kind: "overflow", component: "Code mode app", detail: `content wider than its box${route ? ` on ${route}` : ""} at ${width}px: ${spillLines.join("; ")}. Let it wrap or shrink (min-w-0, flexible columns, fewer fixed widths), or put it in an overflow-x-auto wrapper` });
-  const placeholder = text.match(/\b(undefined|NaN|Invalid date|\[object Object\])\b/);
-  if (placeholder)
-    findings.push({ kind: "placeholder_text", component: "Code mode app", detail: `the app shows "${placeholder[1]}"` });
-  return findings;
-}
-async function loadPlaywright() {
-  const explicit = process.env.MCP_RENDER_AUDIT_PLAYWRIGHT;
-  if (explicit) {
-    try {
-      const { pathToFileURL } = await import("node:url");
-      const { createRequire: createRequire2 } = await import("node:module");
-      const req = createRequire2(pathToFileURL(explicit.replace(/\/?$/, "/")).href);
-      return req(explicit);
-    } catch {
+    const old = before.get(parent) ?? [];
+    const oldKeys = new Set(old.map(itemKey));
+    const kept = list.filter((item) => oldKeys.has(itemKey(item)));
+    const keptInOrder = sameOrder(kept, old.filter((item) => kept.some((entry) => itemKey(entry) === itemKey(item))));
+    const addedAtEnd = list.slice(kept.length).every((item) => !oldKeys.has(itemKey(item)));
+    const savedHere = kept.every((item) => {
+      const place = layout.saved.get(itemKey(item));
+      return place ? place.parentId === parentFor(item, parent) : parent === TOP && item.type === "query";
+    });
+    if (keptInOrder && addedAtEnd && savedHere) {
+      let next = Math.max(-1, ...kept.map((item) => layout.saved.get(itemKey(item))?.index ?? -1)) + 1;
+      for (const item of list.slice(kept.length)) {
+        result.push({ childId: item.id, childType: item.type, index: next++, parentId: parentFor(item, parent) });
+      }
+      continue;
     }
+    list.forEach((item, index) => result.push({ childId: item.id, childType: item.type, index, parentId: parentFor(item, parent) }));
   }
-  try {
-    const specifier = "playwright-core";
-    return await import(specifier);
-  } catch {
-    return null;
-  }
+  return result;
 }
-var STATIC_RESOURCES = /* @__PURE__ */ new Set(["script", "stylesheet", "image", "font"]);
-var socketHttpUrl = (url) => url.replace(/^ws(s?):/i, "http$1:");
-var INFORMATIONAL_KINDS = /* @__PURE__ */ new Set(["blocked_socket", "blocked_query"]);
-var pathOf = (url) => {
-  try {
-    return new URL(url).pathname;
-  } catch {
-    return "?";
+function layoutMatches(expected, actual, changedParents) {
+  const want = lists(expected);
+  const got = lists(actual);
+  return [...changedParents].every((parent) => sameOrder(want.get(parent) ?? [], got.get(parent) ?? []));
+}
+function folderVersionRefusal(state, versionId, outcome = "Nothing was changed.") {
+  const tail = outcome ? ` ${outcome}` : "";
+  if (state.released) {
+    return `Version ${versionId} is the released version of the app, so its query folders cannot change.${tail} Create or switch to a draft version and try again.`;
+  }
+  if (state.status !== "DRAFT") {
+    const what = state.status === null ? "has no draft status" : `is saved (${state.status}), not a draft`;
+    return `Version ${versionId} ${what}, so its query folders cannot change.${tail} Create a new version to make changes.`;
+  }
+  if (state.frozen) {
+    const where = state.environment ? ` in the ${state.environment} environment` : "";
+    return `Version ${versionId}${where} is read-only in ToolJet (the editor is frozen).${tail} Create a new version in development and try again.`;
+  }
+  return void 0;
+}
+var QueryFolderCapabilityError = class extends Error {
+  kind;
+  bare;
+  constructor(kind, bare) {
+    super(bare.replace(/(\)\.) /, "$1 Nothing was changed. "));
+    this.kind = kind;
+    this.bare = bare;
+    this.name = "QueryFolderCapabilityError";
   }
 };
-function trackNetwork(page) {
-  if (typeof page?.on !== "function")
-    return void 0;
-  const tracker = { inflight: /* @__PURE__ */ new Map(), lastActivity: Date.now() };
-  const done = (request2) => {
-    tracker.inflight.delete(request2);
-    tracker.lastActivity = Date.now();
-  };
-  page.on("request", (request2) => {
-    if (STREAM_PATHS.test(pathOf(String(request2?.url?.() ?? ""))))
-      return;
-    tracker.inflight.set(request2, Date.now());
-    tracker.lastActivity = Date.now();
-  });
-  page.on("requestfinished", done);
-  page.on("requestfailed", done);
-  return tracker;
+function queryFolderError(err) {
+  if (!(err instanceof ToolJetHttpError))
+    return err;
+  const tail = "Its queries stay ungrouped, and every other query tool works as before.";
+  if (err.status === 404 && missingFolderRoute(err.method, err.detail)) {
+    return new QueryFolderCapabilityError("version", `Query folders need ToolJet ${QUERY_FOLDERS_MIN_TOOLJET}, or a later release: this ToolJet server has no query-folder API (${err.method} answered 404). ${tail}`);
+  }
+  if (!FOLDER_METHODS.has(err.method))
+    return err;
+  if (err.status >= 500 && /not implemented/i.test(err.detail)) {
+    return new QueryFolderCapabilityError("version", `Query folders need ToolJet ${QUERY_FOLDERS_MIN_TOOLJET}, or a later release: this ToolJet server has the query-folder routes without their implementation (${err.method} answered ${err.status}). ${tail}`);
+  }
+  if (err.status === 451) {
+    return new QueryFolderCapabilityError("edition", `Query folders are not available on this ToolJet edition or plan (${err.method} answered 451). ${tail}`);
+  }
+  return err;
 }
-var CODE_QUIET_MS = Number(process.env.MCP_RENDER_AUDIT_QUIET_MS || 750);
-var CODE_MIN_SETTLE_MS = 750;
-var LONG_REQUEST_MS = 3e3;
-var STREAM_PATHS = /\/api\/code-page-security$/;
-function codeFrameDrawn() {
-  const frame = document.querySelector("iframe[data-tj-code-page-frame]");
-  if (frame?.hasAttribute("data-tj-code-page-isolated"))
+function isNameConflict(err) {
+  return err instanceof ToolJetHttpError && err.status === 409 && /already exists|duplicate|unique/i.test(err.detail);
+}
+function definiteRejection(err) {
+  return err instanceof QueryFolderCapabilityError || err instanceof ToolJetHttpError && err.status >= 400 && err.status < 500;
+}
+var FOLDER_METHODS = /* @__PURE__ */ new Set([
+  "listQueryFolders",
+  "createQueryFolder",
+  "renameQueryFolder",
+  "deleteQueryFolder",
+  "reorderQueryFolderItems"
+]);
+function missingFolderRoute(method, detail) {
+  if (/Cannot (GET|POST|PATCH|PUT|DELETE) \/api\/data-query-folders/i.test(detail))
     return true;
-  const root = frame?.contentDocument?.getElementById("tj-frame-root");
-  return !!root && root.children.length > 0;
-}
-async function isolatedFrame(page) {
-  const handle = await page.$("iframe[data-tj-code-page-frame][data-tj-code-page-isolated]");
-  return await handle?.contentFrame() ?? null;
-}
-async function waitForIsolatedFrame(page, untilMs) {
-  while (Date.now() < untilMs) {
-    const frame = await isolatedFrame(page).catch(() => null);
-    if (!frame)
-      return;
-    const drawn = await frame.evaluate(() => {
-      const root = document.getElementById("tj-frame-root");
-      return !!root && root.children.length > 0;
-    }).catch(() => false);
-    if (drawn)
-      return;
-    await page.waitForTimeout(100);
-  }
-}
-async function auditCodePage(page, route) {
-  const frame = await isolatedFrame(page);
-  if (!frame)
-    return page.evaluate(codePageAuditScript, route);
-  const outside = await page.evaluate(() => {
-    const el = document.querySelector("iframe[data-tj-code-page-frame]");
-    const host = document.scrollingElement;
-    return {
-      width: window.innerWidth,
-      scrollWidth: host?.scrollWidth ?? 0,
-      clientWidth: host?.clientWidth ?? 0,
-      below: el.getBoundingClientRect().bottom - window.innerHeight
-    };
-  });
-  return frame.evaluate(`(${codePageAuditScript.toString()})(${route ? JSON.stringify(route) : "undefined"}, ${JSON.stringify(outside)})`);
-}
-async function settleWhenQuiet(page, tracker, maxMs) {
-  const started = Date.now();
-  await page.waitForTimeout(Math.min(CODE_MIN_SETTLE_MS, maxMs));
-  while (Date.now() - started < maxMs) {
-    const now = Date.now();
-    const loading = [...tracker.inflight.values()].some((since) => now - since < LONG_REQUEST_MS);
-    if (!loading && now - tracker.lastActivity >= CODE_QUIET_MS && await page.evaluate(codeFrameDrawn).catch(() => true) !== false)
-      return;
-    await page.waitForTimeout(100);
-  }
-}
-async function auditPages(pages, options = {}, driver = loadPlaywright) {
-  const unreachable = (p, reason, detail) => ({ ...p, widgets: 0, findings: [{ kind: "unreachable", component: "-", reason, detail }] });
-  if (!pages.length)
-    return [];
-  const origins = options.allowedOrigins ?? renderAuditOrigins(pages[0].url);
-  if (pages.some((p) => !renderAuditUrlAllowed(p.url, origins))) {
-    return pages.map((p) => unreachable(p, "blocked_destination", "The requested viewer is outside the configured render-audit origins"));
-  }
-  const pw = await driver();
-  if (!pw) {
-    return pages.map((p) => unreachable(p, "browser_unavailable", "playwright-core is not installed on the MCP host; the render audit cannot run"));
-  }
-  const proxies = [];
-  const proxyFor = async (onBlocked) => {
-    const proxy = await startEgressProxy(origins, onBlocked, { privateOrigins: options.privateOrigins ?? renderAuditPrivateOrigins(pages[0].url) });
-    proxies.push(proxy);
-    return { server: proxy.server, bypass: "<-loopback>" };
-  };
-  const closeProxies = () => Promise.all(proxies.splice(0).map((proxy) => proxy.close().catch(() => {
-  })));
-  const logged = /* @__PURE__ */ new Set();
-  const logUnattributed = (destination) => {
-    if (logged.has(destination))
-      return;
-    logged.add(destination);
-    console.error(`tooljet-mcp: render check refused a connection the page did not make (${destination}); not reported as a finding`);
-  };
-  const launch = {
-    headless: true,
-    chromiumSandbox: true,
-    args: ["--force-webrtc-ip-handling-policy=disable_non_proxied_udp", "--disable-sync", "--no-pings", "--disable-domain-reliability"]
-  };
-  if (options.executablePath)
-    launch.executablePath = options.executablePath;
-  else
-    launch.channel = options.channel ?? "chrome";
-  let browser;
+  if (!FOLDER_METHODS.has(method))
+    return false;
   try {
-    launch.proxy = await proxyFor(logUnattributed);
-    browser = await pw.chromium.launch(launch);
+    const body = JSON.parse(detail);
+    return !(body && typeof body === "object" && "statusCode" in body);
   } catch {
-    await closeProxies();
-    return pages.map((p) => unreachable(p, "browser_unavailable", "Chrome could not start on the MCP host; check the configured executable/channel"));
+    return true;
   }
-  const concurrency = Math.max(1, Math.min(options.concurrency ?? 4, pages.length || 1));
-  const reports = new Array(pages.length);
-  const auditOne = async (index) => {
-    const p = pages[index];
-    let ctx;
-    let blocked;
-    const blocks = [];
-    const blockFindings = [];
-    const block = (finding, where) => {
-      blocked ??= finding;
-      const line = `${finding.reason}: ${where}`;
-      if (blocks.length < 4 && !blocks.includes(line))
-        blocks.push(line);
-      if (blockFindings.length < 4 && !blockFindings.some((f) => f.reason === finding.reason && f.detail === finding.detail))
-        blockFindings.push(finding);
-    };
-    const proxyBlocks = /* @__PURE__ */ new Set();
-    const pageConnections = /* @__PURE__ */ new Set();
-    const attributeProxyBlocks = () => {
-      for (const destination of proxyBlocks) {
-        if (pageConnections.has(destination)) {
-          block({
-            kind: "unreachable",
-            component: "-",
-            reason: "redirect_blocked",
-            detail: "A redirect or connection to a destination outside the configured audit origins was blocked"
-          }, `connection to ${destination}`);
-        } else
-          logUnattributed(destination);
-      }
-      proxyBlocks.clear();
-    };
-    try {
-      const width = options.viewportWidth ?? 1600;
-      const proxy = await proxyFor((destination) => proxyBlocks.add(destination));
-      ctx = await browser.newContext({ viewport: { width, height: width < 768 ? 812 : 900 }, serviceWorkers: "block", proxy });
-      ctx.on?.("request", (request2) => {
-        const key = connectionKey(String(request2.url?.() ?? ""));
-        if (key)
-          pageConnections.add(key);
-      });
-      if (!ctx.routeWebSocket) {
-        reports[index] = unreachable(p, "browser_unavailable", "The render audit requires Playwright 1.48+ for WebSocket interception");
-        return;
-      }
-      if (options.session) {
-        if (typeof options.session === "string") {
-          const origin = new URL(p.url).origin;
-          await ctx.addCookies([{
-            name: "tj_auth_token",
-            value: options.session,
-            url: origin,
-            httpOnly: true,
-            secure: origin.startsWith("https:"),
-            sameSite: "Lax"
-          }]);
-        } else {
-          if (new URL(p.url).origin !== options.session.origin || options.session.expiresAt <= Date.now() / 1e3) {
-            reports[index] = unreachable(p, "auth_required", "The scoped viewer credential does not authorize this page origin or has expired");
-            return;
-          }
-          await ctx.addCookies([{
-            name: "tj_oauth_viewer",
-            value: options.session.token,
-            url: options.session.origin,
-            httpOnly: true,
-            secure: options.session.origin.startsWith("https:"),
-            sameSite: "Lax",
-            expires: options.session.expiresAt
-          }]);
-        }
-      }
-      await ctx.routeWebSocket("**/*", (socket) => {
-        const url = String(socket.url?.() ?? "");
-        if (renderAuditUrlAllowed(socketHttpUrl(url), origins)) {
-          socket.connectToServer();
-          return;
-        }
-        block({ kind: "blocked_socket", component: "-", reason: "blocked_destination", detail: "A WebSocket to a destination outside the audit origins was blocked; its live behavior was not verified" }, `WebSocket ${(() => {
-          try {
-            return new URL(url).host;
-          } catch {
-            return "?";
-          }
-        })()}`);
-        socket.close();
-      });
-      await ctx.route("**/*", async (route) => {
-        const request2 = route.request();
-        const url = request2.url();
-        if (!renderAuditUrlAllowed(url, origins)) {
-          block({ kind: "unreachable", component: "-", reason: "blocked_destination", detail: "A navigation or resource outside the configured audit origins was blocked" }, `${request2.method()} ${new URL(url).origin}`);
-          await route.abort();
-          return;
-        }
-        try {
-          const policy = renderAuditRequest(url, request2.method(), options.savedQueries);
-          if (!policy.allowed) {
-            block({
-              kind: "blocked_query",
-              component: "-",
-              reason: "blocked_execution",
-              detail: `${policy.detail} (${request2.method()} ${pathOf(url)})`
-            }, `${request2.method()} ${pathOf(url)}`);
-            await route.abort();
-            return;
-          }
-          if (request2.method() === "GET" && STATIC_RESOURCES.has(request2.resourceType?.())) {
-            await route.continue();
-            return;
-          }
-          const response22 = await route.fetch({
-            maxRedirects: 0,
-            maxRetries: 0,
-            timeout: 3e4,
-            ...policy.postData === void 0 ? {} : { postData: policy.postData }
-          });
-          try {
-            if (response22.status() >= 300 && response22.status() < 400 && response22.headers().location) {
-              const dest = new URL(response22.headers().location, url);
-              const signIn = renderAuditUrlAllowed(dest.href, origins) && /\/(?:login|sign-in|signin)\b/i.test(dest.pathname);
-              block({
-                kind: "unreachable",
-                component: "-",
-                reason: signIn ? "auth_required" : "redirect_blocked",
-                detail: signIn ? "The viewer requires sign-in; private app rendering was not verified" : "An HTTP redirect was blocked. Configure the canonical viewer/resource URL and its trusted origin"
-              }, `${request2.method()} ${pathOf(url)} redirected`);
-              await route.abort();
-            } else
-              await route.fulfill({ response: response22 });
-          } finally {
-            await response22.dispose();
-          }
-        } catch {
-          block({ kind: "unreachable", component: "-", reason: "navigation_failed", detail: "A viewer resource could not be loaded; the audit is incomplete" }, `${request2.method()} ${pathOf(url)}`);
-          await route.abort().catch(() => {
-          });
-        }
-      });
-      const page = await ctx.newPage();
-      const network = trackNetwork(page);
-      const response2 = await page.goto(p.url, { waitUntil: "domcontentloaded", timeout: 6e4 });
-      if (response2 && response2.status() >= 400) {
-        const status = response2.status();
-        reports[index] = unreachable(p, [401, 403].includes(status) ? "auth_required" : "navigation_failed", "Viewer returned HTTP " + status);
-        return;
-      }
-      const contentWaitMs = options.contentWaitMs ?? Number(process.env.MCP_RENDER_AUDIT_CONTENT_WAIT_MS || 3e4);
-      const waitStarted = Date.now();
-      await page.waitForFunction(() => {
-        if (!document.querySelector('[data-cy^="draggable-widget-"]'))
-          return false;
-        const frame = document.querySelector("iframe[data-tj-code-page-frame]");
-        if (!frame || frame.hasAttribute("data-tj-code-page-isolated"))
-          return true;
-        const root = frame.contentDocument?.getElementById("tj-frame-root");
-        return !!root && root.children.length > 0;
-      }, void 0, { timeout: contentWaitMs }).catch(() => void 0);
-      await waitForIsolatedFrame(page, waitStarted + contentWaitMs);
-      const codeFrame = network ? options.codePage || await page.evaluate(() => !!document.querySelector("iframe[data-tj-code-page-frame]")).catch(() => false) : false;
-      if (codeFrame === true) {
-        await settleWhenQuiet(page, network, options.settleMs ?? 6e3);
-      } else {
-        await page.waitForTimeout(options.settleMs ?? 6e3);
-        await page.waitForFunction(() => {
-          const charts = document.querySelectorAll('[data-cy^="draggable-widget-"]._tooljet-Chart').length;
-          const plots = document.querySelectorAll('[data-cy^="draggable-widget-"]._tooljet-Chart .js-plotly-plot').length;
-          return charts === 0 || plots >= charts;
-        }, void 0, { timeout: options.chartWaitMs ?? 2e4 }).catch(() => void 0);
-        await page.waitForTimeout(1500);
-      }
-      attributeProxyBlocks();
-      const landed = page.url();
-      if (/\/(?:login|sign-in|signin)\b/i.test(new URL(landed).pathname)) {
-        reports[index] = unreachable(p, "auth_required", "The viewer requires sign-in; private app rendering was not verified");
-        return;
-      }
-      const result = await page.evaluate(auditScript);
-      const codePage = await auditCodePage(page, new URL(p.url).searchParams.get("route") || void 0);
-      if (Array.isArray(codePage)) {
-        const accessibility = await axeInCodePage(page).catch(() => void 0);
-        let screenshot;
-        try {
-          const dir = screenshotDir();
-          mkdirSync(dir, { recursive: true });
-          const route = new URL(p.url).searchParams.get("route") || "/";
-          const app = /\/applications\/([^/?]+)/.exec(new URL(p.url).pathname)?.[1]?.slice(0, 8) ?? "app";
-          const slug = `${app}-${p.page}${route.replace(/[^A-Za-z0-9]+/g, "-")}`.replace(/-+$/, "");
-          screenshot = join(dir, `${slug}-${options.viewportWidth ?? 1600}.png`);
-          await page.screenshot({ path: screenshot, fullPage: false });
-        } catch {
-          screenshot = void 0;
-        }
-        reports[index] = {
-          page: p.page,
-          url: p.url,
-          widgets: result.widgets,
-          findings: [...codePage, ...blockFindings],
-          ...accessibility ? { accessibility } : {},
-          ...screenshot ? { screenshot } : {}
-        };
-        return;
-      }
-      reports[index] = result.widgets === 0 && blocked ? { page: p.page, url: p.url, widgets: 0, findings: [{ ...blocked, kind: "unreachable", detail: `${blocked.detail}; the page then showed no widgets. Blocked: ${blocks.join("; ")}` }] } : result.widgets === 0 ? unreachable(p, "no_widgets", "No ToolJet widgets were found; the page may be empty, unauthenticated, or not loaded") : { page: p.page, url: p.url, widgets: result.widgets, findings: [...result.findings, ...blockFindings] };
-    } catch (err) {
-      attributeProxyBlocks();
-      const why = String(err?.message ?? err).split("\n")[0].slice(0, 200);
-      reports[index] = blocked ? { ...p, widgets: 0, findings: [{ ...blocked, kind: "unreachable", detail: `${blocked.detail}; the audit then stopped: ${why}. Blocked: ${blocks.join("; ")}` }] } : unreachable(p, "navigation_failed", `Could not load or inspect the viewer page: ${why}`);
-    } finally {
-      await ctx?.close().catch(() => {
-      });
-    }
-  };
-  try {
-    let next = 0;
-    const workers = Array.from({ length: concurrency }, async () => {
-      while (next < pages.length) {
-        const index = next++;
-        await auditOne(index);
-      }
-    });
-    await Promise.all(workers);
-  } finally {
-    await browser.close();
-    await closeProxies();
-  }
-  return reports;
 }
-function verifyPageRenderTool(client, viewerBase, driver = loadPlaywright) {
+var VERSION_NOTE = `Query folders need ToolJet ${QUERY_FOLDERS_MIN_TOOLJET} or later (Enterprise or Cloud for changes); an older or Community server gets a clear error and nothing changes.`;
+var WRITE_NOTE = "Only a draft version that is not released can change: the version is read right before each write (pass app_id to skip looking the app up). ToolJet 4.0.11-lts and later also refuse it themselves; on earlier releases a version released in the moment between that read and the write is not caught.";
+var appIdInput = external_exports.string().optional().describe("The version's app id (from get_app_summary). Optional: without it the app is looked up from the version.");
+function errorText(error) {
+  return error instanceof Error ? error.message : String(error);
+}
+function sentence(error) {
+  const text = errorText(error).trim();
+  return /[.!?]$/.test(text) ? text : `${text}.`;
+}
+function checkIds(fields, notWritten) {
+  const problems = Object.entries(fields).map(([field, value]) => idProblem(field, value)).filter(Boolean);
+  if (problems.length)
+    throw new Error(`${problems.join(" ")} ${notWritten}`);
+}
+async function readLayout(client, versionId) {
+  const [raw, queries] = await Promise.allSettled([client.listQueryFolders(versionId), client.getQueries(versionId)]);
+  if (raw.status === "rejected")
+    throw queryFolderError(raw.reason);
+  if (queries.status === "rejected")
+    throw queries.reason;
+  return buildLayout(raw.value, queries.value);
+}
+async function readFolders(client, versionId) {
+  try {
+    return buildLayout(await client.listQueryFolders(versionId), []);
+  } catch (error) {
+    throw queryFolderError(error);
+  }
+}
+async function beforeWrite(read, notWritten) {
+  try {
+    return await read;
+  } catch (error) {
+    if (error instanceof QueryFolderCapabilityError)
+      throw error;
+    throw new Error(`${sentence(error)} ${notWritten}`);
+  }
+}
+function bareText(error) {
+  return error instanceof QueryFolderCapabilityError ? error.bare : errorText(error);
+}
+async function readBack(read, accepted) {
+  try {
+    return await read();
+  } catch (error) {
+    throw new Error(`${accepted}, but reading the folders back failed (${bareText(error)}). The change may have been saved: check with list_query_folders before trying again.`);
+  }
+}
+async function folderWrite(write, notWritten, refusal) {
+  try {
+    await write();
+    return void 0;
+  } catch (error) {
+    const mapped = queryFolderError(error);
+    if (!definiteRejection(mapped))
+      return mapped;
+    if (mapped instanceof QueryFolderCapabilityError)
+      throw mapped;
+    throw new Error(refusal?.(mapped) ?? `${sentence(mapped)} ${notWritten}`);
+  }
+}
+function uncertainWrite(operation, error) {
+  return `${operation}: ToolJet's answer to the write failed (${bareText(error)})`;
+}
+async function versionState(client, versionId, appId, notWritten) {
+  try {
+    return await client.getVersionEditState(versionId, appId);
+  } catch (error) {
+    throw new Error(`Could not confirm that version ${versionId} is a draft that may change (${errorText(error)}). ${notWritten}`);
+  }
+}
+function refuseUneditable(state, versionId, outcome) {
+  const refusal = folderVersionRefusal(state, versionId, outcome);
+  if (refusal)
+    throw new Error(refusal);
+}
+function duplicateNames(layout, names) {
+  const all = [...layoutFolders(layout.items), ...layout.unplaced];
+  return [...new Set(names)].flatMap((name) => {
+    const matches = all.filter((folder) => folder.name === name);
+    return matches.length > 1 ? [`${matches.length} query folders are now named "${name}" (${matches.map(({ id }) => id).join(", ")}); rename all but one.`] : [];
+  });
+}
+function listQueryFoldersTool(client) {
   return {
-    name: "verify_page_render",
-    title: "Verify Page Render",
-    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: true },
-    description: 'Render audit of one page or every page of an app in a headless browser (1600x900 unless viewport_width is set; 1280 with route), after the app is built. On an app in Code mode it checks inside the app: sideways scrolling, content cut off at the right edge, an empty app and placeholder text; pass route to open one route of it and viewport_width (375, 768, 1280) to check each width. An app in Code mode also gets an axe-core accessibility run (WCAG 2 A/AA; `accessibility` lists violations by impact) and a screenshot path. Reports what lint cannot see: Html/Text widgets that render empty (a multi-line binding, a broken expression), placeholder text a customer would read as a bug ("undefined", "NaN", "Invalid date", "Tab 1", "Select..", a literal \\n), text clipped inside its box, and components overlapping each other. Run it once per page before the handoff and review every finding; report unverified behavior explicitly. Opens the version being edited with the builder\'s ToolJet session, or a separate app-scoped OAuth viewer credential (limited to the viewer origin), so a private app is audited without being made public. Only saved, static, bounded read queries may run; writes, dynamic queries and queries requiring confirmation are blocked and reported as unverified. WebSockets to the ToolJet origin pass; any other WebSocket is closed and reported as a `blocked_socket` finding, which does not make `ok` false. Returns { pages: [{ page, url, widgets, findings: [{ kind, component, detail }] }], ok }.',
+    name: "list_query_folders",
+    title: "List Query Folders",
+    strictInput: true,
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
+    description: `List an app version's query folders and which queries are in each, in the query panel's Custom order (as saved, before the panel sorts by name or type or filters a search). Returns {version_id, items, folder_count, query_count, top_level_query_count}: items is the top level, where queries with no saved place come first, then the folders and queries saved at the top level in their saved order, each {type:"folder", id, name, queries:[{type:"query", id, name}]} or {type:"query", id, name}. A position is the index in items, or in a folder's queries. A folder made through the API can hold a folder; the editor only nests one level. unplaced_folders lists folders the panel does not show (in_loop: saved inside each other), hidden_queries the queries saved in such a loop. Past 150 queries each folder shows query_count and its nested folders instead of its queries (compact:true); pass folder_id for one folder's queries. On Community Edition the list has no folders, only the queries. ` + VERSION_NOTE,
     inputSchema: {
-      app_id: external_exports.string().regex(/^[A-Za-z0-9_-]+$/),
-      page_handle: external_exports.string().optional().describe("one page handle; omit to audit every page"),
-      viewer_url: external_exports.string().optional().describe("canonical viewer base URL; alternate origins require host configuration in MCP_RENDER_AUDIT_ALLOWED_ORIGINS"),
-      viewport_width: external_exports.number().int().min(320).max(2560).optional().describe("window width in px; default 1280 with route, else 1600"),
-      route: external_exports.string().regex(/^\/[A-Za-z0-9_\-\/:.]*$/).optional().describe("a Code mode route path to open, such as /orders/36")
+      version_id: external_exports.string().describe("The app version whose queries to list."),
+      folder_id: external_exports.string().optional().describe("Only this folder's contents: its id or exact name.")
     },
     async handler(args) {
-      const release = await waitForRenderAudit(client.renderAuditGrant);
-      if (!release)
-        return fail(new Error("Render verification is busy; rendering remains unverified. Retry shortly."));
       try {
-        if (!/^[A-Za-z0-9_-]+$/.test(args.app_id))
-          return fail(new Error("Invalid app id"));
-        const { base, origins } = renderAuditBase(viewerBase(), args.viewer_url);
-        if (client.browserRenderOrigin && new URL(base).origin !== client.browserRenderOrigin) {
-          return fail(new Error("OAuth render verification must use the configured ToolJet deployment origin"));
+        checkIds({ version_id: args.version_id }, "Nothing was read.");
+        if (args.folder_id !== void 0 && !args.folder_id.trim()) {
+          throw new Error("folder_id is empty: pass a query folder id or exact name, or leave it out to list every folder.");
         }
-        const summary = await client.getAppSummary(args.app_id);
-        const allPages = summary.pages ?? [];
-        const visible = allPages.filter((p) => p.hidden !== true && p.hidden?.value !== true && p.hidden?.value !== "{{true}}");
-        const pages = args.route && !args.page_handle ? (visible.length ? visible : allPages).slice(0, 1) : allPages;
-        const version = await client.editingVersionName?.(args.app_id).catch(() => void 0);
-        const query = new URLSearchParams();
-        if (version) {
-          query.set("env", "development");
-          query.set("version", version);
-        }
-        if (args.route)
-          query.set("route", args.route);
-        const preview = query.toString() ? `?${query}` : "";
-        const targets = pages.filter((p) => !args.page_handle || p.handle === args.page_handle).map((p) => ({ page: p.handle ?? p.name ?? "home", url: `${base}/applications/${args.app_id}/${encodeURIComponent(p.handle ?? "home")}${preview}` }));
-        if (!targets.length)
-          return fail(new Error(`no page ${args.page_handle ?? ""} in app ${args.app_id}`));
-        if (summary.queries?.length) {
-          if (!summary.version_id)
-            return fail(new Error("Cannot verify datasource eligibility without an app version."));
-          if (summary.queries.some((query2) => !query2.data_source_id)) {
-            return fail(new Error("Cannot verify an app query datasource; refusing browser verification."));
-          }
-          await client.listDatasources(summary.version_id);
-          await Promise.all([...new Set(summary.queries.map((query2) => query2.data_source_id))].map((id) => client.assertDatasourceAllowed(id, summary.version_id)));
-        }
-        const options = {
-          channel: process.env.MCP_RENDER_AUDIT_CHANNEL || "chrome",
-          executablePath: process.env.MCP_RENDER_AUDIT_CHROME || void 0,
-          allowedOrigins: origins,
-          privateOrigins: renderAuditPrivateOrigins(viewerBase()),
-          savedQueries: summary,
-          viewportWidth: args.viewport_width ?? (args.route ? 1280 : void 0),
-          codePage: Boolean(args.route),
-          // MCP_RENDER_AUDIT_SESSION=off keeps the browser unauthenticated (private apps are then reported unverified).
-          session: process.env.MCP_RENDER_AUDIT_SESSION === "off" ? void 0 : client.browserRenderOrigin ? await client.viewerSession?.(args.app_id) : await client.viewerSession?.(args.app_id).catch(() => void 0)
-        };
-        const reports = await auditPages(targets, options, driver);
-        const total = reports.reduce((n, r) => n + r.findings.filter((f) => !INFORMATIONAL_KINDS.has(f.kind)).length, 0);
-        const axeCount = reports.reduce((n, r) => n + (r.accessibility?.length ?? 0), 0);
-        return ok({ pages: reports, ok: total === 0, findings: total, ...reports.some((r) => r.accessibility) ? { accessibility_violations: axeCount } : {} });
-      } catch (err) {
-        return fail(err);
-      } finally {
-        release();
+        const layout = await readLayout(client, args.version_id);
+        if (args.folder_id === void 0)
+          return ok(describeLayout(args.version_id, layout));
+        return ok(describeFolder(args.version_id, layout, resolveFolder(layout, args.folder_id, args.version_id)));
+      } catch (error) {
+        return fail(error);
       }
     }
   };
 }
+function createQueryFoldersTool(client) {
+  return {
+    name: "create_query_folders",
+    title: "Create Query Folders",
+    strictInput: true,
+    annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+    description: "Create one or more query folders in an app version's query panel. Names are trimmed, use letters, digits and spaces (ToolJet's rule) and are unique per version: a name that already exists is returned with created:false instead of failing, so a retry is safe. New folders go to the top of the saved order, keeping the order of names among themselves (queries with no saved place still show first). Every folder is read back. Returns {version_id, folders:[{id, name, created}], warnings?}. Then place queries with move_queries, or pass folder_id per query to add_queries. " + WRITE_NOTE + " " + VERSION_NOTE,
+    inputSchema: {
+      version_id: external_exports.string().describe("The app version to add the folders to."),
+      app_id: appIdInput,
+      names: external_exports.array(external_exports.string()).min(1).max(20).describe("Folder names, in the order they should appear.")
+    },
+    async handler(args) {
+      try {
+        const appId = args.app_id?.trim() || void 0;
+        checkIds({ version_id: args.version_id, app_id: appId }, "Nothing was created.");
+        const names = args.names.map((name) => name.trim());
+        const problems = names.map((name, index) => folderNameProblem(name) ?? (names.indexOf(name) !== index ? `Query folder name "${name}" is given twice.` : void 0)).filter(Boolean);
+        if (problems.length)
+          throw new Error(`${problems.join(" ")} Nothing was created.`);
+        const layout = await beforeWrite(readFolders(client, args.version_id), "Nothing was created.");
+        let state = await versionState(client, args.version_id, appId, "Nothing was created.");
+        const folders = [...layoutFolders(layout.items), ...layout.unplaced];
+        const ambiguous = names.map((name) => folders.filter((folder) => folder.name === name)).filter((matches) => matches.length > 1).map((matches) => `${matches.length} query folders are already named "${matches[0].name}" (${matches.map((folder) => folder.id).join(", ")}).`);
+        if (ambiguous.length)
+          throw new Error(`${ambiguous.join(" ")} Rename all but one first. Nothing was created.`);
+        const existing = new Map(folders.map((folder) => [folder.name, folder.id]));
+        const missing = names.filter((name) => !existing.has(name));
+        const created = /* @__PURE__ */ new Map();
+        const order = [...missing].reverse();
+        for (const [step, name] of order.entries()) {
+          const rest = order.slice(step + 1);
+          if (step > 0) {
+            try {
+              state = await client.getVersionEditState(args.version_id, appId);
+            } catch (error) {
+              throw await createFailure(client, args.version_id, created, void 0, [name, ...rest], `Could not confirm that version ${args.version_id} is still a draft (${errorText(error)})`);
+            }
+          }
+          const refusal = folderVersionRefusal(state, args.version_id, step ? "" : "Nothing was created.");
+          if (refusal) {
+            if (!step)
+              throw new Error(refusal);
+            throw await createFailure(client, args.version_id, created, void 0, [name, ...rest], refusal);
+          }
+          let folder;
+          try {
+            folder = await client.createQueryFolder(args.version_id, name);
+          } catch (raw) {
+            const error = queryFolderError(raw);
+            if (isNameConflict(error)) {
+              const now = await readFolders(client, args.version_id).catch(() => void 0);
+              const match = now && [...layoutFolders(now.items), ...now.unplaced].filter((candidate) => candidate.name === name);
+              if (match?.length === 1) {
+                existing.set(name, match[0].id);
+                continue;
+              }
+            }
+            if (!created.size && definiteRejection(error)) {
+              if (error instanceof QueryFolderCapabilityError)
+                throw error;
+              const skipped = rest.length ? ` Not attempted: ${rest.map((other) => `"${other}"`).join(", ")}.` : "";
+              throw new Error(`${name}: ${sentence(error)}${skipped} Nothing was created.`);
+            }
+            throw await createFailure(client, args.version_id, created, { name, error }, rest);
+          }
+          created.set(name, folder.id);
+        }
+        const after = await readBack(() => readFolders(client, args.version_id), created.size ? `create_query_folders: ToolJet created ${[...created.keys()].map((name) => `"${name}"`).join(", ")}` : "create_query_folders: every folder already existed");
+        const shown = new Set(layoutFolders(after.items).map(({ id }) => id));
+        const all = new Map([...layoutFolders(after.items), ...after.unplaced].map((folder) => [folder.id, folder]));
+        const outcome = names.map((name) => {
+          const id = created.get(name) ?? existing.get(name);
+          const now = all.get(id);
+          return { id, name, created: created.has(name), now: now ? now.name === name ? "present" : `renamed to "${now.name}"` : "missing" };
+        });
+        const wrong = outcome.filter(({ now }) => now !== "present");
+        if (wrong.length) {
+          throw new Error(`create_query_folders: reading the folders back does not show every folder as expected (${wrong.map(({ id, name, now }) => `"${name}" (${id}) is ${now}`).join("; ")}). Each folder: ${JSON.stringify(outcome)}. Check with list_query_folders before creating again.`);
+        }
+        const warnings = [];
+        for (const [name, id] of created) {
+          if (!shown.has(id))
+            warnings.push(`Folder "${name}" (${id}) has no place in the query panel; place it with move_queries {version_id, moves: [{folder_id, position}]}.`);
+        }
+        const top = after.items.map(({ id }) => id);
+        const newIds = names.filter((name) => created.has(name)).map((name) => created.get(name));
+        const readOrder = [...newIds].filter((id) => top.includes(id)).sort((a, b) => top.indexOf(a) - top.indexOf(b));
+        if (readOrder.join() !== newIds.filter((id) => top.includes(id)).join()) {
+          warnings.push("The new folders read back in a different order than given (another change may have landed at the same time); reorder them with move_queries if the order matters.");
+        }
+        warnings.push(...duplicateNames(after, created.keys()));
+        return ok({
+          version_id: args.version_id,
+          folders: outcome.map(({ id, name, created: made }) => ({ id, name, created: made })),
+          ...warnings.length ? { warnings } : {}
+        });
+      } catch (error) {
+        return fail(error);
+      }
+    }
+  };
+}
+async function createFailure(client, versionId, created, failed, unattempted, stopped) {
+  let now;
+  try {
+    now = await readFolders(client, versionId);
+  } catch {
+    now = void 0;
+  }
+  const all = now ? [...layoutFolders(now.items), ...now.unplaced] : [];
+  const skipped = unattempted.length ? ` Not attempted: ${unattempted.map((name) => `"${name}"`).join(", ")}.` : "";
+  const completed = [...created].map(([name, id]) => ({
+    id,
+    name,
+    confirmed: now ? all.some((folder) => folder.id === id && folder.name === name) : "unverified: the read-back failed"
+  }));
+  const failures = [];
+  if (failed) {
+    const definite = definiteRejection(failed.error);
+    const seen = all.filter((folder) => folder.name === failed.name).map(({ id }) => id);
+    const observed = seen.length ? ` A folder of that name now exists (${seen.join(", ")}), maybe made by someone else.` : "";
+    const outcome = definite ? " ToolJet refused it." : " It may have been created: check with list_query_folders.";
+    failures.push(`${failed.name}: ${bareText(failed.error)}.${outcome}${observed}`);
+  }
+  if (stopped)
+    failures.push(`${stopped}.`);
+  if (skipped)
+    failures.push(skipped.trim());
+  const cause = failed?.error ?? new Error(stopped);
+  if (!created.size)
+    return new Error(failed ? failures.join(" ") : `${failures.join(" ")} Nothing was created.`);
+  return new PartialWriteError("createQueryFolders", completed, failures, cause);
+}
+var moveSchema = external_exports.object({
+  query_id: external_exports.string().optional().describe("A query to move: its id or exact name."),
+  folder_id: external_exports.string().optional().describe("Instead of query_id: a folder to reposition (id or exact name)."),
+  to_folder_id: external_exports.string().optional().describe("The folder the query goes into: its id or exact name. Not for a folder."),
+  to_top_level: external_exports.boolean().optional().describe("true moves the item out of its folder to the top level."),
+  position: external_exports.number().int().min(0).optional().describe("0-based position in the destination; omitted or past the end means the end.")
+}).strict();
+function moveQueriesTool(client) {
+  return {
+    name: "move_queries",
+    title: "Move Queries Between Query Folders",
+    strictInput: true,
+    annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
+    description: "Move queries into a query folder, between folders, or back out to the top level, and reorder queries and folders in the query panel's saved (Custom) order. Each move names query_id (or folder_id, to reposition a folder), then to_folder_id (into that folder) or to_top_level:true (out of any folder), or neither to stay in the current folder or top level, and an optional 0-based position there (omitted, or past the end, means the end; to keep an item where it is, leave it out of moves). A folder in unplaced_folders is placed at the top level with {folder_id, position}, with what is saved in it. Moves apply in order, each seeing the ones before it. The tree is read again right before writing and the moves are planned on that read (refused if a name now means a different query or folder); only the positions that change are written, in one ToolJet transaction, then read back. Moving to the end of a list keeps every other saved position; a move to a set position rewrites that list's positions, so a change another editor makes to that list in the moment between the read and the write is overwritten. Only placement changes: no query is edited or run. Returns {changed, positions_written (when changed), replanned?, warnings?, changed_lists:[{folder_id (null for the top level), name, items}], folder_count, query_count, top_level_query_count}; changed:false when nothing moved. " + WRITE_NOTE + " " + VERSION_NOTE,
+    inputSchema: {
+      version_id: external_exports.string().describe("The app version whose queries to move."),
+      app_id: appIdInput,
+      moves: external_exports.array(moveSchema).min(1).max(200)
+    },
+    async handler(args) {
+      try {
+        const appId = args.app_id?.trim() || void 0;
+        checkIds({ version_id: args.version_id, app_id: appId }, "Nothing was moved.");
+        const problems = args.moves.map(moveShapeProblem).filter(Boolean);
+        if (problems.length)
+          throw new Error(`${problems.join(" ")} Nothing was moved.`);
+        const plan = (layout) => {
+          try {
+            return applyMoves(layout, args.moves, args.version_id);
+          } catch (error) {
+            throw new Error(`${sentence(error)} Nothing was moved.`);
+          }
+        };
+        const [first, firstState] = await layoutAndState(client, args.version_id, appId, "Nothing was moved.");
+        const firstPlan = plan(first);
+        if (!firstPlan.changedParents.size) {
+          return ok({ changed: false, ...describeChangedLists(args.version_id, first, /* @__PURE__ */ new Set()) });
+        }
+        refuseUneditable(firstState, args.version_id, "Nothing was moved.");
+        const [current, state] = await layoutAndState(client, args.version_id, appId, "Nothing was moved.");
+        refuseUneditable(state, args.version_id, "Nothing was moved.");
+        const replanned = !sameLayout(first, current);
+        const final = replanned ? plan(current) : firstPlan;
+        const retargeted = final.targets.findIndex((target, index) => target !== firstPlan.targets[index]);
+        if (retargeted >= 0) {
+          throw new Error(`moves[${retargeted}] names a different query, folder or destination than it did a moment ago (renamed or moved by someone else meanwhile). Nothing was moved. Read the panel with list_query_folders and pass ids.`);
+        }
+        const writes = reorderItems(final);
+        if (!final.changedParents.size || !writes.length) {
+          return ok({ changed: false, ...replanned ? { replanned } : {}, ...describeChangedLists(args.version_id, current, /* @__PURE__ */ new Set()) });
+        }
+        const uncertain = await folderWrite(() => client.reorderQueryFolderItems(writes), "Nothing was moved.");
+        const after = await readBack(() => readLayout(client, args.version_id), uncertain ? uncertainWrite("move_queries", uncertain) : `move_queries: ToolJet accepted the move (${writes.length} positions)`);
+        const saved = writes.every((write) => (after.saved.get(`${write.childType}:${write.childId}`)?.parentId ?? null) === write.parentId);
+        if (!saved || !layoutMatches(final.layout.items, after.items, final.changedParents)) {
+          const now = JSON.stringify(describeChangedLists(args.version_id, after, final.changedParents).changed_lists);
+          throw new Error(uncertain ? `${uncertainWrite("move_queries", uncertain)}, and reading the folders back does not show the planned order, so the move may have been saved or not. Read it with list_query_folders before moving again. Now: ${now}` : "move_queries: ToolJet accepted the move but reading the folders back shows a different order (another change may have landed at the same time). Read it with list_query_folders before moving again. Now: " + now);
+        }
+        return ok({
+          changed: true,
+          positions_written: writes.length,
+          ...replanned ? { replanned: true, note: "The query panel changed after the first read; the moves were planned on the newer one." } : {},
+          ...uncertain ? { warnings: [`ToolJet's answer to the write failed (${bareText(uncertain)}), but reading back shows the move saved.`] } : {},
+          ...describeChangedLists(args.version_id, after, final.changedParents)
+        });
+      } catch (error) {
+        return fail(error);
+      }
+    }
+  };
+}
+async function layoutAndState(client, versionId, appId, notWritten) {
+  const [layout, state] = await Promise.allSettled([
+    beforeWrite(readLayout(client, versionId), notWritten),
+    versionState(client, versionId, appId, notWritten)
+  ]);
+  if (layout.status === "rejected" && layout.reason instanceof QueryFolderCapabilityError)
+    throw layout.reason;
+  if (state.status === "rejected")
+    throw state.reason;
+  if (layout.status === "rejected")
+    throw layout.reason;
+  return [layout.value, state.value];
+}
+function blankFolder(ref, notWritten) {
+  if (!ref.trim())
+    throw new Error(`folder_id is empty: pass a query folder id or exact name. ${notWritten}`);
+}
+function renameQueryFolderTool(client) {
+  return {
+    name: "rename_query_folder",
+    title: "Rename Query Folder",
+    strictInput: true,
+    annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
+    description: "Rename one query folder. The new name is trimmed, uses letters, digits and spaces and must not be taken by another folder of the version. Queries stay where they are. The name is read back. Returns {folder_id, old_name, name, renamed, warnings?}. " + WRITE_NOTE + " " + VERSION_NOTE,
+    inputSchema: {
+      version_id: external_exports.string().describe("The folder's app version."),
+      app_id: appIdInput,
+      folder_id: external_exports.string().describe("The folder: its id or exact name."),
+      name: external_exports.string().describe("The new name.")
+    },
+    async handler(args) {
+      try {
+        const appId = args.app_id?.trim() || void 0;
+        checkIds({ version_id: args.version_id, app_id: appId }, "Nothing was renamed.");
+        blankFolder(args.folder_id, "Nothing was renamed.");
+        const name = args.name.trim();
+        const problem = folderNameProblem(name);
+        if (problem)
+          throw new Error(`${problem} Nothing was renamed.`);
+        const layout = await beforeWrite(readFolders(client, args.version_id), "Nothing was renamed.");
+        const state = await versionState(client, args.version_id, appId, "Nothing was renamed.");
+        let folder;
+        try {
+          folder = resolveFolder(layout, args.folder_id, args.version_id);
+        } catch (error) {
+          throw new Error(`${sentence(error)} Nothing was renamed.`);
+        }
+        if (folder.name === name)
+          return ok({ folder_id: folder.id, old_name: folder.name, name, renamed: false });
+        const taken = [...layoutFolders(layout.items), ...layout.unplaced].find((candidate) => candidate.name === name);
+        if (taken)
+          throw new Error(`Another query folder is already named "${name}" (${taken.id}). Nothing was renamed.`);
+        refuseUneditable(state, args.version_id, "Nothing was renamed.");
+        const uncertain = await folderWrite(() => client.renameQueryFolder(folder.id, name), "Nothing was renamed.", (error) => isNameConflict(error) ? `Another query folder is already named "${name}". Nothing was renamed.` : void 0);
+        const after = await readBack(() => readFolders(client, args.version_id), uncertain ? uncertainWrite("rename_query_folder", uncertain) : `rename_query_folder: ToolJet accepted renaming ${folder.id} to "${name}"`);
+        const saved = [...layoutFolders(after.items), ...after.unplaced].find(({ id }) => id === folder.id);
+        if (saved?.name !== name) {
+          const now = saved ? `"${saved.name}"` : "missing";
+          throw new Error(uncertain ? `${uncertainWrite("rename_query_folder", uncertain)}, and folder ${folder.id} reads back as ${now}, so the rename may have been saved or not. Check with list_query_folders before renaming again.` : `rename_query_folder: ToolJet accepted the rename but folder ${folder.id} reads back as ${now}. Check with list_query_folders before renaming again.`);
+        }
+        const warnings = [
+          ...uncertain ? [`ToolJet's answer to the write failed (${bareText(uncertain)}), but reading back shows the rename saved.`] : [],
+          ...duplicateNames(after, [name])
+        ];
+        return ok({ folder_id: folder.id, old_name: folder.name, name, renamed: true, ...warnings.length ? { warnings } : {} });
+      } catch (error) {
+        return fail(error);
+      }
+    }
+  };
+}
+function deleteQueryFolderTool(client) {
+  return {
+    name: "delete_query_folder",
+    title: "Delete Query Folder",
+    strictInput: true,
+    annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
+    description: "Delete one query folder after the user approves; pass confirm:true. Only the folder goes: what it holds moves to the top level of the query panel, and no query is ever deleted (delete a query with delete_query). The deletion is read back. Returns {deleted, folder_id, name, queries_moved_to_top_level, folders_moved_to_top_level?, warnings?}: what the folder held at the read just before the delete and is at the top level after it (ToolJet does not return the set it moved). " + WRITE_NOTE + " " + VERSION_NOTE,
+    inputSchema: {
+      version_id: external_exports.string().describe("The folder's app version."),
+      app_id: appIdInput,
+      folder_id: external_exports.string().describe("The folder: its id or exact name."),
+      confirm: external_exports.literal(true)
+    },
+    async handler(args) {
+      try {
+        const appId = args.app_id?.trim() || void 0;
+        checkIds({ version_id: args.version_id, app_id: appId }, "Nothing was deleted.");
+        blankFolder(args.folder_id, "Nothing was deleted.");
+        const [layout, state] = await layoutAndState(client, args.version_id, appId, "Nothing was deleted.");
+        let folder;
+        try {
+          folder = resolveFolder(layout, args.folder_id, args.version_id);
+        } catch (error) {
+          throw new Error(`${sentence(error)} Nothing was deleted.`);
+        }
+        refuseUneditable(state, args.version_id, "Nothing was deleted.");
+        const children = savedChildren(layout, folder.id);
+        const uncertain = await folderWrite(() => client.deleteQueryFolder(folder.id), "Nothing was deleted.");
+        const after = await readBack(() => readLayout(client, args.version_id), uncertain ? uncertainWrite("delete_query_folder", uncertain) : `delete_query_folder: ToolJet accepted deleting folder ${folder.id}`);
+        if ([...layoutFolders(after.items), ...after.unplaced, ...after.hidden].some((candidate) => candidate.id === folder.id)) {
+          throw new Error(uncertain ? `${uncertainWrite("delete_query_folder", uncertain)}, and folder ${folder.id} still exists, so the delete may have been saved or not yet. Check with list_query_folders before deleting again.` : `delete_query_folder: ToolJet returned success but folder ${folder.id} still exists.`);
+        }
+        const names = new Map([...itemNames(layout), ...itemNames(after)]);
+        const atTop = children.filter((child) => after.saved.get(itemKey(child))?.parentId === null);
+        const describe = (type) => atTop.filter((child) => child.type === type).map(({ id }) => ({ id, name: names.get(`${type}:${id}`) }));
+        const movedFolders = describe("folder");
+        return ok({
+          deleted: true,
+          folder_id: folder.id,
+          name: folder.name,
+          queries_moved_to_top_level: describe("query"),
+          ...movedFolders.length ? { folders_moved_to_top_level: movedFolders } : {},
+          ...uncertain ? { warnings: [`ToolJet's answer to the delete failed (${bareText(uncertain)}), but reading back shows the folder gone.`] } : {}
+        });
+      } catch (error) {
+        return fail(error);
+      }
+    }
+  };
+}
+function itemNames(layout) {
+  const all = [...layoutFolders(layout.items), ...layoutQueries(layout.items), ...layout.unplaced, ...layout.hidden];
+  return new Map(all.map((item) => [itemKey(item), item.name]));
+}
+async function resolveQueryFolderIds(client, target, perQuery, batchDefault) {
+  const refs2 = perQuery.map((ref) => ref ?? batchDefault);
+  if (refs2.every((ref) => ref === void 0))
+    return refs2;
+  const blank = [
+    ...perQuery.flatMap((ref, index) => ref !== void 0 && !ref.trim() ? [`queries[${index}].folder_id`] : []),
+    ...batchDefault !== void 0 && !batchDefault.trim() && perQuery.some((ref) => ref === void 0) ? ["folder_id"] : []
+  ];
+  if (blank.length) {
+    throw new Error(`${blank.join(", ")} is empty: pass a query folder id or exact name, or leave it out. No query was written.`);
+  }
+  const { versionId } = target;
+  const notWritten = "No query was written.";
+  const [read, state] = await Promise.allSettled([
+    readFolders(client, versionId),
+    versionState(client, versionId, target.appId?.trim() || void 0, notWritten)
+  ]);
+  if (read.status === "rejected" && read.reason instanceof QueryFolderCapabilityError) {
+    throw new Error(`${read.reason.bare} ${notWritten}`);
+  }
+  if (state.status === "rejected")
+    throw state.reason;
+  refuseUneditable(state.value, versionId, notWritten);
+  if (read.status === "rejected")
+    throw new Error(`${sentence(read.reason)} ${notWritten}`);
+  const layout = read.value;
+  return refs2.map((ref) => {
+    if (ref === void 0)
+      return void 0;
+    let folder;
+    try {
+      folder = resolveFolder(layout, ref, versionId);
+    } catch (error) {
+      const advice = /is ambiguous/.test(errorText(error)) ? "" : " Create it with create_query_folders first.";
+      throw new Error(`${sentence(error)}${advice} ${notWritten}`);
+    }
+    if (layout.unplaced.includes(folder)) {
+      throw new Error(`Query folder "${folder.name}" (${folder.id}) has no place in the query panel, so a query saved in it would not show there. Place it with move_queries {version_id, moves: [{folder_id, position}]} first. ${notWritten}`);
+    }
+    return folder.id;
+  });
+}
+async function queryPlacementWarnings(client, versionId, placed) {
+  if (!placed.length)
+    return [];
+  let raw;
+  try {
+    raw = await client.listQueryFolders(versionId);
+  } catch (error) {
+    return [`Could not read the query folders back to confirm placement (${bareText(queryFolderError(error))}); check with list_query_folders.`];
+  }
+  const layout = buildLayout(raw, []);
+  const shown = new Map(layoutFolders(layout.items).map((folder) => [folder.id, folder]));
+  const exists = new Set(raw.folders.map(({ id }) => id));
+  const parents = new Map(raw.folderMappings.filter((mapping) => mapping.childType === "query").map((mapping) => [canonicalId(mapping.childId), mapping.parentId ?? null]));
+  return placed.flatMap(({ query_id, name, folder_id }) => {
+    const parent = parents.get(canonicalId(query_id));
+    if (parent === folder_id && shown.has(folder_id))
+      return [];
+    const observed = !exists.has(folder_id) ? `folder ${folder_id} no longer exists` : !shown.has(folder_id) ? `folder ${folder_id} has no place in the query panel` : parent === void 0 ? "it has no saved place (it shows first, at the top level)" : parent === null ? "it is at the top level" : `it is in folder ${parent}`;
+    return [`Query "${name}" (${query_id}) was saved, but not in folder ${folder_id}: ${observed}. Place it with move_queries.`];
+  });
+}
 export {
+  redactRunResult as A,
+  capUnattendedOutput as B,
+  redactQueryText as C,
+  prepareComponentBatch as D,
   applyAppPhaseTool as a,
-  renameAppTool as b,
+  listQueryFoldersTool as b,
   componentInputSchema as c,
   dbColumnTypeSchema as d,
-  validatePersistedAppSummary as e,
-  libraryPinErrors as f,
-  checkQueryScripts as g,
-  enablesTransformation as h,
-  inspectUpdateCompatibility as i,
-  containsComponentBinding as j,
-  runUnattended as k,
+  createQueryFoldersTool as e,
+  deleteQueryFolderTool as f,
+  runQueryTool as g,
+  renameAppTool as h,
+  libraryPinErrors as i,
+  checkQueryScripts as j,
+  inspectUpdateCompatibility as k,
   lintAppSpecTool as l,
-  failureRecovery as m,
+  moveQueriesTool as m,
   normalizePlanBindingAliases as n,
-  failureVerification as o,
+  resolveQueryFolderIds as o,
   plannedTableSchema as p,
-  queryResultBindingHint as q,
-  runQueryTool as r,
-  schemaNameHint as s,
-  redactRunResult as t,
-  capUnattendedOutput as u,
-  verifyPageRenderTool as v,
-  redactQueryText as w,
-  prepareComponentBatch as x
+  queryPlacementWarnings as q,
+  renameQueryFolderTool as r,
+  enablesTransformation as s,
+  containsComponentBinding as t,
+  runUnattended as u,
+  validatePersistedAppSummary as v,
+  queryResultBindingHint as w,
+  failureRecovery as x,
+  failureVerification as y,
+  schemaNameHint as z
 };
