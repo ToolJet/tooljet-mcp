@@ -1,17 +1,17 @@
 import { createRequire } from "node:module";
-import { b3 as external_exports, bv as inPackSet, bw as listWorkspaceAppsTool, bx as listWorkspaceFoldersTool, by as listWorkspaceUsersTool, bz as manageWorkspaceUsersTool, bA as updateAppSettingsTool, bg as activePackSet, bB as newPackSet, bf as ok, bd as fail, bC as editContractSchema, bD as generateEditContract, bE as verifyLibrarySelection, be as resolveRef, bF as workspaceUserActionTools, bG as readCatalogBytes, bH as allComponentSchemas } from "./chunk-Bo_m967O.js";
-import { o as strictEntry, s as specSchema, y as nodeSchema, z as loadInstalledPacks, A as codeAppScaffoldTool, B as codeAppReadFilesTool, C as codeAppWriteFilesTool, D as codeAppBuildTool, E as codeAppInstallTool, G as codeAppAddDependencyTool, H as getComponentCatalogTool, I as updateLayoutTool, J as noCodeIdentity, n as nodeCatalog, v as validateGraph, x as mapKeyRefusal, K as browserUserBindings, e as isCodeModeApp, L as browserUserMessage } from "./chunk-DgP2ElLF.js";
-import { l as loadConfig, g as createClient, h as createAppTool, m as manageThemeTool, j as capabilityRequestSchema, k as getWorkflowCapabilities, o as lint, p as apply, q as deleteNode, R as ReleaseScanTimeout, v as validateTableBatch, f as ToolJetHttpError, P as PartialWriteError, t as themeActionTools, r as workflowOperations, s as branchIdFor, u as withBranchContext } from "./chunk-4cG8UjSm.js";
-import { r as require_extension, a as require_permessage_deflate, b as require_receiver, c as require_sender, d as require_subprotocol, e as require_websocket, f as require_websocket_server, i as inspectDatasourceSchemaTool, u as updateComponentsTool, g as datasourceMetadataTools, n as normalizeComponentSpec, C as COMPONENT_FX_GUIDANCE } from "./chunk-CvjNj-Ki.js";
-import { M as McpServer, W as WebStandardStreamableHTTPServerTransport, m as manageAppPermissionsTool, a as appPermissionActionTools } from "./chunk-BJDtRfCC.js";
-import { r as require_ipaddr, g as getRequestListener, l as listWorkspaceGroupsTool, m as manageWorkspaceGroupsTool, w as workspaceGroupActionTools } from "./chunk-yT3iKsJI.js";
-import { d as dbColumnTypeSchema, c as componentInputSchema, v as verifyPageRenderTool, l as lintAppSpecTool, a as applyAppPhaseTool, r as runQueryTool, b as renameAppTool, p as plannedTableSchema, e as validatePersistedAppSummary, f as libraryPinErrors, g as checkQueryScripts, i as inspectUpdateCompatibility, n as normalizePlanBindingAliases, h as enablesTransformation, j as containsComponentBinding, k as runUnattended, q as queryResultBindingHint, m as failureRecovery, o as failureVerification, s as schemaNameHint, t as redactRunResult, u as capUnattendedOutput, w as redactQueryText, x as prepareComponentBatch } from "./chunk-8h1B48-d.js";
-import { h as containsExactValue, a as prepareQueryOptionsForWrite, i as containsNamedBinding, g as autoReadPreflight, c as normalizePlannedLayouts, d as materializeRequiredDefaultChildren, v as validateEvents, e as expandQueryLifecycles, b as persistedEventSpecs, j as persistedEventIds } from "./chunk-DFDRPUGN.js";
-import { e9 as __toESM, e8 as __commonJS, ea as __require, ej as projectJavascriptRuntime, e7 as projectAppSettings, ek as compactTheme, ei as literalCanvasColor } from "./chunk-BtazzO7x.js";
-import { l as listQueryFoldersTool, c as createQueryFoldersTool, m as moveQueriesTool, r as renameQueryFolderTool, d as deleteQueryFolderTool, a as resolveQueryFolderIds, q as queryPlacementWarnings } from "./chunk-CUIfl1tI.js";
-import { D as pageIconSchema, q as componentNameSchema, y as lintComponents, r as resolveParentRef, a as applyResolvedParent, b as introducedLintFindings, l as lintComponentSlots, G as lintRenderedGeometryBlocking, H as lintRenderedGeometryAdvisory, d as decodeComponentParent, I as FORM_SCHEMA_FIELD_TYPE_SET, J as SAFE_GENERATED_FORM_FIELD_TYPE_SET } from "./chunk-BPT6biyb.js";
-import { b as resolveStaticBindings, g as emptyViewerOnlyParams, h as emptyParamsNote, u as unresolvedNote } from "./chunk-CRqaDc_a.js";
-import { k as connectableDatasourceNames, m as getDatasourceCatalog, n as selectDatasourceQuerySchema, g as getDatasourceQuerySchema } from "./chunk-DGzdAL0F.js";
+import { a$ as external_exports, b8 as listWorkspaceAppsTool, b9 as listWorkspaceFoldersTool, ba as listWorkspaceUsersTool, bb as manageWorkspaceUsersTool, bc as updateAppSettingsTool, b5 as ok, b3 as fail, bd as prepareSqlDiscoveryQueries, be as editContractSchema, bf as generateEditContract, b4 as resolveRef, bg as workspaceUserActionTools, bh as readCatalogBytes, bi as allComponentSchemas } from "./chunk-CCGPIoWL.js";
+import { x as strictEntry, o as specSchema, G as nodeSchema, H as loadConfig, I as loadInstalledPacks, J as getComponentCatalogTool, K as updateLayoutTool, n as nodeCatalog, m as validateGraph, r as readVersionForWrite, E as mapKeyRefusal, V as VersionMismatchError, s as sameVersionId, L as browserUserBindings, f as isCodeModeApp, M as browserUserMessage, b as branchIdFor, N as withBranchContext } from "./chunk-CqLXuF4f.js";
+import { c as codeAppScaffoldTool, a as codeAppReadFilesTool, b as codeAppWriteFilesTool, d as codeAppBuildTool, e as codeAppInstallTool, f as codeAppAddDependencyTool, g as createAppTool, m as manageThemeTool, n as noCodeIdentity, h as capabilityRequestSchema, i as getWorkflowCapabilities, l as lint, j as apply, k as deleteNode, t as themeActionTools } from "./chunk-C65mA0Ab.js";
+import { r as require_extension, a as require_permessage_deflate, b as require_receiver, c as require_sender, d as require_subprotocol, e as require_websocket, f as require_websocket_server, m as manageAppPermissionsTool, i as inspectDatasourceSchemaTool, u as updateComponentsTool, g as datasourceMetadataTools, n as normalizeComponentSpec, C as COMPONENT_FX_GUIDANCE, h as appPermissionActionTools } from "./chunk-CJZy5-zW.js";
+import { O as require_ipaddr, W as WebStandardStreamableHTTPServerTransport, Q as getRequestListener, U as listWorkspaceGroupsTool, V as manageWorkspaceGroupsTool, a as autoReadPreflight, X as workspaceGroupActionTools } from "./chunk-Bj47bWgU.js";
+import { g as verifyPageRenderTool, h as containsExactValue, a as prepareQueryOptionsForWrite, i as containsNamedBinding, c as normalizePlannedLayouts, d as materializeRequiredDefaultChildren, v as validateEvents, e as expandQueryLifecycles, b as persistedEventSpecs, j as persistedEventIds } from "./chunk-TzD4N3rf.js";
+import { d as dbColumnTypeSchema, c as componentInputSchema, l as lintAppSpecTool, a as applyAppPhaseTool, b as listQueryFoldersTool, e as createQueryFoldersTool, m as moveQueriesTool, r as renameQueryFolderTool, f as deleteQueryFolderTool, g as runQueryTool, h as renameAppTool, p as plannedTableSchema, v as validatePersistedAppSummary, i as libraryPinErrors, j as checkQueryScripts, k as inspectUpdateCompatibility, n as normalizePlanBindingAliases, o as resolveQueryFolderIds, q as queryPlacementWarnings, s as enablesTransformation, t as containsComponentBinding, u as runUnattended, w as queryResultBindingHint, x as failureRecovery, y as failureVerification, z as schemaNameHint, A as redactRunResult, B as capUnattendedOutput, C as redactQueryText, D as prepareComponentBatch } from "./chunk-OIwFNIUr.js";
+import { ee as __toESM, ed as __commonJS, ef as __require, eD as inPackSet, eb as activePackSet, eE as newPackSet, eF as projectJavascriptRuntime, e9 as projectAppSettings, eG as compactTheme, ez as literalCanvasColor, eH as verifyLibrarySelection } from "./chunk-CqXAPOCM.js";
+import { M as McpServer } from "./chunk-DFzRp1Dm.js";
+import { f as createClient, R as ReleaseScanTimeout, v as validateTableBatch, T as ToolJetHttpError, P as PartialWriteError, g as workflowOperations } from "./chunk-CD-rals0.js";
+import { D as pageIconSchema, q as componentNameSchema, y as lintComponents, r as resolveParentRef, a as applyResolvedParent, b as introducedLintFindings, l as lintComponentSlots, G as lintRenderedGeometryBlocking, H as lintRenderedGeometryAdvisory, d as decodeComponentParent, I as FORM_SCHEMA_FIELD_TYPE_SET, J as SAFE_GENERATED_FORM_FIELD_TYPE_SET } from "./chunk-CUY35Y-j.js";
+import { b as resolveStaticBindings, g as emptyViewerOnlyParams, h as emptyParamsNote, u as unresolvedNote } from "./chunk-D2ZKa6V2.js";
+import { k as connectableDatasourceNames, m as getDatasourceCatalog, n as selectDatasourceQuerySchema, g as getDatasourceQuerySchema } from "./chunk-zHagAWLD.js";
 import { createHash, randomUUID } from "node:crypto";
 import { isIP } from "node:net";
 import { createServer } from "node:http";
@@ -40,10 +40,10 @@ var require_stream = __commonJS({
         this.emit("error", err);
       }
     }
-    function createWebSocketStream2(ws, options2) {
+    function createWebSocketStream2(ws, options) {
       let terminateOnDestroy = true;
       const duplex = new Duplex({
-        ...options2,
+        ...options,
         autoDestroy: false,
         emitClose: false,
         objectMode: false,
@@ -356,9 +356,9 @@ function createPrivateOAuthRelay(resource, trustedProxyHops = 0) {
   return { attach, reserve, issuer: (id) => peers.get(id)?.[0]?.issuer };
 }
 var StreamableHTTPServerTransport = class {
-  constructor(options2 = {}) {
+  constructor(options = {}) {
     this._requestContext = /* @__PURE__ */ new WeakMap();
-    this._webStandardTransport = new WebStandardStreamableHTTPServerTransport(options2);
+    this._webStandardTransport = new WebStandardStreamableHTTPServerTransport(options);
     this._requestListener = getRequestListener(async (webRequest) => {
       const context = this._requestContext.get(webRequest);
       return this._webStandardTransport.handleRequest(webRequest, {
@@ -416,8 +416,8 @@ var StreamableHTTPServerTransport = class {
   /**
    * Sends a JSON-RPC message through the transport.
    */
-  async send(message, options2) {
-    return this._webStandardTransport.send(message, options2);
+  async send(message, options) {
+    return this._webStandardTransport.send(message, options);
   }
   /**
    * Handles an incoming HTTP request, whether GET or POST.
@@ -1381,7 +1381,7 @@ function addQueriesTool(client) {
           if (prepared.errors.length)
             throw new Error(prepared.errors.join(" "));
           warnings.push(...prepared.warnings);
-          const { options: options2 } = prepared;
+          const { options } = prepared;
           const validation = prepared.validation;
           if (query.kind && query.kind !== datasource.kind) {
             warnings.push(`Query "${query.name}": caller kind "${query.kind}" was ignored; datasource kind is "${datasource.kind}".`);
@@ -1392,7 +1392,7 @@ function addQueriesTool(client) {
             operation: validation.operation,
             schema_found: validation.schemaFound
           });
-          return { query: { ...query, options: options2 }, kind: datasource.kind };
+          return { query: { ...query, options }, kind: datasource.kind };
         });
         const errors = await checkQueryScripts(client, args.version_id, args.app_id, resolved.map(({ query, kind }) => ({ name: query.name, options: query.options, kind })));
         if (errors.length)
@@ -1505,7 +1505,7 @@ function codeAppDataTool(client) {
         if (![args.tables, args.seed_data, args.queries].some((items) => items?.length)) {
           return fail(new Error("code_app_data needs at least one table, seed_data entry or query."));
         }
-        const summary = await client.getAppSummary(args.app_id);
+        const summary = await readVersionForWrite(client, args.app_id, args.version_id);
         const versionId = args.version_id ?? summary.version_id;
         if (!versionId)
           return fail(new Error(`App ${args.app_id} has no editing version to add queries to.`));
@@ -1513,7 +1513,7 @@ function codeAppDataTool(client) {
         if (queries?.length) {
           await refuseBrowserUser(client, args.app_id, queries);
           const datasources = await client.listDatasources(versionId);
-          const tooljetDb = datasources.find((source2) => source2.kind === "tooljetdb");
+          const tooljetDb = datasources.find((source) => source.kind === "tooljetdb");
           queries = queries.map(({ datasource_name, datasource_id, ...query }) => {
             if (datasource_id || datasource_name)
               return { ...query, ...datasource_id ? { datasource_id } : { datasource_name } };
@@ -1905,147 +1905,6 @@ function testDatasourceConnectionTool(client) {
     }
   };
 }
-var DIALECTS = {
-  postgresql: { quote: "double", limit: "limit", metadata: "postgresql" },
-  mysql: { quote: "backtick", limit: "limit", metadata: "mysql" },
-  mssql: { quote: "bracket", limit: "top", metadata: "mssql" },
-  snowflake: { quote: "double", limit: "limit" },
-  bigquery: { quote: "backtick", limit: "limit" },
-  oracledb: { quote: "double", limit: "fetch" }
-};
-function assertIdentifier(identifier, label) {
-  if (!identifier.trim() || identifier.length > 256 || /[\0-\x1f\x7f;`"\[\]\\]/.test(identifier)) {
-    throw new Error(`${label} contains unsupported or unsafe identifier characters.`);
-  }
-}
-function quote(kind, identifier) {
-  assertIdentifier(identifier, "SQL identifier");
-  const style = DIALECTS[kind].quote;
-  if (style === "backtick")
-    return `\`${identifier}\``;
-  if (style === "bracket")
-    return `[${identifier}]`;
-  return `"${identifier}"`;
-}
-function literal(value) {
-  return `'${value.replaceAll("'", "''")}'`;
-}
-function source(kind, schema, table) {
-  return schema ? `${quote(kind, schema)}.${quote(kind, table)}` : quote(kind, table);
-}
-function boundedSelect(kind, projection, from, limit, distinct = false) {
-  const prefix = `SELECT ${distinct ? "DISTINCT " : ""}`;
-  if (DIALECTS[kind].limit === "top")
-    return `${prefix}TOP (${limit}) ${projection} FROM ${from}`;
-  if (DIALECTS[kind].limit === "fetch")
-    return `${prefix}${projection} FROM ${from} FETCH FIRST ${limit} ROWS ONLY`;
-  return `${prefix}${projection} FROM ${from} LIMIT ${limit}`;
-}
-function options(kind, query) {
-  return {
-    mode: "sql",
-    query,
-    ...!["snowflake"].includes(kind) ? { query_params: [] } : {},
-    runOnPageLoad: false
-  };
-}
-function metadataSql(kind, purpose, schema, table) {
-  const metadata = "metadata" in DIALECTS[kind] ? DIALECTS[kind].metadata : void 0;
-  if (!metadata)
-    return void 0;
-  if (purpose !== "views" && !table)
-    throw new Error(`${purpose} discovery requires table.`);
-  if (metadata !== "mysql" && !schema)
-    throw new Error(`${purpose} discovery for ${kind} requires schema.`);
-  const schemaFilter = metadata === "mysql" && !schema ? "DATABASE()" : literal(schema);
-  const tableFilter = table ? literal(table) : void 0;
-  if (metadata === "postgresql") {
-    if (purpose === "primary_keys")
-      return `SELECT kcu.column_name, kcu.ordinal_position, tc.constraint_name FROM information_schema.table_constraints tc JOIN information_schema.key_column_usage kcu ON tc.constraint_catalog = kcu.constraint_catalog AND tc.constraint_schema = kcu.constraint_schema AND tc.constraint_name = kcu.constraint_name WHERE tc.constraint_type = 'PRIMARY KEY' AND tc.table_schema = ${schemaFilter} AND tc.table_name = ${tableFilter} ORDER BY kcu.ordinal_position`;
-    if (purpose === "foreign_keys")
-      return `SELECT kcu.constraint_name, kcu.column_name, ccu.table_schema AS referenced_schema, ccu.table_name AS referenced_table, ccu.column_name AS referenced_column FROM information_schema.table_constraints tc JOIN information_schema.key_column_usage kcu ON tc.constraint_catalog = kcu.constraint_catalog AND tc.constraint_schema = kcu.constraint_schema AND tc.constraint_name = kcu.constraint_name JOIN information_schema.constraint_column_usage ccu ON ccu.constraint_catalog = tc.constraint_catalog AND ccu.constraint_schema = tc.constraint_schema AND ccu.constraint_name = tc.constraint_name WHERE tc.constraint_type = 'FOREIGN KEY' AND tc.table_schema = ${schemaFilter} AND tc.table_name = ${tableFilter} ORDER BY kcu.constraint_name, kcu.ordinal_position`;
-    if (purpose === "indexes")
-      return `SELECT indexname AS index_name, indexdef AS definition FROM pg_indexes WHERE schemaname = ${schemaFilter} AND tablename = ${tableFilter} ORDER BY indexname`;
-    return `SELECT table_schema, table_name AS view_name FROM information_schema.views WHERE table_schema = ${schemaFilter} ORDER BY table_name`;
-  }
-  if (metadata === "mysql") {
-    if (purpose === "primary_keys")
-      return `SELECT column_name, ordinal_position, constraint_name FROM information_schema.key_column_usage WHERE table_schema = ${schemaFilter} AND table_name = ${tableFilter} AND constraint_name = 'PRIMARY' ORDER BY ordinal_position`;
-    if (purpose === "foreign_keys")
-      return `SELECT constraint_name, column_name, referenced_table_schema AS referenced_schema, referenced_table_name AS referenced_table, referenced_column_name AS referenced_column FROM information_schema.key_column_usage WHERE table_schema = ${schemaFilter} AND table_name = ${tableFilter} AND referenced_table_name IS NOT NULL ORDER BY constraint_name, ordinal_position`;
-    if (purpose === "indexes")
-      return `SELECT index_name, column_name, non_unique, seq_in_index FROM information_schema.statistics WHERE table_schema = ${schemaFilter} AND table_name = ${tableFilter} ORDER BY index_name, seq_in_index`;
-    return `SELECT table_schema, table_name AS view_name FROM information_schema.views WHERE table_schema = ${schemaFilter} ORDER BY table_name`;
-  }
-  if (purpose === "primary_keys")
-    return `SELECT kcu.COLUMN_NAME AS column_name, kcu.ORDINAL_POSITION AS ordinal_position, tc.CONSTRAINT_NAME AS constraint_name FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS tc JOIN INFORMATION_SCHEMA.KEY_COLUMN_USAGE kcu ON tc.CONSTRAINT_NAME = kcu.CONSTRAINT_NAME AND tc.TABLE_SCHEMA = kcu.TABLE_SCHEMA AND tc.TABLE_NAME = kcu.TABLE_NAME WHERE tc.CONSTRAINT_TYPE = 'PRIMARY KEY' AND tc.TABLE_SCHEMA = ${schemaFilter} AND tc.TABLE_NAME = ${tableFilter} ORDER BY kcu.ORDINAL_POSITION`;
-  if (purpose === "foreign_keys")
-    return `SELECT fk.name AS constraint_name, pc.name AS column_name, rs.name AS referenced_schema, rt.name AS referenced_table, rc.name AS referenced_column FROM sys.foreign_key_columns fkc JOIN sys.foreign_keys fk ON fk.object_id = fkc.constraint_object_id JOIN sys.tables pt ON pt.object_id = fkc.parent_object_id JOIN sys.schemas ps ON ps.schema_id = pt.schema_id JOIN sys.columns pc ON pc.object_id = pt.object_id AND pc.column_id = fkc.parent_column_id JOIN sys.tables rt ON rt.object_id = fkc.referenced_object_id JOIN sys.schemas rs ON rs.schema_id = rt.schema_id JOIN sys.columns rc ON rc.object_id = rt.object_id AND rc.column_id = fkc.referenced_column_id WHERE ps.name = ${schemaFilter} AND pt.name = ${tableFilter} ORDER BY fk.name, fkc.constraint_column_id`;
-  if (purpose === "indexes")
-    return `SELECT i.name AS index_name, c.name AS column_name, i.is_unique, ic.key_ordinal FROM sys.indexes i JOIN sys.tables t ON t.object_id = i.object_id JOIN sys.schemas s ON s.schema_id = t.schema_id JOIN sys.index_columns ic ON ic.object_id = i.object_id AND ic.index_id = i.index_id JOIN sys.columns c ON c.object_id = ic.object_id AND c.column_id = ic.column_id WHERE s.name = ${schemaFilter} AND t.name = ${tableFilter} AND i.is_hypothetical = 0 ORDER BY i.name, ic.key_ordinal`;
-  return `SELECT TABLE_SCHEMA AS table_schema, TABLE_NAME AS view_name FROM INFORMATION_SCHEMA.VIEWS WHERE TABLE_SCHEMA = ${schemaFilter} ORDER BY TABLE_NAME`;
-}
-function boundMetadata(kind, sql) {
-  if (DIALECTS[kind].limit === "top")
-    return sql.replace(/^SELECT\s+/i, "SELECT TOP (100) ");
-  if (DIALECTS[kind].limit === "fetch")
-    return `${sql} FETCH FIRST 100 ROWS ONLY`;
-  return `${sql} LIMIT 100`;
-}
-function safeName(value) {
-  return value.replace(/[^A-Za-z0-9_]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 40) || "table";
-}
-function prepareSqlDiscoveryQueries(args) {
-  if (!(args.kind in DIALECTS))
-    throw new Error(`Datasource kind "${args.kind}" is not supported by SQL discovery.`);
-  const kind = args.kind;
-  if (args.schema)
-    assertIdentifier(args.schema, "schema");
-  if (args.table)
-    assertIdentifier(args.table, "table");
-  for (const column of [...args.columns ?? [], ...args.distinctColumns ?? []])
-    assertIdentifier(column, "column");
-  const tablePurposes = args.purposes.filter((purpose) => purpose !== "views");
-  if (tablePurposes.length && !args.table)
-    throw new Error("Table-scoped SQL discovery requires table.");
-  if (args.purposes.includes("preview") && !args.columns?.length) {
-    throw new Error("Preview discovery requires one or more explicit columns; SELECT * is never generated.");
-  }
-  if (args.purposes.includes("distinct") && !args.distinctColumns?.length) {
-    throw new Error("Distinct discovery requires one or more explicit distinct_columns.");
-  }
-  const from = args.table ? source(kind, args.schema, args.table) : void 0;
-  const prefix = safeName(args.namePrefix ?? args.table ?? args.schema ?? "schema");
-  const queries = [];
-  const unsupported = [];
-  for (const purpose of [...new Set(args.purposes)]) {
-    let sql;
-    if (purpose === "count")
-      sql = `SELECT COUNT(*) AS row_count FROM ${from}`;
-    else if (purpose === "preview") {
-      sql = boundedSelect(kind, args.columns.map((column) => quote(kind, column)).join(", "), from, args.limit);
-    } else if (purpose === "distinct") {
-      sql = boundedSelect(kind, args.distinctColumns.map((column) => quote(kind, column)).join(", "), from, args.limit, true);
-    } else {
-      sql = metadataSql(kind, purpose, args.schema, args.table);
-      if (!sql) {
-        unsupported.push({
-          purpose,
-          reason: `${args.kind} does not expose a verified ${purpose} selector and MCP has no curated read-only SQL contract for it yet.`
-        });
-        continue;
-      }
-      sql = boundMetadata(kind, sql);
-    }
-    queries.push({
-      purpose,
-      name: `${prefix}_${purpose}`,
-      datasource_id: args.datasourceId,
-      options: options(kind, sql)
-    });
-  }
-  return { queries, unsupported };
-}
 var purposes = ["count", "preview", "distinct", "primary_keys", "foreign_keys", "indexes", "views"];
 function prepareSqlDiscoveryQueriesTool(client) {
   return {
@@ -2158,12 +2017,12 @@ function bindingValue(prefix, column) {
   const access = `${prefix}[${JSON.stringify(column.name)}]`;
   return column.type.toLowerCase().includes("json") ? `{{JSON.stringify(${access})}}` : `{{${access}}}`;
 }
-function generateFormSchema(columns, options2) {
-  const exclude = new Set(options2.exclude ?? []);
+function generateFormSchema(columns, options) {
+  const exclude = new Set(options.exclude ?? []);
   const omitted = [];
   const byName = new Map(columns.map((column) => [column.name, column]));
   const seen = /* @__PURE__ */ new Set();
-  const ordered = options2.include ? options2.include.flatMap((name) => {
+  const ordered = options.include ? options.include.flatMap((name) => {
     if (seen.has(name))
       return [];
     seen.add(name);
@@ -2175,7 +2034,7 @@ function generateFormSchema(columns, options2) {
   const selected = ordered.filter((column) => {
     if (exclude.has(column.name))
       return false;
-    if (options2.mode === "create" && column.type.toLowerCase() === "serial") {
+    if (options.mode === "create" && column.type.toLowerCase() === "serial") {
       omitted.push({ name: column.name, reason: "generated serial column omitted from create form" });
       return false;
     }
@@ -2189,11 +2048,11 @@ function generateFormSchema(columns, options2) {
       Object.assign(field, { values: choices, displayValues: choices.map(String) });
     if (type === "datepicker")
       Object.assign(field, { enableDate: true, enableTime: true });
-    if (options2.mode === "edit" && column.isPrimaryKey)
+    if (options.mode === "edit" && column.isPrimaryKey)
       field.styles = { disabled: true };
-    if (options2.initialValuesBinding) {
-      field.value = bindingValue(options2.initialValuesBinding, column);
-    } else if (options2.mode === "create" && column.defaultValue !== void 0) {
+    if (options.initialValuesBinding) {
+      field.value = bindingValue(options.initialValuesBinding, column);
+    } else if (options.mode === "create" && column.defaultValue !== void 0) {
       if (column.type.toLowerCase().includes("json"))
         field.value = JSON.stringify(column.defaultValue);
       else if (type === "checkbox" && booleanDefault(column.defaultValue) !== void 0) {
@@ -2202,10 +2061,10 @@ function generateFormSchema(columns, options2) {
         field.value = "{{0}}";
       else
         field.value = column.defaultValue;
-    } else if (options2.mode === "create" && type === "datepicker") {
+    } else if (options.mode === "create" && type === "datepicker") {
       field.value = "{{null}}";
     }
-    field = mergeField(field, options2.fieldOverrides?.[column.name]);
+    field = mergeField(field, options.fieldOverrides?.[column.name]);
     const finalType = field.type;
     if (typeof finalType !== "string" || !FORM_SCHEMA_FIELD_TYPE_SET.has(finalType)) {
       throw new Error(`Form field "${column.name}" has unsupported type "${String(finalType)}".`);
@@ -2223,9 +2082,9 @@ function generateFormSchema(columns, options2) {
     throw new Error(`Generated ToolJet Form is not layout-safe for ${standaloneFields.join(", ")}. FormUtils does not pass label alignment through to generated fields; Dropdown/Multiselect labels do not align with inputs, and TextArea retains a literal "Label" and can render as a single-line control. Build the entire form from standalone components in one add_components call, set styles.alignment.value="top" on every labelled input, use a consistent two-column grid for compact fields, and make TextArea fields full-width. Generated Form is approved only for textinput, number, emailinput, password, datepicker, and checkbox fields.`);
   }
   const schema = {
-    title: options2.title ?? `${options2.mode === "create" ? "Create" : "Edit"} ${humanize(options2.tableName)}`,
+    title: options.title ?? `${options.mode === "create" ? "Create" : "Edit"} ${humanize(options.tableName)}`,
     properties: fields,
-    submitButton: { value: options2.submitLabel ?? (options2.mode === "create" ? "Create" : "Save changes") }
+    submitButton: { value: options.submitLabel ?? (options.mode === "create" ? "Create" : "Save changes") }
   };
   const recommendedCanvasHeight = Math.max(300, selected.length * 70);
   const recommendedFormHeight = recommendedCanvasHeight + 130;
@@ -2249,7 +2108,7 @@ function generateFormSchema(columns, options2) {
       default_value: column.defaultValue,
       foreign_keys: column.foreignKeys,
       generated_type: fields[column.name].type,
-      overridden: !!options2.fieldOverrides?.[column.name]
+      overridden: !!options.fieldOverrides?.[column.name]
     })),
     omitted_fields: omitted,
     layout_guidance: {
@@ -2349,7 +2208,7 @@ function getAppTool(client) {
     }
   };
 }
-var APP_FIELDS = ["app_id", "name", "version_id", "editor_frozen", "environment", "component_library", "component_libraries"];
+var APP_FIELDS = ["app_id", "name", "version_id", "home_page_id", "editor_frozen", "environment", "component_library", "component_libraries"];
 var PAGE_FIELDS = ["id", "name", "handle", "icon", "hidden", "index", "is_page_group", "page_group_id"];
 var COMPONENT_FIELDS = [
   "id",
@@ -2380,8 +2239,8 @@ function validatePaths(paths, roots, label) {
     }
   }
 }
-function readPath(source2, segments) {
-  let cursor = source2;
+function readPath(source, segments) {
+  let cursor = source;
   for (const segment of segments) {
     if (cursor === null || typeof cursor !== "object" || !Object.prototype.hasOwnProperty.call(cursor, segment)) {
       return { found: false };
@@ -2402,11 +2261,11 @@ function writePath(target2, segments, value) {
   }
   cursor[segments.at(-1)] = value;
 }
-function pickPaths(source2, paths) {
+function pickPaths(source, paths) {
   const result = {};
   for (const path of paths) {
     const segments = path.split(".");
-    const selected = readPath(source2, segments);
+    const selected = readPath(source, segments);
     if (selected.found)
       writePath(result, segments, selected.value);
   }
@@ -2783,7 +2642,7 @@ function deletePageTool(client) {
     },
     async handler(args) {
       try {
-        const before = await client.getAppSummary(args.app_id);
+        const before = await readVersionForWrite(client, args.app_id, args.version_id);
         const page = before.pages.find((candidate) => candidate.id === args.page_id);
         if (!page)
           throw new Error(`delete_page: page ${args.page_id} was not found in app ${args.app_id}.`);
@@ -2792,6 +2651,9 @@ function deletePageTool(client) {
         }
         if (page.handle === "home" || page.name === "Home") {
           throw new Error("delete_page: the native Home page cannot be deleted; rename, restyle, or reorder it with update_pages.");
+        }
+        if (before.home_page_id && page.id === before.home_page_id) {
+          throw new Error(`delete_page: page "${page.name ?? page.id}" is this version's home page and cannot be deleted; rename, restyle, or reorder it with update_pages.`);
         }
         const ownedSourceIds = /* @__PURE__ */ new Set([page.id, ...page.components.map((component) => component.id)]);
         const incomingEvents = before.events.filter((event) => !ownedSourceIds.has(event.sourceId ?? "") && [...ownedSourceIds].some((targetId) => containsExactValue(event.event, targetId)));
@@ -2804,7 +2666,7 @@ function deletePageTool(client) {
           pageId: args.page_id,
           deleteAssociatedPages: args.delete_associated_pages
         });
-        const after = await client.getAppSummary(args.app_id);
+        const after = await client.getAppSummary(args.app_id, args.version_id);
         if (after.pages.some((candidate) => candidate.id === args.page_id)) {
           throw new Error(`delete_page: ToolJet returned success but page ${args.page_id} still exists.`);
         }
@@ -2854,25 +2716,25 @@ function addQueryTool(client) {
         const prepared = prepareQueryOptionsForWrite(datasource.kind, args.options);
         if (prepared.errors.length)
           return fail(new Error(prepared.errors.join(" ")));
-        const { options: options2, warnings } = prepared;
+        const { options, warnings } = prepared;
         const validation = prepared.validation;
         if (args.kind && args.kind !== datasource.kind) {
           warnings.push(`Caller kind "${args.kind}" was ignored; datasource "${args.datasource_id}" is kind "${datasource.kind}".`);
         }
-        const errors = await checkQueryScripts(client, args.version_id, args.app_id, [{ name: args.name, kind: datasource.kind, options: options2 }]);
+        const errors = await checkQueryScripts(client, args.version_id, args.app_id, [{ name: args.name, kind: datasource.kind, options }]);
         if (errors.length)
           return fail(new Error(errors.join(" ")));
-        warnings.push(...await inspectUpdateCompatibility(client, [{ name: args.name, kind: datasource.kind, options: options2 }]));
+        warnings.push(...await inspectUpdateCompatibility(client, [{ name: args.name, kind: datasource.kind, options }]));
         const result = await client.createQuery({
           versionId: args.version_id,
           dataSourceId: args.datasource_id,
           name: args.name,
-          options: options2,
+          options,
           kind: datasource.kind
         });
         return ok({
           ...result,
-          warnings,
+          warnings: [...warnings, ...result?.warnings ?? []],
           validation: { kind: datasource.kind, operation: validation.operation, schema_found: validation.schemaFound }
         });
       } catch (err) {
@@ -2992,11 +2854,13 @@ function addComponentsTool(client) {
       const pageWarnings = [];
       let summary;
       try {
-        summary = await client.getAppSummary(args.app_id);
-      } catch {
+        summary = await readVersionForWrite(client, args.app_id, args.version_id);
+      } catch (error) {
+        if (error instanceof VersionMismatchError)
+          return fail(error);
         pageWarnings.push("Existing-page geometry and binding aliases were not checked because the app summary was unavailable; use exact runtime names and verify the target page.");
       }
-      if (summary?.version_id && summary.version_id !== args.version_id) {
+      if (summary?.version_id && !sameVersionId(summary.version_id, args.version_id)) {
         return fail(new Error("Cannot validate this write: the app summary is for a different editing version. Refresh the app version before adding components."));
       }
       if (summary)
@@ -3091,13 +2955,15 @@ function addComponentBatchesTool(client) {
       let summary;
       if (needsAliases || targetsExistingParent) {
         try {
-          summary = await client.getAppSummary(args.app_id);
-          if (summary.version_id && summary.version_id !== args.version_id) {
+          summary = await readVersionForWrite(client, args.app_id, args.version_id);
+          if (summary.version_id && !sameVersionId(summary.version_id, args.version_id)) {
             return fail(new Error("Cannot normalize this write against a different editing version. Refresh the app version."));
           }
           if (needsAliases)
             aliasWarnings.push(...normalizePlanBindingAliases({ pages }, summary));
-        } catch {
+        } catch (error) {
+          if (error instanceof VersionMismatchError)
+            return fail(error);
           if (needsAliases)
             aliasWarnings.push("Batch component aliases were not normalized because existing names could not be read. Use exact runtime names.");
         }
@@ -3183,7 +3049,7 @@ function deleteComponentsTool(client) {
     },
     async handler(args) {
       try {
-        const before = await client.getAppSummary(args.app_id);
+        const before = await readVersionForWrite(client, args.app_id, args.version_id);
         const page = before.pages.find((candidate) => candidate.id === args.page_id);
         if (!page)
           throw new Error(`delete_components: page ${args.page_id} was not found.`);
@@ -3236,7 +3102,7 @@ function deleteComponentsTool(client) {
           pageId: args.page_id,
           componentIds: args.component_ids
         });
-        const after = await client.getAppSummary(args.app_id);
+        const after = await client.getAppSummary(args.app_id, args.version_id);
         const remaining = after.pages.flatMap((candidate) => candidate.components).filter((component) => requested.has(component.id));
         if (remaining.length) {
           throw new Error(`delete_components: ToolJet returned success but these components still exist: ` + remaining.map((component) => component.id).join(", "));
@@ -3295,7 +3161,7 @@ function addEventsTool(client) {
     },
     async handler(args) {
       try {
-        const summary = await client.getAppSummary(args.app_id);
+        const summary = await readVersionForWrite(client, args.app_id, args.version_id);
         const events = args.events.map((event) => ({
           sourceId: event.source_id ?? event.component_id,
           sourceType: event.source_type ?? "component",
@@ -3352,7 +3218,7 @@ function addQueryLifecyclesTool(client) {
     },
     async handler(args) {
       try {
-        const summary = await client.getAppSummary(args.app_id);
+        const summary = await readVersionForWrite(client, args.app_id, args.version_id);
         const queryId = idByName(summary.queries);
         const componentId = idByName(summary.pages.flatMap((page) => page.components));
         const expanded = expandQueryLifecycles(summary, args.lifecycles.map((lifecycle) => ({
@@ -3427,9 +3293,10 @@ function updateQueryTool(client) {
         let currentDatasourceId;
         let originalDatasourceAvailable = false;
         let kind = args.kind;
+        let kindVerified = false;
         if (args.app_id || !input.query_id) {
           if (args.app_id)
-            summary = await client.getAppSummary(args.app_id, args.version_id);
+            summary = await readVersionForWrite(client, args.app_id, args.version_id);
           const queries = summary?.queries ?? await client.getQueries(args.version_id);
           const scope = args.app_id ? `in app "${args.app_id}"` : `in version "${args.version_id}"`;
           const resolution = resolveRef(queries, args.query_id, "Query", scope);
@@ -3441,6 +3308,7 @@ function updateQueryTool(client) {
           stored = query;
           args = { ...args, query_id: query.id };
           currentDatasourceId = query.data_source_id;
+          kindVerified = !!query.kind;
           kind = query.kind ?? kind;
         }
         if (args.datasource_id) {
@@ -3454,27 +3322,28 @@ function updateQueryTool(client) {
             return fail(new Error(`Datasource "${args.datasource_id}" is not available on version "${args.version_id}".`));
           }
           kind = datasource.kind;
+          kindVerified = true;
         }
         await refuseBrowserUser(client, args.app_id, [{ name: args.name ?? input.query_id ?? args.query_id, options: args.options }]);
-        const prepared = prepareQueryOptionsForWrite(kind, args.options);
+        const prepared = prepareQueryOptionsForWrite(kind, args.options, void 0, { kindVerified });
         if (prepared.errors.length)
           return fail(new Error(prepared.errors.join(" ")));
         const warnings = [...resolutionWarnings, ...prepared.warnings];
-        const { options: options2, validation } = prepared;
+        const { options, validation } = prepared;
         if (!kind)
           warnings.push("Query options were not contract-validated; pass app_id or kind on update_query.");
-        if (!stored && enablesTransformation(options2))
+        if (!stored && enablesTransformation(options))
           stored = await client.getQuery(args.query_id, args.version_id);
         const errors = await checkQueryScripts(client, args.version_id, args.app_id, [{
           name: args.name ?? stored?.name ?? args.query_id,
           kind: args.datasource_id ? kind : void 0,
           dataSourceId: args.datasource_id,
-          options: options2,
+          options,
           stored
         }], summary);
         if (errors.length)
           return fail(new Error(errors.join(" ")));
-        warnings.push(...await inspectUpdateCompatibility(client, [{ name: args.name ?? args.query_id, kind, options: options2 }]));
+        warnings.push(...await inspectUpdateCompatibility(client, [{ name: args.name ?? args.query_id, kind, options }]));
         if (args.datasource_id && args.datasource_id !== currentDatasourceId) {
           await client.updateQueryDatasource({
             queryId: args.query_id,
@@ -3487,7 +3356,7 @@ function updateQueryTool(client) {
           result = await client.updateQuery({
             queryId: args.query_id,
             versionId: args.version_id,
-            options: options2,
+            options,
             name: args.name
           });
         } catch (error) {
@@ -3516,6 +3385,7 @@ function updateQueryTool(client) {
           }
           throw error;
         }
+        warnings.push(...result?.warnings ?? []);
         return ok({
           ...result,
           ...args.datasource_id ? { datasource_id: args.datasource_id } : {},
@@ -3530,13 +3400,13 @@ function updateQueryTool(client) {
 }
 var escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 function codeReferences(files, name) {
-  const literal2 = new RegExp(`(['"\`])${escapeRegExp(name)}\\1`);
+  const literal = new RegExp(`(['"\`])${escapeRegExp(name)}\\1`);
   const found = [];
   for (const file of files) {
     if (/(^|\/)tooljet\.gen\.ts$/.test(file.path) || !/\.(tsx?|jsx?|mjs|cjs)$/.test(file.path))
       continue;
     file.content.split("\n").forEach((line, index) => {
-      if (literal2.test(line))
+      if (literal.test(line))
         found.push(`${file.path}:${index + 1}`);
     });
   }
@@ -3560,7 +3430,7 @@ function deleteQueryTool(client) {
     },
     async handler(args) {
       try {
-        const before = await client.getAppSummary(args.app_id);
+        const before = await readVersionForWrite(client, args.app_id, args.version_id);
         const queryResolution = resolveRef(before.queries, args.query_id, "Query", `in app "${args.app_id}"`);
         if (!queryResolution.ok)
           throw new Error(`delete_query: ${queryResolution.error}`);
@@ -3602,7 +3472,7 @@ function deleteQueryTool(client) {
           throw new Error(`delete_query: refusing dangling references: ${[...new Set(references)].join("; ")}. Update or delete those references first.`);
         }
         const result = await client.deleteQuery({ queryId: args.query_id, versionId: args.version_id });
-        const after = await client.getAppSummary(args.app_id);
+        const after = await client.getAppSummary(args.app_id, args.version_id);
         if (after.queries.some((candidate) => candidate.id === query.id)) {
           throw new Error(`delete_query: ToolJet returned success but query ${query.id} still exists.`);
         }
@@ -3777,7 +3647,7 @@ function updateEventsTool(client) {
     async handler(args) {
       try {
         const updateType = args.update_type ?? "update";
-        const summary = await client.getAppSummary(args.app_id);
+        const summary = await readVersionForWrite(client, args.app_id, args.version_id);
         const updatesById = new Map(args.events.map((event) => [event.event_id, event]));
         const missingIds = args.events.filter((event) => !summary.events.some((persisted) => persisted.id === event.event_id)).map((event) => event.event_id);
         if (missingIds.length)
@@ -3861,9 +3731,9 @@ var TOOLJET_MCP_VERSION = "1.2.0";
 function snapshot(path) {
   try {
     const stat = statSync(path);
-    const source2 = `${Math.round(stat.mtimeMs * 1e3)}:${stat.size}`;
+    const source = `${Math.round(stat.mtimeMs * 1e3)}:${stat.size}`;
     return {
-      buildId: createHash("sha256").update(source2).digest("hex").slice(0, 12),
+      buildId: createHash("sha256").update(source).digest("hex").slice(0, 12),
       modifiedMs: stat.mtimeMs,
       size: stat.size
     };
@@ -4446,7 +4316,7 @@ function managementActionTools(sources) {
     manage_workspace_groups: workspaceGroupActionTools,
     manage_theme: themeActionTools
   };
-  return sources.flatMap((source2) => factories[source2.name]?.(source2) ?? []);
+  return sources.flatMap((source) => factories[source.name]?.(source) ?? []);
 }
 var PREFACE = "Read-only catalog data, for clients that validate or build plans locally. ";
 var CATALOG_RESOURCES = [
@@ -4703,25 +4573,25 @@ async function readOAuthBody(req, maxBytes) {
   }
   return JSON.parse(Buffer.concat(chunks).toString("utf8"));
 }
-function createOAuthHttpServer(options2) {
-  const issuer = checkedUrl(options2.issuer, "issuer");
-  const resourceBase = checkedUrl(options2.resourceUrl, "resourceUrl");
-  const apiUrl = checkedUrl(options2.apiUrl, "apiUrl");
-  const appUrl = checkedUrl(options2.appUrl, "appUrl");
-  if (options2.exchangeSecret.length < 32)
+function createOAuthHttpServer(options) {
+  const issuer = checkedUrl(options.issuer, "issuer");
+  const resourceBase = checkedUrl(options.resourceUrl, "resourceUrl");
+  const apiUrl = checkedUrl(options.apiUrl, "apiUrl");
+  const appUrl = checkedUrl(options.appUrl, "appUrl");
+  if (options.exchangeSecret.length < 32)
     throw new Error("OAuth exchange secret must contain at least 32 characters");
-  const openaiAppsChallenge = options2.openaiAppsChallenge?.trim();
+  const openaiAppsChallenge = options.openaiAppsChallenge?.trim();
   const resource = new URL(resourceBase);
-  const factory = options2.serverFactory ?? ((identity) => buildServer(identity, {
+  const factory = options.serverFactory ?? ((identity) => buildServer(identity, {
     hosted: true,
     requireIdentity: true,
-    apiToolsOnly: options2.privateWorker
+    apiToolsOnly: options.privateWorker
   }));
-  const fetchImpl = options2.fetchImpl ?? fetch;
-  const maxBodyBytes = options2.maxBodyBytes ?? OAUTH_MAX_BODY_BYTES;
+  const fetchImpl = options.fetchImpl ?? fetch;
+  const maxBodyBytes = options.maxBodyBytes ?? OAUTH_MAX_BODY_BYTES;
   if (!Number.isSafeInteger(maxBodyBytes) || maxBodyBytes <= 0)
     throw new Error("Invalid OAuth request body limit");
-  const allowedOrigins = new Set((options2.allowedOrigins || []).map((origin) => {
+  const allowedOrigins = new Set((options.allowedOrigins || []).map((origin) => {
     const checked = checkedUrl(origin, "allowedOrigin");
     if (new URL(checked).origin !== checked)
       throw new Error("OAuth allowed origins must not include a path");
@@ -4736,7 +4606,7 @@ function createOAuthHttpServer(options2) {
   const verifiedPrivateExchanges = createVerifiedExchangeCache();
   const privateFailures = createExchangeLimiter(Number(process.env.MCP_OAUTH_EXCHANGE_RATE_LIMIT ?? 300), trustedProxyHops);
   let exchangesInFlight = 0;
-  const relay = options2.privateWorker ? void 0 : createPrivateOAuthRelay(resource, trustedProxyHops);
+  const relay = options.privateWorker ? void 0 : createPrivateOAuthRelay(resource, trustedProxyHops);
   const httpServer = createServer((req, res) => {
     let exchangeFailure;
     void (async () => {
@@ -4810,7 +4680,7 @@ function createOAuthHttpServer(options2) {
         return;
       }
       const bearer = /^Bearer ([A-Za-z0-9_-]+)$/i.exec(req.headers.authorization || "")?.[1];
-      const token = bearer && (team || options2.privateWorker ? privateAccessTokenFor(bearer, canonicalResource) : /^tj_oauth_at_[A-Za-z0-9_-]+$/.test(bearer)) ? bearer : void 0;
+      const token = bearer && (team || options.privateWorker ? privateAccessTokenFor(bearer, canonicalResource) : /^tj_oauth_at_[A-Za-z0-9_-]+$/.test(bearer)) ? bearer : void 0;
       const challenge = (error) => res.setHeader("www-authenticate", `Bearer resource_metadata="${metadataUrl}", scope="${INITIAL_SCOPES.join(" ")}"` + (error ? `, error="${error}"` : ""));
       if (!token || token.length > 4096 || url.searchParams.has("access_token")) {
         challenge(token ? "invalid_token" : void 0);
@@ -4819,7 +4689,7 @@ function createOAuthHttpServer(options2) {
       }
       const limiter = team ? privateFailures : exchangeLimit;
       const recentlyVerified = (team ? verifiedPrivateExchanges : verifiedExchanges).has(token, canonicalResource);
-      const retryAfter = options2.privateWorker || recentlyVerified ? 0 : limiter.retryAfter(req, Date.now(), team?.id);
+      const retryAfter = options.privateWorker || recentlyVerified ? 0 : limiter.retryAfter(req, Date.now(), team?.id);
       if (retryAfter) {
         res.setHeader("retry-after", String(retryAfter));
         sendOAuthJson(res, 429, { error: "temporarily_unavailable" });
@@ -4884,11 +4754,11 @@ function createOAuthHttpServer(options2) {
       let exchange;
       let exchangeBody;
       try {
-        exchange = await fetchImpl(options2.privateWorker ? `${apiUrl}/api/mcp-oauth/exchange` : `${issuer}/exchange`, {
+        exchange = await fetchImpl(options.privateWorker ? `${apiUrl}/api/mcp-oauth/exchange` : `${issuer}/exchange`, {
           method: "POST",
           redirect: "error",
           signal: AbortSignal.timeout(1e4),
-          headers: { authorization: `Bearer ${options2.exchangeSecret}`, "content-type": "application/json" },
+          headers: { authorization: `Bearer ${options.exchangeSecret}`, "content-type": "application/json" },
           body: JSON.stringify({
             grant_type: "urn:ietf:params:oauth:grant-type:token-exchange",
             subject_token_type: "urn:ietf:params:oauth:token-type:access_token",

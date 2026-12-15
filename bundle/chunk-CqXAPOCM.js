@@ -1,4 +1,8 @@
 import { createRequire } from "node:module";
+import { AsyncLocalStorage } from "node:async_hooks";
+import { readFileSync } from "node:fs";
+import { resolve, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
 createRequire(import.meta.url);
 function staticBooleanBinding(value) {
   return { value: `{{${value}}}`, fxActive: false };
@@ -134,6 +138,284 @@ function paintsDarkCanvasInLightMode(definition) {
     return channel <= 0.03928 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
   });
   return 0.2126 * r + 0.7152 * g + 0.0722 * b < 0.18;
+}
+createRequire(import.meta.url);
+var newPackSet = () => ({ schemas: null, definitions: {}, packs: null, derived: /* @__PURE__ */ new Map() });
+var processSet = newPackSet();
+var store = new AsyncLocalStorage();
+var activePackSet = () => store.getStore() ?? processSet;
+var inPackSet = (set, work) => store.run(set, work);
+createRequire(import.meta.url);
+var offline;
+function libraryPacksAll() {
+  const discovered = activePackSet().packs;
+  if (discovered)
+    return discovered;
+  if (offline === void 0) {
+    try {
+      const path = resolve(dirname(fileURLToPath(import.meta.url)), "../data/library-pack.json");
+      offline = JSON.parse(readFileSync(path, "utf8"));
+    } catch {
+      offline = null;
+    }
+  }
+  return offline ? [offline] : [];
+}
+function registerLibraryPacks(packs) {
+  const set = activePackSet();
+  set.packs = packs;
+}
+var serverLibraryPacks = () => activePackSet().packs ?? [];
+function libraryPack() {
+  return libraryPacksAll()[0] ?? null;
+}
+var isBuiltin = (pack) => pack.kind === "builtin";
+var packOfType = (type) => typeof type === "string" ? libraryPacksAll().find((p) => type.startsWith(p.prefix)) : void 0;
+var isLibraryPackType = (type) => !!packOfType(type);
+var packComponentOf = (type) => Object.values(packOfType(type)?.components ?? {}).find((entry) => entry.type === type);
+var slotNamesOf = (component, kind) => (component?.slots ?? []).filter((slot) => kind === void 0 || slot.kind === kind).map((slot) => String(slot.name ?? "")).filter(Boolean);
+function packSlotNames(type) {
+  const component = packComponentOf(type);
+  return component && component.slotsKnown !== false ? slotNamesOf(component) : void 0;
+}
+function packRowSlotNames(type) {
+  return slotNamesOf(packComponentOf(type), "rows");
+}
+function packSlotOnOwnId(type, slotName) {
+  const component = packComponentOf(type);
+  const rows = slotNamesOf(component, "rows");
+  if (!rows.length)
+    return false;
+  if (slotName)
+    return rows.includes(slotName);
+  return slotNamesOf(component).every((name) => rows.includes(name));
+}
+var dashless = (id) => id.replace(/-/g, "");
+var propertyValue = (properties, key) => {
+  const entry = properties?.[key];
+  return entry && typeof entry === "object" && "value" in entry ? entry.value : entry;
+};
+function libraryCorrelationId(component) {
+  const properties = component.properties;
+  const id = propertyValue(properties, "correlationId");
+  return typeof id === "string" && id && !propertyValue(properties, "codePage") ? id : void 0;
+}
+var isPinned = (pins, correlationId) => pins[dashless(correlationId)] != null || pins[correlationId] != null;
+function missingLibraryPins(components, pins) {
+  const missing = {};
+  for (const component of components) {
+    const id = libraryCorrelationId(component);
+    if (!id || isPinned(pins, id))
+      continue;
+    const pack = libraryPacksAll().find((p) => !isBuiltin(p) && p.correlationId === id);
+    if (pack)
+      missing[dashless(id)] = pack.version;
+  }
+  return Object.keys(missing).length ? missing : void 0;
+}
+function unpinnedLibraries(components, pins) {
+  const byLibrary = /* @__PURE__ */ new Map();
+  for (const component of components) {
+    const id = libraryCorrelationId(component);
+    if (!id || isPinned(pins, id))
+      continue;
+    const library = String(propertyValue(component.properties, "libraryName") ?? id);
+    byLibrary.set(library, [...byLibrary.get(library) ?? [], String(component.name ?? "unnamed")]);
+  }
+  return [...byLibrary].map(([library, names]) => ({ library, components: names }));
+}
+function toLibraryComponent(spec) {
+  const pack = packOfType(spec.type);
+  if (!pack)
+    return spec;
+  const componentName = spec.type.slice(pack.prefix.length);
+  if (isBuiltin(pack)) {
+    return {
+      ...spec,
+      type: "PackComponent",
+      properties: {
+        ...spec.properties ?? {},
+        pack: { value: pack.pack },
+        componentName: { value: componentName }
+      }
+    };
+  }
+  return {
+    ...spec,
+    type: "LibraryComponent",
+    properties: {
+      ...spec.properties ?? {},
+      libraryId: { value: pack.libraryId },
+      correlationId: { value: pack.correlationId },
+      libraryName: { value: pack.libraryName },
+      componentName: { value: componentName }
+    }
+  };
+}
+function isEmptyLibraryHost(component) {
+  if (component.type !== "LibraryComponent" && component.type !== "PackComponent")
+    return false;
+  return !["componentName", "pack", "libraryId", "correlationId", "libraryName"].some((key) => {
+    const entry = component.properties?.[key];
+    const value = entry && typeof entry === "object" && "value" in entry ? entry.value : entry;
+    return typeof value === "string" && value.trim() !== "";
+  });
+}
+function emptyLibraryHostError(component, options = {}) {
+  if (!isEmptyLibraryHost(component))
+    return null;
+  return `Component "${component.name ?? component.id ?? component.type}" is a ${component.type} that names no component, so it draws an empty box: it is ToolJet's internal host, stored with the component it draws. ${options.persisted ? "Delete it and add" : "Write"} the pack's own type, Lib_<pack>_<Component> (get_component_catalog lists them).`;
+}
+function libraryTypeOf(component) {
+  if (component.type !== "LibraryComponent" && component.type !== "PackComponent")
+    return void 0;
+  const value = (key) => {
+    const entry = component.properties?.[key];
+    return entry && typeof entry === "object" && "value" in entry ? entry.value : entry;
+  };
+  if (component.type === "PackComponent") {
+    const id = value("pack");
+    const name2 = value("componentName");
+    if (typeof id !== "string" || typeof name2 !== "string")
+      return void 0;
+    const known = libraryPacksAll().find((p) => p.pack === id);
+    if (!known)
+      return `Lib_${id.toLowerCase().replace(/[^a-z0-9]+/g, "")}_${name2}`;
+    return known.components[name2] ? `${known.prefix}${name2}` : void 0;
+  }
+  const pack = libraryPacksAll().find((p) => p.correlationId === value("correlationId"));
+  const name = value("componentName");
+  return pack && typeof name === "string" && pack.components[name] ? `${pack.prefix}${name}` : void 0;
+}
+var FLEX_DOWNGRADE = {
+  alignItems: { stretch: "flex-start", "last baseline": "flex-start" },
+  justifyContent: { "space-between": "flex-start" }
+};
+function downgradeFlexForLibrary(spec) {
+  if (process.env.TOOLJET_FLEX_V1 !== "1" || !libraryPack() || spec.type !== "FlexContainer" || !spec.properties)
+    return spec;
+  const properties = { ...spec.properties };
+  for (const [key, map] of Object.entries(FLEX_DOWNGRADE)) {
+    const entry = properties[key];
+    const value = entry && typeof entry === "object" ? entry.value : entry;
+    if (typeof value === "string" && map[value])
+      properties[key] = { value: map[value] };
+  }
+  return { ...spec, properties };
+}
+createRequire(import.meta.url);
+function componentLibraryChoices() {
+  return serverLibraryPacks().map((p) => ({
+    value: p.kind === "builtin" ? `pack:${p.pack}` : `lib:${p.libraryId}`,
+    name: p.kind === "builtin" && p.pack === "shadcn" ? "Rocket 2.0" : p.libraryName,
+    ...p.kind === "builtin" && p.pack === "shadcn" && p.libraryName !== "Rocket 2.0" && { aliases: [p.libraryName] },
+    pack: p.prefix.slice(4, -1)
+  }));
+}
+function checkedLibrarySelection(value, library, pack) {
+  if (library !== void 0 || pack !== void 0)
+    throw new Error("Provide only one library selection.");
+  if (!componentLibraryChoices().some((choice) => choice.value === value)) {
+    throw new Error(`Component library "${value}" is unavailable in this workspace. Read get_app_summary for the available choices.`);
+  }
+  return value;
+}
+var defaultPack = () => {
+  const raw = process.env.MCP_AGENT_PACK;
+  return (raw === void 0 ? "shadcn" : raw).trim().toLowerCase() || void 0;
+};
+var savedComponentLibrary = (library, pack) => {
+  const chosen = pack?.trim().toLowerCase() || defaultPack();
+  return library === "ui2" && chosen ? `pack:${chosen}` : library;
+};
+var COMPONENT_PACK_DESCRIPTION = "A shipped component pack ID for UI 2.0. For named libraries use library_selection with a value from the workspace catalog.";
+var COMPONENT_LIBRARY_NAMES = {
+  ui1: "ToolJet UI 1.0",
+  ui2: "ToolJet UI 2.0"
+};
+var isUi2Type = (type) => typeof type === "string" && /^Shad[A-Z]/.test(type);
+var isPackType = (type) => typeof type === "string" && /^Lib_[a-z0-9]+_/i.test(type);
+function resolveComponentLibrary(globalSettings, componentTypes) {
+  const settings = globalSettings;
+  const saved = settings?.componentLibrary ?? settings?.component_library;
+  if (saved === "ui1" || saved === "ui2")
+    return { library: saved, source: "saved" };
+  if (typeof saved === "string" && saved.startsWith("pack:") && saved.length > 5) {
+    const id = saved.slice(5);
+    const catalogId = componentLibraryChoices().find((choice) => choice.value === saved)?.pack ?? id;
+    return { library: "ui2", source: "saved", pack: catalogId, ...id !== catalogId && { selection: saved } };
+  }
+  if (typeof saved === "string" && saved.startsWith("lib:")) {
+    const choice = componentLibraryChoices().find((item) => item.value === saved);
+    return { library: "ui2", source: "saved", selection: saved, ...choice && { pack: choice.pack } };
+  }
+  for (const type of componentTypes)
+    if (isUi2Type(type) || isPackType(type))
+      return { library: "ui2", source: "inferred" };
+  return { library: "ui1", source: "inferred" };
+}
+var styleValue = (styles, key) => {
+  const entry = styles?.[key];
+  return entry && typeof entry === "object" && "value" in entry ? entry.value : entry;
+};
+function nativeFitsUi2(component) {
+  if (component.type === "FlexContainer" || component.type === "Map")
+    return true;
+  return component.type === "Table" && styleValue(component.styles, "tableLook") !== "default";
+}
+function buildPack(library) {
+  if (library.pack)
+    return library.pack;
+  return serverLibraryPacks().length ? defaultPack() : void 0;
+}
+function packFix(pack) {
+  const components = libraryPacksAll().find((p) => p.prefix === `Lib_${pack}_`)?.components ?? {};
+  const first = (...names) => names.find((name) => components[name]);
+  const dialog = first("Dialog", "Modal");
+  const sheet = first("Drawer", "Sheet");
+  return `Build with the app's component pack instead: types whose names start with Lib_${pack}_ (get_component_catalog lists them), laid out in FlexContainers; ` + (dialog ? `Lib_${pack}_${dialog} for dialogs; ` : "") + (sheet ? `Lib_${pack}_${sheet} for side sheets; ` : "") + `for tables ToolJet's Table (styles.tableLook "shadcn").`;
+}
+function componentLibraryWarnings(library, pages, request) {
+  if (request?.trim())
+    return [];
+  const selectedPack = "pack" in library ? library.pack : void 0;
+  const off = /* @__PURE__ */ new Map();
+  for (const page of pages ?? []) {
+    for (const component of page.components ?? []) {
+      const type = String(component.type ?? "");
+      const ui2Side = isUi2Type(type) || isPackType(type);
+      const mismatch = library.library === "ui1" ? ui2Side : selectedPack ? !type.startsWith(`Lib_${selectedPack}_`) && !nativeFitsUi2(component) && type !== "ModalV2" : !ui2Side && !nativeFitsUi2(component);
+      if (!mismatch)
+        continue;
+      off.set(type, [...off.get(type) ?? [], component.name ?? type]);
+    }
+  }
+  if (!off.size)
+    return [];
+  const listed = [...off].map(([type, names]) => `${type} (${names.slice(0, 3).join(", ")}${names.length > 3 ? ", ..." : ""})`).join("; ");
+  const how = library.source === "saved" ? "its saved library" : library.source === "inferred" ? "the library its widgets imply" : "new apps are; pass app_id to check the plan against an existing app";
+  const appName = COMPONENT_LIBRARY_NAMES[library.library];
+  const pack = library.library === "ui2" ? buildPack(library) : void 0;
+  const fix = library.library === "ui1" ? "Build with the native ToolJet types instead (Table, Chart, TextInput, DropdownV2, ModalV2, Container, ...)." : pack ? packFix(pack) : `Build with the UI 2.0 types instead: types whose names start with Shad, laid out in FlexContainers; ShadDialog for dialogs and side sheets; for tables ToolJet's Table (styles.tableLook "shadcn").`;
+  return [
+    `This app is built in ${appName} (${how}), and the plan adds widgets from the other library: ${listed}. ${fix} If the user asked for the other library in this request, keep the plan and put their words in component_library_request.`
+  ];
+}
+function verifyLibrarySelection(library, pages, expected, existingIds) {
+  const choice = componentLibraryChoices().find((item) => item.value === expected);
+  const saved = library?.selection ?? (library?.pack ? `pack:${library.pack}` : void 0);
+  if (!choice || saved !== expected)
+    return ["The app version does not have the requested component library selected and available."];
+  const existing = new Set(existingIds);
+  const added = pages.flatMap((page) => page.components).filter((component) => !existing.has(component.id));
+  const prefix = `Lib_${choice.pack}_`;
+  const mismatches = added.filter((c) => !c.type?.startsWith(prefix) && !nativeFitsUi2(c) && c.type !== "ModalV2");
+  if (mismatches.length)
+    return [`Use ${choice.name} components for: ${mismatches.map((c) => c.name ?? c.id).join(", ")} (expected ${prefix}*).`];
+  if (!existing.size && added.length && !added.some((c) => c.type?.startsWith(prefix))) {
+    return [`The new UI contains no components from ${choice.name}.`];
+  }
+  return [];
 }
 createRequire(import.meta.url);
 var TableQuotaError = class extends Error {
@@ -1034,7 +1316,7 @@ function initializeContext(params) {
     external: params?.external ?? void 0
   };
 }
-function process(schema, ctx, _params = { path: [], schemaPath: [] }) {
+function process$1(schema, ctx, _params = { path: [], schemaPath: [] }) {
   var _a2;
   const def = schema._zod.def;
   const seen = ctx.seen.get(schema);
@@ -1071,7 +1353,7 @@ function process(schema, ctx, _params = { path: [], schemaPath: [] }) {
     if (parent) {
       if (!result.ref)
         result.ref = parent;
-      process(parent, ctx, params);
+      process$1(parent, ctx, params);
       ctx.seen.get(parent).isParent = true;
     }
   }
@@ -1358,14 +1640,14 @@ function isTransforming(_schema, _ctx) {
 }
 var createToJSONSchemaMethod = (schema, processors = {}) => (params) => {
   const ctx = initializeContext({ ...params, processors });
-  process(schema, ctx);
+  process$1(schema, ctx);
   extractDefs(ctx, schema);
   return finalize(ctx, schema);
 };
 var createStandardJSONSchemaMethod = (schema, io, processors = {}) => (params) => {
   const { libraryOptions, target } = params ?? {};
   const ctx = initializeContext({ ...libraryOptions ?? {}, target, io, processors });
-  process(schema, ctx);
+  process$1(schema, ctx);
   extractDefs(ctx, schema);
   return finalize(ctx, schema);
 };
@@ -1608,7 +1890,7 @@ var arrayProcessor = (schema, ctx, _json, params) => {
   if (typeof maximum === "number")
     json.maxItems = maximum;
   json.type = "array";
-  json.items = process(def.element, ctx, {
+  json.items = process$1(def.element, ctx, {
     ...params,
     path: [...params.path, "items"]
   });
@@ -1620,7 +1902,7 @@ var objectProcessor = (schema, ctx, _json, params) => {
   json.properties = {};
   const shape = def.shape;
   for (const key in shape) {
-    json.properties[key] = process(shape[key], ctx, {
+    json.properties[key] = process$1(shape[key], ctx, {
       ...params,
       path: [...params.path, "properties", key]
     });
@@ -1643,7 +1925,7 @@ var objectProcessor = (schema, ctx, _json, params) => {
     if (ctx.io === "output")
       json.additionalProperties = false;
   } else if (def.catchall) {
-    json.additionalProperties = process(def.catchall, ctx, {
+    json.additionalProperties = process$1(def.catchall, ctx, {
       ...params,
       path: [...params.path, "additionalProperties"]
     });
@@ -1652,7 +1934,7 @@ var objectProcessor = (schema, ctx, _json, params) => {
 var unionProcessor = (schema, ctx, json, params) => {
   const def = schema._zod.def;
   const isExclusive = def.inclusive === false;
-  const options = def.options.map((x, i) => process(x, ctx, {
+  const options = def.options.map((x, i) => process$1(x, ctx, {
     ...params,
     path: [...params.path, isExclusive ? "oneOf" : "anyOf", i]
   }));
@@ -1664,11 +1946,11 @@ var unionProcessor = (schema, ctx, json, params) => {
 };
 var intersectionProcessor = (schema, ctx, json, params) => {
   const def = schema._zod.def;
-  const a = process(def.left, ctx, {
+  const a = process$1(def.left, ctx, {
     ...params,
     path: [...params.path, "allOf", 0]
   });
-  const b = process(def.right, ctx, {
+  const b = process$1(def.right, ctx, {
     ...params,
     path: [...params.path, "allOf", 1]
   });
@@ -1685,11 +1967,11 @@ var tupleProcessor = (schema, ctx, _json, params) => {
   json.type = "array";
   const prefixPath = ctx.target === "draft-2020-12" ? "prefixItems" : "items";
   const restPath = ctx.target === "draft-2020-12" ? "items" : ctx.target === "openapi-3.0" ? "items" : "additionalItems";
-  const prefixItems = def.items.map((x, i) => process(x, ctx, {
+  const prefixItems = def.items.map((x, i) => process$1(x, ctx, {
     ...params,
     path: [...params.path, prefixPath, i]
   }));
-  const rest = def.rest ? process(def.rest, ctx, {
+  const rest = def.rest ? process$1(def.rest, ctx, {
     ...params,
     path: [...params.path, restPath, ...ctx.target === "openapi-3.0" ? [def.items.length] : []]
   }) : null;
@@ -1729,7 +2011,7 @@ var recordProcessor = (schema, ctx, _json, params) => {
   const keyBag = keyType._zod.bag;
   const patterns = keyBag?.patterns;
   if (def.mode === "loose" && patterns && patterns.size > 0) {
-    const valueSchema = process(def.valueType, ctx, {
+    const valueSchema = process$1(def.valueType, ctx, {
       ...params,
       path: [...params.path, "patternProperties", "*"]
     });
@@ -1739,12 +2021,12 @@ var recordProcessor = (schema, ctx, _json, params) => {
     }
   } else {
     if (ctx.target === "draft-07" || ctx.target === "draft-2020-12") {
-      json.propertyNames = process(def.keyType, ctx, {
+      json.propertyNames = process$1(def.keyType, ctx, {
         ...params,
         path: [...params.path, "propertyNames"]
       });
     }
-    json.additionalProperties = process(def.valueType, ctx, {
+    json.additionalProperties = process$1(def.valueType, ctx, {
       ...params,
       path: [...params.path, "additionalProperties"]
     });
@@ -1759,7 +2041,7 @@ var recordProcessor = (schema, ctx, _json, params) => {
 };
 var nullableProcessor = (schema, ctx, json, params) => {
   const def = schema._zod.def;
-  const inner = process(def.innerType, ctx, params);
+  const inner = process$1(def.innerType, ctx, params);
   const seen = ctx.seen.get(schema);
   if (ctx.target === "openapi-3.0") {
     seen.ref = def.innerType;
@@ -1770,20 +2052,20 @@ var nullableProcessor = (schema, ctx, json, params) => {
 };
 var nonoptionalProcessor = (schema, ctx, _json, params) => {
   const def = schema._zod.def;
-  process(def.innerType, ctx, params);
+  process$1(def.innerType, ctx, params);
   const seen = ctx.seen.get(schema);
   seen.ref = def.innerType;
 };
 var defaultProcessor = (schema, ctx, json, params) => {
   const def = schema._zod.def;
-  process(def.innerType, ctx, params);
+  process$1(def.innerType, ctx, params);
   const seen = ctx.seen.get(schema);
   seen.ref = def.innerType;
   json.default = JSON.parse(JSON.stringify(def.defaultValue));
 };
 var prefaultProcessor = (schema, ctx, json, params) => {
   const def = schema._zod.def;
-  process(def.innerType, ctx, params);
+  process$1(def.innerType, ctx, params);
   const seen = ctx.seen.get(schema);
   seen.ref = def.innerType;
   if (ctx.io === "input")
@@ -1791,7 +2073,7 @@ var prefaultProcessor = (schema, ctx, json, params) => {
 };
 var catchProcessor = (schema, ctx, json, params) => {
   const def = schema._zod.def;
-  process(def.innerType, ctx, params);
+  process$1(def.innerType, ctx, params);
   const seen = ctx.seen.get(schema);
   seen.ref = def.innerType;
   let catchValue;
@@ -1806,32 +2088,32 @@ var pipeProcessor = (schema, ctx, _json, params) => {
   const def = schema._zod.def;
   const inIsTransform = def.in._zod.traits.has("$ZodTransform");
   const innerType = ctx.io === "input" ? inIsTransform ? def.out : def.in : def.out;
-  process(innerType, ctx, params);
+  process$1(innerType, ctx, params);
   const seen = ctx.seen.get(schema);
   seen.ref = innerType;
 };
 var readonlyProcessor = (schema, ctx, json, params) => {
   const def = schema._zod.def;
-  process(def.innerType, ctx, params);
+  process$1(def.innerType, ctx, params);
   const seen = ctx.seen.get(schema);
   seen.ref = def.innerType;
   json.readOnly = true;
 };
 var promiseProcessor = (schema, ctx, _json, params) => {
   const def = schema._zod.def;
-  process(def.innerType, ctx, params);
+  process$1(def.innerType, ctx, params);
   const seen = ctx.seen.get(schema);
   seen.ref = def.innerType;
 };
 var optionalProcessor = (schema, ctx, _json, params) => {
   const def = schema._zod.def;
-  process(def.innerType, ctx, params);
+  process$1(def.innerType, ctx, params);
   const seen = ctx.seen.get(schema);
   seen.ref = def.innerType;
 };
 var lazyProcessor = (schema, ctx, _json, params) => {
   const innerType = schema._zod.innerType;
-  process(innerType, ctx, params);
+  process$1(innerType, ctx, params);
   const seen = ctx.seen.get(schema);
   seen.ref = innerType;
 };
@@ -1883,7 +2165,7 @@ function toJSONSchema(input, params) {
     const defs = {};
     for (const entry of registry2._idmap.entries()) {
       const [_, schema] = entry;
-      process(schema, ctx2);
+      process$1(schema, ctx2);
     }
     const schemas = {};
     const external = {
@@ -1906,7 +2188,7 @@ function toJSONSchema(input, params) {
     return { schemas };
   }
   const ctx = initializeContext({ ...params, processors: allProcessors });
-  process(input, ctx);
+  process$1(input, ctx);
   extractDefs(ctx, input);
   return finalize(ctx, input);
 }
@@ -6195,7 +6477,7 @@ export {
   safeDecodeAsync as cQ,
   safeDecode as cR,
   registry as cS,
-  process as cT,
+  process$1 as cT,
   prettifyError as cU,
   parseAsync as cV,
   parse as cW,
@@ -6300,21 +6582,44 @@ export {
   $ZodAsyncError as e3,
   allProcessors as e4,
   tableQuotaError as e5,
-  pageSettingProperties as e6,
-  projectAppSettings as e7,
-  __commonJS as e8,
-  __toESM as e9,
-  __require as ea,
-  staticBooleanBinding as eb,
-  TableQuotaError as ec,
-  booleanBindingValue as ed,
-  isCanonicalStaticBooleanBinding as ee,
-  paintsDarkCanvasInLightMode as ef,
-  normalizeParams as eg,
-  defineLazy as eh,
-  literalCanvasColor as ei,
-  projectJavascriptRuntime as ej,
-  compactTheme as ek,
+  checkedLibrarySelection as e6,
+  pageSettingProperties as e7,
+  savedComponentLibrary as e8,
+  projectAppSettings as e9,
+  unpinnedLibraries as eA,
+  normalizeParams as eB,
+  defineLazy as eC,
+  inPackSet as eD,
+  newPackSet as eE,
+  projectJavascriptRuntime as eF,
+  compactTheme as eG,
+  verifyLibrarySelection as eH,
+  COMPONENT_PACK_DESCRIPTION as ea,
+  activePackSet as eb,
+  isLibraryPackType as ec,
+  __commonJS as ed,
+  __toESM as ee,
+  __require as ef,
+  packSlotOnOwnId as eg,
+  emptyLibraryHostError as eh,
+  defaultPack as ei,
+  serverLibraryPacks as ej,
+  packRowSlotNames as ek,
+  packSlotNames as el,
+  registerLibraryPacks as em,
+  componentLibraryChoices as en,
+  downgradeFlexForLibrary as eo,
+  staticBooleanBinding as ep,
+  resolveComponentLibrary as eq,
+  TableQuotaError as er,
+  toLibraryComponent as es,
+  missingLibraryPins as et,
+  booleanBindingValue as eu,
+  isCanonicalStaticBooleanBinding as ev,
+  libraryTypeOf as ew,
+  paintsDarkCanvasInLightMode as ex,
+  componentLibraryWarnings as ey,
+  literalCanvasColor as ez,
   _startsWith as f,
   _slugify as g,
   _size as h,
