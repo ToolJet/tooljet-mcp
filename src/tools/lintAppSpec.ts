@@ -16,6 +16,7 @@ import { replaceView, danglingAfterReplace, replaceFingerprint } from '../pageRe
 import { restatedQueryNames } from '../restatedQueries.js';
 import { COMPONENT_FX_GUIDANCE } from '../componentFxGuidance.js';
 import { frozenAppRefusal } from '../frozenApp.js';
+import { readVersionForWrite } from '../versionBranch.js';
 import { mapKeyRefusal } from '../mapKeyGuard.js';
 import { componentLibraryWarnings, resolveComponentLibrary } from '../componentLibrary.js';
 const TABLE_NAME_MAX = 31; // ToolJet DB table names are at most 31 characters
@@ -81,7 +82,7 @@ export function lintAppSpecTool(client: ToolJetClient): ToolDef {
         );
         const [existingTables, fetchedSummary] = await Promise.all([
           needsTables ? client.listTables() : Promise.resolve([]),
-          args.app_id ? client.getAppSummary(args.app_id) : Promise.resolve(undefined),
+          args.app_id ? readVersionForWrite(client, args.app_id, args.version_id) : Promise.resolve(undefined),
         ]);
         // A promoted (frozen) version refuses writes: say so before the plan is linted, not part-way through an apply.
         const frozen = frozenAppRefusal(fetchedSummary);
@@ -160,11 +161,6 @@ export function lintAppSpecTool(client: ToolJetClient): ToolDef {
         const view = fetchedSummary ? replaceView(fetchedSummary, args) : undefined;
         const existingSummary = view?.summary ?? fetchedSummary;
         if (view && fetchedSummary) preflightErrors.push(...danglingAfterReplace(fetchedSummary, view, args));
-        if (args.version_id && existingSummary?.version_id && args.version_id !== existingSummary.version_id) {
-          preflightErrors.push(
-            `App "${args.app_id}" editing version is "${existingSummary.version_id}", not "${args.version_id}".`
-          );
-        }
         const tableIds = new Map(existingTables.map((table) => [table.table_name.toLowerCase(), table.id]));
         const reservedTableNames = new Map([...tableIds, ...plannedNames]);
         // Seed rows for a table that already exists and already has rows would insert them again: merch m18
@@ -495,7 +491,9 @@ export function lintAppSpecTool(client: ToolJetClient): ToolDef {
         if (!result.ok) return ok(result);
         // Store the concrete ID, not a name to re-resolve at apply. A rename or duplicate created
         // after lint must never silently retarget the authorized phase to another datasource.
-        const resolvedSpec: AppPlanInput = { ...args, queries: args.queries?.map((query, index) => {
+        // A plan linted against an app without a version_id was checked against the default draft: bind it to that
+        // draft, so apply_app_phase refuses to write it into another one.
+        const resolvedSpec: AppPlanInput = { ...args, version_id: args.version_id || fetchedSummary?.version_id, queries: args.queries?.map((query, index) => {
           const { datasource_name: _name, ...rest } = query;
           return { ...rest, datasource_id: resolvedQueryIds.get(index)! };
         }) };

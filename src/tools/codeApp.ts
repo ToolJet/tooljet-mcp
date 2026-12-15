@@ -8,6 +8,9 @@ import { homedir, tmpdir } from 'node:os';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import { ok, fail, type ToolDef } from './types.js';
 import type { ToolJetClient } from '../tooljetClient.js';
+import { currentBranchId } from '../config.js';
+import { readVersionForWrite } from '../versionBranch.js';
+import { sameVersionId } from '../versionIdentity.js';
 import { CLI_HOME_PREFIX, cleanOldProjects, touchProject, withBuildSlot } from '../codeBuildLimits.js';
 import { browserUserQueryProblems, isCodeModeApp } from '../serverUserBindings.js';
 import { buildSummary, formatProblems, fromChecked, parseBuildProblems, type CheckedProblem } from '../codeTypeErrors.js';
@@ -104,6 +107,7 @@ interface CodeScope extends CodeContext {
   /** The folder name of the ToolJet backend this request is authenticated against (deploymentKey). */
   deployment: string;
   authorized: Map<string, Grant>;
+  versions: Map<string, CachedVersion>;
 }
 
 // Per call, so concurrent requests on one HTTP server never see each other's identity (and never through process.env).
@@ -144,7 +148,8 @@ const inScope = <A, R>(context: CodeContext, handler: (args: A) => Promise<R>) =
     if (!SAFE_WORKSPACE.test(workspace)) throw new Error('This request has no valid workspace.');
     const { sessionToken, pat } = context.credential;
     const reader = sha(sessionToken ? `session:${sessionToken}` : `pat:${pat}`);
-    return await scope.run({ ...context, workspace, deployment, reader, authorized: authorizedFor(context) }, () => handler(args));
+    const { authorized, versions } = cachesFor(context);
+    return await scope.run({ ...context, workspace, deployment, reader, authorized, versions }, () => handler(args));
   } catch (err) {
     return fail(err);
   }
@@ -174,10 +179,11 @@ const grantTtlMs = (): number => {
   const ttl = Number(process.env.MCP_CODE_APP_AUTH_TTL_MS ?? 30_000);
   return Number.isFinite(ttl) && ttl >= 0 ? ttl : 30_000;
 };
-const authorizations = new WeakMap<CodeContext, Map<string, Grant>>();
-const authorizedFor = (context: CodeContext): Map<string, Grant> => {
-  const known = authorizations.get(context) ?? new Map<string, Grant>();
-  authorizations.set(context, known);
+type CodeCaches = Pick<CodeScope, 'authorized' | 'versions'>;
+let callerCaches = new WeakMap<CodeContext, CodeCaches>();
+const cachesFor = (context: CodeContext): CodeCaches => {
+  const known = callerCaches.get(context) ?? { authorized: new Map(), versions: new Map() };
+  callerCaches.set(context, known);
   return known;
 };
 
@@ -187,9 +193,9 @@ const authorizedFor = (context: CodeContext): Map<string, Grant> => {
  * caller's source. App view is not enough: an end user can view an app whose code ToolJet never serves them, and on a
  * public app the apps module's edit check passes for any member. A refusal stops the tool before it touches the project.
  */
-const authorizeApp = async (appId: string, need: Need): Promise<void> => {
+const authorizeApp = async (appId: string, need: Need, requestedId?: string): Promise<void> => {
   const active = current();
-  const key = `${active.deployment}\0${active.workspace}\0${appId}`;
+  const key = `${editingVersionKey(appId)}\0${requestedId ?? ''}`;
   const known = active.authorized.get(key);
   if (known && Date.now() - known.at < grantTtlMs() && known[need]) return;
   active.authorized.delete(key);
@@ -213,7 +219,8 @@ const authorizeApp = async (appId: string, need: Need): Promise<void> => {
         'here. Nothing was changed. For a Code mode build, create an app with create_app build_mode "code".'
     );
   }
-  const versionId = app?.editing_version?.id ?? app?.editingVersion?.id;
+  const versionId = requestedId ?? app?.editing_version?.id ?? app?.editingVersion?.id;
+  rememberEditingVersion(appId, app);
   let access: { read: boolean; write: boolean };
   try {
     if (!versionId) throw new Error('no version');
@@ -293,15 +300,20 @@ export const projectsForApp = (appId: string): string[] => {
 
 const APP_ID = z.string().uuid().optional().describe("The app's id: finds its project, so you never have to know the folder name");
 const PROJECT_NAME = z.string().regex(NAME).optional().describe('The project folder, when you know it; app_id is enough');
+const VERSION_ID = z
+  .string()
+  .uuid()
+  .optional()
+  .describe("The app version to work on: the one open in the editor. Leave it out for the app's draft (with git sync, this request's branch draft).");
 
 /**
  * A tool's project: by app_id (preferred), else by name. Either way, only one whose code the caller may read, and for
  * a tool that changes the project (need: 'edit'), only one whose app the caller may edit.
  */
-const locateProject = async (args: { name?: string; app_id?: string }, need: Need): Promise<string> => {
+const locateProject = async (args: { name?: string; app_id?: string; version_id?: string }, need: Need): Promise<string> => {
   let dir: string;
   if (args.app_id) {
-    await authorizeApp(args.app_id, need);
+    await authorizeApp(args.app_id, need, args.version_id);
     const [found] = projectsForApp(args.app_id);
     if (!found) throw new Error(`no Code mode project for app ${args.app_id}; call code_app_scaffold with this app_id`);
     // The app id names the project; a different name beside it is a slip, not another project (3 install refusals in
@@ -315,7 +327,7 @@ const locateProject = async (args: { name?: string; app_id?: string }, need: Nee
       : legacyFolders().map((folder) => join(folder, args.name!)).find((candidate) => existsSync(join(candidate, 'app.json')));
     const owner = appIdOf(legacy ?? dir);
     if (!owner) throw new Error(`no app project "${args.name}"; call code_app_scaffold first`);
-    await authorizeApp(owner, need);
+    await authorizeApp(owner, need, args.version_id);
     if (legacy) {
       mkdirSync(root(), { recursive: true });
       renameSync(legacy, dir);
@@ -591,12 +603,14 @@ export function codeAppScaffoldTool(context: CodeContext): ToolDef {
       display_name: z.string().min(1).max(100).describe("The app's name; an app still called \"Untitled App\" is renamed to it"),
       app_id: z.string().uuid().describe('The app from create_app'),
       rename_from: z.string().max(100).optional().describe('Set by ToolJet; leave it out'),
+      version_id: VERSION_ID,
     },
-    handler: inScope(context, async (args: { name: string; display_name: string; app_id: string; rename_from?: string }) => {
+    handler: inScope(context, async (args: { name: string; display_name: string; app_id: string; rename_from?: string; version_id?: string }) => {
       try {
         // Before anything is created or installed: a stranger's app id, or one the caller can only view, costs no disk
         // and no install.
-        await authorizeApp(args.app_id, 'edit');
+        await authorizeApp(args.app_id, 'edit', args.version_id);
+        if (args.version_id) await requestedVersion(args.app_id, args.version_id, 'edit');
         cleanOldProjects(baseRoot());
         // One project per app: an app that already has one gets it back, whatever name is asked for.
         const [existing] = projectsForApp(args.app_id);
@@ -622,6 +636,8 @@ export function codeAppScaffoldTool(context: CodeContext): ToolDef {
             const install = await installDependencies(dir, 'Installing the template');
             if (install.code !== 0) throw new Error(`tooljet app install failed: ${install.output}`);
           }
+          // The project works on this request's branch draft from its first pull.
+          if (await followRequestVersion(dir, args.version_id, 'edit')) await ensureFresh(dir);
           const pull = await cli(dir, ['app', 'pull']);
           if (pull.code !== 0) throw new Error(`tooljet app pull failed: ${pull.output}`);
           const restored = created ? await restoreStoredCode(dir) : {};
@@ -826,8 +842,23 @@ function noteWrite(dir: string): void {
   overwrite them and says so.
 */
 async function ensureFresh(dir: string): Promise<SyncResult> {
-  if (freshProjects.has(dir)) return {};
-  const sync = await syncEditorEdits(dir, { force: !unstoredWrites(dir) });
+  const switched = switchedVersion.has(dir);
+  if (freshProjects.has(dir) && !switched) return {};
+  // After a switch the folder holds another version's code, and writes not yet installed are that version's work, not
+  // this one's: ToolJet's code for this version replaces them (the CLI keeps a copy), or nothing goes on at all.
+  const sync = await syncEditorEdits(dir, { force: switched || !unstoredWrites(dir) });
+  if (switched) {
+    if (sync.sync_warning)
+      throw new Error(`This request's branch draft could not be loaded into the project, so nothing was changed. ${sync.sync_warning}`);
+    if (nothingStored.has(dir))
+      throw new Error(
+        "This request's branch draft has no stored code, and the project holds another branch's code, so nothing was changed. " +
+          'Open the app on this branch in ToolJet, then try again.'
+      );
+    switchedVersion.delete(dir);
+    wroteHere.delete(dir);
+    clearAgentWrites(dir);
+  }
   if (!sync.sync_warning) freshProjects.add(dir);
   return sync;
 }
@@ -909,6 +940,8 @@ export function resetCodeSessionForTests(): void {
   lastSynced.clear();
   prefetchedScans.clear();
   sdkCopied.clear();
+  switchedVersion.clear();
+  callerCaches = new WeakMap();
 }
 
 /** Projects whose linked SDK this process has asked the CLI to copy in: once each, since an older CLI links it again. */
@@ -1371,12 +1404,13 @@ export function codeAppReadFilesTool(context: CodeContext): ToolDef {
     description:
       'Read a Code mode project. Without paths, lists its files; with paths, returns their contents (app.json, frontend/...). ' +
       'Edits saved in the ToolJet Code panel since the last install are brought into the project first.' + USER_WORDS,
-    inputSchema: { app_id: APP_ID, name: PROJECT_NAME, paths: z.array(z.string()).optional() },
-    handler: inScope(context, async (args: { app_id?: string; name?: string; paths?: string[] }) => {
+    inputSchema: { app_id: APP_ID, name: PROJECT_NAME, version_id: VERSION_ID, paths: z.array(z.string()).optional() },
+    handler: inScope(context, async (args: { app_id?: string; name?: string; version_id?: string; paths?: string[] }) => {
       try {
         const dir = await locateProject(args, 'read');
         return await onProject(dir, async () => {
-          if (!freshProjects.has(dir)) await followDraft(dir);
+          await followRequestVersion(dir, args.version_id, 'read');
+          if (!args.version_id && !freshProjects.has(dir)) await followDraft(dir);
           const sync = !freshProjects.has(dir) ? await ensureFresh(dir) : syncedRecently(dir) ? {} : await syncEditorEdits(dir);
           if (!args.paths?.length) return ok({ project_dir: dir, ...sync, files: listFiles(dir) });
           const read = args.paths.map((p) => {
@@ -1415,6 +1449,7 @@ export function codeAppWriteFilesTool(context: CodeContext): ToolDef {
     inputSchema: {
       app_id: APP_ID,
       name: PROJECT_NAME,
+      version_id: VERSION_ID,
       files: z.array(z.object({ path: z.string(), content: z.string() })).max(40).optional(),
       edits: z
         .array(
@@ -1435,7 +1470,7 @@ export function codeAppWriteFilesTool(context: CodeContext): ToolDef {
         .describe('Targeted changes to existing files: each find must appear once in the file as it is now, unless near_line or replace_all says which'),
       rewrite: z.boolean().optional().describe('Allow files to replace most of an existing file (only when the request needs it)'),
     },
-    handler: inScope(context, async (args: { app_id?: string; name?: string; files?: { path: string; content: string }[]; edits?: CodeEdit[]; rewrite?: boolean }) => {
+    handler: inScope(context, async (args: { app_id?: string; name?: string; version_id?: string; files?: { path: string; content: string }[]; edits?: CodeEdit[]; rewrite?: boolean }) => {
       try {
         const dir = await locateProject(args, 'edit');
         return await onProject(dir, async () => {
@@ -1444,7 +1479,8 @@ export function codeAppWriteFilesTool(context: CodeContext): ToolDef {
               `Nothing was written: this call had no files and no edits, so it sent no code${args.rewrite ? ' (rewrite: true only allows a rewrite, it carries none)' : ''}. ` +
                 'Send the code in this call: files: [{ path, content }] with the whole file, or edits: [{ path, find, replace }].'
             );
-          if (!freshProjects.has(dir)) await followDraft(dir);
+          await followRequestVersion(dir, args.version_id, 'edit');
+          if (!args.version_id && !freshProjects.has(dir)) await followDraft(dir);
           const first = await ensureFresh(dir);
           const sync = first.editor_edits || first.sync_warning ? first : await syncEditorEdits(dir);
           // Everything is checked before anything is written, so a refused call changes nothing.
@@ -1542,6 +1578,135 @@ export function codeAppWriteFilesTool(context: CodeContext): ToolDef {
       }
     }),
   };
+}
+
+/*
+  Git sync keeps one draft per workspace branch, and there is one project folder per app, whichever branch asks. Left
+  to choose, the CLI works on the caller's last-used workspace branch (ToolJet's branch-draft), which need not be the
+  branch open in the editor that sent the request: an edit asked on one feature branch went into another (2026-12-11).
+  So a call pins its own branch's draft in app.json "version", which the CLI works on before any branch it would pick
+  and never stores with the code. ToolJet names that draft: every ToolJet call carries the request's branch, and the app
+  read with it answers with the branch's draft (opening it there first, as the editor does). A default-branch or git-off
+  answer pins nothing, as before; a pin this server set for an earlier request is taken away. The marker says which pin
+  is this server's, so a version someone checked out is left to followDraft.
+
+  A call that names its version_id (the agent passes the version open in the editor) pins that version instead, once
+  ToolJet has served it as this app's and it may be worked on from this request's branch. Without git sync an app can
+  have several drafts, and the CLI's choice, the app's editing version, is the most recently changed one: an edit asked
+  on the draft open in the editor went into another draft, as visual builds did before their reads were pinned.
+*/
+const VERSION_PIN = join('.tooljet', 'version-pin.json');
+/** Projects whose folder holds another version's code than the one the calls now work on: ensureFresh replaces it. */
+const switchedVersion = new Set<string>();
+type EditingVersion = { id: string; name: string; branch: boolean };
+/** ToolJet's answer on an app's draft for a branch, kept as long as a grant (MCP_CODE_APP_AUTH_TTL_MS). */
+type CachedVersion = { at: number; version?: EditingVersion; frozen?: boolean };
+
+const readJsonFile = (file: string): Record<string, unknown> | undefined => {
+  try {
+    const value = JSON.parse(readFileSync(file, 'utf8'));
+    return value && typeof value === 'object' && !Array.isArray(value) ? value : undefined;
+  } catch {
+    return undefined;
+  }
+};
+
+const editingVersionKey = (appId: string): string => {
+  const active = current();
+  return `${active.deployment}\0${active.workspace}\0${appId}\0${currentBranchId() ?? ''}`;
+};
+
+/** Keep ToolJet's answer on the app's draft for this request's branch: authorizeApp reads the app with that branch. */
+function rememberEditingVersion(appId: string, app: any): EditingVersion | undefined {
+  const editing = app?.editing_version ?? app?.editingVersion;
+  const type = String(editing?.version_type ?? editing?.versionType ?? '').toLowerCase();
+  const version =
+    typeof editing?.id === 'string'
+      ? { id: editing.id, name: String(editing.display_name ?? editing.displayName ?? editing.name ?? editing.id), branch: type === 'branch' }
+      : undefined;
+  current().versions.set(editingVersionKey(appId), { at: Date.now(), version });
+  return version;
+}
+
+async function requestEditingVersion(appId: string): Promise<EditingVersion | undefined> {
+  const known = current().versions.get(editingVersionKey(appId));
+  if (known && Date.now() - known.at < grantTtlMs()) return known.version;
+  return rememberEditingVersion(appId, await current().client.getApp(appId));
+}
+
+/** The version a call named, once ToolJet has served it as this app's and it may be worked on from this branch. */
+async function requestedVersion(appId: string, versionId: string, need: Need): Promise<EditingVersion> {
+  const active = current();
+  const key = `${editingVersionKey(appId)}\0${versionId.toLowerCase()}`;
+  let known = active.versions.get(key);
+  if (!known || Date.now() - known.at >= grantTtlMs()) {
+    if (!active.client.getAppSummary) throw new Error(`ToolJet could not confirm version ${versionId} of app ${appId}, so nothing was changed.`);
+    // The versioned read, refused when ToolJet serves another version, a placeholder, or another branch's version.
+    const summary = await readVersionForWrite(active.client as Pick<ToolJetClient, 'getAppSummary'>, appId, versionId);
+    known = { at: Date.now(), version: { id: summary.version_id ?? versionId, name: summary.version_id ?? versionId, branch: false }, frozen: summary.editor_frozen === true };
+    active.versions.set(key, known);
+  }
+  if (need === 'edit' && known.frozen)
+    throw new Error(`Version ${versionId} of app ${appId} is released or locked, so its code cannot be changed. Nothing was changed.`);
+  return known.version!;
+}
+
+/**
+ * Pin the version this call works on: the one it named, else its branch's draft (or drop this server's old pin).
+ * True when the folder holds another version's code, which ensureFresh then replaces.
+ */
+export async function followRequestVersion(dir: string, versionId?: string, need: Need = 'read'): Promise<boolean> {
+  const file = join(dir, 'app.json');
+  const app = readJsonFile(file);
+  if (typeof app?.appId !== 'string') return false;
+  const markerFile = join(dir, VERSION_PIN);
+  const ours = readJsonFile(markerFile)?.versionId;
+  const branchId = currentBranchId();
+  let want: EditingVersion | undefined;
+  let editingId: string | undefined;
+  if (versionId) {
+    want = await requestedVersion(app.appId, versionId, need);
+  } else {
+    if (!branchId && typeof ours !== 'string') return switchedVersion.has(dir);
+    const editing = await requestEditingVersion(app.appId);
+    if (branchId && !editing)
+      throw new Error(`ToolJet has no draft of app ${app.appId} on this request's branch, so nothing was changed. Open the app on that branch in ToolJet, then try again.`);
+    // A default-branch or git-off draft, and no pin of this server's to take away: the CLI decides as before.
+    if (!editing?.branch && typeof ours !== 'string') return switchedVersion.has(dir);
+    want = editing?.branch ? editing : undefined;
+    editingId = editing?.id;
+  }
+  const pinned = (app.version as { id?: unknown } | undefined)?.id;
+  let next = app;
+  if (want) {
+    if (typeof pinned !== 'string' || !sameVersionId(pinned, want.id)) next = { ...app, version: { id: want.id, name: want.name } };
+    if (typeof ours !== 'string' || !sameVersionId(ours, want.id)) {
+      mkdirSync(dirname(markerFile), { recursive: true });
+      writeFileSync(markerFile, JSON.stringify({ versionId: want.id }) + '\n');
+    }
+  } else {
+    if (pinned === ours) {
+      next = { ...app };
+      delete next.version;
+    }
+    rmSync(markerFile, { force: true });
+  }
+  if (next !== app) writeFileSync(file, JSON.stringify(next, null, 2) + '\n');
+  // The version whose code the folder holds (the CLI records it at each pull and install; before any, the old pin)
+  // against the one the calls now work on.
+  const nextPin = (next.version as { id?: unknown } | undefined)?.id;
+  const target = want ? want.id : typeof nextPin === 'string' ? nextPin : editingId;
+  const recorded = readJsonFile(join(dir, '.tooljet', 'source.json'))?.versionId;
+  const local = typeof recorded === 'string' ? recorded : pinned;
+  if (typeof local !== 'string' || typeof target !== 'string' || sameVersionId(local, target)) return switchedVersion.has(dir);
+  switchedVersion.add(dir);
+  freshProjects.delete(dir);
+  lastSynced.delete(dir);
+  nothingStored.delete(dir);
+  for (const map of [fileReaders, scaffoldHashes]) {
+    for (const key of map.keys()) if (key.startsWith(`${dir}\0`)) map.delete(key);
+  }
+  return true;
 }
 
 /**
@@ -1679,11 +1844,11 @@ export function codeAppBuildTool(context: CodeContext): ToolDef {
       'and the security scan (code rules such as external fetch, eval and token storage; secrets; vendored code). ' +
       'Returns ok and every error (errors: one line each, with the code and often the fix), native control and security finding to fix; ' +
       'fix every one in one round of writes. Repeat write and build until ok, then code_app_install.' + USER_WORDS,
-    inputSchema: { app_id: APP_ID, name: PROJECT_NAME },
-    handler: inScope(context, async (args: { app_id?: string; name?: string }) => {
+    inputSchema: { app_id: APP_ID, name: PROJECT_NAME, version_id: VERSION_ID },
+    handler: inScope(context, async (args: { app_id?: string; name?: string; version_id?: string }) => {
       try {
         const dir = await locateProject(args, 'edit');
-        return await onProject(dir, async () => ok(await buildProject(dir, args.app_id)));
+        return await onProject(dir, async () => ok(await buildProject(dir, args.app_id, args.version_id)));
       } catch (err) {
         return fail(err);
       }
@@ -1692,8 +1857,10 @@ export function codeAppBuildTool(context: CodeContext): ToolDef {
 }
 
 /** code_app_build's work and report, also the first step of code_app_install with verify. */
-async function buildProject(dir: string, appId: string | undefined): Promise<Record<string, unknown> & { ok: boolean }> {
-  const followed = await followDraft(dir);
+async function buildProject(dir: string, appId: string | undefined, versionId?: string): Promise<Record<string, unknown> & { ok: boolean }> {
+  await followRequestVersion(dir, versionId, 'edit');
+  // A named version is the one to build: the draft-following is for a project that only says "the app's draft".
+  const followed = versionId ? undefined : await followDraft(dir);
   const sync = await ensureFresh(dir);
   // What the bundler would include but the stored code and the scan skip (a package under frontend/src/node_modules,
   // dot files): never stored, so nobody's work, and removed so the scan sees exactly what is bundled.
@@ -1822,21 +1989,22 @@ export function codeAppInstallTool(context: CodeContext, options: InstallOptions
     inputSchema: {
       app_id: APP_ID,
       name: PROJECT_NAME,
+      version_id: VERSION_ID,
       verify: z.boolean().optional().describe('Build, install and render-check every route, in this one call'),
       widths: z.array(z.number().int().min(320).max(2560)).min(1).max(3).optional()
         .describe('verify: the widths to check, default [1280]; add 375 and 768 only when phones or tablets were asked for'),
       routes: z.array(z.string().regex(/^\/[A-Za-z0-9_\-\/.]*$/)).min(1).max(12).optional()
         .describe('verify: the paths to open, default every route in app.json with each :param as 1 (e.g. only the routes that failed)'),
     },
-    handler: inScope(context, async (args: { app_id?: string; name?: string; verify?: boolean; widths?: number[]; routes?: string[] }) => {
+    handler: inScope(context, async (args: { app_id?: string; name?: string; version_id?: string; verify?: boolean; widths?: number[]; routes?: string[] }) => {
       try {
         const dir = await locateProject(args, 'edit');
         return await onProject(dir, async () => {
           if (!args.verify) {
-            const installed = await installProject(dir);
+            const installed = await installProject(dir, args.version_id);
             return installed instanceof Error ? fail(installed) : ok(installed);
           }
-          const built = await buildProject(dir, args.app_id);
+          const built = await buildProject(dir, args.app_id, args.version_id);
           if (!built.ok) {
             return ok({
               ...built,
@@ -1844,7 +2012,7 @@ export function codeAppInstallTool(context: CodeContext, options: InstallOptions
               next: 'Not installed: the build has errors. Fix every one in one round of writes, then code_app_install with verify: true again.',
             });
           }
-          const installed = await installProject(dir);
+          const installed = await installProject(dir, args.version_id);
           if (installed instanceof Error) return fail(installed);
           const appId = args.app_id ?? appIdOf(dir);
           const build = {
@@ -1878,11 +2046,12 @@ export function codeAppInstallTool(context: CodeContext, options: InstallOptions
 }
 
 /** The install itself: its result, or the refusal (an Error) to report. Throws when the scan or the CLI fails. */
-async function installProject(dir: string): Promise<Record<string, unknown> | Error> {
+async function installProject(dir: string, versionId?: string): Promise<Record<string, unknown> | Error> {
   // Speed A/B (2026-11-09): where an install's time goes, in the result when MCP_CODE_INSTALL_TIMINGS=1.
   const t0 = Date.now();
   const lap: Record<string, number> = {};
-  const followed = await followDraft(dir);
+  await followRequestVersion(dir, versionId, 'edit');
+  const followed = versionId ? undefined : await followDraft(dir);
   const sync = await ensureFresh(dir);
   lap.sync_ms = Date.now() - t0;
   nothingStored.delete(dir);
@@ -1962,14 +2131,17 @@ export function codeAppAddDependencyTool(context: CodeContext): ToolDef {
     inputSchema: {
       app_id: APP_ID,
       name: PROJECT_NAME,
+      version_id: VERSION_ID,
       packages: z.array(z.string().regex(PACKAGE_SPEC)).max(10).describe('name, name@version or name@range, e.g. date-fns@4'),
       remove: z.array(z.string().regex(PACKAGE_NAME)).max(10).optional().describe('package names to take out of frontend/package.json (a replaced package)'),
     },
-    handler: inScope(context, async (args: { app_id?: string; name?: string; packages: string[]; remove?: string[] }) => {
+    handler: inScope(context, async (args: { app_id?: string; name?: string; version_id?: string; packages: string[]; remove?: string[] }) => {
       try {
         const dir = await locateProject(args, 'edit');
         return await onProject(dir, async () => {
           if (!args.packages.length && !args.remove?.length) throw new Error('Pass packages to add, or names to remove.');
+          // The package.json changed here must be this request's branch draft's.
+          if (await followRequestVersion(dir, args.version_id, 'edit')) await ensureFresh(dir);
           // Registry versions only: a spec npm reads as a path, a tarball, git or a URL is refused before the vet.
           const local = args.packages.flatMap((spec) => {
             const at = spec.indexOf('@', 1);
