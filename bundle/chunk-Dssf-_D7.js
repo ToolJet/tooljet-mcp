@@ -1,10 +1,10 @@
 import { createRequire } from "node:module";
-import { h as hasNonEmptyDefinition, b as bodyParentId, i as isFlexContainerType, a as batchChildOrders, c as childOrderProperty, d as appendedChildOrders, e as isCodeModeApp, p as packDefaultDefinition, f as definition, g as codeCliProblem, n as nodeCatalog, v as validateGraph, s as specSchema, j as compileGraph, k as assertWorkflowJavaScript, l as controlFlowEdges, m as humanConfigurationErrors } from "./chunk-BHWng96T.js";
+import { h as hasNonEmptyDefinition, b as bodyParentId, i as isFlexContainerType, a as batchChildOrders, c as childOrderProperty, d as appendedChildOrders, e as isCodeModeApp, p as packDefaultDefinition, f as definition, g as codeCliProblem, n as nodeCatalog, v as validateGraph, s as specSchema, j as compileGraph, k as assertWorkflowJavaScript, l as controlFlowEdges, m as humanConfigurationErrors } from "./chunk-BPqMNg03.js";
 import { e5 as tableQuotaError, eb as staticBooleanBinding, ec as TableQuotaError, ed as booleanBindingValue, ee as isCanonicalStaticBooleanBinding, ef as paintsDarkCanvasInLightMode } from "./chunk-ClD2P6QX.js";
 import { b3 as external_exports, bk as downgradeFlexForLibrary, bl as resolveComponentLibrary, bj as componentLibraryChoices, bm as toLibraryComponent, bn as missingLibraryPins, bo as libraryTypeOf, bd as fail, bf as ok, bp as savedComponentLibrary, bq as checkedLibrarySelection, b8 as defaultPack, br as COMPONENT_PACK_DESCRIPTION, bs as exposeActions } from "./chunk-Dz3lem1Y.js";
-import { e as encodeComponentParent, d as decodeComponentParent, i as isPackContainerType, n as assertPageIcon, o as isMisplacedStyleKey } from "./chunk-nGZguD34.js";
+import { e as encodeComponentParent, d as decodeComponentParent, i as isPackContainerType, n as assertPageIcon, o as isMisplacedStyleKey } from "./chunk-LE-XEVD1.js";
 import { h as resolvePackSlot } from "./chunk-D3RNxCc-.js";
-import { a as assertPersistableQueryToggles, n as normalizeToolJetDbSqlMode, r as runpyReturnError, c as normalizeWorkflowQueryOptions, d as assertWorkflowQueryOptions, w as workflowMappingMatches, e as normalizeQueryOptions, v as validateQueryOptions, i as issueMessages } from "./chunk-Df3E2G7a.js";
+import { a as assertPersistableQueryToggles, n as normalizeToolJetDbSqlMode, r as runpyReturnError, c as normalizeWorkflowQueryOptions, d as assertWorkflowQueryOptions, w as workflowMappingMatches, e as normalizeQueryOptions, f as normalizeQueryToggles, v as validateQueryOptions, i as issueMessages } from "./chunk-jQkrBffT.js";
 import { randomUUID, createHash } from "node:crypto";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { readFileSync, existsSync } from "node:fs";
@@ -3520,8 +3520,12 @@ function createClient(auth, config) {
   async function updateQuery(params) {
     assertPersistableQueryToggles(params.options, `ToolJet updateQuery refused query "${params.queryId}"`);
     const query2 = await assertQueryDatasourceAllowed(params.queryId, params.versionId);
-    if (query2.kind === "tooljetdb")
-      params = { ...params, options: normalizeToolJetDbSqlMode(params.options, { aliases: false }).options };
+    const modeNotes = [];
+    if (query2.kind === "tooljetdb") {
+      const sqlMode = normalizeToolJetDbSqlMode(params.options, { aliases: false });
+      params = { ...params, options: sqlMode.options };
+      modeNotes.push(...sqlMode.notes);
+    }
     if (query2.kind === "runpy") {
       const message = runpyReturnError(params.options.code);
       if (message)
@@ -3547,7 +3551,7 @@ function createClient(auth, config) {
         throw new PartialWriteError("updateQuery", [{ query_id: params.queryId, datasource_id: query2.data_source_id }], [String(error)]);
       }
     }
-    return { query_id: params.queryId };
+    return { query_id: params.queryId, ...modeNotes.length ? { warnings: [`ToolJet DB query: ${modeNotes.join("; ")}.`] } : {} };
   }
   async function verifyWorkflowMapping(queryId, versionId, options) {
     try {
@@ -4461,6 +4465,11 @@ async function prepare(client, workflowId, versionId, spec, ids) {
       options = (await client.resolveReference(options, snapshot)).options;
     if (item.role === "workflow-node" && kind === "runjs")
       assertWorkflowJavaScript(options.code, label);
+    if (item.role === "workflow-node" && kind === "tooljetdb") {
+      const { notes } = normalizeToolJetDbSqlMode(normalizeQueryToggles(requestedOptions));
+      if (notes.length)
+        warnings.push(`${label}: ToolJet DB query: ${notes.join("; ")}.`);
+    }
     if (item.role === "workflow-node") {
       const validation2 = validateQueryOptions(kind, options, "workflow");
       if (validation2.errors.length)

@@ -1,13 +1,13 @@
 import { createRequire } from "node:module";
-import { p as pagesUsingQuery, l as lintPlannedApp, a as prepareQueryOptionsForWrite, m as matchPlannedPage, e as expandQueryLifecycles, v as validateEvents, n as navigationReorders, b as persistedEventSpecs, c as normalizePlannedLayouts, d as materializeRequiredDefaultChildren, f as polishFlexRows, g as autoReadPreflight, N as NOT_CHECKED_AUTOMATICALLY } from "./chunk-BJLPbobl.js";
-import { F as FLEX_MIN_WIDTH_PX_DESCRIPTION, t as FLEX_GROW_DESCRIPTION, u as FLEX_WIDTH_PX_DESCRIPTION, w as FLEX_FILL_WIDTH_DESCRIPTION, x as mapKeyRefusal, i as isFlexContainerType, a as batchChildOrders, c as childOrderProperty } from "./chunk-BHWng96T.js";
+import { p as pagesUsingQuery, l as lintPlannedApp, a as prepareQueryOptionsForWrite, m as matchPlannedPage, e as expandQueryLifecycles, v as validateEvents, n as navigationReorders, b as persistedEventSpecs, c as normalizePlannedLayouts, d as materializeRequiredDefaultChildren, f as polishFlexRows, g as autoReadPreflight, N as NOT_CHECKED_AUTOMATICALLY } from "./chunk-DQPuJyjD.js";
+import { F as FLEX_MIN_WIDTH_PX_DESCRIPTION, t as FLEX_GROW_DESCRIPTION, u as FLEX_WIDTH_PX_DESCRIPTION, w as FLEX_FILL_WIDTH_DESCRIPTION, x as mapKeyRefusal, i as isFlexContainerType, a as batchChildOrders, c as childOrderProperty } from "./chunk-BPqMNg03.js";
 import { eg as literalCanvasColor, e5 as tableQuotaError } from "./chunk-ClD2P6QX.js";
-import { C as COMPONENT_FX_GUIDANCE, p as plannedCurrency, n as normalizeComponentSpec } from "./chunk-CTGc60dC.js";
+import { C as COMPONENT_FX_GUIDANCE, p as plannedCurrency, n as normalizeComponentSpec } from "./chunk-BFyZoYIq.js";
 import { b3 as external_exports, bd as fail, bl as resolveComponentLibrary, bt as componentLibraryWarnings, bf as ok, be as resolveRef, b6 as emptyLibraryHostError, bu as unpinnedLibraries } from "./chunk-Dz3lem1Y.js";
-import { T as TOOLJET_DB_DATA_TYPES, n as normalizeType, b as invalidSeedTimestamps, c as componentRef, d as completedPartialWrites, e as currentBranchId, i as indexComponentReferences } from "./chunk-DL-1HNg0.js";
-import { q as componentNameSchema, c as componentSlotSchema, D as pageIconSchema, z as validateAppStructure, E as lintPackItemSlots, y as lintComponents, d as decodeComponentParent, e as encodeComponentParent, F as namespaceReads } from "./chunk-nGZguD34.js";
+import { T as TOOLJET_DB_DATA_TYPES, n as normalizeType, b as invalidSeedTimestamps, c as componentRef, d as completedPartialWrites, e as currentBranchId, i as indexComponentReferences } from "./chunk-Dssf-_D7.js";
+import { q as componentNameSchema, c as componentSlotSchema, D as pageIconSchema, z as validateAppStructure, E as lintPackItemSlots, y as lintComponents, d as decodeComponentParent, e as encodeComponentParent, F as namespaceReads } from "./chunk-LE-XEVD1.js";
 import { x as suggestedHtmlHeight } from "./chunk-D3RNxCc-.js";
-import { g as isToolJetDbSqlQuery, h as arithmeticWriteWarning, v as validateQueryOptions, i as issueMessages, n as normalizeToolJetDbSqlMode, b as bindingSpans } from "./chunk-Df3E2G7a.js";
+import { g as isToolJetDbSqlQuery, h as arithmeticWriteWarning, v as validateQueryOptions, i as issueMessages, n as normalizeToolJetDbSqlMode, b as bindingSpans } from "./chunk-jQkrBffT.js";
 import { L as LARGE_READ_ROW_THRESHOLD, a as assessQueryRead, b as resolveStaticBindings, r as resolvedReadRefusal, e as sameReadSource, f as extractRowCount, g as emptyViewerOnlyParams, h as emptyParamsNote, u as unresolvedNote, i as declaredParameterDefaults } from "./chunk-BgIzBF42.js";
 import { g as getDatasourceQuerySchema } from "./chunk-C1n9Vet_.js";
 import { randomUUID } from "node:crypto";
@@ -1067,6 +1067,14 @@ function classifyQueryFailure(result) {
 function failureRecovery(query, result) {
   return classifyQueryFailure(result) === "connection" ? datasourceRecovery(query) : void 0;
 }
+function toolJetDbSqlDisabledHint(query, result) {
+  if (query.kind !== "tooljetdb" || result.status !== "failed")
+    return void 0;
+  const text = [result.message, result.description].filter((part) => typeof part === "string").join(" ");
+  if (!/SQL execution is disabled/i.test(text))
+    return void 0;
+  return "This ToolJet runs no ToolJet DB SQL: SQL mode is off on ToolJet Cloud and where TJDB_SQL_MODE_DISABLE is set. Rewrite the query with a GUI operation (list_rows, join_tables, create_row, update_rows, delete_rows) through update_query; the editor then opens it in GUI mode.";
+}
 function failureVerification(query, result) {
   if (!query.data_source_id || classifyQueryFailure(result) !== "unknown")
     return void 0;
@@ -1233,6 +1241,9 @@ function runQueryTool(client) {
         const recovery = failed ? failureRecovery(query, result) : void 0;
         const verification = failed ? failureVerification(query, result) : void 0;
         const schemaHint = failed ? await schemaNameHint(client, query, result) : void 0;
+        const sqlDisabled = failed ? toolJetDbSqlDisabledHint(query, result) : void 0;
+        if (sqlDisabled)
+          warnings.push(sqlDisabled);
         const output = assessment.requiresRemoteReadConfirmation ? truncateRemoteResult(result) : { result };
         if (output.warning)
           warnings.push(output.warning);
@@ -1570,7 +1581,7 @@ function restatedQueryNames(summary, queries, tables, datasources) {
     if (prepared.errors.length)
       continue;
     const stored = existing.options ?? {};
-    const comparable = datasource.kind === "tooljetdb" && !query.update ? normalizeToolJetDbSqlMode(stored, { aliases: false }).options : stored;
+    const comparable = datasource.kind === "tooljetdb" && !query.update ? normalizeToolJetDbSqlMode(stored, { aliases: false, tidy: true }).options : stored;
     if (stable2(prepared.options) === stable2(comparable))
       restated.push(query.name);
   }
@@ -1659,11 +1670,6 @@ function lintAppSpecTool(client) {
           }
         }
         const datasources = args.queries?.length && args.version_id ? await client.listDatasources(args.version_id) : [];
-        const hasSql = args.queries?.some((query) => {
-          const sourceId = query.datasource_id ?? matchDatasourceByName(datasources, query.datasource_name)?.id;
-          const kind = datasources.find((source) => source.id === sourceId)?.kind ?? query.kind;
-          return (kind === void 0 || kind === "tooljetdb") && isToolJetDbSqlQuery(query.options);
-        });
         if (fetchedSummary && args.queries?.length) {
           const restated = restatedQueryNames(fetchedSummary, args.queries.filter((query) => !query.table_ref || !plannedNames.has(query.table_ref.toLowerCase())), existingTables, datasources);
           if (restated.length) {
@@ -1678,6 +1684,11 @@ function lintAppSpecTool(client) {
             }
           }
         }
+        const hasSql = args.queries?.some((query) => {
+          const sourceId = query.datasource_id ?? matchDatasourceByName(datasources, query.datasource_name)?.id;
+          const kind = datasources.find((source) => source.id === sourceId)?.kind ?? query.kind;
+          return (kind === void 0 || kind === "tooljetdb") && isToolJetDbSqlQuery(query.options);
+        });
         const view = fetchedSummary ? replaceView(fetchedSummary, args) : void 0;
         const existingSummary = view?.summary ?? fetchedSummary;
         if (view && fetchedSummary)
