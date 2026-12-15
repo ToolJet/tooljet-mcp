@@ -1,10 +1,10 @@
 import { createRequire } from "node:module";
-import { h as hasNonEmptyDefinition, b as bodyParentId, i as isFlexContainerType, a as batchChildOrders, c as childOrderProperty, d as appendedChildOrders, e as isCodeModeApp, p as packDefaultDefinition, f as definition, g as codeCliProblem, n as nodeCatalog, v as validateGraph, s as specSchema, j as compileGraph, k as assertWorkflowJavaScript, l as controlFlowEdges, m as humanConfigurationErrors } from "./chunk-DheDeAEm.js";
+import { h as hasNonEmptyDefinition, b as bodyParentId, i as isFlexContainerType, a as batchChildOrders, c as childOrderProperty, d as appendedChildOrders, e as isCodeModeApp, p as packDefaultDefinition, f as definition, g as codeCliProblem, n as nodeCatalog, v as validateGraph, s as specSchema, j as compileGraph, k as assertWorkflowJavaScript, l as controlFlowEdges, m as humanConfigurationErrors } from "./chunk-DgP2ElLF.js";
 import { e5 as tableQuotaError, eb as staticBooleanBinding, ec as TableQuotaError, ed as booleanBindingValue, ee as isCanonicalStaticBooleanBinding, ef as paintsDarkCanvasInLightMode } from "./chunk-BtazzO7x.js";
-import { b3 as external_exports, bk as downgradeFlexForLibrary, bl as resolveComponentLibrary, bj as componentLibraryChoices, bm as toLibraryComponent, bn as missingLibraryPins, bo as libraryTypeOf, bd as fail, bf as ok, bp as savedComponentLibrary, bq as checkedLibrarySelection, b8 as defaultPack, br as COMPONENT_PACK_DESCRIPTION, bs as exposeActions } from "./chunk-CRwDtra2.js";
-import { e as encodeComponentParent, d as decodeComponentParent, i as isPackContainerType, n as assertPageIcon, o as isMisplacedStyleKey } from "./chunk-BEnRRVMv.js";
-import { h as resolvePackSlot } from "./chunk-BGlMCV7k.js";
-import { a as assertPersistableQueryToggles, r as runpyReturnError, n as normalizeWorkflowQueryOptions, c as assertWorkflowQueryOptions, w as workflowMappingMatches, d as normalizeQueryOptions, v as validateQueryOptions, i as issueMessages } from "./chunk-D2wp8B_G.js";
+import { b3 as external_exports, bk as downgradeFlexForLibrary, bl as resolveComponentLibrary, bj as componentLibraryChoices, bm as toLibraryComponent, bn as missingLibraryPins, bo as libraryTypeOf, bd as fail, bf as ok, bp as savedComponentLibrary, bq as checkedLibrarySelection, b8 as defaultPack, br as COMPONENT_PACK_DESCRIPTION, bs as exposeActions } from "./chunk-Bo_m967O.js";
+import { e as encodeComponentParent, d as decodeComponentParent, i as isPackContainerType, n as assertPageIcon, o as isMisplacedStyleKey } from "./chunk-BPT6biyb.js";
+import { h as resolvePackSlot } from "./chunk-BU-KwNV6.js";
+import { a as assertPersistableQueryToggles, r as runpyReturnError, n as normalizeWorkflowQueryOptions, c as assertWorkflowQueryOptions, w as workflowMappingMatches, d as normalizeQueryOptions, v as validateQueryOptions, i as issueMessages } from "./chunk-BWzx5fGI.js";
 import { randomUUID, createHash } from "node:crypto";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { readFileSync, existsSync } from "node:fs";
@@ -1984,32 +1984,56 @@ function createClient(auth, config) {
     return getAppSummary(appId || await findAppForVersion(versionId), versionId);
   }
   async function findAppForVersion(versionId) {
+    const owns = (app) => app.editing_version?.id === versionId || app.current_version_id === versionId || Boolean(app.app_versions?.some((version) => version.id === versionId));
+    const inVersions = async (ids, tolerant) => {
+      for (const id2 of ids) {
+        const res = await auth.authedFetch(`/api/apps/${encodeURIComponent(id2)}/versions?includeDefaultBranchVersions=true`);
+        if (res.status === 403 || res.status === 404 || tolerant && !res.ok)
+          continue;
+        await assertOk(res, "find target app version");
+        const { versions } = await res.json();
+        if (versions.some((version) => version.id === versionId))
+          return id2;
+      }
+      return void 0;
+    };
     const candidates = /* @__PURE__ */ new Set();
+    const morePages = /* @__PURE__ */ new Map();
     for (const type of ["front-end", "module", "workflow"]) {
-      for (let page2 = 1, pages = 1; page2 <= Math.min(pages, APP_LOOKUP_PAGE_LIMIT); page2++) {
-        const res = await auth.authedFetch(`/api/apps?all=true&type=${type}${page2 > 1 ? `&page=${page2}` : ""}`);
-        if (res.status === 403)
+      const res = await auth.authedFetch(`/api/apps?all=true&type=${type}`);
+      if (res.status === 403)
+        continue;
+      await assertOk(res, "find app for script query");
+      const { apps, meta } = await res.json();
+      for (const app of apps) {
+        if (owns(app))
+          return app.id;
+        candidates.add(app.id);
+      }
+      if (typeof meta?.total_pages === "number" && meta.total_pages > 1)
+        morePages.set(type, meta.total_pages);
+    }
+    const found = await inVersions(candidates, false);
+    if (found)
+      return found;
+    const later = /* @__PURE__ */ new Set();
+    for (const [type, pages] of morePages) {
+      for (let page2 = 2; page2 <= Math.min(pages, APP_LOOKUP_PAGE_LIMIT); page2++) {
+        const res = await auth.authedFetch(`/api/apps?all=true&type=${type}&page=${page2}`).catch(() => void 0);
+        if (!res?.ok)
           break;
-        await assertOk(res, "find app for script query");
-        const { apps, meta } = await res.json();
-        for (const app of apps) {
-          if (app.editing_version?.id === versionId || app.current_version_id === versionId || app.app_versions?.some((version) => version.id === versionId))
+        const { apps } = await res.json().catch(() => ({ apps: [] }));
+        for (const app of apps ?? []) {
+          if (owns(app))
             return app.id;
-          candidates.add(app.id);
+          if (!candidates.has(app.id))
+            later.add(app.id);
         }
-        if (typeof meta?.total_pages === "number")
-          pages = meta.total_pages;
       }
     }
-    for (const id2 of candidates) {
-      const res = await auth.authedFetch(`/api/apps/${encodeURIComponent(id2)}/versions?includeDefaultBranchVersions=true`);
-      if (res.status === 403 || res.status === 404)
-        continue;
-      await assertOk(res, "find target app version");
-      const { versions } = await res.json();
-      if (versions.some((version) => version.id === versionId))
-        return id2;
-    }
+    const paged = await inVersions(later, true);
+    if (paged)
+      return paged;
     throw new Error("Cannot find the target version in your accessible apps. Pass its app_id to check it directly.");
   }
   async function getVersionEditState(versionId, appId) {

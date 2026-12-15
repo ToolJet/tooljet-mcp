@@ -1,8 +1,8 @@
 import { createRequire } from "node:module";
-import { r as require_lib, p as packSlotsOfType, s as surfaceAroundResolver, l as lintSelectedRowProjections, a as lintOversizedWidths, b as lintHtmlContentHeight, c as lintHtmlRootSurface, d as lintUnguardedComponentRefs, e as lintEmbeddedBindingSyntax, f as lintChartDataShape, g as lintUnguardedSelectionText, h as resolvePackSlot, i as retiredUi2Name, j as lintTextFormat, k as lintTableColumnsShape, B as BARE_QUERY_DATA_BINDING, m as lintComponentStateBindings, n as lintEmptyDateWrites, o as lintUntriggeredDataQueries, q as lintAutomaticWrites, t as parseHtml, u as stripHtmlBindings } from "./chunk-BGlMCV7k.js";
-import { b3 as external_exports, b4 as packSlotOnOwnId, b5 as internalComponentTypeNote, b6 as emptyLibraryHostError, b1 as isLibraryPackType, b0 as getComponentSchema, b7 as getCatalog, b8 as defaultPack, b9 as serverLibraryPacks, ba as getLegacyComponentReplacement, bb as packRowSlotNames, bc as packSlotNames } from "./chunk-CRwDtra2.js";
-import { l as lintBindingNames, b as bindingSpans } from "./chunk-D2wp8B_G.js";
-import { p as parseExpression, a as parse } from "./chunk-Cea5372b.js";
+import { r as require_lib, p as packSlotsOfType, s as surfaceAroundResolver, l as lintSelectedRowProjections, a as lintOversizedWidths, b as lintHtmlContentHeight, c as lintHtmlRootSurface, d as lintUnguardedComponentRefs, e as lintEmbeddedBindingSyntax, f as lintChartDataShape, g as lintUnguardedSelectionText, h as resolvePackSlot, i as retiredUi2Name, j as lintTextFormat, k as lintTableColumnsShape, B as BARE_QUERY_DATA_BINDING, m as lintComponentStateBindings, n as lintEmptyDateWrites, o as lintUntriggeredDataQueries, q as lintAutomaticWrites, t as parseHtml, u as stripHtmlBindings } from "./chunk-BU-KwNV6.js";
+import { b3 as external_exports, b4 as packSlotOnOwnId, b5 as internalComponentTypeNote, b6 as emptyLibraryHostError, b1 as isLibraryPackType, b0 as getComponentSchema, b7 as getCatalog, b8 as defaultPack, b9 as serverLibraryPacks, ba as getLegacyComponentReplacement, bb as packRowSlotNames, bc as packSlotNames } from "./chunk-Bo_m967O.js";
+import { l as lintBindingNames, b as bindingSpans } from "./chunk-BWzx5fGI.js";
+import { p as parseExpression, a as parse } from "./chunk-Ci1-mpDC.js";
 import { e9 as __toESM } from "./chunk-BtazzO7x.js";
 import { readFileSync } from "node:fs";
 createRequire(import.meta.url);

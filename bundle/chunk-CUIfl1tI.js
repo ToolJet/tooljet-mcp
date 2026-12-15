@@ -1,6 +1,6 @@
 import { createRequire } from "node:module";
-import { b3 as external_exports, bf as ok, bd as fail, be as resolveRef } from "./chunk-CRwDtra2.js";
-import { P as PartialWriteError, f as ToolJetHttpError } from "./chunk-DLTuZ6cr.js";
+import { b3 as external_exports, bf as ok, bd as fail, be as resolveRef } from "./chunk-Bo_m967O.js";
+import { P as PartialWriteError, f as ToolJetHttpError } from "./chunk-4cG8UjSm.js";
 createRequire(import.meta.url);
 var QUERY_FOLDERS_MIN_TOOLJET = "3.20.146-lts or 3.21.23-beta";
 var FOLDER_NAME = /^[a-zA-Z0-9 ]+$/;
