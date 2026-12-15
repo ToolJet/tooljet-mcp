@@ -29,7 +29,7 @@ import {
   isFlexContainerType,
   type FlexPageComponent,
 } from './flexContainer.js';
-import { tableCreationLevels, TOOLJET_DB_RESERVED_COLUMN_NAMES } from './tableValidation.js';
+import { ownIdColumnError, ownIdColumnWithoutPrimaryKey, tableCreationLevels, TOOLJET_DB_RESERVED_COLUMN_NAMES } from './tableValidation.js';
 import { booleanBindingValue, isCanonicalStaticBooleanBinding, staticBooleanBinding } from './bindings.js';
 import { invalidSeedTimestamps } from './seedTimestampValidation.js';
 import { z } from 'zod';
@@ -2550,15 +2550,20 @@ export function createClient(auth: Auth, config: Config): ToolJetClient {
         throw new Error(`ToolJet createTable failed: foreign key references missing local columns: ${missing.join(', ')}`);
       }
     }
+    const ownIdError = ownIdColumnError(params.tableName, params.columns);
+    if (ownIdError) throw new Error(`ToolJet createTable failed: ${ownIdError}`);
+    // With no primary key declared, the caller's own serial `id` IS the generated key the lint assumes: key the table
+    // on it instead of prepending a second serial `id` (Postgres refuses that with 42P07 on `<table>_id_seq`).
+    const ownId = ownIdColumnWithoutPrimaryKey(params.columns);
     const orgId = await auth.getOrganizationId();
-    let cols = params.columns.map(tableColumnDto);
+    let cols = params.columns.map((column) => tableColumnDto(column === ownId ? { ...column, primaryKey: true } : column));
     // Every tjdb table needs a primary key; if none was specified, prepend a serial `id`. A table keyed on a business
     // column (item_id, plate) still gets a serial id beside it: some deployments append order=id to update_rows, and
     // held-out reorder and fleet each spent three calls adding it by hand after the compatibility warning.
     if (params.columns.some((column) => column.primaryKey) && !params.columns.some((column) => column.name.toLowerCase() === 'id')) {
       cols = [...cols, { column_name: 'id', data_type: 'serial', constraints_type: { is_not_null: true, is_primary_key: false, is_unique: true } }];
     }
-    if (!params.columns.some((column) => column.primaryKey)) {
+    if (!params.columns.some((column) => column.primaryKey) && !ownId) {
       cols = [
         {
           column_name: 'id',

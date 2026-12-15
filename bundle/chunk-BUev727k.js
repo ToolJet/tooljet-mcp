@@ -1,5 +1,5 @@
 import { createRequire } from "node:module";
-import { a as autoReadPreflight } from "./chunk-Bj47bWgU.js";
+import { a as autoReadPreflight } from "./chunk-dpW0Yhoc.js";
 import { b3 as fail, b5 as ok, a$ as external_exports, aZ as getComponentSchema, b4 as resolveRef } from "./chunk-CCGPIoWL.js";
 import { mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -8,7 +8,7 @@ import { createServer, request } from "node:http";
 import { lookup } from "node:dns/promises";
 import { BlockList, isIP, connect } from "node:net";
 import { p as plannedCurrency, n as normalizeComponentSpec } from "./chunk-CJZy5-zW.js";
-import { v as validateTableBatch, i as indexComponentReferences, c as componentRef, n as normalizeType } from "./chunk-CD-rals0.js";
+import { v as validateTableBatch, i as indexComponentReferences, c as componentRef, n as normalizeType } from "./chunk-DgAbiNdN.js";
 import { p as packDefaultDefinition } from "./chunk-CqLXuF4f.js";
 import { x as pageIconError, y as lintComponents, e as encodeComponentParent, b as introducedLintFindings, l as lintComponentSlots, z as validateAppStructure, A as isModalV2Type, d as decodeComponentParent, B as minimumTextHeight, C as unifyChartAccents, t as slotFindingKey } from "./chunk-CUY35Y-j.js";
 import { o as lintComponentStateBindings, k as retiredUi2Name, p as parseExpression } from "./chunk-DvdzIN5V.js";

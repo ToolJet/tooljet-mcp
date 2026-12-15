@@ -1621,6 +1621,36 @@ describe('createClient', () => {
       expect(body.columns[2]).toMatchObject({ data_type: 'serial', constraints_type: { is_primary_key: false, is_unique: true } });
     });
 
+    it('keys the table on the caller\'s own serial id when no primary key is declared, instead of adding a second one', async () => {
+      // A second serial id was Postgres 42P07 ("<table>_id_seq" already exists) on every such create.
+      auth.authedFetch.mockResolvedValueOnce(mockResponse({ status: 201, json: { result: { id: 't4', table_name: 'tasks' } } }));
+      const client = createClient(auth, config);
+      await client.createTable({ tableName: 'tasks', columns: [{ name: 'id', type: 'serial', unique: true }, { name: 'title', type: 'string' }] });
+      const body = JSON.parse(auth.authedFetch.mock.calls[0][1].body);
+      expect(body.columns.map((c: { column_name: string }) => c.column_name)).toEqual(['id', 'title']);
+      expect(body.columns[0]).toEqual({
+        column_name: 'id', data_type: 'serial', constraints_type: { is_not_null: true, is_primary_key: true, is_unique: true },
+      });
+      expect(body.columns[1]).toMatchObject({ constraints_type: { is_primary_key: false } });
+    });
+
+    it('still prepends a serial id beside a differently cased ID column, which ToolJet DB keeps as its own column', async () => {
+      auth.authedFetch.mockResolvedValueOnce(mockResponse({ status: 201, json: { result: { id: 't5', table_name: 'tasks' } } }));
+      const client = createClient(auth, config);
+      await client.createTable({ tableName: 'tasks', columns: [{ name: 'ID', type: 'serial' }, { name: 'title', type: 'string' }] });
+      const body = JSON.parse(auth.authedFetch.mock.calls[0][1].body);
+      expect(body.columns.map((c: { column_name: string }) => c.column_name)).toEqual(['id', 'ID', 'title']);
+      expect(body.columns[0]).toMatchObject({ data_type: 'serial', constraints_type: { is_primary_key: true } });
+      expect(body.columns[1]).toMatchObject({ constraints_type: { is_primary_key: false } });
+    });
+
+    it.each(['string', 'integer', 'bigint'])('refuses an id of type %s with no primary key before sending a request', async (type) => {
+      const client = createClient(auth, config);
+      await expect(client.createTable({ tableName: 'tasks', columns: [{ name: 'id', type }, { name: 'title', type: 'string' }] }))
+        .rejects.toThrow(/declares column "id".*marks no column primaryKey.*Drop the "id" column.*primaryKey: true/);
+      expect(auth.authedFetch).not.toHaveBeenCalled();
+    });
+
     it('preserves defaults/configurations and creates foreign-key relationships', async () => {
       auth.authedFetch.mockResolvedValueOnce(mockResponse({ status: 201, json: { result: { id: 't2', table_name: 'orders' } } }));
       const client = createClient(auth, config);
