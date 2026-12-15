@@ -665,6 +665,7 @@ describe('createClient', () => {
 
       expect(summary).toEqual({
         app_id: 'app1',
+        build_mode: 'visual',
         name: 'My App',
         version_id: 'ver1',
         // No saved library and no Shad* widget: an app from before the setting, built in ToolJet UI 1.0.

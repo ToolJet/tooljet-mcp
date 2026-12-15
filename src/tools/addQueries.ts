@@ -1,3 +1,4 @@
+import { checkQueryScripts } from '../codeAppQueryScripts.js';
 import { z } from 'zod';
 import type { ToolJetClient } from '../tooljetClient.js';
 import { prepareQueryOptionsForWrite } from '../queryPersistence.js';
@@ -38,7 +39,7 @@ export function addQueriesTool(client: ToolJetClient): ToolDef {
       '(resolved on the server), and {{globals.currentUser.*}} (resolved in the browser) is refused.',
     inputSchema: {
       version_id: z.string(),
-      app_id: z.string().optional().describe("the app's id; in a Code mode app it enables the signed-in-user check"),
+      app_id: z.string().optional().describe("the owning app; use with script queries or transformations on a pinned version"),
       queries: z
         .array(querySchema)
         .min(1),
@@ -89,6 +90,9 @@ export function addQueriesTool(client: ToolJetClient): ToolDef {
           });
           return { query: { ...query, options }, kind: datasource.kind };
         });
+        const errors = await checkQueryScripts(client, args.version_id, args.app_id,
+          resolved.map(({ query, kind }) => ({ name: query.name, options: query.options, kind })));
+        if (errors.length) return fail(new Error(errors.join(' ')));
         warnings.push(...await inspectUpdateCompatibility(client, resolved.map(({ query, kind }) => ({
           name: query.name, kind, options: query.options,
         }))));

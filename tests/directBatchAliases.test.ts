@@ -8,6 +8,7 @@ function fixture() {
   return {
     getAppSummary: vi.fn().mockResolvedValue({ version_id: 'v1', pages: [], queries: [] }),
     getQueries: vi.fn().mockResolvedValue([]),
+    getQueryAppSummary: vi.fn().mockResolvedValue({ build_mode: 'visual' }),
     listDatasources: vi.fn().mockResolvedValue([{ id: 'js', kind: 'runjs' }]),
     createComponents: vi.fn().mockResolvedValue([]),
     createQueries: vi.fn().mockResolvedValue([]),
