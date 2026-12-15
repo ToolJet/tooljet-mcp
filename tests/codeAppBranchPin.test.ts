@@ -287,6 +287,30 @@ describe('a call that names its version works on that version (several drafts, n
     expect(calls().some((c) => c[1] === 'checkout')).toBe(false);
   });
 
+  it('checks source access for each requested draft even when the default draft is cached', async () => {
+    const caller = context();
+    caller.client.codeSourceAccess = async (_app, id) => ({ read: id === DRAFT_MAIN, write: false });
+    const reader = codeAppReadFilesTool(caller);
+    await onBranch(undefined, async () => {
+      expect((await reader.handler({ name: 'desk', version_id: DRAFT_MAIN })).isError).toBeFalsy();
+      const denied = await reader.handler({ name: 'desk', version_id: DRAFT_V2 });
+      expect(denied.isError).toBe(true);
+      expect(appJson().version.id).toBe(DRAFT_MAIN);
+    });
+  });
+
+  it('does not reuse another caller’s version lookup when ToolJet denies the requested draft', async () => {
+    expect((await readV(DRAFT_V2)).isError).toBeFalsy();
+    const caller = context();
+    caller.credential = { sessionToken: 'review-session' };
+    caller.client.getAppSummary = async () => { throw new Error('Draft unavailable'); };
+    const denied = await onBranch(undefined, () => codeAppReadFilesTool(caller).handler({
+      name: 'desk', version_id: DRAFT_V2, paths: ['frontend/src/App/index.tsx'],
+    }));
+    expect(denied.isError).toBe(true);
+    expect(text(denied)).toMatch(/Draft unavailable/);
+  });
+
   it('reads a released version but refuses to change it', async () => {
     expect(json(await readV(RELEASED)).files['frontend/src/App/index.tsx']).toBe('export const Title = "released";\n');
     const w = await editV(RELEASED, '"released"', '"x"');
