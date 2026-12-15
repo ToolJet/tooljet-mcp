@@ -250,119 +250,6 @@ function interpolatedSqlBindingIssues(sql: string): QueryValidationIssue[] {
   ];
 }
 
-/* ToolJet DB SQL gets the same splicing as the SQL plugins (ToolJet replaces each {{...}} with its value as text before
-   the statement runs) but has no query parameters, so the SQL plugins' remedy (`:name` with query_params) does not apply.
-
-   Warnings, never errors: an unquoted binding fails only when its value is empty, and a query such as
-   `WHERE id = {{Number(globals.urlparams.id) || 0}}` runs today; refusing it would refuse saved queries that work. Not
-   reported: a literal or constant binding ({{42}}, {{1 + 4}}), an unquoted one with a literal `||` fallback that is
-   never blank (`?? ` keeps "", and `|| ""` is blank), a quoted one that doubles every quote (`.replace(/'/g, "''")` or
-   `.replaceAll("'", "''")` last) or is one numeric call (Number(...), optionally `|| 0`). Reported: a quoted literal
-   that holds a quote ('{{"O'Neil"}}'). The statement is scanned once for quotes, so a binding inside a longer literal
-   ('%{{search}}%') counts as quoted, and comments (`--`, block comments) and "quoted identifiers" are skipped: what
-   precedes a binding is the last token before it, comments left out. */
-const TJDB_SQL_EMPTY_RISK = /(?:=|<>|!=|>|<|>=|<=|\bLIKE|\bILIKE|\bIN|\bLIMIT|\bOFFSET|\bBETWEEN|\bAND|\bOR|,|\()$/i;
-/** Longer than the longest TJDB_SQL_EMPTY_RISK token with the character before it, for its word boundary. */
-const TJDB_SQL_TOKEN_WINDOW = 16;
-const JS_LITERAL = /^(?:-?\d+(?:\.\d+)?|'[^'\\]*'|"[^"\\]*"|`[^`\\$]*`|true|false|null)$/;
-/** Numbers and arithmetic only ({{1 + 4}}, {{(2 * 10)}}): a constant that is never empty. */
-const CONSTANT_ARITHMETIC = /^[\d\s.+\-*/%()]*\d[\d\s.+\-*/%()]*$/;
-const LITERAL_FALLBACK = /\|\|\s*(?:-?\d+(?:\.\d+)?|'\s*[^'\s][^']*'|"\s*[^"\s][^"]*"|`\s*[^`\s][^`]*`|true|false)\s*\)*\s*$/;
-const DOUBLES_QUOTES = /\.(?:replace\s*\(\s*\/'\/g[a-z]*|replaceAll\s*\(\s*(?:\/'\/g[a-z]*|"'"|`'`))\s*,\s*(?:"''"|`''`)\s*\)\s*\)*$/;
-const NUMERIC_CALL = /^(?:Number|parseInt|parseFloat|Math\.\w+)\s*\(/;
-const TJDB_SQL_ESCAPE_HINT = `{{String(value ?? '').replace(/'/g, "''")}}`;
-
-/** One numeric call and nothing after it but a number fallback: Number(x), parseInt(x, 10), Number(x) || 0. */
-function isNumericExpression(expression: string): boolean {
-  const body = expression.replace(/\s*\|\|\s*-?\d+(?:\.\d+)?\s*$/, '').trim();
-  const open = NUMERIC_CALL.exec(body)?.[0].length;
-  if (open === undefined) return false;
-  let depth = 1;
-  for (let i = open; i < body.length; i += 1) {
-    const char = body[i];
-    if (char === '\'' || char === '"' || char === '`') {
-      const close = body.indexOf(char, i + 1);
-      if (close < 0) return false;
-      i = close;
-    } else if (char === '(') depth += 1;
-    else if (char === ')' && (depth -= 1) === 0) return i === body.length - 1;
-  }
-  return false;
-}
-
-/** A JavaScript string literal whose text holds a single quote: spliced between SQL quotes, it ends the string. */
-function literalHoldsQuote(expression: string): boolean {
-  return /^["`]/.test(expression) && expression.slice(1, -1).includes("'");
-}
-
-export function toolJetDbSqlBindingIssues(sql: string): QueryValidationIssue[] {
-  let quoted = false;
-  let unquotedRisk = false;
-  let interpolated = false;
-  // The SQL before the current position with comments left out, kept as its last few characters only: one pass, so a
-  // statement with thousands of bindings costs no more than its length.
-  let preceding = '';
-  const keep = (text: string) => { preceding = (preceding + text).slice(-TJDB_SQL_TOKEN_WINDOW); };
-  for (let i = 0; i < sql.length; i += 1) {
-    if (sql.startsWith('{{', i)) {
-      const end = sql.indexOf('}}', i + 2);
-      if (end < 0) break;
-      const expression = sql.slice(i + 2, end).trim();
-      const literal = JS_LITERAL.test(expression) || CONSTANT_ARITHMETIC.test(expression);
-      if (quoted) {
-        if (literal ? literalHoldsQuote(expression)
-          : !DOUBLES_QUOTES.test(expression) && !isNumericExpression(expression)) interpolated = true;
-      } else if (!literal && TJDB_SQL_EMPTY_RISK.test(preceding.trimEnd()) && !LITERAL_FALLBACK.test(expression)) {
-        unquotedRisk = true;
-      }
-      keep(' ? ');
-      i = end + 1;
-    } else if (quoted) {
-      if (sql[i] === "'") { quoted = false; keep("'"); }
-    } else if (sql[i] === "'") {
-      quoted = true;
-    } else if (sql.startsWith('--', i)) {
-      const end = sql.indexOf('\n', i);
-      i = end < 0 ? sql.length : end;
-      keep(' ');
-    } else if (sql.startsWith('/*', i)) {
-      const end = sql.indexOf('*/', i + 2);
-      i = end < 0 ? sql.length : end + 1;
-      keep(' ');
-    } else if (sql[i] === '"') {
-      const end = sql.indexOf('"', i + 1);
-      i = end < 0 ? sql.length : end;
-      keep('"x"');
-    } else {
-      keep(sql[i]);
-    }
-  }
-  const issues: QueryValidationIssue[] = [];
-  if (unquotedRisk) {
-    issues.push({
-      code: 'unquoted_tooljetdb_sql_binding',
-      path: 'sql_execution.sqlQuery',
-      message:
-        'ToolJet DB SQL uses an unquoted binding where a value goes. ToolJet splices bindings in as text, so when the value ' +
-        'is empty (a component on page load) that position is blank and the statement fails with a syntax error. ToolJet DB ' +
-        'SQL has no query parameters: give a number a fallback that is never empty ({{Number(value) || 0}}), put text in ' +
-        `quotes with its quotes doubled ('${TJDB_SQL_ESCAPE_HINT}'), or use GUI mode (list_rows where_filters), which ` +
-        'sends values as filters rather than SQL text.',
-    });
-  }
-  if (interpolated) {
-    issues.push({
-      code: 'interpolated_tooljetdb_sql_binding',
-      path: 'sql_execution.sqlQuery',
-      message:
-        'ToolJet DB SQL pastes a binding into a quoted string, and the quotes are its only escaping: a value containing a ' +
-        `quote rewrites the statement. ToolJet DB SQL has no query parameters, so double the quotes in the binding ` +
-        `('${TJDB_SQL_ESCAPE_HINT}') or use GUI mode (list_rows where_filters) for a value a user types.`,
-    });
-  }
-  return issues;
-}
-
 /** Parse JavaScript query code the way ToolJet runs it (an async function body). Returns the syntax
  *  error message, or undefined when it parses. A stray quote in a chart query (round eight, 2026-09-12)
  *  failed the query silently and left the chart it fed as empty axes. */
@@ -723,9 +610,6 @@ export function validateQueryOptions(
     errors.push(...unquotedSqlBindingIssues(options.query));
     warnings.push(...interpolatedSqlBindingIssues(options.query));
   }
-  const toolJetDbSql = kind === 'tooljetdb' && options.operation === TOOLJETDB_SQL_OPERATION && isObject(options.sql_execution)
-    ? options.sql_execution.sqlQuery : undefined;
-  if (typeof toolJetDbSql === 'string') warnings.push(...toolJetDbSqlBindingIssues(toolJetDbSql));
   const readAssessment = assessQueryRead({ id: '<planned-query>', kind, options });
   if (readAssessment.selectStar) {
     warnings.push({

@@ -6,6 +6,7 @@ import { ok, fail, type ToolDef } from './types.js';
 import { resolveRef } from '../refResolution.js';
 import { inspectUpdateCompatibility } from '../tableQueryCompatibility.js';
 import { refuseBrowserUser } from './addQueries.js';
+import { readVersionForWrite } from '../versionBranch.js';
 
 export function updateQueryTool(client: ToolJetClient): ToolDef {
   return {
@@ -60,7 +61,7 @@ export function updateQueryTool(client: ToolJetClient): ToolDef {
         // Whether kind came from the saved query or the new datasource rather than only from the caller.
         let kindVerified = false;
         if (args.app_id || !input.query_id) {
-          if (args.app_id) summary = await client.getAppSummary(args.app_id, args.version_id);
+          if (args.app_id) summary = await readVersionForWrite(client, args.app_id, args.version_id);
           const queries = summary?.queries ?? await client.getQueries(args.version_id);
           // Accept a query NAME as query_id: the name is the handle the model authored and what every
           // binding uses ({{queries.createVehicle.data}}). Matching on id alone produced a FALSE

@@ -1,8 +1,8 @@
 import { createRequire } from "node:module";
-import { N as NodeProp, E as ExternalTokenizer, L as LRParser, C as ContextTracker } from "./chunk-D3RNxCc-.js";
-import { a as assessQueryRead, L as LARGE_READ_ROW_THRESHOLD } from "./chunk-BgIzBF42.js";
-import { p as parseExpression, a as parse } from "./chunk-DDUVw980.js";
-import { h as hubspotQueryIssues, a as apiEndpointQueryIssues, g as getDatasourceQuerySchema, s as singleSpecRef, C as COMMON_QUERY_OPTION_FIELDS, S as SPEC_DISCOVERY_NOTE } from "./chunk-C1n9Vet_.js";
+import { N as NodeProp, E as ExternalTokenizer, L as LRParser, C as ContextTracker } from "./chunk-CDVmqfWU.js";
+import { a as assessQueryRead, L as LARGE_READ_ROW_THRESHOLD } from "./chunk-CB1PiGH6.js";
+import { p as parseExpression, a as parse } from "./chunk-BDSbJ-o_.js";
+import { h as hubspotQueryIssues, a as apiEndpointQueryIssues, g as getDatasourceQuerySchema, s as singleSpecRef, C as COMMON_QUERY_OPTION_FIELDS, S as SPEC_DISCOVERY_NOTE } from "./chunk-CFeU2Fv-.js";
 createRequire(import.meta.url);
 var nextTagID = 0;
 var Tag = class _Tag {
@@ -1631,99 +1631,6 @@ function interpolatedSqlBindingIssues(sql) {
     }
   ];
 }
-var TJDB_SQL_EMPTY_RISK = /(?:=|<>|!=|>|<|>=|<=|\bLIKE|\bILIKE|\bIN|\bLIMIT|\bOFFSET|\bBETWEEN|\bAND|\bOR|,|\()$/i;
-var JS_LITERAL = /^(?:-?\d+(?:\.\d+)?|'[^'\\]*'|"[^"\\]*"|`[^`\\$]*`|true|false|null)$/;
-var CONSTANT_ARITHMETIC = /^[\d\s.+\-*/%()]*\d[\d\s.+\-*/%()]*$/;
-var LITERAL_FALLBACK = /\|\|\s*(?:-?\d+(?:\.\d+)?|'\s*[^'\s][^']*'|"\s*[^"\s][^"]*"|`\s*[^`\s][^`]*`|true|false)\s*\)*\s*$/;
-var DOUBLES_QUOTES = /\.(?:replace\s*\(\s*\/'\/g[a-z]*|replaceAll\s*\(\s*(?:\/'\/g[a-z]*|"'"|`'`))\s*,\s*(?:"''"|`''`)\s*\)\s*\)*$/;
-var NUMERIC_CALL = /^(?:Number|parseInt|parseFloat|Math\.\w+)\s*\(/;
-var TJDB_SQL_ESCAPE_HINT = `{{String(value ?? '').replace(/'/g, "''")}}`;
-function isNumericExpression(expression) {
-  const body = expression.replace(/\s*\|\|\s*-?\d+(?:\.\d+)?\s*$/, "").trim();
-  const open = NUMERIC_CALL.exec(body)?.[0].length;
-  if (open === void 0)
-    return false;
-  let depth = 1;
-  for (let i = open; i < body.length; i += 1) {
-    const char = body[i];
-    if (char === "'" || char === '"' || char === "`") {
-      const close = body.indexOf(char, i + 1);
-      if (close < 0)
-        return false;
-      i = close;
-    } else if (char === "(")
-      depth += 1;
-    else if (char === ")" && (depth -= 1) === 0)
-      return i === body.length - 1;
-  }
-  return false;
-}
-function literalHoldsQuote(expression) {
-  return /^["`]/.test(expression) && expression.slice(1, -1).includes("'");
-}
-function toolJetDbSqlBindingIssues(sql) {
-  let quoted = false;
-  let unquotedRisk = false;
-  let interpolated = false;
-  let preceding = "";
-  const keep = (text) => {
-    preceding = (preceding + text).slice(-16);
-  };
-  for (let i = 0; i < sql.length; i += 1) {
-    if (sql.startsWith("{{", i)) {
-      const end = sql.indexOf("}}", i + 2);
-      if (end < 0)
-        break;
-      const expression = sql.slice(i + 2, end).trim();
-      const literal2 = JS_LITERAL.test(expression) || CONSTANT_ARITHMETIC.test(expression);
-      if (quoted) {
-        if (literal2 ? literalHoldsQuote(expression) : !DOUBLES_QUOTES.test(expression) && !isNumericExpression(expression))
-          interpolated = true;
-      } else if (!literal2 && TJDB_SQL_EMPTY_RISK.test(preceding.trimEnd()) && !LITERAL_FALLBACK.test(expression)) {
-        unquotedRisk = true;
-      }
-      keep(" ? ");
-      i = end + 1;
-    } else if (quoted) {
-      if (sql[i] === "'") {
-        quoted = false;
-        keep("'");
-      }
-    } else if (sql[i] === "'") {
-      quoted = true;
-    } else if (sql.startsWith("--", i)) {
-      const end = sql.indexOf("\n", i);
-      i = end < 0 ? sql.length : end;
-      keep(" ");
-    } else if (sql.startsWith("/*", i)) {
-      const end = sql.indexOf("*/", i + 2);
-      i = end < 0 ? sql.length : end + 1;
-      keep(" ");
-    } else if (sql[i] === '"') {
-      const end = sql.indexOf('"', i + 1);
-      i = end < 0 ? sql.length : end;
-      keep('"x"');
-    } else {
-      keep(sql[i]);
-    }
-  }
-  const issues = [];
-  if (unquotedRisk) {
-    issues.push({
-      code: "unquoted_tooljetdb_sql_binding",
-      path: "sql_execution.sqlQuery",
-      message: `ToolJet DB SQL uses an unquoted binding where a value goes. ToolJet splices bindings in as text, so when the value is empty (a component on page load) that position is blank and the statement fails with a syntax error. ToolJet DB SQL has no query parameters: give a number a fallback that is never empty ({{Number(value) || 0}}), put text in quotes with its quotes doubled ('${TJDB_SQL_ESCAPE_HINT}'), or use GUI mode (list_rows where_filters), which sends values as filters rather than SQL text.`
-    });
-  }
-  if (interpolated) {
-    issues.push({
-      code: "interpolated_tooljetdb_sql_binding",
-      path: "sql_execution.sqlQuery",
-      message: `ToolJet DB SQL pastes a binding into a quoted string, and the quotes are its only escaping: a value containing a quote rewrites the statement. ToolJet DB SQL has no query parameters, so double the quotes in the binding ('${TJDB_SQL_ESCAPE_HINT}') or use GUI mode (list_rows where_filters) for a value a user types.`
-    });
-  }
-  return issues;
-}
 var RUNJS_PARAMETERS = ["moment", "_", "components", "queries", "globals", "page", "axios", "variables", "actions", "constants"];
 function runjsSyntaxError(code) {
   try {
@@ -2193,9 +2100,6 @@ function validateQueryOptions(kind, options, executionContext = "app", { kindVer
     errors.push(...unquotedSqlBindingIssues(options.query));
     warnings.push(...interpolatedSqlBindingIssues(options.query));
   }
-  const toolJetDbSql = kind === "tooljetdb" && options.operation === TOOLJETDB_SQL_OPERATION && isObject(options.sql_execution) ? options.sql_execution.sqlQuery : void 0;
-  if (typeof toolJetDbSql === "string")
-    warnings.push(...toolJetDbSqlBindingIssues(toolJetDbSql));
   const readAssessment = assessQueryRead({ kind, options });
   if (readAssessment.selectStar) {
     warnings.push({

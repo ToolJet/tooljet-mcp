@@ -18,7 +18,6 @@ import { createWorkflowClient, type WorkflowClient, type WorkflowSnapshot } from
 import type { QuerySummary } from '../src/tooljetClient.js';
 import { applyAppPhaseTool } from '../src/tools/applyAppPhase.js';
 import { codeAppDataTool } from '../src/tools/codeAppData.js';
-import { toolJetDbSqlBindingIssues } from '../src/queryValidation.js';
 import { runQueryTool, toolJetDbSqlDisabledHint } from '../src/tools/runQuery.js';
 
 // ToolJet's editor shows a ToolJet DB query's Mode from options.activeTab ("SQL mode" | "GUI mode", GUI when absent),
@@ -186,47 +185,9 @@ describe('every MCP write path', () => {
     expect(prepared.warnings.join(' ')).toMatch(/Query "q": ToolJet DB query: activeTab "SQL mode" saved as "GUI mode"/);
   });
 
-  it('the binding warnings skip comments, literals and safe expressions, and catch the near misses', () => {
-    const codes = (sql: string) => toolJetDbSqlBindingIssues(sql).map((issue) => issue.code);
-    // Not reported: in a comment, a literal, a never-empty fallback, every quote doubled, one numeric call.
-    expect(codes('SELECT 1 -- comparison = {{variables.example}}\nFROM tasks')).toEqual([]);
-    expect(codes("SELECT id /* owner's note */ FROM tasks WHERE id = {{Number(variables.id) || 0}}")).toEqual([]);
-    expect(codes('SELECT id FROM tasks WHERE id = {{42}} LIMIT 5')).toEqual([]);
-    expect(codes(`SELECT id FROM tasks WHERE title = '{{variables.q.replaceAll("'", "''")}}'`)).toEqual([]);
-    expect(codes("SELECT id FROM tasks WHERE id = '{{Number(variables.id) || 0}}'")).toEqual([]);
-    expect(codes('SELECT id FROM "o\'neil" WHERE id = {{variables.id || 0}}')).toEqual([]);
-    // Reported: an apostrophe in a comment no longer hides the next binding, and the near misses.
-    expect(codes("SELECT id /* owner's note */ FROM tasks WHERE id = {{variables.id}}")).toEqual(['unquoted_tooljetdb_sql_binding']);
-    expect(codes('SELECT id FROM tasks LIMIT {{variables.limit}}')).toEqual(['unquoted_tooljetdb_sql_binding']);
-    expect(codes('SELECT id FROM tasks WHERE id = {{variables.id ?? 0}}')).toEqual(['unquoted_tooljetdb_sql_binding']);
-    expect(codes(`SELECT id FROM tasks WHERE title = '{{variables.q.replace("'", "''")}}'`)).toEqual(['interpolated_tooljetdb_sql_binding']);
-    expect(codes("SELECT id FROM tasks WHERE code = '{{Number(variables.id) + variables.suffix}}'")).toEqual(['interpolated_tooljetdb_sql_binding']);
-    // The remedy says which fallback fits which value: a number gets a number, text gets quotes.
-    expect(toolJetDbSqlBindingIssues('SELECT id FROM tasks WHERE id = {{variables.id}}')[0]!.message)
-      .toMatch(/give a number a fallback .*put text in quotes/);
-  });
-
   it('a top-level query beside native ToolJet DB SQL is not checked as the SQL that runs', () => {
     const prepared = prepareQueryOptionsForWrite('tooljetdb', contract({ query: 'SELECT id WHERE id = {{variables.id}}' }));
     expect(prepared.errors).toEqual([]);
-    expect(prepared.warnings.join(' ')).not.toMatch(/query_params/);
-  });
-
-  it('ToolJet DB SQL bindings get warnings with ToolJet DB remedies, in the native shape and a moved one alike', () => {
-    const codes = (sqlQuery: string) => prepareQueryOptionsForWrite('tooljetdb', contract({ sql_execution: { sqlQuery } })).validation!.warnings
-      .map((w) => w.code).filter((code) => /tooljetdb_sql_binding/.test(code));
-    expect(codes('SELECT id FROM tasks WHERE status = {{components.status.value}} LIMIT 10')).toEqual(['unquoted_tooljetdb_sql_binding']);
-    expect(codes("SELECT id FROM tasks WHERE title ILIKE '%{{components.search.value}}%' LIMIT 10")).toEqual(['interpolated_tooljetdb_sql_binding']);
-    expect(codes("SELECT id FROM tasks WHERE status = '{{components.status.value}}' LIMIT 10")).toEqual(['interpolated_tooljetdb_sql_binding']);
-    // Never empty, quotes doubled, or a number: nothing to report. So is a binding that is not a value position.
-    expect(codes('SELECT id FROM requests WHERE id = {{Number(globals.urlparams.id) || 0}} LIMIT 1')).toEqual([]);
-    expect(codes(`SELECT id FROM tasks WHERE title = '{{String(components.q.value ?? '').replace(/'/g, "''")}}' LIMIT 5`)).toEqual([]);
-    expect(codes("SELECT id FROM tasks WHERE id = '{{Number(components.id.value)}}' LIMIT 5")).toEqual([]);
-    expect(codes('SELECT id FROM tasks ORDER BY id LIMIT 5')).toEqual([]);
-    // Warnings only: a query that runs today is never refused for it.
-    const prepared = prepareQueryOptionsForWrite('tooljetdb', { operation: 'sql_execution', query: 'SELECT id FROM tasks WHERE status = {{variables.status}} LIMIT 10' }, 'Query "q"');
-    expect(prepared.errors).toEqual([]);
-    expect(prepared.warnings.join(' ')).toMatch(/Query "q": ToolJet DB SQL uses an unquoted binding.*no query parameters/);
     expect(prepared.warnings.join(' ')).not.toMatch(/query_params/);
   });
 
@@ -765,34 +726,6 @@ describe('review round 3', () => {
     }
     expect(tab({ operation: 'sql_execution' })).toMatch(/has no activeTab: it runs as SQL,/);
     expect(tab(contract({ activeTab: true }))).toMatch(/does not recognize/);
-  });
-
-  it.each(['OFFSET', 'BETWEEN', 'AND', 'OR', 'LIMIT', 'IN ('])('an unquoted binding after %s is reported', (keyword) => {
-    const sql = `SELECT id FROM tasks WHERE id > 0 ${keyword} {{variables.value}}`;
-    expect(toolJetDbSqlBindingIssues(sql).map((issue) => issue.code)).toEqual(['unquoted_tooljetdb_sql_binding']);
-  });
-
-  it('constants are never empty, and blank fallbacks, comments before a binding and quotes in a literal are caught', () => {
-    const codes = (sql: string) => toolJetDbSqlBindingIssues(sql).map((issue) => issue.code);
-    expect(codes('SELECT id FROM tasks LIMIT {{1 + 4}} OFFSET {{(2 * 10)}}')).toEqual([]);
-    expect(codes('SELECT id FROM tasks WHERE id = {{variables.id || ""}}')).toEqual(['unquoted_tooljetdb_sql_binding']);
-    expect(codes("SELECT id FROM tasks WHERE id = {{variables.id || ' '}}")).toEqual(['unquoted_tooljetdb_sql_binding']);
-    expect(codes("SELECT id FROM tasks WHERE id = {{variables.id || 'none'}}")).toEqual([]);
-    expect(codes('SELECT id FROM tasks WHERE id = /* input */ {{variables.id}}')).toEqual(['unquoted_tooljetdb_sql_binding']);
-    expect(codes('SELECT id FROM tasks WHERE id = -- input\n {{variables.id}}')).toEqual(['unquoted_tooljetdb_sql_binding']);
-    expect(codes(`SELECT id FROM tasks WHERE title = '{{"O'Neil"}}'`)).toEqual(['interpolated_tooljetdb_sql_binding']);
-    expect(codes(`SELECT id FROM tasks WHERE title = '{{"Neil"}}'`)).toEqual([]);
-    // A word that only ends like a keyword is not one: JOIN is not IN.
-    expect(codes('SELECT id FROM tasks JOIN {{variables.other}} ON true LIMIT 5')).toEqual([]);
-  });
-
-  it('scans a statement once: thousands of bindings cost about as much as their text', () => {
-    const list = (n: number) => `SELECT id FROM tasks WHERE id IN (${Array.from({ length: n }, (_, i) => `{{Number(variables.ids[${i}]) || 0}}`).join(', ')})`;
-    const time = (sql: string) => { const start = performance.now(); toolJetDbSqlBindingIssues(sql); return performance.now() - start; };
-    expect(toolJetDbSqlBindingIssues(list(20_000))).toEqual([]);
-    time(list(2_000));
-    // Ten times the bindings: far less than the hundred times a rescan of the prefix per binding would take.
-    expect(time(list(20_000)) / Math.max(time(list(2_000)), 0.5)).toBeLessThan(40);
   });
 
   it('run_query names SQL mode switched off, without the generic connection advice', async () => {
