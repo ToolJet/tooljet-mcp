@@ -1,13 +1,13 @@
 import { createRequire } from "node:module";
-import { p as pagesUsingQuery, l as lintPlannedApp, a as prepareQueryOptionsForWrite, m as matchPlannedPage, e as expandQueryLifecycles, v as validateEvents, n as navigationReorders, b as persistedEventSpecs, c as normalizePlannedLayouts, d as materializeRequiredDefaultChildren, f as polishFlexRows, g as autoReadPreflight, N as NOT_CHECKED_AUTOMATICALLY } from "./chunk-BNSFOnNC.js";
-import { F as FLEX_MIN_WIDTH_PX_DESCRIPTION, t as FLEX_GROW_DESCRIPTION, u as FLEX_WIDTH_PX_DESCRIPTION, w as FLEX_FILL_WIDTH_DESCRIPTION, x as mapKeyRefusal, i as isFlexContainerType, a as batchChildOrders, c as childOrderProperty } from "./chunk-BXJuNwL8.js";
+import { p as pagesUsingQuery, l as lintPlannedApp, a as prepareQueryOptionsForWrite, m as matchPlannedPage, e as expandQueryLifecycles, v as validateEvents, n as navigationReorders, b as persistedEventSpecs, c as normalizePlannedLayouts, d as materializeRequiredDefaultChildren, f as polishFlexRows, g as autoReadPreflight, N as NOT_CHECKED_AUTOMATICALLY } from "./chunk-BJLPbobl.js";
+import { F as FLEX_MIN_WIDTH_PX_DESCRIPTION, t as FLEX_GROW_DESCRIPTION, u as FLEX_WIDTH_PX_DESCRIPTION, w as FLEX_FILL_WIDTH_DESCRIPTION, x as mapKeyRefusal, i as isFlexContainerType, a as batchChildOrders, c as childOrderProperty } from "./chunk-BHWng96T.js";
 import { eg as literalCanvasColor, e5 as tableQuotaError } from "./chunk-ClD2P6QX.js";
-import { C as COMPONENT_FX_GUIDANCE, p as plannedCurrency, n as normalizeComponentSpec } from "./chunk-r53-0i7D.js";
+import { C as COMPONENT_FX_GUIDANCE, p as plannedCurrency, n as normalizeComponentSpec } from "./chunk-CTGc60dC.js";
 import { b3 as external_exports, bd as fail, bl as resolveComponentLibrary, bt as componentLibraryWarnings, bf as ok, be as resolveRef, b6 as emptyLibraryHostError, bu as unpinnedLibraries } from "./chunk-Dz3lem1Y.js";
-import { T as TOOLJET_DB_DATA_TYPES, n as normalizeType, b as invalidSeedTimestamps, c as componentRef, d as completedPartialWrites, e as currentBranchId, i as indexComponentReferences } from "./chunk-I4Fa0pOH.js";
-import { q as componentNameSchema, c as componentSlotSchema, D as pageIconSchema, z as validateAppStructure, E as lintPackItemSlots, y as lintComponents, d as decodeComponentParent, e as encodeComponentParent, F as namespaceReads } from "./chunk-CSW2Pxm5.js";
+import { T as TOOLJET_DB_DATA_TYPES, n as normalizeType, b as invalidSeedTimestamps, c as componentRef, d as completedPartialWrites, e as currentBranchId, i as indexComponentReferences } from "./chunk-DL-1HNg0.js";
+import { q as componentNameSchema, c as componentSlotSchema, D as pageIconSchema, z as validateAppStructure, E as lintPackItemSlots, y as lintComponents, d as decodeComponentParent, e as encodeComponentParent, F as namespaceReads } from "./chunk-nGZguD34.js";
 import { x as suggestedHtmlHeight } from "./chunk-D3RNxCc-.js";
-import { h as isToolJetDbSqlQuery, j as arithmeticWriteWarning, v as validateQueryOptions, i as issueMessages, n as normalizeToolJetDbSqlMode, b as bindingSpans } from "./chunk-CGdTvVOA.js";
+import { g as isToolJetDbSqlQuery, h as arithmeticWriteWarning, v as validateQueryOptions, i as issueMessages, n as normalizeToolJetDbSqlMode, b as bindingSpans } from "./chunk-Df3E2G7a.js";
 import { L as LARGE_READ_ROW_THRESHOLD, a as assessQueryRead, b as resolveStaticBindings, r as resolvedReadRefusal, e as sameReadSource, f as extractRowCount, g as emptyViewerOnlyParams, h as emptyParamsNote, u as unresolvedNote, i as declaredParameterDefaults } from "./chunk-BgIzBF42.js";
 import { g as getDatasourceQuerySchema } from "./chunk-C1n9Vet_.js";
 import { randomUUID } from "node:crypto";
@@ -1660,11 +1660,9 @@ function lintAppSpecTool(client) {
         }
         const datasources = args.queries?.length && args.version_id ? await client.listDatasources(args.version_id) : [];
         const hasSql = args.queries?.some((query) => {
-          if (query.options?.operation === "sql_execution" || query.options?.sql_execution !== void 0)
-            return true;
           const sourceId = query.datasource_id ?? matchDatasourceByName(datasources, query.datasource_name)?.id;
           const kind = datasources.find((source) => source.id === sourceId)?.kind ?? query.kind;
-          return kind === "tooljetdb" && isToolJetDbSqlQuery(query.options);
+          return (kind === void 0 || kind === "tooljetdb") && isToolJetDbSqlQuery(query.options);
         });
         if (fetchedSummary && args.queries?.length) {
           const restated = restatedQueryNames(fetchedSummary, args.queries.filter((query) => !query.table_ref || !plannedNames.has(query.table_ref.toLowerCase())), existingTables, datasources);

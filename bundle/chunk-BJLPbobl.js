@@ -1,11 +1,11 @@
 import { createRequire } from "node:module";
-import { p as plannedCurrency, n as normalizeComponentSpec } from "./chunk-r53-0i7D.js";
+import { p as plannedCurrency, n as normalizeComponentSpec } from "./chunk-CTGc60dC.js";
 import { b0 as getComponentSchema, be as resolveRef } from "./chunk-Dz3lem1Y.js";
-import { v as validateTableBatch, i as indexComponentReferences, c as componentRef, n as normalizeType } from "./chunk-I4Fa0pOH.js";
-import { p as packDefaultDefinition } from "./chunk-BXJuNwL8.js";
-import { x as pageIconError, y as lintComponents, e as encodeComponentParent, b as introducedLintFindings, l as lintComponentSlots, z as validateAppStructure, A as isModalV2Type, d as decodeComponentParent, B as minimumTextHeight, C as unifyChartAccents, t as slotFindingKey } from "./chunk-CSW2Pxm5.js";
+import { v as validateTableBatch, i as indexComponentReferences, c as componentRef, n as normalizeType } from "./chunk-DL-1HNg0.js";
+import { p as packDefaultDefinition } from "./chunk-BHWng96T.js";
+import { x as pageIconError, y as lintComponents, e as encodeComponentParent, b as introducedLintFindings, l as lintComponentSlots, z as validateAppStructure, A as isModalV2Type, d as decodeComponentParent, B as minimumTextHeight, C as unifyChartAccents, t as slotFindingKey } from "./chunk-nGZguD34.js";
 import { m as lintComponentStateBindings, i as retiredUi2Name } from "./chunk-D3RNxCc-.js";
-import { f as normalizeQueryToggles, t as toggleRewriteWarning, i as issueMessages, q as queryToggleIssues, n as normalizeToolJetDbSqlMode, g as interpolatedSqlBindingIssues, u as unquotedSqlBindingIssues, e as normalizeQueryOptions, v as validateQueryOptions } from "./chunk-CGdTvVOA.js";
+import { f as normalizeQueryToggles, t as toggleRewriteWarning, i as issueMessages, q as queryToggleIssues, n as normalizeToolJetDbSqlMode, e as normalizeQueryOptions, v as validateQueryOptions } from "./chunk-Df3E2G7a.js";
 import { p as parseExpression } from "./chunk-DDUVw980.js";
 import { a as assessQueryRead, r as resolvedReadRefusal, b as resolveStaticBindings, s as sqlConnectorPath, G as GUI_LIST_ROWS_KEYS, c as applyResolvedBindings, d as connectorLabel, S as SQL_DIALECT } from "./chunk-BgIzBF42.js";
 createRequire(import.meta.url);
@@ -2136,22 +2136,16 @@ function prepareQueryOptionsForWrite(kind, raw, subject, { kindVerified = true }
   if (!kind) {
     return { options: toggled, errors: issueMessages(queryToggleIssues(toggled), subject), warnings };
   }
-  const sqlMode = kind === "tooljetdb" ? normalizeToolJetDbSqlMode(toggled, { aliases: kindVerified }) : { options: toggled, notes: [], movedStatement: void 0 };
+  const sqlMode = kind === "tooljetdb" ? normalizeToolJetDbSqlMode(toggled, { aliases: kindVerified }) : { options: toggled, notes: [] };
   if (sqlMode.notes.length)
     warnings.push(line(`ToolJet DB query: ${sqlMode.notes.join("; ")}.`));
-  const movedIssues = sqlMode.movedStatement === void 0 ? void 0 : {
-    errors: unquotedSqlBindingIssues(sqlMode.movedStatement),
-    warnings: interpolatedSqlBindingIssues(sqlMode.movedStatement)
-  };
-  if (movedIssues)
-    warnings.push(...issueMessages(movedIssues.warnings, subject));
   const options = normalizeQueryOptions(kind, sqlMode.options, { toolJetDbAliases: kindVerified });
   if (options !== sqlMode.options) {
     warnings.push(line(kind === "workflows" ? "normalized legacy workflow selectors to workflowId/workflowVersionId." : kind === "mongodb" ? "serialized MongoDB document fields to the JSON text expected by the plugin." : `rewrote the ${String(options.operation)} column map to ToolJet's {index: {column, value}} shape; the flat {column: value} form sends an empty body and fails at runtime.`));
   }
   const validation = validateQueryOptions(kind, options);
   warnings.push(...issueMessages(validation.warnings, subject));
-  return { options, errors: issueMessages([...movedIssues?.errors ?? [], ...validation.errors], subject), warnings, validation };
+  return { options, errors: issueMessages(validation.errors, subject), warnings, validation };
 }
 function expandQueryLifecycles(summary, lifecycles) {
   const queries = new Map(summary.queries.map((query) => [query.id, query]));

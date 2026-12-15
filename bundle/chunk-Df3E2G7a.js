@@ -1404,7 +1404,6 @@ function normalizeToolJetDbSqlMode(raw, { aliases = true } = {}) {
   if (!isRecord(raw))
     return { options: raw, notes: [] };
   const notes = [];
-  let movedStatement;
   let options = raw;
   const edit = () => options === raw ? options = { ...raw } : options;
   const operation = typeof raw.operation === "string" ? raw.operation.trim() : void 0;
@@ -1448,7 +1447,6 @@ function normalizeToolJetDbSqlMode(raw, { aliases = true } = {}) {
       if (statement !== void 0) {
         edit().sql_execution = { ...nested, sqlQuery: statement };
         notes.push(`moved the statement from "${from}" to "sql_execution.sqlQuery"`);
-        movedStatement = statement;
       }
     }
   }
@@ -1465,7 +1463,7 @@ function normalizeToolJetDbSqlMode(raw, { aliases = true } = {}) {
     notes.push(`activeTab "${String(options.activeTab)}" saved as "${TOOLJETDB_GUI_TAB}": operation "${operation}" is a GUI operation. For SQL, set operation "${TOOLJETDB_SQL_OPERATION}"`);
     edit().activeTab = TOOLJETDB_GUI_TAB;
   }
-  return { options, notes, ...movedStatement !== void 0 ? { movedStatement } : {} };
+  return { options, notes };
 }
 function isToolJetDbSqlQuery(options) {
   return isRecord(options) && normalizeToolJetDbSqlMode(options).options.operation === TOOLJETDB_SQL_OPERATION;
@@ -1616,6 +1614,49 @@ function interpolatedSqlBindingIssues(sql) {
       message: 'SQL pastes a binding into the statement as quoted text (\'{{...}}\'). The quotes are the only escaping, so a value containing a quote rewrites the statement. Pass it as a parameter instead: `:name` in the query and the binding in query_params, e.g. `WHERE priority = :priority` with query_params [["priority", "{{components.priorityFilter.value}}"]]. Safe today if the value comes from a fixed dropdown, but the query does not change when someone later binds it to a text input.'
     }
   ];
+}
+var TJDB_SQL_EMPTY_RISK = /(?:=|<>|!=|>|<|>=|<=|\bLIKE|\bILIKE|\bIN|,|\()\s*$/i;
+var LITERAL_FALLBACK = /(?:\|\||\?\?)\s*(?:-?\d+(?:\.\d+)?|'[^']*'|"[^"]*"|`[^`]*`|true|false)\s*\)*\s*$/;
+var DOUBLES_QUOTES = /\.replace(?:All)?\s*\(\s*(?:\/'\/g|"'"|`'`)\s*,\s*(?:"''"|`''`)\s*\)/;
+var NUMERIC = /^\s*(?:Number|parseInt|parseFloat|Math\.\w+)\s*\(/;
+var TJDB_SQL_ESCAPE_HINT = `{{String(value ?? '').replace(/'/g, "''")}}`;
+function toolJetDbSqlBindingIssues(sql) {
+  let quoted = false;
+  let unquotedRisk = false;
+  let interpolated = false;
+  for (let i = 0; i < sql.length; i += 1) {
+    if (sql.startsWith("{{", i)) {
+      const end = sql.indexOf("}}", i + 2);
+      if (end < 0)
+        break;
+      const expression = sql.slice(i + 2, end).trim();
+      if (quoted) {
+        if (!DOUBLES_QUOTES.test(expression) && !NUMERIC.test(expression))
+          interpolated = true;
+      } else if (TJDB_SQL_EMPTY_RISK.test(sql.slice(0, i)) && !LITERAL_FALLBACK.test(expression)) {
+        unquotedRisk = true;
+      }
+      i = end + 1;
+    } else if (sql[i] === "'") {
+      quoted = !quoted;
+    }
+  }
+  const issues = [];
+  if (unquotedRisk) {
+    issues.push({
+      code: "unquoted_tooljetdb_sql_binding",
+      path: "sql_execution.sqlQuery",
+      message: `ToolJet DB SQL uses an unquoted binding where a value goes. ToolJet splices bindings in as text, so when the value is empty (a component on page load) that position is blank and the statement fails with a syntax error. ToolJet DB SQL has no query parameters: give the binding a fallback that is never empty ({{Number(value) || 0}}), quote it with its quotes doubled ('${TJDB_SQL_ESCAPE_HINT}'), or use GUI mode (list_rows where_filters), which sends values as filters rather than SQL text.`
+    });
+  }
+  if (interpolated) {
+    issues.push({
+      code: "interpolated_tooljetdb_sql_binding",
+      path: "sql_execution.sqlQuery",
+      message: `ToolJet DB SQL pastes a binding into a quoted string, and the quotes are its only escaping: a value containing a quote rewrites the statement. ToolJet DB SQL has no query parameters, so double the quotes in the binding ('${TJDB_SQL_ESCAPE_HINT}') or use GUI mode (list_rows where_filters) for a value a user types.`
+    });
+  }
+  return issues;
 }
 var RUNJS_PARAMETERS = ["moment", "_", "components", "queries", "globals", "page", "axios", "variables", "actions", "constants"];
 function runjsSyntaxError(code) {
@@ -2086,6 +2127,9 @@ function validateQueryOptions(kind, options, executionContext = "app") {
     errors.push(...unquotedSqlBindingIssues(options.query));
     warnings.push(...interpolatedSqlBindingIssues(options.query));
   }
+  const toolJetDbSql = kind === "tooljetdb" && options.operation === TOOLJETDB_SQL_OPERATION && isObject(options.sql_execution) ? options.sql_execution.sqlQuery : void 0;
+  if (typeof toolJetDbSql === "string")
+    warnings.push(...toolJetDbSqlBindingIssues(toolJetDbSql));
   const readAssessment = assessQueryRead({ kind, options });
   if (readAssessment.selectStar) {
     warnings.push({
@@ -2186,7 +2230,7 @@ function validateQueryOptions(kind, options, executionContext = "app") {
     warnings.push({
       code: "tooljetdb_sql_mode_tab",
       path: "activeTab",
-      message: `ToolJet DB SQL query whose activeTab is not "${TOOLJETDB_SQL_TAB}": it runs its SQL, but the editor does not open it in SQL mode, so its SQL is hidden. Save it again with update_query and the same options; MCP sets activeTab.`
+      message: `ToolJet DB SQL query whose activeTab is not "${TOOLJETDB_SQL_TAB}": it runs its SQL, but ToolJet editors that read the mode from activeTab open it in GUI mode with its SQL hidden. Save it again with update_query and the same options; MCP sets activeTab.`
     });
   }
   for (const key of Object.keys(options)) {
@@ -2493,16 +2537,14 @@ export {
   assertWorkflowQueryOptions as d,
   normalizeQueryOptions as e,
   normalizeQueryToggles as f,
-  interpolatedSqlBindingIssues as g,
-  isToolJetDbSqlQuery as h,
+  isToolJetDbSqlQuery as g,
+  arithmeticWriteWarning as h,
   issueMessages as i,
-  arithmeticWriteWarning as j,
   lintBindingNames as l,
   normalizeToolJetDbSqlMode as n,
   queryToggleIssues as q,
   runpyReturnError as r,
   toggleRewriteWarning as t,
-  unquotedSqlBindingIssues as u,
   validateQueryOptions as v,
   workflowMappingMatches as w
 };
