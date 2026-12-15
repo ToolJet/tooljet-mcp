@@ -1,11 +1,11 @@
 import { createRequire } from "node:module";
-import { p as plannedCurrency, n as normalizeComponentSpec } from "./chunk-BFyZoYIq.js";
+import { p as plannedCurrency, n as normalizeComponentSpec } from "./chunk-Cm0u-sjU.js";
 import { b0 as getComponentSchema, be as resolveRef } from "./chunk-Dz3lem1Y.js";
-import { v as validateTableBatch, i as indexComponentReferences, c as componentRef, n as normalizeType } from "./chunk-Dssf-_D7.js";
-import { p as packDefaultDefinition } from "./chunk-BPqMNg03.js";
-import { x as pageIconError, y as lintComponents, e as encodeComponentParent, b as introducedLintFindings, l as lintComponentSlots, z as validateAppStructure, A as isModalV2Type, d as decodeComponentParent, B as minimumTextHeight, C as unifyChartAccents, t as slotFindingKey } from "./chunk-LE-XEVD1.js";
+import { v as validateTableBatch, i as indexComponentReferences, c as componentRef, n as normalizeType } from "./chunk-CqMzzCtH.js";
+import { p as packDefaultDefinition } from "./chunk-BkJcWgym.js";
+import { x as pageIconError, y as lintComponents, e as encodeComponentParent, b as introducedLintFindings, l as lintComponentSlots, z as validateAppStructure, A as isModalV2Type, d as decodeComponentParent, B as minimumTextHeight, C as unifyChartAccents, t as slotFindingKey } from "./chunk-h0PILwYW.js";
 import { m as lintComponentStateBindings, i as retiredUi2Name } from "./chunk-D3RNxCc-.js";
-import { f as normalizeQueryToggles, t as toggleRewriteWarning, i as issueMessages, q as queryToggleIssues, n as normalizeToolJetDbSqlMode, e as normalizeQueryOptions, v as validateQueryOptions } from "./chunk-jQkrBffT.js";
+import { f as normalizeQueryToggles, t as toggleRewriteWarning, i as issueMessages, q as queryToggleIssues, n as normalizeToolJetDbSqlMode, e as normalizeQueryOptions, v as validateQueryOptions } from "./chunk-DXb1hXlx.js";
 import { p as parseExpression } from "./chunk-DDUVw980.js";
 import { a as assessQueryRead, r as resolvedReadRefusal, b as resolveStaticBindings, s as sqlConnectorPath, G as GUI_LIST_ROWS_KEYS, c as applyResolvedBindings, d as connectorLabel, S as SQL_DIALECT } from "./chunk-BgIzBF42.js";
 createRequire(import.meta.url);
@@ -2143,7 +2143,7 @@ function prepareQueryOptionsForWrite(kind, raw, subject, { kindVerified = true }
   if (options !== sqlMode.options) {
     warnings.push(line(kind === "workflows" ? "normalized legacy workflow selectors to workflowId/workflowVersionId." : kind === "mongodb" ? "serialized MongoDB document fields to the JSON text expected by the plugin." : `rewrote the ${String(options.operation)} column map to ToolJet's {index: {column, value}} shape; the flat {column: value} form sends an empty body and fails at runtime.`));
   }
-  const validation = validateQueryOptions(kind, options);
+  const validation = validateQueryOptions(kind, options, "app", { kindVerified });
   warnings.push(...issueMessages(kindVerified ? validation.warnings : validation.warnings.filter((issue) => issue.code !== "tooljetdb_sql_mode_tab"), subject));
   return { options, errors: issueMessages(validation.errors, subject), warnings, validation };
 }

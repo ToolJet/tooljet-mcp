@@ -1398,7 +1398,20 @@ function hasStatement(value) {
   return typeof value === "string" && value.trim() !== "";
 }
 function isWholeBinding(value) {
-  return /^\s*\{\{(?:(?!\}\})[\s\S])*\}\}\s*$/.test(value);
+  const trimmed = value.trim();
+  return /^\{\{\{[\s\S]*\}\}\}$/.test(trimmed) || trimmed.startsWith("{{") && trimmed.endsWith("}}") && (trimmed.match(/\{\{/g) ?? []).length === 1;
+}
+function topLevelStatement(raw) {
+  const key = STATEMENT_KEYS.find((candidate) => hasStatement(raw[candidate]));
+  return key ? raw[key] : void 0;
+}
+function agreesWithNative(raw) {
+  const outside = topLevelStatement(raw);
+  if (outside === void 0)
+    return false;
+  const execution = raw.sql_execution;
+  const native = isRecord(execution) ? execution.sqlQuery : execution;
+  return !hasStatement(native) || native.trim() === outside.trim();
 }
 function normalizeToolJetDbSqlMode(raw, { aliases = true, tidy = aliases } = {}) {
   if (!isRecord(raw))
@@ -1413,7 +1426,7 @@ function normalizeToolJetDbSqlMode(raw, { aliases = true, tidy = aliases } = {})
     edit().operation = TOOLJETDB_SQL_OPERATION;
     notes.push(`operation "${String(raw.operation)}" saved as "${TOOLJETDB_SQL_OPERATION}"`);
     sql = true;
-  } else if (!sql && aliases && noOperation && !namesGuiMode(raw.activeTab) && (namesSqlMode(raw.activeTab) || namesSqlMode(raw.mode) && STATEMENT_KEYS.some((key) => hasStatement(raw[key])))) {
+  } else if (!sql && aliases && noOperation && !namesGuiMode(raw.activeTab) && (namesSqlMode(raw.activeTab) || namesSqlMode(raw.mode) && agreesWithNative(raw))) {
     edit().operation = TOOLJETDB_SQL_OPERATION;
     notes.push(`no operation was set; saved as operation "${TOOLJETDB_SQL_OPERATION}"`);
     sql = true;
@@ -1436,7 +1449,8 @@ function normalizeToolJetDbSqlMode(raw, { aliases = true, tidy = aliases } = {})
           delete nested[key];
         }
       }
-      if (statement === void 0 && !hasStatement(execution)) {
+      const keepsNative = raw.operation === TOOLJETDB_SQL_OPERATION && isRecord(execution) && typeof execution.sqlQuery === "string";
+      if (statement === void 0 && !hasStatement(execution) && !keepsNative) {
         const key = STATEMENT_KEYS.find((candidate) => hasStatement(raw[candidate]));
         if (key) {
           statement = raw[key];
@@ -1451,10 +1465,12 @@ function normalizeToolJetDbSqlMode(raw, { aliases = true, tidy = aliases } = {})
     }
   }
   if (sql) {
-    if (tidy && namesSqlMode(raw.mode))
+    if (tidy && namesSqlMode(raw.mode)) {
       delete edit().mode;
+      notes.push(`dropped mode ${JSON.stringify(raw.mode)}, which ToolJet DB does not read`);
+    }
     if (options.activeTab !== TOOLJETDB_SQL_TAB) {
-      if (options.activeTab !== void 0 && !namesSqlMode(options.activeTab)) {
+      if (options.activeTab !== void 0) {
         notes.push(`activeTab ${JSON.stringify(options.activeTab)} saved as "${TOOLJETDB_SQL_TAB}", the mode that runs`);
       }
       edit().activeTab = TOOLJETDB_SQL_TAB;
@@ -1615,9 +1631,10 @@ function interpolatedSqlBindingIssues(sql) {
     }
   ];
 }
-var TJDB_SQL_EMPTY_RISK = /(?:=|<>|!=|>|<|>=|<=|\bLIKE|\bILIKE|\bIN|\bLIMIT|\bOFFSET|\bBETWEEN|\bAND|\bOR|,|\()\s*$/i;
+var TJDB_SQL_EMPTY_RISK = /(?:=|<>|!=|>|<|>=|<=|\bLIKE|\bILIKE|\bIN|\bLIMIT|\bOFFSET|\bBETWEEN|\bAND|\bOR|,|\()$/i;
 var JS_LITERAL = /^(?:-?\d+(?:\.\d+)?|'[^'\\]*'|"[^"\\]*"|`[^`\\$]*`|true|false|null)$/;
-var LITERAL_FALLBACK = /\|\|\s*(?:-?\d+(?:\.\d+)?|'[^']*'|"[^"]*"|`[^`]*`|true|false)\s*\)*\s*$/;
+var CONSTANT_ARITHMETIC = /^[\d\s.+\-*/%()]*\d[\d\s.+\-*/%()]*$/;
+var LITERAL_FALLBACK = /\|\|\s*(?:-?\d+(?:\.\d+)?|'\s*[^'\s][^']*'|"\s*[^"\s][^"]*"|`\s*[^`\s][^`]*`|true|false)\s*\)*\s*$/;
 var DOUBLES_QUOTES = /\.(?:replace\s*\(\s*\/'\/g[a-z]*|replaceAll\s*\(\s*(?:\/'\/g[a-z]*|"'"|`'`))\s*,\s*(?:"''"|`''`)\s*\)\s*\)*$/;
 var NUMERIC_CALL = /^(?:Number|parseInt|parseFloat|Math\.\w+)\s*\(/;
 var TJDB_SQL_ESCAPE_HINT = `{{String(value ?? '').replace(/'/g, "''")}}`;
@@ -1641,39 +1658,53 @@ function isNumericExpression(expression) {
   }
   return false;
 }
+function literalHoldsQuote(expression) {
+  return /^["`]/.test(expression) && expression.slice(1, -1).includes("'");
+}
 function toolJetDbSqlBindingIssues(sql) {
   let quoted = false;
   let unquotedRisk = false;
   let interpolated = false;
+  let preceding = "";
+  const keep = (text) => {
+    preceding = (preceding + text).slice(-16);
+  };
   for (let i = 0; i < sql.length; i += 1) {
     if (sql.startsWith("{{", i)) {
       const end = sql.indexOf("}}", i + 2);
       if (end < 0)
         break;
       const expression = sql.slice(i + 2, end).trim();
-      if (!JS_LITERAL.test(expression)) {
-        if (quoted) {
-          if (!DOUBLES_QUOTES.test(expression) && !isNumericExpression(expression))
-            interpolated = true;
-        } else if (TJDB_SQL_EMPTY_RISK.test(sql.slice(0, i)) && !LITERAL_FALLBACK.test(expression)) {
-          unquotedRisk = true;
-        }
+      const literal2 = JS_LITERAL.test(expression) || CONSTANT_ARITHMETIC.test(expression);
+      if (quoted) {
+        if (literal2 ? literalHoldsQuote(expression) : !DOUBLES_QUOTES.test(expression) && !isNumericExpression(expression))
+          interpolated = true;
+      } else if (!literal2 && TJDB_SQL_EMPTY_RISK.test(preceding.trimEnd()) && !LITERAL_FALLBACK.test(expression)) {
+        unquotedRisk = true;
       }
+      keep(" ? ");
       i = end + 1;
     } else if (quoted) {
-      if (sql[i] === "'")
+      if (sql[i] === "'") {
         quoted = false;
+        keep("'");
+      }
     } else if (sql[i] === "'") {
       quoted = true;
     } else if (sql.startsWith("--", i)) {
       const end = sql.indexOf("\n", i);
       i = end < 0 ? sql.length : end;
+      keep(" ");
     } else if (sql.startsWith("/*", i)) {
       const end = sql.indexOf("*/", i + 2);
       i = end < 0 ? sql.length : end + 1;
+      keep(" ");
     } else if (sql[i] === '"') {
       const end = sql.indexOf('"', i + 1);
       i = end < 0 ? sql.length : end;
+      keep('"x"');
+    } else {
+      keep(sql[i]);
     }
   }
   const issues = [];
@@ -2109,7 +2140,7 @@ function influxTransformWarnings(kind, options) {
   }];
 }
 var TARGET_FIELD = /(^|_)(table|table_name|table_id|collection|collection_name|spreadsheet_id|base_id|bucket|bucket_name|index|index_name|container|url|endpoint|list_id|database_id|page_id|object_type|resource_name)$/i;
-function validateQueryOptions(kind, options, executionContext = "app") {
+function validateQueryOptions(kind, options, executionContext = "app", { kindVerified = true } = {}) {
   const errors = [];
   errors.push(...queryToggleIssues(options));
   if (kind === "workflows")
@@ -2158,7 +2189,7 @@ function validateQueryOptions(kind, options, executionContext = "app") {
   }
   warnings.push(...transformationWarnings(options));
   warnings.push(...influxTransformWarnings(kind, options));
-  if (typeof options.query === "string" && !(kind === "tooljetdb" && options.operation === TOOLJETDB_SQL_OPERATION)) {
+  if (typeof options.query === "string" && !(kind === "tooljetdb" && kindVerified && options.operation === TOOLJETDB_SQL_OPERATION)) {
     errors.push(...unquotedSqlBindingIssues(options.query));
     warnings.push(...interpolatedSqlBindingIssues(options.query));
   }
@@ -2263,7 +2294,8 @@ function validateQueryOptions(kind, options, executionContext = "app") {
       allowedTopLevel.add(key);
   if (kind === "tooljetdb" && operation === TOOLJETDB_SQL_OPERATION && options.activeTab !== TOOLJETDB_SQL_TAB) {
     const tab2 = options.activeTab;
-    const shown = tab2 === void 0 || tab2 === null || tab2 === "" ? "has no activeTab: it runs its SQL, but ToolJet editors that read the mode only from activeTab open it in GUI mode with its SQL hidden" : tab2 === TOOLJETDB_GUI_TAB ? `has activeTab "${TOOLJETDB_GUI_TAB}": it runs its SQL, but the editor opens it in GUI mode with its SQL hidden` : `has activeTab ${JSON.stringify(tab2)}, which the editor does not recognize: it runs its SQL, but the editor shows neither the GUI nor the SQL controls`;
+    const runs = isObject(options.sql_execution) && typeof options.sql_execution.sqlQuery === "string" ? "it runs its SQL" : "it runs as SQL";
+    const shown = !tab2 ? `has no activeTab: ${runs}, but ToolJet editors that read the mode only from activeTab open it in GUI mode with its SQL hidden` : tab2 === TOOLJETDB_GUI_TAB ? `has activeTab "${TOOLJETDB_GUI_TAB}": ${runs}, but the editor opens it in GUI mode with its SQL hidden` : `has activeTab ${JSON.stringify(tab2)}, which the editor does not recognize: ${runs}, but the editor shows neither the GUI nor the SQL controls`;
     warnings.push({
       code: "tooljetdb_sql_mode_tab",
       path: "activeTab",

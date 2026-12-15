@@ -1,10 +1,10 @@
 import { createRequire } from "node:module";
-import { h as hasNonEmptyDefinition, b as bodyParentId, i as isFlexContainerType, a as batchChildOrders, c as childOrderProperty, d as appendedChildOrders, e as isCodeModeApp, p as packDefaultDefinition, f as definition, g as codeCliProblem, n as nodeCatalog, v as validateGraph, s as specSchema, j as compileGraph, k as assertWorkflowJavaScript, l as controlFlowEdges, m as humanConfigurationErrors } from "./chunk-BPqMNg03.js";
+import { h as hasNonEmptyDefinition, b as bodyParentId, i as isFlexContainerType, a as batchChildOrders, c as childOrderProperty, d as appendedChildOrders, e as isCodeModeApp, p as packDefaultDefinition, f as definition, g as codeCliProblem, n as nodeCatalog, v as validateGraph, s as specSchema, j as compileGraph, k as assertWorkflowJavaScript, l as controlFlowEdges, m as humanConfigurationErrors } from "./chunk-BkJcWgym.js";
 import { e5 as tableQuotaError, eb as staticBooleanBinding, ec as TableQuotaError, ed as booleanBindingValue, ee as isCanonicalStaticBooleanBinding, ef as paintsDarkCanvasInLightMode } from "./chunk-ClD2P6QX.js";
 import { b3 as external_exports, bk as downgradeFlexForLibrary, bl as resolveComponentLibrary, bj as componentLibraryChoices, bm as toLibraryComponent, bn as missingLibraryPins, bo as libraryTypeOf, bd as fail, bf as ok, bp as savedComponentLibrary, bq as checkedLibrarySelection, b8 as defaultPack, br as COMPONENT_PACK_DESCRIPTION, bs as exposeActions } from "./chunk-Dz3lem1Y.js";
-import { e as encodeComponentParent, d as decodeComponentParent, i as isPackContainerType, n as assertPageIcon, o as isMisplacedStyleKey } from "./chunk-LE-XEVD1.js";
+import { e as encodeComponentParent, d as decodeComponentParent, i as isPackContainerType, n as assertPageIcon, o as isMisplacedStyleKey } from "./chunk-h0PILwYW.js";
 import { h as resolvePackSlot } from "./chunk-D3RNxCc-.js";
-import { a as assertPersistableQueryToggles, n as normalizeToolJetDbSqlMode, r as runpyReturnError, c as normalizeWorkflowQueryOptions, d as assertWorkflowQueryOptions, w as workflowMappingMatches, e as normalizeQueryOptions, f as normalizeQueryToggles, v as validateQueryOptions, i as issueMessages } from "./chunk-jQkrBffT.js";
+import { a as assertPersistableQueryToggles, n as normalizeToolJetDbSqlMode, r as runpyReturnError, c as normalizeWorkflowQueryOptions, d as assertWorkflowQueryOptions, w as workflowMappingMatches, e as normalizeQueryOptions, f as normalizeQueryToggles, v as validateQueryOptions, i as issueMessages } from "./chunk-DXb1hXlx.js";
 import { randomUUID, createHash } from "node:crypto";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { readFileSync, existsSync } from "node:fs";
@@ -981,8 +981,16 @@ function createWorkflowClient(auth, config, queries) {
     async createWorkflowQuery(params) {
       if (params.dataSourceId)
         await queries.assertDatasourceAllowed(params.dataSourceId, params.versionId);
-      if (params.kind === "tooljetdb")
-        params = { ...params, options: normalizeToolJetDbSqlMode(params.options, { aliases: false }).options };
+      let warnings;
+      if (params.kind === "tooljetdb" && params.dataSourceId) {
+        const sources = await queries.listDatasources(params.versionId).catch(() => []);
+        if (sources.find((source) => source.id === params.dataSourceId)?.kind === "tooljetdb") {
+          const { options, notes } = normalizeToolJetDbSqlMode(params.options, { aliases: false });
+          params = { ...params, options };
+          if (notes.length)
+            warnings = [`ToolJet DB query: ${notes.join("; ")}.`];
+        }
+      }
       const body = record2(await request("/api/data-queries/workflow-node", {
         app_id: params.workflowId,
         app_version_id: params.versionId,
@@ -991,7 +999,11 @@ function createWorkflowClient(auth, config, queries) {
         options: params.options,
         ...params.dataSourceId ? { data_source_id: params.dataSourceId } : {}
       }));
-      return { query_id: required(body.id, "created workflow query ID"), name: required(body.name, "created workflow query name") };
+      return {
+        query_id: required(body.id, "created workflow query ID"),
+        name: required(body.name, "created workflow query name"),
+        ...warnings ? { warnings } : {}
+      };
     },
     async run(workflowId, versionId, environmentId, params, step) {
       const snapshot = await get(workflowId, versionId);
@@ -3154,13 +3166,19 @@ function createClient(auth, config) {
   async function createQueryUnqueued(params) {
     assertPersistableQueryToggles(params.options, `ToolJet createQuery refused query "${params.name}"`);
     const kind = params.kind ?? await resolveDatasourceKind(params.versionId, params.dataSourceId);
-    if (kind === "tooljetdb")
-      params = { ...params, options: normalizeToolJetDbSqlMode(params.options, { aliases: false }).options };
     if (kind === "workflows") {
       params = { ...params, options: normalizeWorkflowQueryOptions(params.options) };
       params = { ...params, options: (await resolveWorkflowReference(auth, params.options, params.versionId)).options };
     }
     await assertDatasourceAllowed(params.dataSourceId, params.versionId);
+    let warnings;
+    const sourceKind = datasourceIdentities.get(`${await auth.getOrganizationId()}:${params.dataSourceId}`)?.kind;
+    if (kind === "tooljetdb" && sourceKind === "tooljetdb") {
+      const { options, notes } = normalizeToolJetDbSqlMode(params.options, { aliases: false });
+      params = { ...params, options };
+      if (notes.length)
+        warnings = [`ToolJet DB query: ${notes.join("; ")}.`];
+    }
     const res = await auth.authedFetch(`/api/data-queries/data-sources/${params.dataSourceId}/versions/${params.versionId}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -3175,7 +3193,7 @@ function createClient(auth, config) {
         throw new PartialWriteError("createQuery", [{ query_id: body.id, name: body.name }], [String(error)]);
       }
     }
-    return { query_id: body.id, name: body.name };
+    return { query_id: body.id, name: body.name, ...warnings ? { warnings } : {} };
   }
   async function createQueries(params) {
     const batchCheck = (async () => {
