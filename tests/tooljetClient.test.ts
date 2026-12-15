@@ -1342,7 +1342,7 @@ describe('createClient', () => {
   describe('createPage', () => {
     it('appends after existing pages, slugifies the handle, uses a client-generated id', async () => {
       auth.authedFetch
-        .mockResolvedValueOnce(mockResponse({ status: 200, json: { pages: [{ id: 'home', name: 'Home', index: 1 }] } })) // getApp
+        .mockResolvedValueOnce(mockResponse({ status: 200, json: { editing_version: { id: 'ver1' }, pages: [{ id: 'home', name: 'Home', index: 1 }] } })) // getApp
         .mockResolvedValueOnce(mockResponse({ status: 201, json: {} })); // create page
 
       const client = createClient(auth, config);
@@ -1357,12 +1357,12 @@ describe('createClient', () => {
 
     it('persists and verifies a sidebar icon through the page update route', async () => {
       auth.authedFetch
-        .mockResolvedValueOnce(mockResponse({ status: 200, json: { pages: [{ id: 'home', name: 'Home', index: 1 }] } }))
+        .mockResolvedValueOnce(mockResponse({ status: 200, json: { editing_version: { id: 'ver1' }, pages: [{ id: 'home', name: 'Home', index: 1 }] } }))
         .mockResolvedValueOnce(mockResponse({ status: 201, json: {} }))
         .mockResolvedValueOnce(mockResponse({ status: 200, json: {} }))
         .mockResolvedValueOnce(mockResponse({
           status: 200,
-          json: { pages: [{ id: 'home', name: 'Home', index: 1 }, { id: 'component-uuid-1', name: 'Customers', icon: 'IconUsers', index: 2 }] },
+          json: { editing_version: { id: 'ver1' }, pages: [{ id: 'home', name: 'Home', index: 1 }, { id: 'component-uuid-1', name: 'Customers', icon: 'IconUsers', index: 2 }] },
         }));
 
       const client = createClient(auth, config);
@@ -1382,12 +1382,12 @@ describe('createClient', () => {
 
     it('persists hidden pages with ToolJet\'s canonical Boolean binding', async () => {
       auth.authedFetch
-        .mockResolvedValueOnce(mockResponse({ status: 200, json: { pages: [{ id: 'home', name: 'Home', index: 1 }] } }))
+        .mockResolvedValueOnce(mockResponse({ status: 200, json: { editing_version: { id: 'ver1' }, pages: [{ id: 'home', name: 'Home', index: 1 }] } }))
         .mockResolvedValueOnce(mockResponse({ status: 201, json: {} }))
         .mockResolvedValueOnce(mockResponse({ status: 200, json: {} }))
         .mockResolvedValueOnce(mockResponse({
           status: 200,
-          json: { pages: [
+          json: { editing_version: { id: 'ver1' }, pages: [
             { id: 'home', name: 'Home', index: 1 },
             { id: 'component-uuid-1', name: 'Details', hidden: { value: '{{true}}', fxActive: false }, index: 2 },
           ] },
@@ -1407,7 +1407,7 @@ describe('createClient', () => {
 
     it('reports exactly which pages persisted when one request in a batch fails', async () => {
       auth.authedFetch
-        .mockResolvedValueOnce(mockResponse({ status: 200, json: { pages: [{ id: 'home', name: 'Home', index: 1 }] } }))
+        .mockResolvedValueOnce(mockResponse({ status: 200, json: { editing_version: { id: 'ver1' }, pages: [{ id: 'home', name: 'Home', index: 1 }] } }))
         .mockResolvedValueOnce(mockResponse({ status: 201, json: {} }))
         .mockResolvedValueOnce(mockResponse({ status: 500, text: 'page write failed' }));
 
@@ -1435,7 +1435,7 @@ describe('createClient', () => {
       auth.authedFetch
         .mockResolvedValueOnce(mockResponse({
           status: 200,
-          json: {
+          json: { editing_version: { id: 'ver1' },
             pages: [
               { id: 'home', name: 'Home', handle: 'home', index: 1 },
               { id: 'cases', name: 'Cases', handle: 'cases', icon: 'IconChecklist', index: 2 },
@@ -1447,7 +1447,7 @@ describe('createClient', () => {
         .mockResolvedValueOnce(mockResponse({ status: 200, json: {} }))
         .mockResolvedValueOnce(mockResponse({
           status: 200,
-          json: {
+          json: { editing_version: { id: 'ver1' },
             pages: [
               { id: 'cases', name: 'Cases', handle: 'cases', icon: 'IconChecklist', index: 0 },
               { id: 'home', name: 'Overview', handle: 'home', icon: 'IconHome', hidden: { value: false }, index: 1 },
@@ -1485,7 +1485,7 @@ describe('createClient', () => {
     it('rejects partial page orders before writing', async () => {
       auth.authedFetch.mockResolvedValueOnce(mockResponse({
         status: 200,
-        json: { pages: [{ id: 'home', name: 'Home' }, { id: 'cases', name: 'Cases' }] },
+        json: { editing_version: { id: 'ver1' }, pages: [{ id: 'home', name: 'Home' }, { id: 'cases', name: 'Cases' }] },
       }));
       const client = createClient(auth, config);
 
@@ -1501,7 +1501,7 @@ describe('createClient', () => {
       auth.authedFetch.mockResolvedValueOnce(mockResponse({
         status: 200,
         json: {
-          editing_version: { home_page_id: 'home' },
+          editing_version: { id: 'ver1', home_page_id: 'home' },
           pages: [{ id: 'home', name: 'Play', handle: 'home', hidden: { value: '{{false}}', fxActive: false } }],
         },
       }));
@@ -1518,7 +1518,7 @@ describe('createClient', () => {
         .mockResolvedValueOnce(mockResponse({
           status: 200,
           json: {
-            editing_version: { home_page_id: 'home' },
+            editing_version: { id: 'ver1', home_page_id: 'home' },
             pages: [
               { id: 'home', name: 'Home', handle: 'home' },
               { id: 'details', name: 'Details', handle: 'details', hidden: { value: '{{false}}', fxActive: false } },
@@ -1528,7 +1528,7 @@ describe('createClient', () => {
         .mockResolvedValueOnce(mockResponse({ status: 200, json: {} }))
         .mockResolvedValueOnce(mockResponse({
           status: 200,
-          json: { pages: [
+          json: { editing_version: { id: 'ver1' }, pages: [
             { id: 'home', name: 'Home', handle: 'home' },
             { id: 'details', name: 'Details', handle: 'details', hidden: { value: '{{true}}', fxActive: false } },
           ] },
@@ -1551,7 +1551,7 @@ describe('createClient', () => {
         .mockResolvedValueOnce(mockResponse({
           status: 200,
           json: {
-            editing_version: { home_page_id: 'home' },
+            editing_version: { id: 'ver1', home_page_id: 'home' },
             pages: [
               { id: 'home', name: 'Home', handle: 'home' },
               { id: 'details', name: 'Details', handle: 'details', hidden: { value: false } },
@@ -1561,7 +1561,7 @@ describe('createClient', () => {
         .mockResolvedValueOnce(mockResponse({ status: 200, json: {} }))
         .mockResolvedValueOnce(mockResponse({
           status: 200,
-          json: { pages: [
+          json: { editing_version: { id: 'ver1' }, pages: [
             { id: 'home', name: 'Home', handle: 'home' },
             { id: 'details', name: 'Details', handle: 'details', hidden: { value: '{{false}}', fxActive: false } },
           ] },
@@ -1619,6 +1619,36 @@ describe('createClient', () => {
       expect(body.columns.map((c: { column_name: string }) => c.column_name)).toEqual(['item_id', 'qty', 'id']);
       expect(body.columns[1]).toMatchObject({ data_type: 'double precision' });
       expect(body.columns[2]).toMatchObject({ data_type: 'serial', constraints_type: { is_primary_key: false, is_unique: true } });
+    });
+
+    it('keys the table on the caller\'s own serial id when no primary key is declared, instead of adding a second one', async () => {
+      // A second serial id was Postgres 42P07 ("<table>_id_seq" already exists) on every such create.
+      auth.authedFetch.mockResolvedValueOnce(mockResponse({ status: 201, json: { result: { id: 't4', table_name: 'tasks' } } }));
+      const client = createClient(auth, config);
+      await client.createTable({ tableName: 'tasks', columns: [{ name: 'id', type: 'serial', unique: true }, { name: 'title', type: 'string' }] });
+      const body = JSON.parse(auth.authedFetch.mock.calls[0][1].body);
+      expect(body.columns.map((c: { column_name: string }) => c.column_name)).toEqual(['id', 'title']);
+      expect(body.columns[0]).toEqual({
+        column_name: 'id', data_type: 'serial', constraints_type: { is_not_null: true, is_primary_key: true, is_unique: true },
+      });
+      expect(body.columns[1]).toMatchObject({ constraints_type: { is_primary_key: false } });
+    });
+
+    it('still prepends a serial id beside a differently cased ID column, which ToolJet DB keeps as its own column', async () => {
+      auth.authedFetch.mockResolvedValueOnce(mockResponse({ status: 201, json: { result: { id: 't5', table_name: 'tasks' } } }));
+      const client = createClient(auth, config);
+      await client.createTable({ tableName: 'tasks', columns: [{ name: 'ID', type: 'serial' }, { name: 'title', type: 'string' }] });
+      const body = JSON.parse(auth.authedFetch.mock.calls[0][1].body);
+      expect(body.columns.map((c: { column_name: string }) => c.column_name)).toEqual(['id', 'ID', 'title']);
+      expect(body.columns[0]).toMatchObject({ data_type: 'serial', constraints_type: { is_primary_key: true } });
+      expect(body.columns[1]).toMatchObject({ constraints_type: { is_primary_key: false } });
+    });
+
+    it.each(['string', 'integer', 'bigint'])('refuses an id of type %s with no primary key before sending a request', async (type) => {
+      const client = createClient(auth, config);
+      await expect(client.createTable({ tableName: 'tasks', columns: [{ name: 'id', type }, { name: 'title', type: 'string' }] }))
+        .rejects.toThrow(/declares column "id".*marks no column primaryKey.*Drop the "id" column.*primaryKey: true/);
+      expect(auth.authedFetch).not.toHaveBeenCalled();
     });
 
     it('preserves defaults/configurations and creates foreign-key relationships', async () => {

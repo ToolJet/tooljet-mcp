@@ -1,3 +1,4 @@
+import { readVersionForWrite } from '../versionBranch.js';
 import { suggestedHtmlHeight } from '../renderReadiness.js';
 import { z } from 'zod';
 import type { ToolJetClient } from '../tooljetClient.js';
@@ -109,7 +110,7 @@ export function updateComponentsTool(client: ToolJetClient): ToolDef {
       }>;
     }) {
       try {
-        const summary = await client.getAppSummary(args.app_id);
+        const summary = await readVersionForWrite(client, args.app_id, args.version_id);
         const page = summary.pages.find((candidate) => candidate.id === args.page_id);
         if (!page) return fail(new Error(`Page "${args.page_id}" does not exist in app "${args.app_id}".`));
         const projected = new Map(page.components.map((component) => [component.id, component as LintComponent]));

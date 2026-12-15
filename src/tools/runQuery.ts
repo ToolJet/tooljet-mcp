@@ -125,6 +125,17 @@ export function failureRecovery(
   return classifyQueryFailure(result) === 'connection' ? datasourceRecovery(query) : undefined;
 }
 
+/** ToolJet Cloud, and servers with TJDB_SQL_MODE_DISABLE, refuse ToolJet DB SQL when it runs. Saving it is allowed, so
+ * the run is where this shows. */
+export function toolJetDbSqlDisabledHint(query: { kind?: string }, result: Record<string, unknown>): string | undefined {
+  if (query.kind !== 'tooljetdb' || result.status !== 'failed') return undefined;
+  const text = [result.message, result.description].filter((part) => typeof part === 'string').join(' ');
+  if (!/SQL execution is disabled/i.test(text)) return undefined;
+  return 'This ToolJet runs no ToolJet DB SQL: SQL mode is off on ToolJet Cloud and where TJDB_SQL_MODE_DISABLE is set. ' +
+    'Rewrite the query with a GUI operation (list_rows, join_tables, create_row, update_rows, delete_rows) through ' +
+    'update_query; the editor then opens it in GUI mode.';
+}
+
 /** Unknown means exactly that: verify the saved datasource instead of guessing or switching it. */
 export function failureVerification(
   query: { data_source_id?: string },
@@ -379,9 +390,13 @@ export function runQueryTool(client: ToolJetClient): ToolDef {
         }
         const failed = result.status === 'failed';
         const bindingHint = queryResultBindingHint(query, result as Record<string, unknown>);
-        const recovery = failed ? failureRecovery(query, result as Record<string, unknown>) : undefined;
-        const verification = failed ? failureVerification(query, result as Record<string, unknown>) : undefined;
-        const schemaHint = failed ? await schemaNameHint(client, query, result as Record<string, unknown>) : undefined;
+        // SQL mode switched off is a known cause with its own remedy: the generic connection advice would mislead.
+        const sqlDisabled = failed ? toolJetDbSqlDisabledHint(query, result as Record<string, unknown>) : undefined;
+        if (sqlDisabled) warnings.push(sqlDisabled);
+        const generic = failed && !sqlDisabled;
+        const recovery = generic ? failureRecovery(query, result as Record<string, unknown>) : undefined;
+        const verification = generic ? failureVerification(query, result as Record<string, unknown>) : undefined;
+        const schemaHint = generic ? await schemaNameHint(client, query, result as Record<string, unknown>) : undefined;
         const output = assessment.requiresRemoteReadConfirmation
           ? truncateRemoteResult(result as Record<string, unknown>)
           : { result: result as Record<string, unknown> };
