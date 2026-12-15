@@ -1,8 +1,8 @@
 import { createRequire } from "node:module";
-import { e8 as savedComponentLibrary, e6 as checkedLibrarySelection, ei as defaultPack, ex as paintsDarkCanvasInLightMode, ea as COMPONENT_PACK_DESCRIPTION } from "./chunk-CqXAPOCM.js";
-import { T as ToolJetHttpError } from "./chunk-BPo24TOz.js";
-import { f as isCodeModeApp, r as readVersionForWrite, k as currentBranchId, s as sameVersionId, l as browserUserQueryProblems, n as nodeCatalog, m as validateGraph, o as specSchema, q as compileGraph, t as assertWorkflowJavaScript, u as controlFlowEdges, w as humanConfigurationErrors } from "./chunk-BHbkT3PB.js";
-import { a$ as external_exports, b3 as fail, b5 as ok, b7 as exposeActions } from "./chunk-CCGPIoWL.js";
+import { g as isCodeModeApp, r as readVersionForWrite, n as currentBranchId, f as sameVersionId, o as browserUserQueryProblems, p as paintsDarkCanvasInLightMode, q as nodeCatalog, t as validateGraph, u as specSchema, w as compileGraph, x as assertWorkflowJavaScript, y as controlFlowEdges, z as humanConfigurationErrors } from "./chunk-DtIFNcnY.js";
+import { T as ToolJetHttpError } from "./chunk-CFhbe1ZI.js";
+import { w as savedComponentLibrary, v as checkedLibrarySelection, i as defaultPack, C as COMPONENT_PACK_DESCRIPTION } from "./chunk-C8I9qecK.js";
+import { au as external_exports, av as fail, ax as ok, aA as exposeActions } from "./chunk-Ciugq_uY.js";
 import { execFile, execFileSync } from "node:child_process";
 import { promisify, isDeepStrictEqual } from "node:util";
 import { AsyncLocalStorage } from "node:async_hooks";
@@ -11,7 +11,7 @@ import { mkdtempSync, rmSync, existsSync, mkdirSync, writeFileSync, readFileSync
 import { tmpdir, homedir } from "node:os";
 import { join, relative, sep, dirname, resolve, basename, isAbsolute } from "node:path";
 import { fileURLToPath } from "node:url";
-import { e as normalizeQueryOptions, n as normalizeToolJetDbSqlMode, f as normalizeQueryToggles, v as validateQueryOptions, i as issueMessages } from "./chunk-DaYFzIbg.js";
+import { e as normalizeQueryOptions, n as normalizeToolJetDbSqlMode, f as normalizeQueryToggles, v as validateQueryOptions, i as issueMessages } from "./chunk-DvVWIPlM.js";
 createRequire(import.meta.url);
 var positive = (name, fallback) => {
   const value = Number(process.env[name]);
@@ -2446,13 +2446,13 @@ function createAppTool(client) {
       destructiveHint: false,
       openWorldHint: false
     },
-    description: 'Create a new ToolJet app with a first version and home page. Returns app_id, version_id, home_page_id, editor_url, viewer_url, datasources_url, app_url (a backward-compatible alias for editor_url), and the theme that was applied. Honor explicit or selected themes first. Otherwise derive a theme from a brand, industry or customer type (see references/themes.md) and pass theme:{name, definition}; include complete brand, text, border, systemStatus and surface tokens with light/dark values, not a font-only or partial definition. It is created once per workspace by name and applied. Otherwise the app gets the standard theme ("ToolJet Modern": neutral greys, hairline borders, 8/6/12 radii, blue primary). Pass theme:"workspace_default" to leave the app on the workspace default, or an existing theme name/id to reuse one. No theme is ever set as the workspace default. If a theme cannot be created (for example a licence gate) the app is still created and the result carries a theme warning. New apps are built in ToolJet UI 2.0 (component_library "ui2": types starting with Shad, laid out in FlexContainers); pass component_library "ui1" only when the user asks for the classic ToolJet widgets. For a Code mode app (React code, built with the code_app_* tools) pass build_mode "code": the build mode is fixed when the app is created, so an app created without it stays visual. A Code mode app takes no theme, component_library or component_pack (its look lives in its code); call code_app_scaffold with its app_id next.',
+    description: `Create a new ToolJet app with a first version and home page. Returns app_id, version_id, home_page_id, editor_url, viewer_url, datasources_url, app_url (a backward-compatible alias for editor_url), and the theme that was applied. Honor explicit or selected themes first. Otherwise derive a theme from a brand, industry or customer type (see references/themes.md) and pass theme:{name, definition}; include complete brand, text, border, systemStatus and surface tokens with light/dark values, not a font-only or partial definition. It is created once per workspace by name and applied. Otherwise the app gets the standard theme ("ToolJet Modern": neutral greys, hairline borders, 8/6/12 radii, blue primary). Pass theme:"workspace_default" to leave the app on the workspace default, or an existing theme name/id to reuse one. No theme is ever set as the workspace default. If a theme cannot be created (for example a licence gate) the app is still created and the result carries a theme warning. New apps are built in ToolJet UI 2.0 (component_library "ui2", laid out in FlexContainers; on a ToolJet that ships component packs its widgets are the app pack's Lib_<pack>_* types from get_component_catalog, elsewhere the types starting with Shad); pass component_library "ui1" only when the user asks for the classic ToolJet widgets. For a Code mode app (React code, built with the code_app_* tools) pass build_mode "code": the build mode is fixed when the app is created, so an app created without it stays visual. A Code mode app takes no theme, component_library or component_pack (its look lives in its code); call code_app_scaffold with its app_id next.`,
     inputSchema: {
       name: external_exports.string().min(1),
       theme: external_exports.union([external_exports.string().min(1), derivedThemeSchema]).optional(),
       app_mode: external_exports.enum(["light", "dark"]).optional().describe("Open the app in this mode. Pass 'dark' when the request asks for a dark app, so the theme's dark values paint every surface; never paint dark backgrounds by hand on a light-mode app."),
       component_library: external_exports.enum(["ui1", "ui2"]).optional().describe('The component library the app is built in, saved on the app (the components panel lists it). Default "ui2", ToolJet UI 2.0; "ui1" (ToolJet UI 1.0, the native widgets) only when the user asks for it.'),
-      library_selection: external_exports.string().optional().describe("Exact picker value published in the workspace catalog; use for a named pack or custom library."),
+      library_selection: external_exports.string().optional().describe("Exact picker value published in the workspace catalog; use for a named pack or custom library. It selects the library on its own: a component_library or component_pack sent with it must name the same library."),
       component_pack: external_exports.string().regex(/^[a-z0-9]+$/i).optional().describe(COMPONENT_PACK_DESCRIPTION),
       build_mode: external_exports.enum(["visual", "code"]).optional().describe('How the app is built, fixed at creation. Default "visual" (ToolJet components on the canvas). "code" makes a Code mode app: React code written with the code_app_* tools. Ask the user which they want when the request does not say.')
     },

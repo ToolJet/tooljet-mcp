@@ -1,13 +1,12 @@
 import { createRequire } from "node:module";
-import { a$ as external_exports, b3 as fail, b4 as resolveRef, b5 as ok, b6 as registerComponentSchemas, b1 as getCatalog, b0 as internalComponentTypeNote, aZ as getComponentSchema, b2 as getLegacyComponentReplacement } from "./chunk-CCGPIoWL.js";
-import { d as decodeComponentParent, c as componentSlotSchema, r as resolveParentRef, a as applyResolvedParent, i as isPackContainerType, e as encodeComponentParent, b as introducedLintFindings, l as lintComponentSlots, f as lintComponentSpec, g as lintUnusableTextGeometry, h as lintNestedContainerWidths, j as lintStandardSingleLineInputHeight, k as lintTextGeometry, m as lintRenderedGeometry } from "./chunk-BUtm9c3D.js";
-import { j as resolvePackSlot, x as packSlotsFromManifest, y as describePackSlots } from "./chunk-DvdzIN5V.js";
+import { au as external_exports, av as fail, aw as resolveRef, ax as ok } from "./chunk-Ciugq_uY.js";
+import { d as decodeComponentParent, c as componentSlotSchema, r as resolveParentRef, a as applyResolvedParent, i as isPackContainerType, e as encodeComponentParent, b as introducedLintFindings, l as lintComponentSlots, f as lintComponentSpec, g as lintUnusableTextGeometry, h as lintNestedContainerWidths, j as lintStandardSingleLineInputHeight, k as lintTextGeometry, m as lintRenderedGeometry } from "./chunk-D_q3mg1d.js";
+import { aQ as resolvePackSlot, aR as getCatalog, aO as internalComponentTypeNote, aD as getComponentSchema, aS as getLegacyComponentReplacement } from "./chunk-B_QbqBWV.js";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { join, resolve, dirname } from "node:path";
-import { eb as activePackSet, em as registerLibraryPacks, en as componentLibraryChoices } from "./chunk-CqXAPOCM.js";
-import { fileURLToPath } from "node:url";
+import { join } from "node:path";
+import { v as checkedLibrarySelection, w as savedComponentLibrary, C as COMPONENT_PACK_DESCRIPTION, x as componentLibraryChoices } from "./chunk-C8I9qecK.js";
 import { Script } from "node:vm";
 import { randomUUID } from "node:crypto";
 createRequire(import.meta.url);
@@ -211,9 +210,9 @@ var gatewayOriginCache = /* @__PURE__ */ new Map();
 var GATEWAY_CACHE_TTL_MS = 6e4;
 async function checkOriginWithGateway(customerId, origin) {
   const cacheKey = `${customerId} ${origin}`;
-  const cached2 = gatewayOriginCache.get(cacheKey);
-  if (cached2 && cached2.expiresAt > Date.now())
-    return cached2.allowed;
+  const cached = gatewayOriginCache.get(cacheKey);
+  if (cached && cached.expiresAt > Date.now())
+    return cached.allowed;
   const gatewayUrl = env(GATEWAY_URL_VAR);
   const gatewayToken = env(GATEWAY_TOKEN_VAR);
   if (!gatewayUrl || !gatewayToken)
@@ -238,9 +237,9 @@ async function checkOriginWithGateway(customerId, origin) {
 }
 var gatewayResolveCache = /* @__PURE__ */ new Map();
 async function resolveApiUrlFromGateway(customerId) {
-  const cached2 = gatewayResolveCache.get(customerId);
-  if (cached2 && cached2.expiresAt > Date.now())
-    return cached2.result;
+  const cached = gatewayResolveCache.get(customerId);
+  if (cached && cached.expiresAt > Date.now())
+    return cached.result;
   const gatewayUrl = env(GATEWAY_URL_VAR);
   const gatewayToken = env(GATEWAY_TOKEN_VAR);
   let result = { url: void 0, verified: false };
@@ -625,274 +624,303 @@ function updateLayoutTool(client) {
   };
 }
 createRequire(import.meta.url);
-var cached;
-var SAMPLE_BLANKS = {
-  ShadHero: { eyebrow: "", subtitle: "", meta: "{{[]}}", actionLabel: "" },
-  ShadCardGrid: { badgeField: "", descriptionField: "", metaFields: "" },
-  ShadRecordList: { metaFields: "", valueField: "", valueFormat: "auto" },
-  // The sample's budget fields (spent, budget, note, status) are not a build's data: the config's own names stand.
-  ShadProgressList: {
-    labelField: "label",
-    valueField: "value",
-    targetField: "target",
-    captionField: "",
-    statusField: "",
-    valueFormat: "auto"
-  },
-  ShadSchedule: { resourceField: "resource", resourceTitle: "" },
-  // The sample's delivery stops (customer, address, eta, driver) are not a build's data: no rows, generic fields.
-  ShadMap: { data: "{{[]}}", titleField: "name", subtitleField: "", popupFields: "" },
-  // 'auto' reads money from a figure's label; the 'currency' default showed counts of rooms as dollars.
-  ShadSummaryStrip: { valueFormat: "auto" },
-  ShadTags: { tags: "{{[]}}", tagColors: "{{{}}}" },
-  ShadAvatar: { names: "" },
-  ShadLink: { linkTarget: "" },
-  ShadCombobox: { searchPlaceholder: "Search..." },
-  ShadMultiselect: { searchPlaceholder: "Search..." },
-  ShadTagsInput: { suggestions: "{{[]}}" },
-  // The sample greeting talks about orders, invoices and deliveries; a build's chat starts from its own history.
-  ShadChat: { initialChat: "{{[]}}" },
-  // The sample's 'set up your workspace' line is not a build's; completeTitle alone reads fine.
-  ShadQuestionnaire: { completeText: "" }
-};
-var PACK_SAMPLE_TEXT = ["label", "title", "resourceTitle", "subTitle", "message"];
-function registerPackDefinitions(extra) {
-  packDefaultDefinition("");
-  const defs = extra;
-  for (const def of Object.values(defs)) {
-    for (const key of PACK_SAMPLE_TEXT) {
-      const entry = def?.properties?.[key];
-      if (entry && typeof entry.value === "string" && entry.value && !entry.value.trim().startsWith("{{"))
-        def.properties[key] = { ...entry, value: "" };
-    }
-  }
-  Object.assign(activePackSet().definitions, defs);
+function staticBooleanBinding(value) {
+  return { value: `{{${value}}}`, fxActive: false };
 }
-function packDefaultDefinition(type) {
-  if (!cached) {
-    try {
-      const path = resolve(dirname(fileURLToPath(import.meta.url)), "../data/pack-default-definitions.json");
-      cached = JSON.parse(readFileSync(path, "utf8")).definitions ?? {};
-      for (const [type2, blanks] of Object.entries(SAMPLE_BLANKS)) {
-        const def = cached[type2];
-        if (!def?.properties)
-          continue;
-        for (const [key, value] of Object.entries(blanks)) {
-          if (key in def.properties)
-            def.properties[key] = { ...def.properties[key], value };
-        }
-      }
-    } catch {
-      cached = {};
-    }
-  }
-  return activePackSet().definitions[type] ?? cached[type];
+function booleanBindingValue(value) {
+  if (typeof value === "boolean")
+    return value;
+  if (typeof value !== "string")
+    return void 0;
+  const match = /^\{\{\s*(true|false)\s*\}\}$/.exec(value);
+  return match ? match[1] === "true" : void 0;
+}
+function isCanonicalStaticBooleanBinding(value, expected) {
+  if (!value || typeof value !== "object" || Array.isArray(value))
+    return false;
+  const binding = value;
+  return binding.value === `{{${expected}}}` && binding.fxActive === false;
 }
 createRequire(import.meta.url);
-var words = (s) => s.replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/^./, (c) => c.toUpperCase());
-var eventLabel = (s) => words(s).replace(/ (\w)/g, (_, c) => ` ${c.toLowerCase()}`);
-var VALUE_TYPE = { string: "string", number: "number", boolean: "boolean", array: "array", object: "object", enumeration: "string" };
-var stamp = (p) => {
-  if (p.default === void 0)
-    return p.type === "boolean" ? "{{false}}" : "";
-  if (p.type === "boolean")
-    return `{{${p.default}}}`;
-  if (p.type === "enumeration" || p.type === "string")
-    return String(p.default);
-  return `{{${JSON.stringify(p.default)}}}`;
-};
-var SAMPLE_TEXT = /^(eyebrow|subtitle|description|meta|actionLabel|secondaryActionLabel|asideValue|asideLabel|changeLabel|change)$/;
-var SAMPLE_LABELS = /* @__PURE__ */ new Set(["label", "title", "resourceTitle", "subTitle", "message"]);
-var NEUTRAL_TEXT = /* @__PURE__ */ new Set(["Empty.description", "ListView.actionLabel"]);
-var sampleBlank = (component, p) => {
-  if (p.type === "boolean" || NEUTRAL_TEXT.has(`${component}.${p.name}`))
-    return void 0;
-  if (SAMPLE_TEXT.test(p.name))
-    return p.type === "array" ? "{{[]}}" : "";
-  const literal = typeof p.default === "string" && p.default !== "" && !p.default.trim().startsWith("{{");
-  return SAMPLE_LABELS.has(p.name) && literal ? "" : void 0;
-};
-function legacyPackId(lib) {
-  const name2 = lib.manifest?.manifestVersion === 2 ? lib.manifest.pack || lib.name : "";
-  return typeof name2 === "string" ? name2.toLowerCase().replace(/[^a-z0-9]+/g, "") : "";
+function asRecord(value) {
+  return value && typeof value === "object" && !Array.isArray(value) ? value : {};
 }
-function packFromLibrary(lib, occupied = /* @__PURE__ */ new Set()) {
-  const manifest = lib.manifest;
-  if (lib.codeMode || !lib.revisions?.[0]?.version || !manifest?.components || !Object.keys(manifest.components).length)
-    return null;
-  if (manifest.manifestVersion !== void 0 && manifest.manifestVersion !== 2)
-    return null;
-  const legacy = legacyPackId(lib);
-  const packId = legacy && !occupied.has(legacy) ? legacy : `lib${lib.id.replace(/-/g, "")}`;
-  return packFromManifest(packId, lib.name, lib.revisions[0].version, manifest, {
-    kind: "library",
-    libraryId: lib.id,
-    correlationId: lib.correlationId
-  });
+function bindingBoolean(value) {
+  return booleanBindingValue(value) ?? value;
 }
-function packFromBuiltin(info, manifest) {
-  if (!manifest?.components)
+function compactTheme(theme) {
+  if (!theme)
     return null;
-  const packId = info.pack.toLowerCase().replace(/[^a-z0-9]+/g, "");
-  return packFromManifest(packId, info.displayName || info.pack, info.version ?? "", manifest, {
-    kind: "builtin",
-    libraryId: "",
-    correlationId: "",
-    serverPack: info.pack
-  });
-}
-function packFromManifest(packId, libraryName, version, manifest, identity) {
-  const { serverPack, ...packIdentity } = identity;
-  if (!manifest.components)
-    return null;
-  const lib = { name: libraryName };
-  const prefix = `Lib_${packId}_`;
-  const schemas = {};
-  const definitions = {};
-  const components = {};
-  const manifestListsSlots = Object.values(manifest.components).some((entry) => entry.slots !== void 0);
-  for (const [name2, entry] of Object.entries(manifest.components)) {
-    const type = `${prefix}${name2}`;
-    const allProps = entry.props ?? [];
-    const runtimeValue = (p) => p.name === "value" && p.inspector === "hidden" && allProps.some((q) => q.name === "defaultValue");
-    const props = allProps.filter((p) => !runtimeValue(p));
-    const fits = entry.fit === true;
-    const slotInfo = packSlotsFromManifest(entry.slots ?? (manifestListsSlots ? [] : void 0), allProps);
-    components[name2] = {
-      type,
-      props: props.map((p) => p.name),
-      events: (entry.events ?? []).map((e) => e.name),
-      styles: (entry.styles ?? []).map((s) => s.name),
-      actions: (entry.actions ?? []).map((a) => a.name),
-      fit: fits,
-      ...entry.role ? { role: entry.role } : {},
-      ...entry.roleProps ? { roleProps: entry.roleProps } : {},
-      ...entry.roleEvents ? { roleEvents: entry.roleEvents } : {},
-      ...entry.roleActions ? { roleActions: entry.roleActions } : {},
-      // Preserve whether this manifest supplies slot metadata, including explicit empty lists.
-      slotsKnown: manifestListsSlots,
-      // The canvases a child may go on (lint.ts lintPackItemSlots), as the offline catalog lists them.
-      ...entry.slots?.length ? { slots: entry.slots } : {}
-    };
-    schemas[type] = {
-      type,
-      name: type,
-      // Read by the AI compiler, which plans in roles and resolves a role to this pack's component (libSwap.ts).
-      pack: {
-        id: packId,
-        component: name2,
-        ...entry.role ? { role: entry.role } : {},
-        ...entry.roleProps ? { roleProps: entry.roleProps } : {},
-        ...entry.roleEvents ? { roleEvents: entry.roleEvents } : {},
-        ...entry.roleActions ? { roleActions: entry.roleActions } : {},
-        ...entry.roleValues ? { roleValues: entry.roleValues } : {},
-        ...entry.labelCase ? { labelCase: entry.labelCase } : {},
-        slots: entry.slots ?? [],
-        ...slotInfo ? { slotInfo } : {},
-        ...manifest.surface ? { surface: manifest.surface } : {},
-        ...manifest.themeMode ? { themeMode: manifest.themeMode } : {}
-      },
-      description: [
-        `${entry.displayName ?? words(name2)} from the ${lib.name} pack.`,
-        entry.usage,
-        describePackSlots(slotInfo),
-        fits ? "Sizes to its content in the app (Dynamic height on)." : "Drawn at the height you give it."
-      ].filter(Boolean).join(" "),
-      defaultSize: { width: entry.defaultWidth ?? 6, height: (entry.defaultHeight ?? 4) * 10 },
-      properties: [
-        ...props.map((p) => ({
-          key: p.name,
-          label: p.label ?? words(p.name),
-          valueType: VALUE_TYPE[p.type] ?? "string",
-          ...p.default !== void 0 ? { default: stamp(p) } : {},
-          ...p.enumValues ? { allowedValues: p.enumValues } : {},
-          ...p.description ? { description: p.description } : {}
-        })),
-        { key: "visibility", label: "Visibility", valueType: "boolean", default: "{{true}}" },
-        // ToolJet's PackComponent saves it on every pack component; the host frees a hidden one's space with it.
-        { key: "collapseWhenHidden", label: "Collapse when hidden", valueType: "boolean", default: "{{false}}" },
-        { key: "loadingState", label: "Loading state", valueType: "boolean", default: "{{false}}" },
-        { key: "disabledState", label: "Disable", valueType: "boolean", default: "{{false}}" },
-        { key: "dynamicHeight", label: "Dynamic height", valueType: "boolean", default: fits ? "{{true}}" : "{{false}}" }
-      ],
-      styles: [
-        ...(entry.styles ?? []).map((s) => ({ key: s.name, label: s.label ?? words(s.name), valueType: VALUE_TYPE[s.type] ?? "string" })),
-        { key: "boxShadow", label: "Box shadow", valueType: "string" }
-      ],
-      events: (entry.events ?? []).map((e) => ({ id: e.name, label: e.displayName ?? eventLabel(e.name) })),
-      actions: [
-        ...(entry.actions ?? []).map((a) => ({
-          handle: a.name,
-          displayName: a.displayName ?? words(a.name),
-          ...a.params?.length ? { params: a.params.map((p) => ({ handle: p.handle, displayName: p.displayName ?? words(p.handle) })) } : {}
-        })),
-        { handle: "setVisibility", displayName: "Set visibility", params: [{ handle: "visibility", displayName: "Value", defaultValue: "{{false}}" }] },
-        { handle: "setLoading", displayName: "Set loading", params: [{ handle: "loading", displayName: "Value", defaultValue: "{{false}}" }] },
-        { handle: "setDisable", displayName: "Set disable", params: [{ handle: "disable", displayName: "Value", defaultValue: "{{false}}" }] }
-      ],
-      exposedVariables: [
-        // The default an agent-built component starts with: a blanked sample is advertised blank, as it is saved.
-        ...allProps.map((p) => {
-          const blank = p.default !== void 0 ? sampleBlank(name2, p) : void 0;
-          const advertised = blank === void 0 ? p.default : blank === "{{[]}}" ? [] : "";
-          return { name: p.name, ...advertised !== void 0 ? { default: advertised } : {} };
-        }),
-        { name: "isVisible", default: true },
-        { name: "isLoading", default: false },
-        { name: "isDisabled", default: false },
-        ...entry.validation ? [{ name: "isValid", default: true }, { name: "isMandatory", default: false }] : []
-      ]
-    };
-    definitions[type] = {
-      properties: {
-        ...Object.fromEntries(props.map((p) => [p.name, { value: sampleBlank(name2, p) ?? stamp(p) }])),
-        visibility: { value: "{{true}}" },
-        collapseWhenHidden: { value: "{{false}}" },
-        loadingState: { value: "{{false}}" },
-        disabledState: { value: "{{false}}" },
-        dynamicHeight: { value: fits ? "{{true}}" : "{{false}}" }
-      },
-      styles: { boxShadow: { value: "0px 0px 0px 0px #00000040" } },
-      others: { showOnDesktop: { value: "{{true}}" }, showOnMobile: { value: "{{false}}" } }
-    };
-  }
   return {
-    pack: { pack: serverPack ?? packId, prefix, ...packIdentity, libraryName, version, components },
-    schemas,
-    definitions
+    ...typeof theme.id === "string" ? { id: theme.id } : {},
+    ...typeof theme.name === "string" ? { name: theme.name } : {},
+    ...typeof theme.isDefault === "boolean" ? { is_default: theme.isDefault } : {},
+    ...typeof theme.isBasic === "boolean" ? { is_basic: theme.isBasic } : {},
+    ...typeof theme.isDisabled === "boolean" ? { is_disabled: theme.isDisabled } : {}
   };
 }
-async function loadInstalledPacks(listLibraries, listBuiltin) {
-  const builtin = await listBuiltin?.().catch(() => null);
-  const libraries = await listLibraries().catch(() => []);
-  const packs = (builtin ?? []).map((b) => packFromBuiltin(b.info, b.manifest)).filter((p) => !!p);
-  const occupied = new Set(packs.map((p) => p.pack.prefix.slice(4, -1)));
-  const nameCounts = /* @__PURE__ */ new Map();
-  for (const lib of libraries) {
-    occupied.add(`lib${lib.id.replace(/-/g, "")}`);
-    if (lib.codeMode || !lib.revisions?.[0]?.version)
-      continue;
-    const name2 = legacyPackId(lib);
-    nameCounts.set(name2, (nameCounts.get(name2) ?? 0) + 1);
-  }
-  for (const [name2, count] of nameCounts)
-    if (count > 1)
-      occupied.add(name2);
-  for (const lib of libraries) {
-    try {
-      const built = packFromLibrary(lib, occupied);
-      if (built)
-        packs.push(built);
-    } catch {
-      console.error(`tooljet-mcp: skipped invalid component manifest for library ${lib.id}`);
+function projectAppSettings(snapshot) {
+  const global = snapshot.global_settings ?? {};
+  const properties = pageSettingProperties(snapshot);
+  const disableMenu = asRecord(properties.disableMenu);
+  const theme = asRecord(global.theme);
+  return {
+    app_id: snapshot.app_id,
+    version_id: snapshot.version_id,
+    canvas: {
+      background_color: global.canvasBackgroundColor,
+      max_width: {
+        value: global.canvasMaxWidth,
+        unit: global.canvasMaxWidthType
+      },
+      mode: global.appMode
+    },
+    theme: compactTheme(theme),
+    // The saved component library (ToolJet UI 1.0 or 2.0); absent on apps from before the setting.
+    component_library: global.componentLibrary ?? global.component_library,
+    header: {
+      hidden: properties.hideHeader,
+      logo_hidden: properties.hideLogo,
+      title: properties.name
+    },
+    navigation: {
+      hidden: bindingBoolean(disableMenu.value ?? properties.disableMenu),
+      position: properties.position,
+      style: properties.style,
+      collapsible: properties.collapsable
     }
+  };
+}
+function pageSettingProperties(snapshot) {
+  return asRecord(asRecord(snapshot.page_settings).properties);
+}
+function projectJavascriptRuntime(snapshot) {
+  const global = snapshot.global_settings ?? {};
+  const raw = asRecord(global.libraries).javascript;
+  const entries = Array.isArray(raw) ? raw : [];
+  const script = asRecord(global.preloadedScript).javascript;
+  return {
+    configuration_state: raw === void 0 || Array.isArray(raw) && !raw.length ? "not_configured" : Array.isArray(raw) ? "configured" : "unknown",
+    total: Array.isArray(raw) ? raw.length : raw === void 0 ? 0 : null,
+    truncated: entries.length > 32,
+    libraries: entries.slice(0, 32).map((value) => {
+      const lib = asRecord(value);
+      let sourceUrl = null;
+      let redacted = false;
+      let https = false;
+      try {
+        if (typeof lib.url === "string" && lib.url.length <= 4096) {
+          const url = new URL(lib.url);
+          if (url.protocol === "https:" || url.protocol === "http:") {
+            https = url.protocol === "https:";
+            redacted = Boolean(url.username || url.password || url.search || url.hash);
+            url.username = "";
+            url.password = "";
+            url.search = "";
+            url.hash = "";
+            sourceUrl = url.toString();
+          }
+        }
+      } catch {
+      }
+      return {
+        name: typeof lib.name === "string" ? lib.name.slice(0, 128) : null,
+        enabled: typeof lib.enabled === "boolean" ? lib.enabled : null,
+        source_url: sourceUrl,
+        url_valid: sourceUrl !== null,
+        url_redacted: redacted,
+        https
+      };
+    }),
+    preloaded_script_present: typeof script === "string" ? Boolean(script.trim()) : null,
+    runtime_verified: false,
+    guidance: "Configuration is not proof of successful loading, export names, worker/CSP compatibility, or deployment support. In ToolJet versions with the native library loader, enabled HTTPS UMD/IIFE library exports are passed to RunJS as lexical parameters by their configured names, not guaranteed globalThis properties. Do not redeclare those parameter names with const/let. Preloaded script exports may add or override names; their code is intentionally omitted here. This MCP does not configure JavaScript libraries through update_app_settings. If required dependencies are missing, report the prerequisite and request supported setup instead of inventing globals or claiming OCR works. PDF.js rasterization, Tesseract worker initialization and actual image/PDF extraction still need runtime testing. Source URLs omit credentials, query strings and fragments; do not reuse redacted URLs as configuration."
+  };
+}
+async function literalCanvasColor(client, appId, versionId) {
+  if (!versionId || typeof client.getAppSettings !== "function")
+    return void 0;
+  try {
+    const snapshot = await client.getAppSettings(appId, versionId);
+    const colour = asRecord(snapshot.global_settings).canvasBackgroundColor;
+    return typeof colour === "string" && /^(#[0-9a-f]{3,8}|rgba?\([\d\s.,%]+\)|hsla?\([\d\s.,%deg]+\))$/i.test(colour.trim()) ? colour.trim() : void 0;
+  } catch {
+    return void 0;
   }
-  if (!packs.length)
-    return [];
-  registerComponentSchemas(Object.assign({}, ...packs.map((p) => p.schemas)));
-  registerPackDefinitions(Object.assign({}, ...packs.map((p) => p.definitions)));
-  registerLibraryPacks(packs.map((p) => p.pack));
-  return packs.map((p) => `${p.pack.libraryName} ${p.pack.version}`);
+}
+function paintsDarkCanvasInLightMode(definition2) {
+  const light = definition2?.surface?.colors?.appBackground?.light;
+  const hex = typeof light === "string" ? /^#([0-9a-f]{6})$/i.exec(light.trim())?.[1] : void 0;
+  if (!hex)
+    return false;
+  const [r, g, b] = [0, 2, 4].map((at) => {
+    const channel = parseInt(hex.slice(at, at + 2), 16) / 255;
+    return channel <= 0.03928 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b < 0.18;
+}
+createRequire(import.meta.url);
+var SETTING_KEYS = [
+  "canvas_background_color",
+  "canvas_max_width",
+  "app_mode",
+  "theme_id",
+  "hide_header",
+  "hide_logo",
+  "header_title",
+  "navigation_hidden",
+  "navigation_position",
+  "navigation_style",
+  "navigation_collapsible",
+  "component_library",
+  "component_pack",
+  "library_selection"
+];
+function persistenceMismatches(args, snapshot) {
+  const global = snapshot.global_settings;
+  const page = pageSettingProperties(snapshot);
+  const mismatches = [];
+  const expectEqual = (label, actual, expected) => {
+    if (actual !== expected)
+      mismatches.push(`${label} did not persist (expected ${JSON.stringify(expected)}, read back ${JSON.stringify(actual)})`);
+  };
+  if (args.canvas_background_color !== void 0)
+    expectEqual("canvas_background_color", global.canvasBackgroundColor, args.canvas_background_color);
+  if (args.canvas_max_width !== void 0) {
+    expectEqual("canvas_max_width.value", global.canvasMaxWidth, args.canvas_max_width.value);
+    expectEqual("canvas_max_width.unit", global.canvasMaxWidthType, args.canvas_max_width.unit);
+  }
+  if (args.app_mode !== void 0)
+    expectEqual("app_mode", global.appMode, args.app_mode);
+  if (args.library_selection !== void 0)
+    expectEqual("library_selection", global.componentLibrary ?? global.component_library, args.library_selection);
+  if (args.component_library !== void 0 || args.component_pack !== void 0)
+    expectEqual("component_library", global.componentLibrary, savedComponentLibrary(args.component_library ?? "ui2", args.component_pack));
+  if (args.theme_id !== void 0) {
+    const theme = global.theme;
+    expectEqual("theme_id", theme?.id, args.theme_id);
+  }
+  if (args.hide_header !== void 0)
+    expectEqual("hide_header", page.hideHeader, args.hide_header);
+  if (args.hide_logo !== void 0)
+    expectEqual("hide_logo", page.hideLogo, args.hide_logo);
+  if (args.header_title !== void 0)
+    expectEqual("header_title", page.name, args.header_title);
+  if (args.navigation_hidden !== void 0) {
+    const disableMenu = page.disableMenu;
+    expectEqual("navigation_hidden", disableMenu?.value, `{{${args.navigation_hidden}}}`);
+  }
+  if (args.navigation_position !== void 0)
+    expectEqual("navigation_position", page.position, args.navigation_position);
+  if (args.navigation_style !== void 0)
+    expectEqual("navigation_style", page.style, args.navigation_style);
+  if (args.navigation_collapsible !== void 0)
+    expectEqual("navigation_collapsible", page.collapsable, args.navigation_collapsible);
+  return mismatches;
+}
+function updateAppSettingsTool(client) {
+  return {
+    name: "update_app_settings",
+    title: "Update App Settings",
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: true,
+      openWorldHint: false
+    },
+    description: "Patch app-wide visual settings on the current editing version in one version update, then read them back. Supports canvas background/width/mode, a theme selected from list_app_themes, header/logo/title, and navigation visibility/layout. hide_header controls the app header/banner. The separate generated page-navigation menu can be positioned on the side or top; navigation_hidden hides that entire menu in either position. navigation_hidden:true also hides the app header and its logo (the app brings its own navigation and header), unless hide_header or hide_logo is passed as false. To hide only one non-Home page from that menu, use update_pages.hidden. Omitted fields are preserved. Every requested field is read back; the tool returns an error instead of success if any field did not persist.",
+    inputSchema: {
+      app_id: external_exports.string().min(1),
+      version_id: external_exports.string().min(1),
+      canvas_background_color: external_exports.string().max(200).optional(),
+      canvas_max_width: external_exports.object({
+        value: external_exports.number().positive().max(1e5),
+        unit: external_exports.enum(["%", "px"])
+      }).optional(),
+      app_mode: external_exports.enum(["auto", "light", "dark"]).optional(),
+      theme_id: external_exports.string().uuid().optional(),
+      hide_header: external_exports.boolean().optional().describe("Hide or show the app header/banner. This is separate from the generated page-navigation menu."),
+      hide_logo: external_exports.boolean().optional(),
+      header_title: external_exports.string().trim().min(1).max(32).optional(),
+      navigation_hidden: external_exports.boolean().optional().describe("Hide or show the entire generated page-navigation menu, whether it is positioned on the side or top. true also hides the app header and logo unless hide_header or hide_logo is false. To hide only one non-Home page from the menu, use update_pages.hidden."),
+      navigation_position: external_exports.enum(["side", "top"]).optional(),
+      navigation_style: external_exports.enum(["texticon", "text", "icon"]).optional(),
+      navigation_collapsible: external_exports.boolean().optional(),
+      component_library: external_exports.enum(["ui1", "ui2"]).optional().describe(`The component library the app is built in: "ui1" ToolJet UI 1.0 (native widgets) or "ui2" ToolJet UI 2.0 (the app pack's Lib_<pack>_* types on a ToolJet that ships component packs, elsewhere Shad* types). Change it only when the user asks to move the app to the other library.`),
+      library_selection: external_exports.string().optional().describe("Exact value from the app summary's component_libraries. Selects a shipped pack or a published workspace library on its own: a component_library or component_pack sent with it must name the same library."),
+      component_pack: external_exports.string().regex(/^[a-z0-9]+$/i).optional().describe(COMPONENT_PACK_DESCRIPTION)
+    },
+    async handler(requested) {
+      try {
+        const headerFollowsMenu = requested.navigation_hidden === true && (requested.hide_header === void 0 || requested.hide_logo === void 0);
+        const withHeader = requested.navigation_hidden === true ? { ...requested, hide_header: requested.hide_header ?? true, hide_logo: requested.hide_logo ?? true } : requested;
+        if (withHeader.library_selection !== void 0) {
+          checkedLibrarySelection(withHeader.library_selection, withHeader.component_library, withHeader.component_pack);
+        }
+        const { component_library: _library, component_pack: _pack, ...selected } = withHeader;
+        const args = withHeader.library_selection !== void 0 ? selected : withHeader;
+        const changed = SETTING_KEYS.filter((key) => args[key] !== void 0);
+        if (!changed.length)
+          throw new Error("update_app_settings requires at least one setting field.");
+        if (args.canvas_max_width?.unit === "%" && args.canvas_max_width.value > 100) {
+          throw new Error('canvas_max_width.value cannot exceed 100 when unit is "%".');
+        }
+        const current = await client.getAppSettings(args.app_id, args.version_id);
+        const currentPage = pageSettingProperties(current);
+        const finalPosition = args.navigation_position ?? currentPage.position;
+        const finalStyle = args.navigation_style ?? currentPage.style;
+        if (finalPosition === "top" && finalStyle === "icon") {
+          throw new Error('navigation_style "icon" is not supported when navigation_position is "top"; use "text" or "texticon".');
+        }
+        let theme;
+        if (args.theme_id) {
+          const themes = await client.listAppThemes();
+          const selected2 = themes.find((candidate) => candidate.id === args.theme_id);
+          if (!selected2)
+            throw new Error(`Theme "${args.theme_id}" is not available in the active workspace.`);
+          if (selected2.isDisabled)
+            throw new Error(`Theme "${selected2.name}" is disabled and cannot be selected.`);
+          theme = selected2;
+        }
+        const globalSettings = {
+          ...args.canvas_background_color !== void 0 ? { canvasBackgroundColor: args.canvas_background_color } : {},
+          ...args.canvas_max_width !== void 0 ? { canvasMaxWidth: args.canvas_max_width.value, canvasMaxWidthType: args.canvas_max_width.unit } : {},
+          ...args.app_mode !== void 0 ? { appMode: args.app_mode } : {},
+          ...theme ? { theme } : {},
+          // UI 2.0 is saved as the default pack ("pack:<id>"), as create_app does, so the panel shows that pack.
+          ...args.library_selection !== void 0 ? { componentLibrary: args.library_selection } : {},
+          ...args.component_library !== void 0 || args.component_pack !== void 0 ? { componentLibrary: savedComponentLibrary(args.component_library ?? "ui2", args.component_pack) } : {}
+        };
+        const properties = {
+          ...args.hide_header !== void 0 ? { hideHeader: args.hide_header } : {},
+          ...args.hide_logo !== void 0 ? { hideLogo: args.hide_logo } : {},
+          ...args.header_title !== void 0 ? { name: args.header_title } : {},
+          ...args.navigation_hidden !== void 0 ? { disableMenu: { value: `{{${args.navigation_hidden}}}`, fxActive: false } } : {},
+          ...args.navigation_position !== void 0 ? { position: args.navigation_position } : {},
+          ...args.navigation_style !== void 0 ? { style: args.navigation_style } : {},
+          ...args.navigation_collapsible !== void 0 ? { collapsable: args.navigation_collapsible } : {}
+        };
+        await client.updateAppSettings({
+          appId: args.app_id,
+          versionId: args.version_id,
+          ...Object.keys(globalSettings).length ? { globalSettings } : {},
+          ...Object.keys(properties).length ? { pageSettings: { properties } } : {}
+        });
+        const persisted = await client.getAppSettings(args.app_id, args.version_id);
+        const mismatches = persistenceMismatches(args, persisted);
+        if (mismatches.length) {
+          throw new Error(`update_app_settings partially failed readback: ${mismatches.join("; ")}. Other requested fields may already have persisted; inspect get_app_settings before retrying.`);
+        }
+        return ok({
+          updated_fields: changed.length,
+          settings: projectAppSettings(persisted),
+          warnings: [],
+          ...headerFollowsMenu ? { note: "The page menu is hidden, so the app header and logo were hidden with it." } : {}
+        });
+      } catch (error) {
+        return fail(error);
+      }
+    }
+  };
 }
 createRequire(import.meta.url);
 async function mapKeyRefusal(client, componentTypes, library) {
@@ -981,8 +1009,8 @@ function packSuggestions(requestedType) {
   return [...new Set(PACK_CONCEPTS.filter(([pattern]) => pattern.test(rest)).flatMap(([, types]) => types))];
 }
 function nearbyTypes(requestedType) {
-  const words2 = requestedType.split(/(?=[A-Z])|[\s_-]+/).map((word) => word.toLowerCase()).filter((word) => word.length >= 4);
-  return getCatalog().map((entry) => entry.type).filter((type) => words2.some((word) => type.toLowerCase().includes(word))).slice(0, 6);
+  const words = requestedType.split(/(?=[A-Z])|[\s_-]+/).map((word) => word.toLowerCase()).filter((word) => word.length >= 4);
+  return getCatalog().map((entry) => entry.type).filter((type) => words.some((word) => type.toLowerCase().includes(word))).slice(0, 6);
 }
 function selectEntries(entries, keys, detail) {
   const selected = keys?.length ? entries.filter((entry) => keys.includes(entry.key)) : entries;
@@ -1562,7 +1590,7 @@ function compileGraph(current, spec, ids, datasourceKinds = /* @__PURE__ */ new 
       graph.nodes.push(node);
     node_ids[input.ref] = id;
   }
-  const resolve2 = (ref2) => node_ids[ref2] ?? (graph.nodes.some((n) => n.id === ref2) ? ref2 : void 0);
+  const resolve = (ref2) => node_ids[ref2] ?? (graph.nodes.some((n) => n.id === ref2) ? ref2 : void 0);
   const editedEdges = /* @__PURE__ */ new Set();
   for (const input of spec.edges) {
     const id = input.existing_id ?? ids?.edge_ids[input.ref] ?? randomUUID();
@@ -1572,7 +1600,7 @@ function compileGraph(current, spec, ids, datasourceKinds = /* @__PURE__ */ new 
     const old = graph.edges.find((e) => e.id === id);
     if (input.existing_id && !old)
       throw new Error(`Unknown existing edge: ${id}`);
-    const source = resolve2(input.from), target = resolve2(input.to);
+    const source = resolve(input.from), target = resolve(input.to);
     if (!source || !target)
       throw new Error(`Unknown endpoint in edge ${input.ref}. Use a supplied ref or existing node ID.`);
     const sourceNode = graph.nodes.find((node) => node.id === source);
@@ -1739,51 +1767,58 @@ function browserUserQueryProblems(app) {
   });
 }
 export {
+  PAT_HEADER as $,
   APP_UUID as A,
-  FLEX_GROW_DESCRIPTION as B,
-  FLEX_WIDTH_PX_DESCRIPTION as C,
-  FLEX_FILL_WIDTH_DESCRIPTION as D,
-  mapKeyRefusal as E,
+  strictEntry as B,
+  resolveAuthoredChildOrder as C,
+  reparentAdditions as D,
+  FLEX_GROW_DESCRIPTION as E,
   FLEX_MIN_WIDTH_PX_DESCRIPTION as F,
-  nodeSchema as G,
-  loadConfig as H,
-  loadInstalledPacks as I,
-  getComponentCatalogTool as J,
-  updateLayoutTool as K,
-  browserUserBindings as L,
-  browserUserMessage as M,
-  withBranchContext as N,
-  allowedApiOrigins as O,
-  ALLOWED_API_ORIGINS_VAR as P,
-  identityFromHeaders as Q,
-  BASE_URL_HEADER as R,
-  SESSION_TOKEN_HEADER as S,
-  PAT_HEADER as T,
+  FLEX_WIDTH_PX_DESCRIPTION as G,
+  FLEX_FILL_WIDTH_DESCRIPTION as H,
+  mapKeyRefusal as I,
+  literalCanvasColor as J,
+  nodeSchema as K,
+  loadConfig as L,
+  updateAppSettingsTool as M,
+  getComponentCatalogTool as N,
+  updateLayoutTool as O,
+  projectJavascriptRuntime as P,
+  projectAppSettings as Q,
+  compactTheme as R,
+  browserUserBindings as S,
+  browserUserMessage as T,
+  withBranchContext as U,
   VersionMismatchError as V,
+  allowedApiOrigins as W,
+  ALLOWED_API_ORIGINS_VAR as X,
+  identityFromHeaders as Y,
+  SESSION_TOKEN_HEADER as Z,
+  BASE_URL_HEADER as _,
   bodyParentId as a,
   branchIdFor as b,
   batchChildOrders as c,
   childOrderProperty as d,
   appendedChildOrders as e,
-  isCodeModeApp as f,
-  versionBranchMismatch as g,
+  sameVersionId as f,
+  isCodeModeApp as g,
   hasNonEmptyDefinition as h,
   isFlexContainerType as i,
-  definition as j,
-  currentBranchId as k,
-  browserUserQueryProblems as l,
-  validateGraph as m,
-  nodeCatalog as n,
-  specSchema as o,
-  packDefaultDefinition as p,
-  compileGraph as q,
+  versionBranchMismatch as j,
+  booleanBindingValue as k,
+  isCanonicalStaticBooleanBinding as l,
+  definition as m,
+  currentBranchId as n,
+  browserUserQueryProblems as o,
+  paintsDarkCanvasInLightMode as p,
+  nodeCatalog as q,
   readVersionForWrite as r,
-  sameVersionId as s,
-  assertWorkflowJavaScript as t,
-  controlFlowEdges as u,
+  staticBooleanBinding as s,
+  validateGraph as t,
+  specSchema as u,
   versionIdentityOf as v,
-  humanConfigurationErrors as w,
-  strictEntry as x,
-  resolveAuthoredChildOrder as y,
-  reparentAdditions as z
+  compileGraph as w,
+  assertWorkflowJavaScript as x,
+  controlFlowEdges as y,
+  humanConfigurationErrors as z
 };
