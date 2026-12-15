@@ -269,6 +269,9 @@ export interface CreateQueryResult {
   name: string;
 }
 
+/** Most dashboard pages an app lookup by version reads per app type (servers that ignore all=true page by 9). */
+const APP_LOOKUP_PAGE_LIMIT = 50;
+
 /** A multi-request batch persisted some items before an upstream failure. Callers must report
  * completed items and must not retry the whole batch or auto-delete user resources. */
 export class PartialWriteError<T> extends Error {
@@ -379,6 +382,8 @@ export interface QuerySpec {
 export interface CreateQueriesParams {
   versionId: string;
   queries: QuerySpec[];
+  /** Called with each saved query and its index in `queries`, also for those saved before the batch failed. */
+  onCreated?: (index: number, query: CreateQueryResult) => void;
 }
 
 /** A column when creating a ToolJet-DB table. */
@@ -1326,7 +1331,7 @@ export function createClient(auth: Auth, config: Config): ToolJetClient {
   let lastAppVersion: { appId: string; versionId: string } | undefined;
   async function getQueryAppSummary(versionId: string, appId?: string): Promise<AppSummary> {
     if (!appId && lastAppVersion?.versionId === versionId) appId = lastAppVersion.appId;
-    return getAppSummary(appId ?? await findAppForVersion(versionId), versionId);
+    return getAppSummary(appId || await findAppForVersion(versionId), versionId);
   }
 
   async function findAppForVersion(versionId: string): Promise<string> {
@@ -1334,16 +1339,20 @@ export function createClient(auth: Auth, config: Config): ToolJetClient {
     // a different draft can still belong to any of the apps the caller is allowed to edit.
     const candidates = new Set<string>();
     for (const type of ['front-end', 'module', 'workflow']) {
-      const res = await auth.authedFetch(`/api/apps?all=true&type=${type}`);
-      if (res.status === 403) continue;
-      await assertOk(res, 'find app for script query');
-      const { apps } = await res.json() as { apps: Array<{
-        id: string; editing_version?: { id: string }; current_version_id?: string; app_versions?: { id: string }[];
-      }> };
-      for (const app of apps) {
-        if (app.editing_version?.id === versionId || app.current_version_id === versionId ||
-            app.app_versions?.some(version => version.id === versionId)) return app.id;
-        candidates.add(app.id);
+      // Releases whose dashboard ignores all=true answer one page at a time: follow meta.total_pages (capped).
+      for (let page = 1, pages = 1; page <= Math.min(pages, APP_LOOKUP_PAGE_LIMIT); page++) {
+        const res = await auth.authedFetch(`/api/apps?all=true&type=${type}${page > 1 ? `&page=${page}` : ''}`);
+        if (res.status === 403) break;
+        await assertOk(res, 'find app for script query');
+        const { apps, meta } = await res.json() as { meta?: { total_pages?: number }; apps: Array<{
+          id: string; editing_version?: { id: string }; current_version_id?: string; app_versions?: { id: string }[];
+        }> };
+        for (const app of apps) {
+          if (app.editing_version?.id === versionId || app.current_version_id === versionId ||
+              app.app_versions?.some(version => version.id === versionId)) return app.id;
+          candidates.add(app.id);
+        }
+        if (typeof meta?.total_pages === 'number') pages = meta.total_pages;
       }
     }
     for (const id of candidates) {
@@ -1356,31 +1365,45 @@ export function createClient(auth: Auth, config: Config): ToolJetClient {
     throw new Error('Cannot find the target version in your accessible apps. Pass its app_id to check it directly.');
   }
 
-  /** One read of the version as the editor opens it: whether ToolJet would let it change (query folder writes). */
+  /**
+   * One read of the version as the editor opens it: whether ToolJet would let it change (query folder writes). It
+   * also proves the caller may open the version. A response without the draft status, the release pointer or the
+   * freeze flag is refused: unknown is not editable.
+   */
   async function getVersionEditState(versionId: string, appId?: string): Promise<FolderVersionState> {
     if (!appId && lastAppVersion?.versionId === versionId) appId = lastAppVersion.appId;
-    const owner = appId ?? await findAppForVersion(versionId);
+    const owner = appId || await findAppForVersion(versionId);
     const res = await auth.authedFetch(
       `/api/v2/apps/${encodeURIComponent(owner)}/versions/${encodeURIComponent(versionId)}?mode=edit`
     );
     await assertOk(res, 'getVersionEditState');
     const full = await res.json() as {
-      id?: string; current_version_id?: string | null; currentVersionId?: string | null; should_freeze_editor?: boolean;
-      editing_version?: { id?: string; status?: string }; editingVersion?: { id?: string; status?: string };
+      id?: string; current_version_id?: string | null; currentVersionId?: string | null; should_freeze_editor?: unknown;
+      editing_version?: { id?: string; status?: unknown }; editingVersion?: { id?: string; status?: unknown };
       editorEnvironment?: { name?: unknown };
     };
     const editing = full.editing_version ?? full.editingVersion;
-    if (editing?.id !== versionId) {
+    if (String(editing?.id ?? '').toLowerCase() !== versionId.toLowerCase()) {
       throw new Error(
         `ToolJet getVersionEditState failed: requested version ${versionId} of app ${owner}, ` +
           `but the response identified ${String(editing?.id)}. Pass the version's own app_id.`
       );
     }
+    const releasePointer = 'current_version_id' in full ? full.current_version_id
+      : 'currentVersionId' in full ? full.currentVersionId : undefined;
+    const missing = [
+      !('status' in editing!) || (editing!.status !== null && typeof editing!.status !== 'string') ? 'draft status' : '',
+      releasePointer === undefined ? 'release pointer' : '',
+      typeof full.should_freeze_editor !== 'boolean' ? 'editor freeze flag' : '',
+    ].filter(Boolean);
+    if (missing.length) {
+      throw new Error(`ToolJet's version read for ${versionId} has no ${missing.join(', ')}`);
+    }
     if (full.id) lastAppVersion = { appId: full.id, versionId };
     return {
       appId: full.id ?? owner,
-      ...(typeof editing.status === 'string' ? { status: editing.status } : {}),
-      released: (full.current_version_id ?? full.currentVersionId) === versionId,
+      status: editing!.status as string | null,
+      released: String(releasePointer ?? '').toLowerCase() === versionId.toLowerCase(),
       frozen: full.should_freeze_editor === true,
       ...(typeof full.editorEnvironment?.name === 'string' ? { environment: full.editorEnvironment.name } : {}),
     };
@@ -2870,8 +2893,10 @@ export function createClient(auth: Auth, config: Config): ToolJetClient {
         }, batchCheck)
       )
     );
-    const completed = settled.flatMap((result) => result.status === 'fulfilled' ? [result.value] :
-      result.reason instanceof PartialWriteError ? result.reason.completed : []);
+    const saved = settled.map((result) => result.status === 'fulfilled' ? [result.value] :
+      result.reason instanceof PartialWriteError ? result.reason.completed as CreateQueryResult[] : []);
+    if (params.onCreated) saved.forEach((queries, index) => queries.forEach((query) => params.onCreated!(index, query)));
+    const completed = saved.flat();
     const failures = settled.flatMap((result, index) => result.status === 'rejected'
       ? [`${params.queries[index]!.name}: ${result.reason instanceof Error ? result.reason.message : String(result.reason)}`]
       : []);

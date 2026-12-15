@@ -8,7 +8,7 @@ import { normalizePlanBindingAliases } from '../planBindingAliases.js';
 import { browserUserBindings, browserUserMessage, isCodeModeApp } from '../serverUserBindings.js';
 import { queryPlacementWarnings, resolveQueryFolderIds } from './queryFolders.js';
 
-const querySchema = z.object({
+const queryShape = {
   client_ref: z.string().optional(),
   datasource_id: z.string(),
   name: z.string(),
@@ -16,9 +16,26 @@ const querySchema = z.object({
   kind: z.string().optional(),
   folder_id: z.string().optional().describe(
     'An existing query folder (id or exact name, from list_query_folders or create_query_folders) to save the query in, ' +
-      'at its top. Needs ToolJet 3.20.146-lts or 3.21.23-beta or later; omit to save it at the top level.'
+      'at its top. Needs ToolJet 3.20.146-lts or 3.21.23-beta or later and a draft version that is not released ' +
+      '(checked with one read); omit to save it at the top level.'
   ),
-});
+};
+const QUERY_KEYS = new Set(Object.keys(queryShape));
+// A folder under another key would be dropped like any unknown key, saving the query outside its folder unasked.
+const MISSPELT_FOLDER = ['folderId', 'folder', 'folder_name', 'folderName', 'query_folder_id', 'queryFolderId', 'parent_id', 'parentId'];
+
+// Unknown keys are still ignored as before; only a misspelt folder key is refused.
+const querySchema = z.looseObject(queryShape)
+  .superRefine((query, ctx) => {
+    for (const key of MISSPELT_FOLDER) {
+      if (key in query) {
+        ctx.addIssue({ code: 'custom', path: [key], message: `"${key}" is not a query field: pass the query folder as folder_id. No query was written.` });
+      }
+    }
+  })
+  .transform((query) => Object.fromEntries(Object.entries(query).filter(([key]) => QUERY_KEYS.has(key))) as {
+    client_ref?: string; datasource_id: string; name: string; options: Record<string, unknown>; kind?: string; folder_id?: string;
+  });
 
 export function addQueriesTool(client: ToolJetClient): ToolDef {
   return {
@@ -106,24 +123,37 @@ export function addQueriesTool(client: ToolJetClient): ToolDef {
           name: query.name, kind, options: query.options,
         }))));
         // Only read when a query names a folder, so a call without folder_id is unchanged on every ToolJet.
-        const folderIds = await resolveQueryFolderIds(client, args.version_id,
-          resolved.map(({ query }) => query.folder_id ?? args.folder_id));
-        const result = await client.createQueries({
-          versionId: args.version_id,
-          queries: resolved.map(({ query, kind }, index) => ({
-            dataSourceId: query.datasource_id,
-            name: query.name,
-            options: query.options,
-            kind,
-            ...(folderIds[index] ? { folderId: folderIds[index] } : {}),
-          })),
-        });
-        const placed = result.flatMap((query) => {
-          const index = resolved.findIndex(({ query: wanted }) => wanted.name === query.name);
-          const folderId = index >= 0 ? folderIds[index] : undefined;
-          return folderId ? [{ query_id: query.query_id, name: query.name, folder_id: folderId }] : [];
-        });
-        warnings.push(...await queryPlacementWarnings(client, args.version_id, placed));
+        const folderIds = await resolveQueryFolderIds(client, { versionId: args.version_id, appId: args.app_id },
+          resolved.map(({ query }) => query.folder_id), args.folder_id);
+        const placing = folderIds.some(Boolean);
+        // Each saved query by its place in the batch (names can repeat or come back changed).
+        const placed: Array<{ query_id: string; name: string; folder_id: string }> = [];
+        let result;
+        try {
+          result = await client.createQueries({
+            versionId: args.version_id,
+            queries: resolved.map(({ query, kind }, index) => ({
+              dataSourceId: query.datasource_id,
+              name: query.name,
+              options: query.options,
+              kind,
+              ...(folderIds[index] ? { folderId: folderIds[index] } : {}),
+            })),
+            ...(placing ? {
+              onCreated: (index: number, query: { query_id: string; name: string }) => {
+                if (folderIds[index]) placed.push({ query_id: query.query_id, name: query.name, folder_id: folderIds[index]! });
+              },
+            } : {}),
+          });
+        } catch (error) {
+          // The queries saved before the failure: say whether they are in their folders too.
+          if (placed.length && error instanceof Error) {
+            const unplaced = await queryPlacementWarnings(client, args.version_id, placed);
+            if (unplaced.length) error.message += ` Placement: ${unplaced.join(' ')}`;
+          }
+          throw error;
+        }
+        if (placing) warnings.push(...await queryPlacementWarnings(client, args.version_id, placed));
         return ok({ queries: result, warnings, validation: validations });
       } catch (err) {
         return fail(err);
