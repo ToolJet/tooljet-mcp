@@ -3,7 +3,7 @@ import { a$ as external_exports, b8 as listWorkspaceAppsTool, b9 as listWorkspac
 import { x as strictEntry, o as specSchema, G as nodeSchema, H as loadConfig, I as loadInstalledPacks, J as getComponentCatalogTool, K as updateLayoutTool, n as nodeCatalog, m as validateGraph, r as readVersionForWrite, E as mapKeyRefusal, V as VersionMismatchError, s as sameVersionId, L as browserUserBindings, f as isCodeModeApp, M as browserUserMessage, b as branchIdFor, N as withBranchContext } from "./chunk-BHbkT3PB.js";
 import { c as codeAppScaffoldTool, a as codeAppReadFilesTool, b as codeAppWriteFilesTool, d as codeAppBuildTool, e as codeAppInstallTool, f as codeAppAddDependencyTool, g as createAppTool, m as manageThemeTool, n as noCodeIdentity, h as capabilityRequestSchema, i as getWorkflowCapabilities, l as lint, j as apply, k as deleteNode, t as themeActionTools } from "./chunk-rLvjM058.js";
 import { r as require_extension, a as require_permessage_deflate, b as require_receiver, c as require_sender, d as require_subprotocol, e as require_websocket, f as require_websocket_server, m as manageAppPermissionsTool, i as inspectDatasourceSchemaTool, u as updateComponentsTool, g as datasourceMetadataTools, n as normalizeComponentSpec, C as COMPONENT_FX_GUIDANCE, h as appPermissionActionTools } from "./chunk-D8swpbvt.js";
-import { O as require_ipaddr, W as WebStandardStreamableHTTPServerTransport, Q as getRequestListener, U as listWorkspaceGroupsTool, V as manageWorkspaceGroupsTool, a as autoReadPreflight, X as workspaceGroupActionTools } from "./chunk-D5sKGQJg.js";
+import { O as require_ipaddr, s as ListResourcesRequestSchema, W as WebStandardStreamableHTTPServerTransport, Q as getRequestListener, U as listWorkspaceGroupsTool, V as manageWorkspaceGroupsTool, a as autoReadPreflight, X as workspaceGroupActionTools } from "./chunk-D5sKGQJg.js";
 import { g as verifyPageRenderTool, h as containsExactValue, a as prepareQueryOptionsForWrite, i as containsNamedBinding, c as normalizePlannedLayouts, d as materializeRequiredDefaultChildren, v as validateEvents, e as expandQueryLifecycles, b as persistedEventSpecs, j as persistedEventIds } from "./chunk-C4sXtfDB.js";
 import { d as dbColumnTypeSchema, c as componentInputSchema, l as lintAppSpecTool, a as applyAppPhaseTool, b as listQueryFoldersTool, e as createQueryFoldersTool, m as moveQueriesTool, r as renameQueryFolderTool, f as deleteQueryFolderTool, g as runQueryTool, h as renameAppTool, p as plannedTableSchema, v as validatePersistedAppSummary, i as libraryPinErrors, j as checkQueryScripts, k as inspectUpdateCompatibility, n as normalizePlanBindingAliases, o as resolveQueryFolderIds, q as queryPlacementWarnings, s as enablesTransformation, t as containsComponentBinding, u as runUnattended, w as queryResultBindingHint, x as failureRecovery, y as failureVerification, z as schemaNameHint, A as redactRunResult, B as capUnattendedOutput, C as redactQueryText, D as prepareComponentBatch } from "./chunk-BGB2fen8.js";
 import { ee as __toESM, ed as __commonJS, ef as __require, eD as inPackSet, eb as activePackSet, eE as newPackSet, eF as projectJavascriptRuntime, e9 as projectAppSettings, eG as compactTheme, ez as literalCanvasColor, eH as verifyLibrarySelection } from "./chunk-CqXAPOCM.js";
@@ -4426,6 +4426,26 @@ var metadataOf = (resource, catalog) => {
     ...dataVersion ? { _meta: { data_version: dataVersion, ...catalog ? { catalog_version: catalog } : {} } } : {}
   };
 };
+var PACK_PART = "component-schemas.json";
+var catalogUris = new Map(CATALOG_RESOURCES.map((resource) => [resource.uri, resource]));
+function withoutPackVersions(result) {
+  const resources = result?.resources;
+  if (!Array.isArray(resources))
+    return result;
+  return {
+    ...result,
+    resources: resources.map((entry) => {
+      const resource = typeof entry?.uri === "string" ? catalogUris.get(entry.uri) : void 0;
+      if (!resource || !entry._meta)
+        return entry;
+      const { catalog_version: _catalog, data_version: dataVersion, ...meta } = entry._meta;
+      if (resource.file !== PACK_PART && dataVersion !== void 0)
+        meta.data_version = dataVersion;
+      const { _meta: _dropped, ...rest } = entry;
+      return Object.keys(meta).length ? { ...rest, _meta: meta } : rest;
+    })
+  };
+}
 var registered = /* @__PURE__ */ new WeakMap();
 function refreshCatalogResources() {
   const set = activePackSet();
@@ -4453,10 +4473,14 @@ function scopeHandlers(server, packs, ready) {
   void ready.finally(() => done = true);
   const settled = async () => {
     if (done)
-      return;
+      return true;
     let timer;
-    await Promise.race([ready, new Promise((resolve3) => timer = setTimeout(resolve3, PACKS_WAIT_MS))]);
+    const inTime = await Promise.race([
+      ready.then(() => true),
+      new Promise((resolve3) => timer = setTimeout(() => resolve3(false), PACKS_WAIT_MS))
+    ]);
     clearTimeout(timer);
+    return inTime;
   };
   const registerTool = server.registerTool.bind(server);
   server.registerTool = (name, config, callback) => registerTool(name, config, async (...args) => {
@@ -4471,7 +4495,16 @@ function scopeHandlers(server, packs, ready) {
       return inPackSet(packs, () => callback(...a));
     });
   };
+  const protocol = server.server;
+  const setRequestHandler = protocol.setRequestHandler.bind(protocol);
+  protocol.setRequestHandler = (schema, handler) => setRequestHandler(schema, methodOf(schema) !== LIST_RESOURCES ? handler : async (...a) => {
+    const inTime = await settled();
+    const listed = await inPackSet(packs, () => handler(...a));
+    return inTime ? listed : withoutPackVersions(listed);
+  });
 }
+var LIST_RESOURCES = ListResourcesRequestSchema.shape.method.value;
+var methodOf = (schema) => schema?.shape?.method?.value;
 function buildServer(identity, { hosted = false, requireIdentity = false, apiToolsOnly = false } = {}) {
   if (requireIdentity && !identity)
     throw new Error("This request names no user, and this server never acts with its own credential.");
