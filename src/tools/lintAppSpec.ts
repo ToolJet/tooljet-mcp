@@ -14,6 +14,7 @@ import { missingCreateRowColumns, type RequiredColumn } from '../createRowRequir
 import { invalidSeedTimestamps } from '../seedTimestampValidation.js';
 import { replaceView, danglingAfterReplace, replaceFingerprint } from '../pageReplace.js';
 import { restatedQueryNames } from '../restatedQueries.js';
+import { isToolJetDbSqlQuery, normalizeToolJetDbSqlMode } from '../toolJetDbSqlMode.js';
 import { COMPONENT_FX_GUIDANCE } from '../componentFxGuidance.js';
 import { frozenAppRefusal } from '../frozenApp.js';
 import { readVersionForWrite } from '../versionBranch.js';
@@ -130,18 +131,18 @@ export function lintAppSpecTool(client: ToolJetClient): ToolDef {
             }
           }
         }
-        const hasSql = args.queries?.some(query =>
-          query.options?.operation === 'sql_execution' || query.options?.sql_execution !== undefined);
         const datasources = args.queries?.length && args.version_id
           ? await client.listDatasources(args.version_id)
           : [];
         // A plan query that says again, word for word, what the app already holds is a use of that query, not a new
         // definition (restatedQueries.ts): it leaves the plan, and refs to its name resolve to the query in the app.
+        let restatedQueries: NonNullable<typeof args.queries> = [];
         if (fetchedSummary && args.queries?.length) {
           // A query for a planned table is not a restatement of one targeting its existing namesake.
           const restated = restatedQueryNames(fetchedSummary, args.queries.filter(query =>
             !query.table_ref || !plannedNames.has(query.table_ref.toLowerCase())), existingTables, datasources);
           if (restated.length) {
+            restatedQueries = args.queries.filter((query) => restated.includes(query.name));
             args.queries = args.queries.filter((query) => !restated.includes(query.name));
             preflightWarnings.push(`${restated.map((name) => `"${name}"`).join(', ')}: already in the app exactly as written here, ` +
               'so the plan uses the existing quer' + (restated.length > 1 ? 'ies' : 'y') + ' and defines nothing again.');
@@ -156,6 +157,23 @@ export function lintAppSpecTool(client: ToolJetClient): ToolDef {
             }
           }
         }
+        // Only ToolJet DB SQL the plan writes names ToolJet DB tables (a restated query left the plan above), in the
+        // native shape or another the write accepts ({ mode: "sql", query }). A GUI query's leftover sql_execution is
+        // not SQL that runs, and another kind's SQL reads its own source.
+        const isToolJetDbSql = (query: NonNullable<typeof args.queries>[number]) => {
+          const sourceId = query.datasource_id ?? matchDatasourceByName(datasources, query.datasource_name)?.id;
+          const kind = datasources.find((source) => source.id === sourceId)?.kind ?? query.kind;
+          return (kind === undefined || kind === 'tooljetdb') && isToolJetDbSqlQuery(query.options);
+        };
+        const hasSql = args.queries?.some(isToolJetDbSql);
+        // A restated SQL query stays in the app and keeps reading the table it names, so it still counts for a planned
+        // table it may name: its SQL mentions the name, or builds part of itself from a binding.
+        const restatedSql = restatedQueries.filter(isToolJetDbSql).map((query) => {
+          const execution = normalizeToolJetDbSqlMode(query.options ?? {}).options.sql_execution as Record<string, unknown> | undefined;
+          return typeof execution?.sqlQuery === 'string' ? execution.sqlQuery : undefined;
+        });
+        const restatedSqlNames = (table: string) => restatedSql.some((sql) => sql === undefined || sql.includes('{{') ||
+          new RegExp(`(^|[^A-Za-z0-9_$])${table.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}($|[^A-Za-z0-9_$])`, 'i').test(sql));
         // A plan page marked replace is checked against the app with that page emptied and the queries the plan
         // redefines renamed out of the way: the same names are its new definition, not collisions.
         const view = fetchedSummary ? replaceView(fetchedSummary, args) : undefined;
@@ -181,7 +199,7 @@ export function lintAppSpecTool(client: ToolJetClient): ToolDef {
             // SQL can name multiple tables, independently of table_ref/table_id. Without resolving
             // SQL identifiers, even a query without table_ref may depend on the colliding name.
             // Require a coherent revised plan rather than silently splitting seeds and SQL targets.
-            if (hasSql) {
+            if (hasSql || restatedSqlNames(table.table_name)) {
               preflightErrors.push(
                 `Planned table "${table.table_name}" already exists and this plan contains SQL queries. ` +
                   'Rename the planned table and update all SQL references, seed data, table_ref and foreign keys together, ' +

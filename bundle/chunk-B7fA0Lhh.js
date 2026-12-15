@@ -1,14 +1,14 @@
 import { createRequire } from "node:module";
-import { p as pagesUsingQuery, l as lintPlannedApp, a as prepareQueryOptionsForWrite, m as matchPlannedPage, e as expandQueryLifecycles, v as validateEvents, n as navigationReorders, b as persistedEventSpecs, c as normalizePlannedLayouts, d as materializeRequiredDefaultChildren, f as polishFlexRows } from "./chunk-BbCLLbAQ.js";
-import { F as FLEX_MIN_WIDTH_PX_DESCRIPTION, t as FLEX_GROW_DESCRIPTION, u as FLEX_WIDTH_PX_DESCRIPTION, w as FLEX_FILL_WIDTH_DESCRIPTION, x as mapKeyRefusal, i as isFlexContainerType, a as batchChildOrders, c as childOrderProperty } from "./chunk-DKL-4tx_.js";
+import { p as pagesUsingQuery, l as lintPlannedApp, a as prepareQueryOptionsForWrite, m as matchPlannedPage, e as expandQueryLifecycles, v as validateEvents, n as navigationReorders, b as persistedEventSpecs, c as normalizePlannedLayouts, d as materializeRequiredDefaultChildren, f as polishFlexRows } from "./chunk--YciiZvx.js";
+import { F as FLEX_MIN_WIDTH_PX_DESCRIPTION, t as FLEX_GROW_DESCRIPTION, u as FLEX_WIDTH_PX_DESCRIPTION, w as FLEX_FILL_WIDTH_DESCRIPTION, x as mapKeyRefusal, i as isFlexContainerType, a as batchChildOrders, c as childOrderProperty } from "./chunk-BFqpMBPU.js";
 import { eg as literalCanvasColor, e5 as tableQuotaError } from "./chunk-ClD2P6QX.js";
-import { C as COMPONENT_FX_GUIDANCE, p as plannedCurrency, n as normalizeComponentSpec } from "./chunk-B2GWztsf.js";
+import { C as COMPONENT_FX_GUIDANCE, p as plannedCurrency, n as normalizeComponentSpec } from "./chunk-DoH7eXwC.js";
 import { b3 as external_exports, be as fail, bd as readVersionForWrite, bp as resolveComponentLibrary, bB as componentLibraryWarnings, bg as ok, bm as sameVersionId, bf as resolveRef, b6 as emptyLibraryHostError, bC as unpinnedLibraries, bl as currentBranchId } from "./chunk-C4LG2rIm.js";
-import { a as autoReadPreflight, N as NOT_CHECKED_AUTOMATICALLY } from "./chunk-DJbp6Acs.js";
-import { T as TOOLJET_DB_DATA_TYPES, n as normalizeType, b as invalidSeedTimestamps, c as componentRef, d as completedPartialWrites, i as indexComponentReferences } from "./chunk-CYfqgjIk.js";
-import { q as componentNameSchema, c as componentSlotSchema, D as pageIconSchema, z as validateAppStructure, E as lintPackItemSlots, y as lintComponents, d as decodeComponentParent, e as encodeComponentParent, F as namespaceReads } from "./chunk-DlC4wGYr.js";
+import { a as autoReadPreflight, N as NOT_CHECKED_AUTOMATICALLY } from "./chunk-BgIxV9MO.js";
+import { T as TOOLJET_DB_DATA_TYPES, n as normalizeType, b as invalidSeedTimestamps, c as componentRef, d as completedPartialWrites, i as indexComponentReferences } from "./chunk-DoeWKJb-.js";
+import { q as componentNameSchema, c as componentSlotSchema, D as pageIconSchema, z as validateAppStructure, E as lintPackItemSlots, y as lintComponents, d as decodeComponentParent, e as encodeComponentParent, F as namespaceReads } from "./chunk-CYQPO5o1.js";
 import { x as suggestedHtmlHeight } from "./chunk-CDVmqfWU.js";
-import { f as arithmeticWriteWarning, v as validateQueryOptions, i as issueMessages, b as bindingSpans } from "./chunk-DYYlfGN8.js";
+import { g as isToolJetDbSqlQuery, n as normalizeToolJetDbSqlMode, h as arithmeticWriteWarning, v as validateQueryOptions, i as issueMessages, b as bindingSpans } from "./chunk-4Cl41bwJ.js";
 import { L as LARGE_READ_ROW_THRESHOLD, a as assessQueryRead, b as resolveStaticBindings, r as resolvedReadRefusal, e as sameReadSource, f as extractRowCount, g as emptyViewerOnlyParams, h as emptyParamsNote, u as unresolvedNote, i as declaredParameterDefaults } from "./chunk-CB1PiGH6.js";
 import { g as getDatasourceQuerySchema } from "./chunk-CFeU2Fv-.js";
 import { randomUUID } from "node:crypto";
@@ -1064,6 +1064,14 @@ function classifyQueryFailure(result) {
 function failureRecovery(query, result) {
   return classifyQueryFailure(result) === "connection" ? datasourceRecovery(query) : void 0;
 }
+function toolJetDbSqlDisabledHint(query, result) {
+  if (query.kind !== "tooljetdb" || result.status !== "failed")
+    return void 0;
+  const text = [result.message, result.description].filter((part) => typeof part === "string").join(" ");
+  if (!/SQL execution is disabled/i.test(text))
+    return void 0;
+  return "This ToolJet runs no ToolJet DB SQL: SQL mode is off on ToolJet Cloud and where TJDB_SQL_MODE_DISABLE is set. Rewrite the query with a GUI operation (list_rows, join_tables, create_row, update_rows, delete_rows) through update_query; the editor then opens it in GUI mode.";
+}
 function failureVerification(query, result) {
   if (!query.data_source_id || classifyQueryFailure(result) !== "unknown")
     return void 0;
@@ -1227,9 +1235,13 @@ function runQueryTool(client) {
         }
         const failed = result.status === "failed";
         const bindingHint = queryResultBindingHint(query, result);
-        const recovery = failed ? failureRecovery(query, result) : void 0;
-        const verification = failed ? failureVerification(query, result) : void 0;
-        const schemaHint = failed ? await schemaNameHint(client, query, result) : void 0;
+        const sqlDisabled = failed ? toolJetDbSqlDisabledHint(query, result) : void 0;
+        if (sqlDisabled)
+          warnings.push(sqlDisabled);
+        const generic = failed && !sqlDisabled;
+        const recovery = generic ? failureRecovery(query, result) : void 0;
+        const verification = generic ? failureVerification(query, result) : void 0;
+        const schemaHint = generic ? await schemaNameHint(client, query, result) : void 0;
         const output = assessment.requiresRemoteReadConfirmation ? truncateRemoteResult(result) : { result };
         if (output.warning)
           warnings.push(output.warning);
@@ -1566,7 +1578,9 @@ function restatedQueryNames(summary, queries, tables, datasources) {
     const prepared = prepareQueryOptionsForWrite(datasource.kind, options, `Query "${query.name}"`);
     if (prepared.errors.length)
       continue;
-    if (stable2(prepared.options) === stable2(existing.options ?? {}))
+    const stored = existing.options ?? {};
+    const comparable = datasource.kind === "tooljetdb" && !query.update ? normalizeToolJetDbSqlMode(stored, { aliases: false, tidy: true }).options : stored;
+    if (stable2(prepared.options) === stable2(comparable))
       restated.push(query.name);
   }
   return restated;
@@ -1653,11 +1667,12 @@ function lintAppSpecTool(client) {
             }
           }
         }
-        const hasSql = args.queries?.some((query) => query.options?.operation === "sql_execution" || query.options?.sql_execution !== void 0);
         const datasources = args.queries?.length && args.version_id ? await client.listDatasources(args.version_id) : [];
+        let restatedQueries = [];
         if (fetchedSummary && args.queries?.length) {
           const restated = restatedQueryNames(fetchedSummary, args.queries.filter((query) => !query.table_ref || !plannedNames.has(query.table_ref.toLowerCase())), existingTables, datasources);
           if (restated.length) {
+            restatedQueries = args.queries.filter((query) => restated.includes(query.name));
             args.queries = args.queries.filter((query) => !restated.includes(query.name));
             preflightWarnings.push(`${restated.map((name) => `"${name}"`).join(", ")}: already in the app exactly as written here, so the plan uses the existing quer` + (restated.length > 1 ? "ies" : "y") + " and defines nothing again.");
           }
@@ -1669,6 +1684,17 @@ function lintAppSpecTool(client) {
             }
           }
         }
+        const isToolJetDbSql = (query) => {
+          const sourceId = query.datasource_id ?? matchDatasourceByName(datasources, query.datasource_name)?.id;
+          const kind = datasources.find((source) => source.id === sourceId)?.kind ?? query.kind;
+          return (kind === void 0 || kind === "tooljetdb") && isToolJetDbSqlQuery(query.options);
+        };
+        const hasSql = args.queries?.some(isToolJetDbSql);
+        const restatedSql = restatedQueries.filter(isToolJetDbSql).map((query) => {
+          const execution = normalizeToolJetDbSqlMode(query.options ?? {}).options.sql_execution;
+          return typeof execution?.sqlQuery === "string" ? execution.sqlQuery : void 0;
+        });
+        const restatedSqlNames = (table) => restatedSql.some((sql) => sql === void 0 || sql.includes("{{") || new RegExp(`(^|[^A-Za-z0-9_$])${table.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}($|[^A-Za-z0-9_$])`, "i").test(sql));
         const view = fetchedSummary ? replaceView(fetchedSummary, args) : void 0;
         const existingSummary = view?.summary ?? fetchedSummary;
         if (view && fetchedSummary)
@@ -1684,7 +1710,7 @@ function lintAppSpecTool(client) {
         for (const table of args.tables ?? []) {
           const key = table.table_name.toLowerCase();
           if (tableIds.has(key)) {
-            if (hasSql) {
+            if (hasSql || restatedSqlNames(table.table_name)) {
               preflightErrors.push(`Planned table "${table.table_name}" already exists and this plan contains SQL queries. Rename the planned table and update all SQL references, seed data, table_ref and foreign keys together, then lint again. To reuse the existing table, remove it from tables instead.`);
               continue;
             }

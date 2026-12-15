@@ -1,5 +1,5 @@
 import { createRequire } from "node:module";
-import { a as autoReadPreflight } from "./chunk-DJbp6Acs.js";
+import { a as autoReadPreflight } from "./chunk-BgIxV9MO.js";
 import { be as fail, bg as ok, b3 as external_exports, b0 as getComponentSchema, bf as resolveRef } from "./chunk-C4LG2rIm.js";
 import { mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -7,12 +7,12 @@ import { join } from "node:path";
 import { createServer, request } from "node:http";
 import { lookup } from "node:dns/promises";
 import { BlockList, isIP, connect } from "node:net";
-import { p as plannedCurrency, n as normalizeComponentSpec } from "./chunk-B2GWztsf.js";
-import { v as validateTableBatch, i as indexComponentReferences, c as componentRef, n as normalizeType } from "./chunk-CYfqgjIk.js";
-import { p as packDefaultDefinition } from "./chunk-DKL-4tx_.js";
-import { x as pageIconError, y as lintComponents, e as encodeComponentParent, b as introducedLintFindings, l as lintComponentSlots, z as validateAppStructure, A as isModalV2Type, d as decodeComponentParent, B as minimumTextHeight, C as unifyChartAccents, t as slotFindingKey } from "./chunk-DlC4wGYr.js";
+import { p as plannedCurrency, n as normalizeComponentSpec } from "./chunk-DoH7eXwC.js";
+import { v as validateTableBatch, i as indexComponentReferences, c as componentRef, n as normalizeType } from "./chunk-DoeWKJb-.js";
+import { p as packDefaultDefinition } from "./chunk-BFqpMBPU.js";
+import { x as pageIconError, y as lintComponents, e as encodeComponentParent, b as introducedLintFindings, l as lintComponentSlots, z as validateAppStructure, A as isModalV2Type, d as decodeComponentParent, B as minimumTextHeight, C as unifyChartAccents, t as slotFindingKey } from "./chunk-CYQPO5o1.js";
 import { m as lintComponentStateBindings, i as retiredUi2Name } from "./chunk-CDVmqfWU.js";
-import { e as normalizeQueryToggles, t as toggleRewriteWarning, i as issueMessages, q as queryToggleIssues, d as normalizeQueryOptions, v as validateQueryOptions } from "./chunk-DYYlfGN8.js";
+import { f as normalizeQueryToggles, t as toggleRewriteWarning, i as issueMessages, q as queryToggleIssues, n as normalizeToolJetDbSqlMode, e as normalizeQueryOptions, v as validateQueryOptions } from "./chunk-4Cl41bwJ.js";
 import { p as parseExpression } from "./chunk-BDSbJ-o_.js";
 createRequire(import.meta.url);
 var running = 0;
@@ -3231,7 +3231,7 @@ function navigationReorders(summary, touched, diagnostics) {
   }
   return moves;
 }
-function prepareQueryOptionsForWrite(kind, raw, subject) {
+function prepareQueryOptionsForWrite(kind, raw, subject, { kindVerified = true } = {}) {
   const prefix = subject ? `${subject}: ` : "";
   const line = (text3) => subject ? `${prefix}${text3}` : text3.charAt(0).toUpperCase() + text3.slice(1);
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
@@ -3245,12 +3245,15 @@ function prepareQueryOptionsForWrite(kind, raw, subject) {
   if (!kind) {
     return { options: toggled, errors: issueMessages(queryToggleIssues(toggled), subject), warnings };
   }
-  const options = normalizeQueryOptions(kind, toggled);
-  if (options !== toggled) {
+  const sqlMode = kind === "tooljetdb" && kindVerified ? normalizeToolJetDbSqlMode(toggled) : { options: toggled, notes: [] };
+  if (sqlMode.notes.length)
+    warnings.push(line(`ToolJet DB query: ${sqlMode.notes.join("; ")}.`));
+  const options = normalizeQueryOptions(kind, sqlMode.options, { kindVerified });
+  if (options !== sqlMode.options) {
     warnings.push(line(kind === "workflows" ? "normalized legacy workflow selectors to workflowId/workflowVersionId." : kind === "mongodb" ? "serialized MongoDB document fields to the JSON text expected by the plugin." : `rewrote the ${String(options.operation)} column map to ToolJet's {index: {column, value}} shape; the flat {column: value} form sends an empty body and fails at runtime.`));
   }
-  const validation = validateQueryOptions(kind, options);
-  warnings.push(...issueMessages(validation.warnings, subject));
+  const validation = validateQueryOptions(kind, options, "app", { kindVerified });
+  warnings.push(...issueMessages(kindVerified ? validation.warnings : validation.warnings.filter((issue) => issue.code !== "tooljetdb_sql_mode_tab"), subject));
   return { options, errors: issueMessages(validation.errors, subject), warnings, validation };
 }
 function expandQueryLifecycles(summary, lifecycles) {
