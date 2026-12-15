@@ -6,7 +6,7 @@ import { ok, fail, type ToolDef } from './types.js';
 import { inspectUpdateCompatibility } from '../tableQueryCompatibility.js';
 import { normalizePlanBindingAliases } from '../planBindingAliases.js';
 import { browserUserBindings, browserUserMessage, isCodeModeApp } from '../serverUserBindings.js';
-import { resolveQueryFolderIds } from './queryFolders.js';
+import { queryPlacementWarnings, resolveQueryFolderIds } from './queryFolders.js';
 
 const querySchema = z.object({
   client_ref: z.string().optional(),
@@ -42,10 +42,12 @@ export function addQueriesTool(client: ToolJetClient): ToolDef {
       'are resolved in its query bindings/RunJS when unambiguous; existing runtime names take precedence. ' +
       'Pass app_id for a Code mode app: its queries must read the signed-in user as {{globals.server.currentUser.*}} ' +
       '(resolved on the server), and {{globals.currentUser.*}} (resolved in the browser) is refused. ' +
-      'Optional folder_id per query saves it inside an existing query folder; an unknown folder fails before any write.',
+      'Optional folder_id per query (or one folder_id for the whole batch) saves it inside an existing query folder; ' +
+      'an unknown folder fails before any write, and the placement is read back (a miss is a warning).',
     inputSchema: {
       version_id: z.string(),
       app_id: z.string().optional().describe("the owning app; use with script queries or transformations on a pinned version"),
+      folder_id: z.string().optional().describe('A query folder for every query that does not name its own folder_id.'),
       queries: z
         .array(querySchema)
         .min(1),
@@ -53,6 +55,7 @@ export function addQueriesTool(client: ToolJetClient): ToolDef {
     async handler(args: {
       version_id: string;
       app_id?: string;
+      folder_id?: string;
       queries: Array<{ client_ref?: string; datasource_id: string; name: string; options: Record<string, unknown>; kind?: string; folder_id?: string }>;
     }) {
       try {
@@ -103,7 +106,8 @@ export function addQueriesTool(client: ToolJetClient): ToolDef {
           name: query.name, kind, options: query.options,
         }))));
         // Only read when a query names a folder, so a call without folder_id is unchanged on every ToolJet.
-        const folderIds = await resolveQueryFolderIds(client, args.version_id, resolved.map(({ query }) => query.folder_id));
+        const folderIds = await resolveQueryFolderIds(client, args.version_id,
+          resolved.map(({ query }) => query.folder_id ?? args.folder_id));
         const result = await client.createQueries({
           versionId: args.version_id,
           queries: resolved.map(({ query, kind }, index) => ({
@@ -114,6 +118,12 @@ export function addQueriesTool(client: ToolJetClient): ToolDef {
             ...(folderIds[index] ? { folderId: folderIds[index] } : {}),
           })),
         });
+        const placed = result.flatMap((query) => {
+          const index = resolved.findIndex(({ query: wanted }) => wanted.name === query.name);
+          const folderId = index >= 0 ? folderIds[index] : undefined;
+          return folderId ? [{ query_id: query.query_id, name: query.name, folder_id: folderId }] : [];
+        });
+        warnings.push(...await queryPlacementWarnings(client, args.version_id, placed));
         return ok({ queries: result, warnings, validation: validations });
       } catch (err) {
         return fail(err);

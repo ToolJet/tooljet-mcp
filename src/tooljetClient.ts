@@ -32,7 +32,7 @@ import { booleanBindingValue, isCanonicalStaticBooleanBinding, staticBooleanBind
 import { invalidSeedTimestamps } from './seedTimestampValidation.js';
 import { z } from 'zod';
 import { isCodeModeApp } from './serverUserBindings.js';
-import type { FolderReorderItem, QueryFoldersResponse } from './queryFolders.js';
+import type { FolderReorderItem, FolderVersionState, QueryFoldersResponse } from './queryFolders.js';
 
 export interface CreateAppResult {
   branch_id?: string;
@@ -770,6 +770,8 @@ export interface ToolJetClient {
   getQuery(queryId: string, versionId: string): Promise<QuerySummary>;
   /** The version's query folders and their mappings (GET /api/data-query-folders); see queryFolders.ts. */
   listQueryFolders(versionId: string): Promise<QueryFoldersResponse>;
+  /** Whether a version may change, from one GET of it (the folder writes check before writing). */
+  getVersionEditState(versionId: string, appId?: string): Promise<FolderVersionState>;
   createQueryFolder(versionId: string, name: string): Promise<{ id: string; name: string }>;
   renameQueryFolder(folderId: string, name: string): Promise<void>;
   /** Deletes the folder only: ToolJet moves its queries to the top level (mode folder_only), never deletes them. */
@@ -1324,7 +1326,10 @@ export function createClient(auth: Auth, config: Config): ToolJetClient {
   let lastAppVersion: { appId: string; versionId: string } | undefined;
   async function getQueryAppSummary(versionId: string, appId?: string): Promise<AppSummary> {
     if (!appId && lastAppVersion?.versionId === versionId) appId = lastAppVersion.appId;
-    if (appId) return getAppSummary(appId, versionId);
+    return getAppSummary(appId ?? await findAppForVersion(versionId), versionId);
+  }
+
+  async function findAppForVersion(versionId: string): Promise<string> {
     // Legacy calls only have a version. The dashboard returns editing and released IDs;
     // a different draft can still belong to any of the apps the caller is allowed to edit.
     const candidates = new Set<string>();
@@ -1337,7 +1342,7 @@ export function createClient(auth: Auth, config: Config): ToolJetClient {
       }> };
       for (const app of apps) {
         if (app.editing_version?.id === versionId || app.current_version_id === versionId ||
-            app.app_versions?.some(version => version.id === versionId)) return getAppSummary(app.id, versionId);
+            app.app_versions?.some(version => version.id === versionId)) return app.id;
         candidates.add(app.id);
       }
     }
@@ -1346,9 +1351,39 @@ export function createClient(auth: Auth, config: Config): ToolJetClient {
       if (res.status === 403 || res.status === 404) continue;
       await assertOk(res, 'find target app version');
       const { versions } = await res.json() as { versions: Array<{ id: string }> };
-      if (versions.some(version => version.id === versionId)) return getAppSummary(id, versionId);
+      if (versions.some(version => version.id === versionId)) return id;
     }
     throw new Error('Cannot find the target version in your accessible apps. Pass its app_id to check it directly.');
+  }
+
+  /** One read of the version as the editor opens it: whether ToolJet would let it change (query folder writes). */
+  async function getVersionEditState(versionId: string, appId?: string): Promise<FolderVersionState> {
+    if (!appId && lastAppVersion?.versionId === versionId) appId = lastAppVersion.appId;
+    const owner = appId ?? await findAppForVersion(versionId);
+    const res = await auth.authedFetch(
+      `/api/v2/apps/${encodeURIComponent(owner)}/versions/${encodeURIComponent(versionId)}?mode=edit`
+    );
+    await assertOk(res, 'getVersionEditState');
+    const full = await res.json() as {
+      id?: string; current_version_id?: string | null; currentVersionId?: string | null; should_freeze_editor?: boolean;
+      editing_version?: { id?: string; status?: string }; editingVersion?: { id?: string; status?: string };
+      editorEnvironment?: { name?: unknown };
+    };
+    const editing = full.editing_version ?? full.editingVersion;
+    if (editing?.id !== versionId) {
+      throw new Error(
+        `ToolJet getVersionEditState failed: requested version ${versionId} of app ${owner}, ` +
+          `but the response identified ${String(editing?.id)}. Pass the version's own app_id.`
+      );
+    }
+    if (full.id) lastAppVersion = { appId: full.id, versionId };
+    return {
+      appId: full.id ?? owner,
+      ...(typeof editing.status === 'string' ? { status: editing.status } : {}),
+      released: (full.current_version_id ?? full.currentVersionId) === versionId,
+      frozen: full.should_freeze_editor === true,
+      ...(typeof full.editorEnvironment?.name === 'string' ? { environment: full.editorEnvironment.name } : {}),
+    };
   }
 
   async function codeAppsRefuseScripts(): Promise<boolean> {
@@ -3705,6 +3740,7 @@ export function createClient(auth: Auth, config: Config): ToolJetClient {
     deleteQuery,
     getQueries,
     listQueryFolders,
+    getVersionEditState,
     createQueryFolder,
     renameQueryFolder,
     deleteQueryFolder,
