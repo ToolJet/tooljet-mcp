@@ -1,7 +1,4 @@
-import {
-  interpolatedSqlBindingIssues, issueMessages, normalizeQueryOptions, unquotedSqlBindingIssues, validateQueryOptions,
-  type QueryValidationResult,
-} from './queryValidation.js';
+import { issueMessages, normalizeQueryOptions, validateQueryOptions, type QueryValidationResult } from './queryValidation.js';
 import { normalizeQueryToggles, queryToggleIssues, toggleRewriteWarning } from './queryToggles.js';
 import { normalizeToolJetDbSqlMode } from './toolJetDbSqlMode.js';
 
@@ -48,14 +45,8 @@ export function prepareQueryOptionsForWrite(
   // repeats it, a no-op by then, for the routes that call it directly). Setting activeTab alone is not worth a warning.
   const sqlMode = kind === 'tooljetdb'
     ? normalizeToolJetDbSqlMode(toggled, { aliases: kindVerified })
-    : { options: toggled, notes: [] as string[], movedStatement: undefined };
+    : { options: toggled, notes: [] as string[] };
   if (sqlMode.notes.length) warnings.push(line(`ToolJet DB query: ${sqlMode.notes.join('; ')}.`));
-  // A statement moved in from another key ({ query }) gets the SQL binding checks that key had.
-  const movedIssues = sqlMode.movedStatement === undefined ? undefined : {
-    errors: unquotedSqlBindingIssues(sqlMode.movedStatement),
-    warnings: interpolatedSqlBindingIssues(sqlMode.movedStatement),
-  };
-  if (movedIssues) warnings.push(...issueMessages(movedIssues.warnings, subject));
   const options = normalizeQueryOptions(kind, sqlMode.options, { toolJetDbAliases: kindVerified });
   if (options !== sqlMode.options) {
     warnings.push(line(kind === 'workflows' ? 'normalized legacy workflow selectors to workflowId/workflowVersionId.' : kind === 'mongodb'
@@ -66,5 +57,5 @@ export function prepareQueryOptionsForWrite(
   // validateQueryOptions includes the toggle issues, so they are not added twice.
   const validation = validateQueryOptions(kind, options);
   warnings.push(...issueMessages(validation.warnings, subject));
-  return { options, errors: issueMessages([...(movedIssues?.errors ?? []), ...validation.errors], subject), warnings, validation };
+  return { options, errors: issueMessages(validation.errors, subject), warnings, validation };
 }

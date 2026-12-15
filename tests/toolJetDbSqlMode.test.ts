@@ -11,6 +11,13 @@ import { lintAppSpecTool } from '../src/tools/lintAppSpec.js';
 import { clearAppPlansForTests } from '../src/appPlanStore.js';
 import type { Auth } from '../src/auth.js';
 import type { Config } from '../src/config.js';
+import { validatePersistedAppSummary } from '../src/appValidation.js';
+import { lint as lintWorkflow, apply as applyWorkflow } from '../src/workflows/planner.js';
+import { definition, specSchema } from '../src/workflows/graph.js';
+import { createWorkflowClient, type WorkflowClient, type WorkflowSnapshot } from '../src/workflowClient.js';
+import type { QuerySummary } from '../src/tooljetClient.js';
+import { applyAppPhaseTool } from '../src/tools/applyAppPhase.js';
+import { codeAppDataTool } from '../src/tools/codeAppData.js';
 
 // ToolJet's editor shows a ToolJet DB query's Mode from options.activeTab ("SQL mode" | "GUI mode", GUI when absent),
 // while the server runs options.operation. MCP wrote SQL queries as { operation: "sql_execution", sql_execution } with no
@@ -155,12 +162,22 @@ describe('every MCP write path', () => {
     expect(prepared.warnings.join(' ')).toMatch(/Query "q": ToolJet DB query: activeTab "SQL mode" saved as "GUI mode"/);
   });
 
-  it('a statement moved from another key keeps the SQL binding checks that key had', () => {
-    const unquoted = { operation: 'sql_execution', query: 'SELECT id FROM tasks WHERE status = {{variables.status}} LIMIT 10' };
-    const prepared = prepareQueryOptionsForWrite('tooljetdb', unquoted, 'Query "q"');
-    expect(prepared.errors.length).toBeGreaterThan(0);
-    expect(prepared.errors.join(' ')).toEqual(validateQueryOptions('postgresql', { mode: 'sql', query: unquoted.query }).errors
-      .filter((issue) => /binding|quote/i.test(issue.message)).map((issue) => `Query "q": ${issue.message}`).join(' '));
+  it('ToolJet DB SQL bindings get warnings with ToolJet DB remedies, in the native shape and a moved one alike', () => {
+    const codes = (sqlQuery: string) => prepareQueryOptionsForWrite('tooljetdb', contract({ sql_execution: { sqlQuery } })).validation!.warnings
+      .map((w) => w.code).filter((code) => /tooljetdb_sql_binding/.test(code));
+    expect(codes('SELECT id FROM tasks WHERE status = {{components.status.value}} LIMIT 10')).toEqual(['unquoted_tooljetdb_sql_binding']);
+    expect(codes("SELECT id FROM tasks WHERE title ILIKE '%{{components.search.value}}%' LIMIT 10")).toEqual(['interpolated_tooljetdb_sql_binding']);
+    expect(codes("SELECT id FROM tasks WHERE status = '{{components.status.value}}' LIMIT 10")).toEqual(['interpolated_tooljetdb_sql_binding']);
+    // Never empty, quotes doubled, or a number: nothing to report. So is a binding that is not a value position.
+    expect(codes('SELECT id FROM requests WHERE id = {{Number(globals.urlparams.id) || 0}} LIMIT 1')).toEqual([]);
+    expect(codes(`SELECT id FROM tasks WHERE title = '{{String(components.q.value ?? '').replace(/'/g, "''")}}' LIMIT 5`)).toEqual([]);
+    expect(codes("SELECT id FROM tasks WHERE id = '{{Number(components.id.value)}}' LIMIT 5")).toEqual([]);
+    expect(codes('SELECT id FROM tasks ORDER BY id LIMIT 5')).toEqual([]);
+    // Warnings only: a query that runs today is never refused for it.
+    const prepared = prepareQueryOptionsForWrite('tooljetdb', { operation: 'sql_execution', query: 'SELECT id FROM tasks WHERE status = {{variables.status}} LIMIT 10' }, 'Query "q"');
+    expect(prepared.errors).toEqual([]);
+    expect(prepared.warnings.join(' ')).toMatch(/Query "q": ToolJet DB SQL uses an unquoted binding.*no query parameters/);
+    expect(prepared.warnings.join(' ')).not.toMatch(/query_params/);
   });
 
   it('a kind only the caller vouches for gets the mode, not the rewrites', () => {
@@ -188,6 +205,12 @@ describe('every MCP write path', () => {
     expect(saved.errors).toEqual([]);
     expect(saved.warnings.map((w) => w.code)).toContain('tooljetdb_sql_mode_tab');
     expect(validateQueryOptions('tooljetdb', native()).warnings.map((w) => w.code)).not.toContain('tooljetdb_sql_mode_tab');
+    // Through validate_app's own check of the saved app.
+    const app = (options: Record<string, unknown>) => validatePersistedAppSummary({ app_id: 'app', version_id: 'v1', pages: [], events: [],
+      queries: [{ id: 'q1', name: 'recent', kind: 'tooljetdb', data_source_id: 'db', options }] } as never);
+    expect(app(contract()).warnings.join(' ')).toMatch(/Query "recent": ToolJet DB SQL query whose activeTab is not "SQL mode"/);
+    expect(app(native()).warnings.join(' ')).not.toMatch(/activeTab/);
+    expect(app(native()).ok).toBe(true);
   });
 
   function toolClient(stored: Record<string, unknown> = contract()) {
@@ -324,6 +347,26 @@ describe('plans', () => {
       [{ id: 'db', name: 'tooljetdb', kind: 'tooljetdb' }])).toEqual([]);
   });
 
+  it('the collision guard counts only ToolJet DB SQL: not a GUI query with leftover SQL, not another kind', async () => {
+    const lintWith = async (query: Record<string, unknown>) => {
+      const client = {
+        listTables: vi.fn().mockResolvedValue([{ id: 'existing-jobs', table_name: 'jobs' }]),
+        listDatasources: vi.fn().mockResolvedValue([{ id: 'db', name: 'ToolJet DB', kind: 'tooljetdb' }, { id: 'pg', name: 'Warehouse', kind: 'postgresql' }]),
+        hasRows: vi.fn().mockResolvedValue(true),
+        getAppSummary: vi.fn(),
+      };
+      const out = await lintAppSpecTool(client as unknown as ToolJetClient).handler({
+        version_id: 'v1', tables: [{ table_name: 'jobs', columns: [{ name: 'sku', type: 'string', primaryKey: true }] }], queries: [query],
+      } as never);
+      return JSON.stringify(JSON.parse(String(out.content[0]!.text)));
+    };
+    const sql = /already exists and this plan contains SQL queries/;
+    expect(await lintWith({ name: 'jobs', datasource_id: 'db', table_ref: 'jobs',
+      options: { operation: 'list_rows', list_rows: { limit: 5 }, activeTab: 'GUI mode', sql_execution: { sqlQuery: 'select sku from jobs' } } })).not.toMatch(sql);
+    expect(await lintWith({ name: 'jobs', datasource_id: 'pg', options: { mode: 'sql', query: 'select sku from jobs limit 5' } })).not.toMatch(sql);
+    expect(await lintWith({ name: 'jobs', datasource_id: 'db', options: contract() })).toMatch(sql);
+  });
+
   it('a planned table colliding with an existing one is refused when a SQL query uses another accepted shape', async () => {
     const client = {
       listTables: vi.fn().mockResolvedValue([{ id: 'existing-jobs', table_name: 'jobs' }]),
@@ -338,5 +381,110 @@ describe('plans', () => {
     const body = JSON.parse(String(out.content[0]!.text));
     expect(body.ok).toBe(false);
     expect(body.errors.join(' ')).toContain('already exists and this plan contains SQL queries');
+  });
+});
+
+describe('repairing a saved SQL query through lint and apply, and Code mode', () => {
+  beforeEach(() => clearAppPlansForTests());
+  const APP = '6f1c2a3e-0000-4000-8000-000000000001';
+  function fakeApp(saved: Record<string, unknown>) {
+    const state = { queries: [{ id: 'q1', name: 'recent', kind: 'tooljetdb', data_source_id: 'db', options: saved }] };
+    const client = {
+      getApp: vi.fn(async () => ({ id: APP, build_mode: 'visual', pages: [] })),
+      getAppSummary: vi.fn(async () => ({ app_id: APP, version_id: 'v1', name: 'App', pages: [], events: [], queries: structuredClone(state.queries) })),
+      listDatasources: vi.fn(async () => [{ id: 'db', name: 'tooljetdb', kind: 'tooljetdb' }]),
+      listTables: vi.fn(async () => []),
+      getQueries: vi.fn(async () => structuredClone(state.queries)),
+      createQueries: vi.fn(),
+      updateQuery: vi.fn(async ({ queryId, options }: { queryId: string; options: Record<string, unknown> }) => {
+        state.queries.find((query) => query.id === queryId)!.options = options; return { query_id: queryId };
+      }),
+      updateQueryDatasource: vi.fn(),
+      getDevelopmentEnvironmentId: vi.fn(async () => 'env'),
+      runQuery: vi.fn(async () => ({ status: 'ok', data: { results: [] } })),
+    };
+    return { client, state };
+  }
+  const body = (result: { content: Array<{ text?: string }> }) => JSON.parse(String(result.content[0]!.text));
+
+  it('lint_app_spec + apply_app_phase: update: true saves it in SQL mode; restated without it, it is used as it is', async () => {
+    const { client, state } = fakeApp(contract());
+    const restated = body(await lintAppSpecTool(client as never).handler({ app_id: APP, version_id: 'v1',
+      queries: [{ name: 'recent', datasource_id: 'db', options: contract() }] } as never));
+    expect(restated.ok, JSON.stringify(restated)).toBe(true);
+    expect(restated.warnings.join(' ')).toMatch(/already in the app exactly as written/);
+
+    const repair = body(await lintAppSpecTool(client as never).handler({ app_id: APP, version_id: 'v1',
+      queries: [{ name: 'recent', update: true, datasource_id: 'db', options: contract() }] } as never));
+    expect(repair.ok, JSON.stringify(repair)).toBe(true);
+    const applied = await applyAppPhaseTool(client as never).handler({ app_id: APP, version_id: 'v1', plan_token: repair.plan_token } as never);
+    expect(applied.isError, String(applied.content[0]!.text)).toBeFalsy();
+    expect(state.queries[0]!.options).toEqual(native());
+  });
+
+  it('code_app_data: update: true saves it in SQL mode', async () => {
+    const { client, state } = fakeApp(contract());
+    const result = await codeAppDataTool(client as never).handler({ app_id: APP, version_id: 'v1',
+      queries: [{ name: 'recent', update: true, options: contract() }] });
+    expect(result.isError, String(result.content[0]!.text)).toBeFalsy();
+    expect(body(result).applied).toMatchObject({ queries_updated: 1 });
+    expect(state.queries[0]!.options).toEqual(native());
+  });
+});
+
+describe('a ToolJet DB SQL workflow node', () => {
+  function fixture() {
+    let graph = definition({});
+    const queries: QuerySummary[] = [];
+    const client = {
+      planScope: async () => 'scope',
+      get: vi.fn(async () => ({ workflow_id: 'w', version_id: 'v', workspace_id: 'org', environment_id: 'env', editable: true, enabled: true,
+        editor_url: 'url', definition: structuredClone(graph) }) as WorkflowSnapshot),
+      listDatasources: vi.fn(async () => [{ id: 'db', kind: 'tooljetdb', name: 'tooljetdb', settings_url: '' }]),
+      getQueries: vi.fn(async () => structuredClone(queries)),
+      createWorkflowQuery: vi.fn(async (p: { name: string; kind: string; dataSourceId?: string; options: Record<string, unknown> }) => {
+        const id = crypto.randomUUID(); queries.push({ id, name: p.name, kind: p.kind, data_source_id: p.dataSourceId, options: p.options });
+        return { query_id: id, name: p.name };
+      }),
+      updateQuery: vi.fn(async (p: { queryId: string; name: string; options: Record<string, unknown> }) => {
+        Object.assign(queries.find((q) => q.id === p.queryId)!, { name: p.name, options: p.options }); return { query_id: p.queryId };
+      }),
+      deleteQuery: vi.fn(),
+      save: vi.fn(async (_snapshot: unknown, value: unknown) => { graph = structuredClone(value) as typeof graph; }),
+    } as unknown as WorkflowClient;
+    return { client, queries };
+  }
+  const nodes = (options: Record<string, unknown>, ids: { start?: string; read?: string } = {}) => specSchema.parse({
+    nodes: [{ ref: 'start', type: 'start', ...(ids.start ? { existing_id: ids.start } : {}) },
+      { ref: 'read', type: 'query', name: 'readRecent', datasource_id: 'db', options, ...(ids.read ? { existing_id: ids.read } : {}) }],
+    edges: [{ ref: 'e1', from: 'start', to: 'read', port: 'default' }],
+  });
+  async function lintAndApply(client: WorkflowClient, spec: ReturnType<typeof nodes>) {
+    const linted = await lintWorkflow(client, 'w', 'v', spec) as { plan_token?: string };
+    expect(linted.plan_token, JSON.stringify(linted)).toEqual(expect.any(String));
+    const applied = await applyWorkflow(client, linted.plan_token!);
+    expect(applied).not.toHaveProperty('failed');
+  }
+
+  it('is created and updated in SQL mode, and the readback check holds both times', async () => {
+    const { client, queries } = fixture();
+    await lintAndApply(client, nodes(contract()));
+    expect(queries).toHaveLength(1);
+    expect(queries[0]!.options).toEqual(native());
+
+    const saved = (await client.get('w', 'v')).definition.nodes;
+    const ids = { start: saved.find((n) => n.type === 'input')!.id, read: saved.find((n) => n.type === 'query')!.id };
+    await lintAndApply(client, nodes(contract({ sql_execution: { sqlQuery: 'SELECT id FROM requests LIMIT 5' } }), ids));
+    expect(client.updateQuery).toHaveBeenCalledOnce();
+    expect(queries[0]!.options).toEqual(native({ sql_execution: { sqlQuery: 'SELECT id FROM requests LIMIT 5' } }));
+  });
+
+  it('the workflow-node create route sends the tab for any caller', async () => {
+    const fetcher = vi.fn(async () => Response.json({ id: 'q1', name: 'readRecent' }));
+    const auth = { authedFetch: fetcher, getOrganizationId: async () => 'org', getOrganizationSlug: async () => 'workspace' } as unknown as Auth;
+    const workflows = createWorkflowClient(auth, { apiUrl: 'http://localhost:3000', appUrl: 'http://localhost:3000', sessionToken: 'synthetic', workspaceId: 'org' },
+      { assertDatasourceAllowed: vi.fn().mockResolvedValue(undefined) } as never);
+    await workflows.createWorkflowQuery({ workflowId: 'w', versionId: 'v', name: 'readRecent', kind: 'tooljetdb', dataSourceId: 'db', options: contract() });
+    expect(JSON.parse((fetcher.mock.calls[0] as unknown as [string, { body: string }])[1].body).options).toEqual(native());
   });
 });

@@ -54,8 +54,6 @@ export interface ToolJetDbSqlModeResult {
   options: Record<string, unknown>;
   /** What was rewritten from a non-native shape, for a write warning. Empty when only the mode followed the operation. */
   notes: string[];
-  /** The statement when it was moved into sql_execution.sqlQuery from another key, for the SQL binding checks. */
-  movedStatement?: string;
 }
 
 export function normalizeToolJetDbSqlMode(
@@ -64,7 +62,6 @@ export function normalizeToolJetDbSqlMode(
 ): ToolJetDbSqlModeResult {
   if (!isRecord(raw)) return { options: raw, notes: [] };
   const notes: string[] = [];
-  let movedStatement: string | undefined;
   let options = raw;
   const edit = (): Record<string, unknown> => (options === raw ? (options = { ...raw }) : options);
 
@@ -115,7 +112,6 @@ export function normalizeToolJetDbSqlMode(
       if (statement !== undefined) {
         edit().sql_execution = { ...nested, sqlQuery: statement };
         notes.push(`moved the statement from "${from}" to "sql_execution.sqlQuery"`);
-        movedStatement = statement;
       }
     }
   }
@@ -135,7 +131,7 @@ export function normalizeToolJetDbSqlMode(
       `is a GUI operation. For SQL, set operation "${TOOLJETDB_SQL_OPERATION}"`);
     edit().activeTab = TOOLJETDB_GUI_TAB;
   }
-  return { options, notes, ...(movedStatement !== undefined ? { movedStatement } : {}) };
+  return { options, notes };
 }
 
 /** True when the options are a ToolJet DB SQL query, in the native shape or one normalizeToolJetDbSqlMode accepts. */

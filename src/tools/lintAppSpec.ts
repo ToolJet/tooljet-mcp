@@ -133,12 +133,12 @@ export function lintAppSpecTool(client: ToolJetClient): ToolDef {
         const datasources = args.queries?.length && args.version_id
           ? await client.listDatasources(args.version_id)
           : [];
+        // Only ToolJet DB SQL names ToolJet DB tables, in the native shape or another the write accepts ({ mode: "sql",
+        // query }). A GUI query's leftover sql_execution is not SQL that runs, and another kind's SQL reads its own source.
         const hasSql = args.queries?.some(query => {
-          if (query.options?.operation === 'sql_execution' || query.options?.sql_execution !== undefined) return true;
-          // A ToolJet DB SQL query in another shape the write accepts ({ mode: "sql", query }) names tables as well.
           const sourceId = query.datasource_id ?? matchDatasourceByName(datasources, query.datasource_name)?.id;
           const kind = datasources.find((source) => source.id === sourceId)?.kind ?? query.kind;
-          return kind === 'tooljetdb' && isToolJetDbSqlQuery(query.options);
+          return (kind === undefined || kind === 'tooljetdb') && isToolJetDbSqlQuery(query.options);
         });
         // A plan query that says again, word for word, what the app already holds is a use of that query, not a new
         // definition (restatedQueries.ts): it leaves the plan, and refs to its name resolve to the query in the app.

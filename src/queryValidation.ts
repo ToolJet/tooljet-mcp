@@ -192,7 +192,7 @@ function tableStateWarnings(options: Record<string, unknown>): QueryValidationIs
  *
  * Quoting the binding ('{{...}}') makes the empty case `col = ''` — valid SQL that simply matches
  * nothing — so the surrounding OR-guard then works as intended. */
-export function unquotedSqlBindingIssues(sql: string): QueryValidationIssue[] {
+function unquotedSqlBindingIssues(sql: string): QueryValidationIssue[] {
   const issues: QueryValidationIssue[] = [];
   // A binding with no adjacent quote, either as the right-hand side of a comparison/LIKE or as a
   // function argument. The argument case is just as fatal — `CONCAT('%', {{search}}, '%')` becomes
@@ -232,7 +232,7 @@ export function unquotedSqlBindingIssues(sql: string): QueryValidationIssue[] {
    A warning rather than an error: a dropdown with fixed options is safe in practice, and blocking
    every such query would stall builds over a risk that depends on what is bound. The danger is that
    the query stays exactly as written when someone later points it at a text input. */
-export function interpolatedSqlBindingIssues(sql: string): QueryValidationIssue[] {
+function interpolatedSqlBindingIssues(sql: string): QueryValidationIssue[] {
   const quoted = /'\s*\{\{[^}]*\}\}\s*'/g;
   if (!quoted.test(sql)) return [];
   return [
@@ -248,6 +248,65 @@ export function interpolatedSqlBindingIssues(sql: string): QueryValidationIssue[
         'someone later binds it to a text input.',
     },
   ];
+}
+
+/* ToolJet DB SQL gets the same splicing as the SQL plugins (ToolJet replaces each {{...}} with its value as text before
+   the statement runs) but has no query parameters, so the SQL plugins' remedy (`:name` with query_params) does not apply.
+
+   Warnings, never errors: an unquoted binding fails only when its value is empty, and a query such as
+   `WHERE id = {{Number(globals.urlparams.id) || 0}}` runs today; refusing it would refuse saved queries that work. A
+   binding with a literal fallback (`|| 0`, `?? 'none'`) cannot be empty and is not reported, nor is a quoted one that
+   doubles its quotes (`.replace(/'/g, "''")`) or is a number. Bindings are located by scanning the statement, so one
+   inside a longer literal ('%{{search}}%') counts as quoted. */
+const TJDB_SQL_EMPTY_RISK = /(?:=|<>|!=|>|<|>=|<=|\bLIKE|\bILIKE|\bIN|,|\()\s*$/i;
+const LITERAL_FALLBACK = /(?:\|\||\?\?)\s*(?:-?\d+(?:\.\d+)?|'[^']*'|"[^"]*"|`[^`]*`|true|false)\s*\)*\s*$/;
+const DOUBLES_QUOTES = /\.replace(?:All)?\s*\(\s*(?:\/'\/g|"'"|`'`)\s*,\s*(?:"''"|`''`)\s*\)/;
+const NUMERIC = /^\s*(?:Number|parseInt|parseFloat|Math\.\w+)\s*\(/;
+const TJDB_SQL_ESCAPE_HINT = `{{String(value ?? '').replace(/'/g, "''")}}`;
+
+export function toolJetDbSqlBindingIssues(sql: string): QueryValidationIssue[] {
+  let quoted = false;
+  let unquotedRisk = false;
+  let interpolated = false;
+  for (let i = 0; i < sql.length; i += 1) {
+    if (sql.startsWith('{{', i)) {
+      const end = sql.indexOf('}}', i + 2);
+      if (end < 0) break;
+      const expression = sql.slice(i + 2, end).trim();
+      if (quoted) {
+        if (!DOUBLES_QUOTES.test(expression) && !NUMERIC.test(expression)) interpolated = true;
+      } else if (TJDB_SQL_EMPTY_RISK.test(sql.slice(0, i)) && !LITERAL_FALLBACK.test(expression)) {
+        unquotedRisk = true;
+      }
+      i = end + 1;
+    } else if (sql[i] === "'") {
+      quoted = !quoted;
+    }
+  }
+  const issues: QueryValidationIssue[] = [];
+  if (unquotedRisk) {
+    issues.push({
+      code: 'unquoted_tooljetdb_sql_binding',
+      path: 'sql_execution.sqlQuery',
+      message:
+        'ToolJet DB SQL uses an unquoted binding where a value goes. ToolJet splices bindings in as text, so when the value ' +
+        'is empty (a component on page load) that position is blank and the statement fails with a syntax error. ToolJet DB ' +
+        'SQL has no query parameters: give the binding a fallback that is never empty ({{Number(value) || 0}}), quote it ' +
+        `with its quotes doubled ('${TJDB_SQL_ESCAPE_HINT}'), or use GUI mode (list_rows where_filters), which sends values ` +
+        'as filters rather than SQL text.',
+    });
+  }
+  if (interpolated) {
+    issues.push({
+      code: 'interpolated_tooljetdb_sql_binding',
+      path: 'sql_execution.sqlQuery',
+      message:
+        'ToolJet DB SQL pastes a binding into a quoted string, and the quotes are its only escaping: a value containing a ' +
+        `quote rewrites the statement. ToolJet DB SQL has no query parameters, so double the quotes in the binding ` +
+        `('${TJDB_SQL_ESCAPE_HINT}') or use GUI mode (list_rows where_filters) for a value a user types.`,
+    });
+  }
+  return issues;
 }
 
 /** Parse JavaScript query code the way ToolJet runs it (an async function body). Returns the syntax
@@ -601,6 +660,9 @@ export function validateQueryOptions(kind: string, options: Record<string, unkno
     errors.push(...unquotedSqlBindingIssues(options.query));
     warnings.push(...interpolatedSqlBindingIssues(options.query));
   }
+  const toolJetDbSql = kind === 'tooljetdb' && options.operation === TOOLJETDB_SQL_OPERATION && isObject(options.sql_execution)
+    ? options.sql_execution.sqlQuery : undefined;
+  if (typeof toolJetDbSql === 'string') warnings.push(...toolJetDbSqlBindingIssues(toolJetDbSql));
   const readAssessment = assessQueryRead({ id: '<planned-query>', kind, options });
   if (readAssessment.selectStar) {
     warnings.push({
@@ -724,8 +786,9 @@ export function validateQueryOptions(kind: string, options: Record<string, unkno
     warnings.push({
       code: 'tooljetdb_sql_mode_tab',
       path: 'activeTab',
-      message: `ToolJet DB SQL query whose activeTab is not "${TOOLJETDB_SQL_TAB}": it runs its SQL, but the editor does not ` +
-        'open it in SQL mode, so its SQL is hidden. Save it again with update_query and the same options; MCP sets activeTab.',
+      message: `ToolJet DB SQL query whose activeTab is not "${TOOLJETDB_SQL_TAB}": it runs its SQL, but ToolJet editors that ` +
+        'read the mode from activeTab open it in GUI mode with its SQL hidden. Save it again with update_query and the same ' +
+        'options; MCP sets activeTab.',
     });
   }
   for (const key of Object.keys(options)) {
