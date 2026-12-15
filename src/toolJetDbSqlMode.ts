@@ -46,9 +46,28 @@ function hasStatement(value: unknown): value is string {
 }
 
 /** A whole-value binding, one {{...}} and nothing else: ToolJet resolves it to whatever the expression returns, an
- * object included. "{{a}} LIMIT {{b}}" is a statement. */
+ * object included. The server's rule (resolveVariables in data-queries util.service.ts): a triple-brace object
+ * ("{{{ sqlQuery: x }}}"), or a value that starts with {{, ends with }} and opens one binding. Spaces around it count
+ * too, so that more stays where it is. "{{a}} LIMIT {{b}}" is a statement. */
 function isWholeBinding(value: string): boolean {
-  return /^\s*\{\{(?:(?!\}\})[\s\S])*\}\}\s*$/.test(value);
+  const trimmed = value.trim();
+  return /^\{\{\{[\s\S]*\}\}\}$/.test(trimmed) ||
+    (trimmed.startsWith('{{') && trimmed.endsWith('}}') && (trimmed.match(/\{\{/g) ?? []).length === 1);
+}
+
+/** The statement a key outside sql_execution holds, for the PostgreSQL { mode: "sql", query } shape. */
+function topLevelStatement(raw: Record<string, unknown>): string | undefined {
+  const key = STATEMENT_KEYS.find((candidate) => hasStatement(raw[candidate]));
+  return key ? raw[key] as string : undefined;
+}
+
+/** No statement in sql_execution, or the same one as outside it: the PostgreSQL shape names the SQL that runs. */
+function agreesWithNative(raw: Record<string, unknown>): boolean {
+  const outside = topLevelStatement(raw);
+  if (outside === undefined) return false;
+  const execution = raw.sql_execution;
+  const native = isRecord(execution) ? execution.sqlQuery : execution;
+  return !hasStatement(native) || native.trim() === outside.trim();
 }
 
 export interface ToolJetDbSqlModeResult {
@@ -86,10 +105,12 @@ export function normalizeToolJetDbSqlMode(
     notes.push(`operation "${String(raw.operation)}" saved as "${TOOLJETDB_SQL_OPERATION}"`);
     sql = true;
   } else if (!sql && aliases && noOperation && !namesGuiMode(raw.activeTab) && (namesSqlMode(raw.activeTab) ||
-      (namesSqlMode(raw.mode) && STATEMENT_KEYS.some((key) => hasStatement(raw[key]))))) {
+      (namesSqlMode(raw.mode) && agreesWithNative(raw)))) {
     // No operation, but the options name SQL mode: the editor's own tab, or the PostgreSQL { mode: "sql", query } shape
     // with its statement. A bare sql_execution is not enough, nor a mode key beside one: the editor leaves
-    // sql_execution behind on a query switched back to GUI mode, and SQL must not start running from leftovers.
+    // sql_execution behind on a query switched back to GUI mode, and SQL must not start running from leftovers. The
+    // PostgreSQL shape is read from its statement, so a different statement already in sql_execution is a conflict
+    // that is refused as before, not a choice made here.
     edit().operation = TOOLJETDB_SQL_OPERATION;
     notes.push(`no operation was set; saved as operation "${TOOLJETDB_SQL_OPERATION}"`);
     sql = true;
@@ -114,7 +135,11 @@ export function normalizeToolJetDbSqlMode(
           delete nested[key];
         }
       }
-      if (statement === undefined && !hasStatement(execution)) {
+      // The native operation with its own sqlQuery, blank or not, keeps it: a statement outside sql_execution is then a
+      // leftover the server never ran, and moving it in would change what runs.
+      const keepsNative = raw.operation === TOOLJETDB_SQL_OPERATION && isRecord(execution) &&
+        typeof execution.sqlQuery === 'string';
+      if (statement === undefined && !hasStatement(execution) && !keepsNative) {
         const key = STATEMENT_KEYS.find((candidate) => hasStatement(raw[candidate]));
         if (key) {
           statement = raw[key] as string;
@@ -131,9 +156,13 @@ export function normalizeToolJetDbSqlMode(
 
   if (sql) {
     // The PostgreSQL mode key means nothing to ToolJet DB; once a verified ToolJet DB query has chosen SQL it is dropped.
-    if (tidy && namesSqlMode(raw.mode)) delete edit().mode;
+    if (tidy && namesSqlMode(raw.mode)) {
+      delete edit().mode;
+      notes.push(`dropped mode ${JSON.stringify(raw.mode)}, which ToolJet DB does not read`);
+    }
     if (options.activeTab !== TOOLJETDB_SQL_TAB) {
-      if (options.activeTab !== undefined && !namesSqlMode(options.activeTab)) {
+      // An omitted tab is set quietly; a value the caller wrote is reported when it changes.
+      if (options.activeTab !== undefined) {
         notes.push(`activeTab ${JSON.stringify(options.activeTab)} saved as "${TOOLJETDB_SQL_TAB}", the mode that runs`);
       }
       edit().activeTab = TOOLJETDB_SQL_TAB;

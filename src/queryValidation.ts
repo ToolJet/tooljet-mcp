@@ -255,13 +255,19 @@ function interpolatedSqlBindingIssues(sql: string): QueryValidationIssue[] {
 
    Warnings, never errors: an unquoted binding fails only when its value is empty, and a query such as
    `WHERE id = {{Number(globals.urlparams.id) || 0}}` runs today; refusing it would refuse saved queries that work. Not
-   reported: a literal binding ({{42}}), an unquoted one with a literal `||` fallback (never empty; `??` keeps ""), a
-   quoted one that doubles every quote (`.replace(/'/g, "''")` or `.replaceAll("'", "''")` last) or is one numeric call
-   (Number(...), optionally `|| 0`). The statement is scanned for quotes, so a binding inside a longer literal
-   ('%{{search}}%') counts as quoted, and comments (`--`, block comments) and "quoted identifiers" are skipped. */
-const TJDB_SQL_EMPTY_RISK = /(?:=|<>|!=|>|<|>=|<=|\bLIKE|\bILIKE|\bIN|\bLIMIT|\bOFFSET|\bBETWEEN|\bAND|\bOR|,|\()\s*$/i;
+   reported: a literal or constant binding ({{42}}, {{1 + 4}}), an unquoted one with a literal `||` fallback that is
+   never blank (`?? ` keeps "", and `|| ""` is blank), a quoted one that doubles every quote (`.replace(/'/g, "''")` or
+   `.replaceAll("'", "''")` last) or is one numeric call (Number(...), optionally `|| 0`). Reported: a quoted literal
+   that holds a quote ('{{"O'Neil"}}'). The statement is scanned once for quotes, so a binding inside a longer literal
+   ('%{{search}}%') counts as quoted, and comments (`--`, block comments) and "quoted identifiers" are skipped: what
+   precedes a binding is the last token before it, comments left out. */
+const TJDB_SQL_EMPTY_RISK = /(?:=|<>|!=|>|<|>=|<=|\bLIKE|\bILIKE|\bIN|\bLIMIT|\bOFFSET|\bBETWEEN|\bAND|\bOR|,|\()$/i;
+/** Longer than the longest TJDB_SQL_EMPTY_RISK token with the character before it, for its word boundary. */
+const TJDB_SQL_TOKEN_WINDOW = 16;
 const JS_LITERAL = /^(?:-?\d+(?:\.\d+)?|'[^'\\]*'|"[^"\\]*"|`[^`\\$]*`|true|false|null)$/;
-const LITERAL_FALLBACK = /\|\|\s*(?:-?\d+(?:\.\d+)?|'[^']*'|"[^"]*"|`[^`]*`|true|false)\s*\)*\s*$/;
+/** Numbers and arithmetic only ({{1 + 4}}, {{(2 * 10)}}): a constant that is never empty. */
+const CONSTANT_ARITHMETIC = /^[\d\s.+\-*/%()]*\d[\d\s.+\-*/%()]*$/;
+const LITERAL_FALLBACK = /\|\|\s*(?:-?\d+(?:\.\d+)?|'\s*[^'\s][^']*'|"\s*[^"\s][^"]*"|`\s*[^`\s][^`]*`|true|false)\s*\)*\s*$/;
 const DOUBLES_QUOTES = /\.(?:replace\s*\(\s*\/'\/g[a-z]*|replaceAll\s*\(\s*(?:\/'\/g[a-z]*|"'"|`'`))\s*,\s*(?:"''"|`''`)\s*\)\s*\)*$/;
 const NUMERIC_CALL = /^(?:Number|parseInt|parseFloat|Math\.\w+)\s*\(/;
 const TJDB_SQL_ESCAPE_HINT = `{{String(value ?? '').replace(/'/g, "''")}}`;
@@ -284,36 +290,51 @@ function isNumericExpression(expression: string): boolean {
   return false;
 }
 
+/** A JavaScript string literal whose text holds a single quote: spliced between SQL quotes, it ends the string. */
+function literalHoldsQuote(expression: string): boolean {
+  return /^["`]/.test(expression) && expression.slice(1, -1).includes("'");
+}
+
 export function toolJetDbSqlBindingIssues(sql: string): QueryValidationIssue[] {
   let quoted = false;
   let unquotedRisk = false;
   let interpolated = false;
+  // The SQL before the current position with comments left out, kept as its last few characters only: one pass, so a
+  // statement with thousands of bindings costs no more than its length.
+  let preceding = '';
+  const keep = (text: string) => { preceding = (preceding + text).slice(-TJDB_SQL_TOKEN_WINDOW); };
   for (let i = 0; i < sql.length; i += 1) {
     if (sql.startsWith('{{', i)) {
       const end = sql.indexOf('}}', i + 2);
       if (end < 0) break;
       const expression = sql.slice(i + 2, end).trim();
-      if (!JS_LITERAL.test(expression)) {
-        if (quoted) {
-          if (!DOUBLES_QUOTES.test(expression) && !isNumericExpression(expression)) interpolated = true;
-        } else if (TJDB_SQL_EMPTY_RISK.test(sql.slice(0, i)) && !LITERAL_FALLBACK.test(expression)) {
-          unquotedRisk = true;
-        }
+      const literal = JS_LITERAL.test(expression) || CONSTANT_ARITHMETIC.test(expression);
+      if (quoted) {
+        if (literal ? literalHoldsQuote(expression)
+          : !DOUBLES_QUOTES.test(expression) && !isNumericExpression(expression)) interpolated = true;
+      } else if (!literal && TJDB_SQL_EMPTY_RISK.test(preceding.trimEnd()) && !LITERAL_FALLBACK.test(expression)) {
+        unquotedRisk = true;
       }
+      keep(' ? ');
       i = end + 1;
     } else if (quoted) {
-      if (sql[i] === "'") quoted = false;
+      if (sql[i] === "'") { quoted = false; keep("'"); }
     } else if (sql[i] === "'") {
       quoted = true;
     } else if (sql.startsWith('--', i)) {
       const end = sql.indexOf('\n', i);
       i = end < 0 ? sql.length : end;
+      keep(' ');
     } else if (sql.startsWith('/*', i)) {
       const end = sql.indexOf('*/', i + 2);
       i = end < 0 ? sql.length : end + 1;
+      keep(' ');
     } else if (sql[i] === '"') {
       const end = sql.indexOf('"', i + 1);
       i = end < 0 ? sql.length : end;
+      keep('"x"');
+    } else {
+      keep(sql[i]);
     }
   }
   const issues: QueryValidationIssue[] = [];
@@ -640,7 +661,14 @@ function influxTransformWarnings(kind: string, options: Record<string, unknown>)
 /** Fields naming what a query acts on. */
 const TARGET_FIELD = /(^|_)(table|table_name|table_id|collection|collection_name|spreadsheet_id|base_id|bucket|bucket_name|index|index_name|container|url|endpoint|list_id|database_id|page_id|object_type|resource_name)$/i;
 
-export function validateQueryOptions(kind: string, options: Record<string, unknown>, executionContext: 'app' | 'workflow' = 'app'): QueryValidationResult {
+export function validateQueryOptions(
+  kind: string,
+  options: Record<string, unknown>,
+  executionContext: 'app' | 'workflow' = 'app',
+  /** false when the kind is only the caller's word: the ToolJet DB SQL exception for a top-level query then does not
+   * apply, since the saved query may be another kind's that runs that query. */
+  { kindVerified = true }: { kindVerified?: boolean } = {},
+): QueryValidationResult {
   const errors: QueryValidationIssue[] = [];
   errors.push(...queryToggleIssues(options));
   if (kind === 'workflows') errors.push(...workflowQueryIssues(options));
@@ -690,7 +718,8 @@ export function validateQueryOptions(kind: string, options: Record<string, unkno
   warnings.push(...transformationWarnings(options));
   warnings.push(...influxTransformWarnings(kind, options));
   // ToolJet DB SQL runs sql_execution.sqlQuery and never reads a top-level query (checked below with its own remedies).
-  if (typeof options.query === "string" && !(kind === 'tooljetdb' && options.operation === TOOLJETDB_SQL_OPERATION)) {
+  if (typeof options.query === "string" &&
+      !(kind === 'tooljetdb' && kindVerified && options.operation === TOOLJETDB_SQL_OPERATION)) {
     errors.push(...unquotedSqlBindingIssues(options.query));
     warnings.push(...interpolatedSqlBindingIssues(options.query));
   }
@@ -818,11 +847,14 @@ export function validateQueryOptions(kind: string, options: Record<string, unkno
   if (kind === 'tooljetdb' && operation === TOOLJETDB_SQL_OPERATION && options.activeTab !== TOOLJETDB_SQL_TAB) {
     // Every MCP write adds it (normalizeQueryOptions); this finds a query saved before that, or by another client.
     const tab = options.activeTab;
-    const shown = tab === undefined || tab === null || tab === ''
-      ? 'has no activeTab: it runs its SQL, but ToolJet editors that read the mode only from activeTab open it in GUI mode with its SQL hidden'
+    const runs = isObject(options.sql_execution) && typeof options.sql_execution.sqlQuery === 'string'
+      ? 'it runs its SQL' : 'it runs as SQL';
+    // The editor shows `activeTab || "GUI mode"`: a falsy tab is GUI mode, any other string it does not know shows neither.
+    const shown = !tab
+      ? `has no activeTab: ${runs}, but ToolJet editors that read the mode only from activeTab open it in GUI mode with its SQL hidden`
       : tab === TOOLJETDB_GUI_TAB
-        ? `has activeTab "${TOOLJETDB_GUI_TAB}": it runs its SQL, but the editor opens it in GUI mode with its SQL hidden`
-        : `has activeTab ${JSON.stringify(tab)}, which the editor does not recognize: it runs its SQL, but the editor shows ` +
+        ? `has activeTab "${TOOLJETDB_GUI_TAB}": ${runs}, but the editor opens it in GUI mode with its SQL hidden`
+        : `has activeTab ${JSON.stringify(tab)}, which the editor does not recognize: ${runs}, but the editor shows ` +
           'neither the GUI nor the SQL controls';
     warnings.push({
       code: 'tooljetdb_sql_mode_tab',

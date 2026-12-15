@@ -141,8 +141,18 @@ export function createWorkflowClient(auth: Auth, config: Config, queries: Pick<T
       options: Record<string, unknown>; dataSourceId?: string;
     }) {
       if (params.dataSourceId) await queries.assertDatasourceAllowed(params.dataSourceId, params.versionId);
-      // The planner normalized these already; a ToolJet DB SQL node opens in SQL mode for any other caller too.
-      if (params.kind === 'tooljetdb') params = { ...params, options: normalizeToolJetDbSqlMode(params.options, { aliases: false }).options };
+      // The planner normalized these already; a ToolJet DB SQL node opens in SQL mode for any other caller too, once
+      // its datasource is known to be ToolJet DB: a supplied kind is the caller's word, and another kind's options are
+      // sent as given.
+      let warnings: string[] | undefined;
+      if (params.kind === 'tooljetdb' && params.dataSourceId) {
+        const sources = await queries.listDatasources(params.versionId).catch(() => []);
+        if (sources.find((source) => source.id === params.dataSourceId)?.kind === 'tooljetdb') {
+          const { options, notes } = normalizeToolJetDbSqlMode(params.options, { aliases: false });
+          params = { ...params, options };
+          if (notes.length) warnings = [`ToolJet DB query: ${notes.join('; ')}.`];
+        }
+      }
       const body = record(await request('/api/data-queries/workflow-node', {
         app_id: params.workflowId,
         app_version_id: params.versionId,
@@ -151,7 +161,8 @@ export function createWorkflowClient(auth: Auth, config: Config, queries: Pick<T
         options: params.options,
         ...(params.dataSourceId ? { data_source_id: params.dataSourceId } : {}),
       }));
-      return { query_id: required(body.id, 'created workflow query ID'), name: required(body.name, 'created workflow query name') };
+      return { query_id: required(body.id, 'created workflow query ID'), name: required(body.name, 'created workflow query name'),
+        ...(warnings ? { warnings } : {}) };
     },
     async run(workflowId: string, versionId: string, environmentId: string, params: Record<string, unknown>, step?: { start_node_id?: string; state?: Record<string, unknown> }) {
       const snapshot = await get(workflowId, versionId);

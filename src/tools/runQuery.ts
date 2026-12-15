@@ -390,11 +390,13 @@ export function runQueryTool(client: ToolJetClient): ToolDef {
         }
         const failed = result.status === 'failed';
         const bindingHint = queryResultBindingHint(query, result as Record<string, unknown>);
-        const recovery = failed ? failureRecovery(query, result as Record<string, unknown>) : undefined;
-        const verification = failed ? failureVerification(query, result as Record<string, unknown>) : undefined;
-        const schemaHint = failed ? await schemaNameHint(client, query, result as Record<string, unknown>) : undefined;
+        // SQL mode switched off is a known cause with its own remedy: the generic connection advice would mislead.
         const sqlDisabled = failed ? toolJetDbSqlDisabledHint(query, result as Record<string, unknown>) : undefined;
         if (sqlDisabled) warnings.push(sqlDisabled);
+        const generic = failed && !sqlDisabled;
+        const recovery = generic ? failureRecovery(query, result as Record<string, unknown>) : undefined;
+        const verification = generic ? failureVerification(query, result as Record<string, unknown>) : undefined;
+        const schemaHint = generic ? await schemaNameHint(client, query, result as Record<string, unknown>) : undefined;
         const output = assessment.requiresRemoteReadConfirmation
           ? truncateRemoteResult(result as Record<string, unknown>)
           : { result: result as Record<string, unknown> };

@@ -56,7 +56,7 @@ export function prepareQueryOptionsForWrite(
         'the flat {column: value} form sends an empty body and fails at runtime.'));
   }
   // validateQueryOptions includes the toggle issues, so they are not added twice.
-  const validation = validateQueryOptions(kind, options);
+  const validation = validateQueryOptions(kind, options, 'app', { kindVerified });
   // With an unverified kind the client sets the tab once the saved query proves to be ToolJet DB.
   warnings.push(...issueMessages(kindVerified ? validation.warnings
     : validation.warnings.filter((issue) => issue.code !== 'tooljetdb_sql_mode_tab'), subject));

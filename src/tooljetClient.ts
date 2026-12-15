@@ -254,6 +254,8 @@ export interface CreateQueryParams {
 export interface CreateQueryResult {
   query_id: string;
   name: string;
+  /** What the client changed in the options before sending them (a ToolJet DB SQL query's editor tab). */
+  warnings?: string[];
 }
 
 /** A multi-request batch persisted some items before an upstream failure. Callers must report
@@ -2763,14 +2765,21 @@ export function createClient(auth: Auth, config: Config): ToolJetClient {
   async function createQueryUnqueued(params: CreateQueryParams): Promise<CreateQueryResult> {
     assertPersistableQueryToggles(params.options, `ToolJet createQuery refused query "${params.name}"`);
     const kind = params.kind ?? (await resolveDatasourceKind(params.versionId, params.dataSourceId));
-    // The tools prepare this already (prepareQueryOptionsForWrite); here the editor mode follows a native operation for
-    // every caller. Other SQL shapes are not rewritten: a supplied kind is not checked against the datasource.
-    if (kind === 'tooljetdb') params = { ...params, options: normalizeToolJetDbSqlMode(params.options, { aliases: false }).options };
     if (kind === 'workflows') {
       params = { ...params, options: normalizeWorkflowQueryOptions(params.options) };
       params = { ...params, options: (await resolveWorkflowReference(auth, params.options, params.versionId)).options };
     }
     await assertDatasourceAllowed(params.dataSourceId, params.versionId);
+    // The tools prepare this already (prepareQueryOptionsForWrite); here the editor mode follows a native operation for
+    // every caller. Only on a datasource that is ToolJet DB (the check above learned its kind): a supplied kind is the
+    // caller's word, and another kind's options are sent as given. Other SQL shapes are not rewritten.
+    let warnings: string[] | undefined;
+    const sourceKind = datasourceIdentities.get(`${await auth.getOrganizationId()}:${params.dataSourceId}`)?.kind;
+    if (kind === 'tooljetdb' && sourceKind === 'tooljetdb') {
+      const { options, notes } = normalizeToolJetDbSqlMode(params.options, { aliases: false });
+      params = { ...params, options };
+      if (notes.length) warnings = [`ToolJet DB query: ${notes.join('; ')}.`];
+    }
     const res = await auth.authedFetch(
       `/api/data-queries/data-sources/${params.dataSourceId}/versions/${params.versionId}`,
       {
@@ -2788,7 +2797,7 @@ export function createClient(auth: Auth, config: Config): ToolJetClient {
         throw new PartialWriteError('createQuery', [{ query_id: body.id, name: body.name }], [String(error)]);
       }
     }
-    return { query_id: body.id, name: body.name };
+    return { query_id: body.id, name: body.name, ...(warnings ? { warnings } : {}) };
   }
 
   // One model call, N ordered HTTP writes. Preserve partial-write reporting without replaying
