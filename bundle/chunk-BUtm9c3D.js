@@ -1,9 +1,8 @@
 import { createRequire } from "node:module";
-import { r as require_lib, p as packSlotsOfType, s as surfaceAroundResolver, l as lintSelectedRowProjections, a as lintOversizedWidths, b as lintHtmlContentHeight, c as lintHtmlRootSurface, d as lintUnguardedComponentRefs, e as lintEmbeddedBindingSyntax, f as lintChartDataShape, g as lintUnguardedSelectionText, h as resolvePackSlot, i as retiredUi2Name, j as lintTextFormat, k as lintTableColumnsShape, B as BARE_QUERY_DATA_BINDING, m as lintComponentStateBindings, n as lintEmptyDateWrites, o as lintUntriggeredDataQueries, q as lintAutomaticWrites, t as parseHtml, u as stripHtmlBindings } from "./chunk-D3RNxCc-.js";
-import { b3 as external_exports, b4 as packSlotOnOwnId, b5 as internalComponentTypeNote, b6 as emptyLibraryHostError, b1 as isLibraryPackType, b0 as getComponentSchema, b7 as getCatalog, b8 as defaultPack, b9 as serverLibraryPacks, ba as getLegacyComponentReplacement, bb as packRowSlotNames, bc as packSlotNames } from "./chunk-Dz3lem1Y.js";
-import { l as lintBindingNames, b as bindingSpans } from "./chunk-CMEY7gR7.js";
-import { p as parseExpression, a as parse } from "./chunk-DDUVw980.js";
-import { e9 as __toESM } from "./chunk-ClD2P6QX.js";
+import { r as require_lib, b as packSlotsOfType, s as surfaceAroundResolver, l as lintSelectedRowProjections, c as lintOversizedWidths, d as lintHtmlContentHeight, e as lintHtmlRootSurface, f as lintUnguardedComponentRefs, g as lintEmbeddedBindingSyntax, h as lintChartDataShape, i as lintUnguardedSelectionText, j as resolvePackSlot, k as retiredUi2Name, m as lintTextFormat, n as lintTableColumnsShape, B as BARE_QUERY_DATA_BINDING, o as lintComponentStateBindings, q as lintEmptyDateWrites, t as lintUntriggeredDataQueries, u as lintAutomaticWrites, p as parseExpression, v as parseHtml, w as stripHtmlBindings, a as parse } from "./chunk-DvdzIN5V.js";
+import { ee as __toESM, eg as packSlotOnOwnId, eh as emptyLibraryHostError, ec as isLibraryPackType, ei as defaultPack, ej as serverLibraryPacks, ek as packRowSlotNames, el as packSlotNames } from "./chunk-CqXAPOCM.js";
+import { a$ as external_exports, b0 as internalComponentTypeNote, aZ as getComponentSchema, b1 as getCatalog, b2 as getLegacyComponentReplacement } from "./chunk-CCGPIoWL.js";
+import { l as lintBindingNames, b as bindingSpans } from "./chunk-DaYFzIbg.js";
 import { readFileSync } from "node:fs";
 createRequire(import.meta.url);
 var MAX_SLOT_ITEMS = 50;
@@ -4231,16 +4230,18 @@ function lintInnerPageBands(summary) {
   return warnings;
 }
 export {
-  isModalV2Type as A,
-  minimumTextHeight as B,
-  unifyChartAccents as C,
-  pageIconSchema as D,
-  lintPackItemSlots as E,
-  namespaceReads as F,
-  lintRenderedGeometryBlocking as G,
-  lintRenderedGeometryAdvisory as H,
-  FORM_SCHEMA_FIELD_TYPE_SET as I,
-  SAFE_GENERATED_FORM_FIELD_TYPE_SET as J,
+  lintComponents as A,
+  validateAppStructure as B,
+  isModalV2Type as C,
+  minimumTextHeight as D,
+  unifyChartAccents as E,
+  pageIconSchema as F,
+  lintPackItemSlots as G,
+  namespaceReads as H,
+  lintRenderedGeometryBlocking as I,
+  lintRenderedGeometryAdvisory as J,
+  FORM_SCHEMA_FIELD_TYPE_SET as K,
+  SAFE_GENERATED_FORM_FIELD_TYPE_SET as L,
   PROPERTY_KEY_ALIASES as P,
   STYLE_KEYS_IN_PROPERTIES as S,
   applyResolvedParent as a,
@@ -4259,14 +4260,14 @@ export {
   assertPageIcon as n,
   isMisplacedStyleKey as o,
   nearestCatalogKey as p,
-  componentNameSchema as q,
+  hasUnclosedBinding as q,
   resolveParentRef as r,
-  componentNameError as s,
-  slotFindingKey as t,
-  lintKanbanInteractions as u,
-  lintShadKanbanCards as v,
-  lintShadScheduleScale as w,
-  pageIconError as x,
-  lintComponents as y,
-  validateAppStructure as z
+  hasNestedBinding as s,
+  componentNameSchema as t,
+  componentNameError as u,
+  slotFindingKey as v,
+  lintKanbanInteractions as w,
+  lintShadKanbanCards as x,
+  lintShadScheduleScale as y,
+  pageIconError as z
 };

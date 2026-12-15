@@ -1,11 +1,10 @@
 import { createRequire } from "node:module";
-import { _ as __export, R as util_exports, a as _uppercase, b as _trim, cJ as treeifyError, c as _toUpperCase, e as _toLowerCase, cK as toJSONSchema, f as _startsWith, g as _slugify, h as _size, cS as registry, S as regexes_exports, i as _regex, j as _property, cU as prettifyError, k as _positive, l as _overwrite, n as _normalize, o as _nonpositive, p as _nonnegative, q as _negative, r as _multipleOf, s as _minSize, t as _minLength, u as _mime, v as _maxSize, w as _maxLength, x as _lte, y as _lt, z as _lowercase, A as _length, B as _includes, C as _gte, D as _gt, aY as globalRegistry, aR as formatError, aQ as flattenError, E as _endsWith, d6 as config, at as clone, dB as TimePrecision, dC as NEVER, dE as $output, dF as $input, dG as $brand, du as _coercedString, dv as _coercedNumber, dx as _coercedBoolean, dy as _coercedBigint, dw as _coercedDate, e5 as tableQuotaError, e6 as pageSettingProperties, e7 as projectAppSettings } from "./chunk-ClD2P6QX.js";
+import { _ as __export, R as util_exports, a as _uppercase, b as _trim, cJ as treeifyError, c as _toUpperCase, e as _toLowerCase, cK as toJSONSchema, f as _startsWith, g as _slugify, h as _size, cS as registry, S as regexes_exports, i as _regex, j as _property, cU as prettifyError, k as _positive, l as _overwrite, n as _normalize, o as _nonpositive, p as _nonnegative, q as _negative, r as _multipleOf, s as _minSize, t as _minLength, u as _mime, v as _maxSize, w as _maxLength, x as _lte, y as _lt, z as _lowercase, A as _length, B as _includes, C as _gte, D as _gt, aY as globalRegistry, aR as formatError, aQ as flattenError, E as _endsWith, d6 as config, at as clone, dB as TimePrecision, dC as NEVER, dE as $output, dF as $input, dG as $brand, du as _coercedString, dv as _coercedNumber, dx as _coercedBoolean, dy as _coercedBigint, dw as _coercedDate, e5 as tableQuotaError, e6 as checkedLibrarySelection, e7 as pageSettingProperties, e8 as savedComponentLibrary, e9 as projectAppSettings, ea as COMPONENT_PACK_DESCRIPTION, eb as activePackSet } from "./chunk-CqXAPOCM.js";
 import { readFileSync } from "node:fs";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { AsyncLocalStorage } from "node:async_hooks";
-import { x as xor, c as xid, _ as _void2, u as uuidv7, d as uuidv6, e as uuidv4, f as uuid, g as url, i as unknown, j as union, k as _undefined2, l as ulid, m as uint64, n as uint32, o as tuple, p as transform, q as templateLiteral, s as symbol, v as superRefine, w as success, y as stringbool, z as stringFormat, A as string, B as strictObject, C as set, D as safeParseAsync, E as safeParse, F as safeEncodeAsync, G as safeEncode, H as safeDecodeAsync, I as safeDecode, J as refine, K as record, L as readonly, M as promise, N as preprocess, O as prefault, P as pipe, Q as partialRecord, R as parseAsync, S as parse, T as optional, U as object, V as number, W as nullish, X as nullable, Y as _null2, Z as nonoptional, $ as never, a0 as nativeEnum, a1 as nanoid, a2 as nan, a3 as meta2, a4 as map, a5 as mac, a6 as looseRecord, a7 as looseObject, a8 as literal, a9 as lazy, aa as ksuid, ab as keyof, ac as jwt, ad as json$1, ae as iso_exports, af as ipv6, ag as ipv4, ah as invertCodec, ai as intersection, aj as int64, ak as int32, al as int, am as _instanceof, an as httpUrl, ao as hostname, ap as hex, aq as hash, ar as guid, as as _function, at as float64, au as float32, av as file, aw as exactOptional, ax as _enum, ay as encodeAsync, az as encode, aA as emoji, aB as email, aC as e164, aD as discriminatedUnion, aE as describe2, aF as decodeAsync, aG as decode, aH as date2$1, aI as custom, aJ as cuid2, aK as cuid, aL as codec, aM as cidrv6, aN as cidrv4, aO as check, aP as _catch, aQ as boolean, aR as bigint, aS as base64url, aT as base64, aU as array, aV as any, aW as _default, aX as _ZodString, aY as ZodXor, aZ as ZodXID, a_ as ZodVoid, a$ as ZodUnknown, b0 as ZodUnion, b1 as ZodUndefined, b2 as ZodUUID, b3 as ZodURL, b4 as ZodULID, b5 as ZodType, b6 as ZodTuple, b7 as ZodTransform, b8 as ZodTemplateLiteral, b9 as ZodSymbol, ba as ZodSuccess, bb as ZodStringFormat, bc as ZodString, bd as ZodSet, be as ZodRecord, bf as ZodRealError, bg as ZodReadonly, bh as ZodPromise, bi as ZodPreprocess, bj as ZodPrefault, bk as ZodPipe, bl as ZodOptional, bm as ZodObject, bn as ZodNumberFormat, bo as ZodNumber, bp as ZodNullable, bq as ZodNull, br as ZodNonOptional, bs as ZodNever, bt as ZodNanoID, bu as ZodNaN, bv as ZodMap, bw as ZodMAC, bx as ZodLiteral, by as ZodLazy, bz as ZodKSUID, bA as ZodJWT, bB as ZodIntersection, bC as ZodISOTime, bD as ZodISODuration, bE as ZodISODateTime, bF as ZodISODate, bG as ZodIPv6, bH as ZodIPv4, bI as ZodGUID, bJ as ZodFunction, bK as ZodFile, bL as ZodExactOptional, bM as ZodError, bN as ZodEnum, bO as ZodEmoji, bP as ZodEmail, bQ as ZodE164, bR as ZodDiscriminatedUnion, bS as ZodDefault, bT as ZodDate, bU as ZodCustomStringFormat, bV as ZodCustom, bW as ZodCodec, bX as ZodCatch, bY as ZodCUID2, bZ as ZodCUID, b_ as ZodCIDRv6, b$ as ZodCIDRv4, c0 as ZodBoolean, c1 as ZodBigIntFormat, c2 as ZodBigInt, c3 as ZodBase64URL, c4 as ZodBase64, c5 as ZodArray, c6 as ZodAny, c7 as checks_exports, c8 as schemas_exports } from "./chunk-Dvzp78cx.js";
-import { l as locales_exports, c as core_exports, e as en_default } from "./chunk-BpGnscN6.js";
+import { x as xor, c as xid, _ as _void2, u as uuidv7, d as uuidv6, e as uuidv4, f as uuid, g as url, i as unknown, j as union, k as _undefined2, l as ulid, m as uint64, n as uint32, o as tuple, p as transform, q as templateLiteral, s as symbol, v as superRefine, w as success, y as stringbool, z as stringFormat, A as string, B as strictObject, C as set, D as safeParseAsync, E as safeParse, F as safeEncodeAsync, G as safeEncode, H as safeDecodeAsync, I as safeDecode, J as refine, K as record, L as readonly, M as promise, N as preprocess, O as prefault, P as pipe, Q as partialRecord, R as parseAsync, S as parse, T as optional, U as object, V as number, W as nullish, X as nullable, Y as _null2, Z as nonoptional, $ as never, a0 as nativeEnum, a1 as nanoid, a2 as nan, a3 as meta2, a4 as map, a5 as mac, a6 as looseRecord, a7 as looseObject, a8 as literal$1, a9 as lazy, aa as ksuid, ab as keyof, ac as jwt, ad as json$1, ae as iso_exports, af as ipv6, ag as ipv4, ah as invertCodec, ai as intersection, aj as int64, ak as int32, al as int, am as _instanceof, an as httpUrl, ao as hostname, ap as hex, aq as hash, ar as guid, as as _function, at as float64, au as float32, av as file, aw as exactOptional, ax as _enum, ay as encodeAsync, az as encode, aA as emoji, aB as email, aC as e164, aD as discriminatedUnion, aE as describe2, aF as decodeAsync, aG as decode, aH as date2$1, aI as custom, aJ as cuid2, aK as cuid, aL as codec, aM as cidrv6, aN as cidrv4, aO as check, aP as _catch, aQ as boolean, aR as bigint, aS as base64url, aT as base64, aU as array, aV as any, aW as _default, aX as _ZodString, aY as ZodXor, aZ as ZodXID, a_ as ZodVoid, a$ as ZodUnknown, b0 as ZodUnion, b1 as ZodUndefined, b2 as ZodUUID, b3 as ZodURL, b4 as ZodULID, b5 as ZodType, b6 as ZodTuple, b7 as ZodTransform, b8 as ZodTemplateLiteral, b9 as ZodSymbol, ba as ZodSuccess, bb as ZodStringFormat, bc as ZodString, bd as ZodSet, be as ZodRecord, bf as ZodRealError, bg as ZodReadonly, bh as ZodPromise, bi as ZodPreprocess, bj as ZodPrefault, bk as ZodPipe, bl as ZodOptional, bm as ZodObject, bn as ZodNumberFormat, bo as ZodNumber, bp as ZodNullable, bq as ZodNull, br as ZodNonOptional, bs as ZodNever, bt as ZodNanoID, bu as ZodNaN, bv as ZodMap, bw as ZodMAC, bx as ZodLiteral, by as ZodLazy, bz as ZodKSUID, bA as ZodJWT, bB as ZodIntersection, bC as ZodISOTime, bD as ZodISODuration, bE as ZodISODateTime, bF as ZodISODate, bG as ZodIPv6, bH as ZodIPv4, bI as ZodGUID, bJ as ZodFunction, bK as ZodFile, bL as ZodExactOptional, bM as ZodError, bN as ZodEnum, bO as ZodEmoji, bP as ZodEmail, bQ as ZodE164, bR as ZodDiscriminatedUnion, bS as ZodDefault, bT as ZodDate, bU as ZodCustomStringFormat, bV as ZodCustom, bW as ZodCodec, bX as ZodCatch, bY as ZodCUID2, bZ as ZodCUID, b_ as ZodCIDRv6, b$ as ZodCIDRv4, c0 as ZodBoolean, c1 as ZodBigIntFormat, c2 as ZodBigInt, c3 as ZodBase64URL, c4 as ZodBase64, c5 as ZodArray, c6 as ZodAny, c7 as checks_exports, c8 as schemas_exports } from "./chunk-qlTPm-t3.js";
+import { l as locales_exports, c as core_exports, e as en_default } from "./chunk-Ceiv7FJV.js";
 createRequire(import.meta.url);
 var external_exports = {};
 __export(external_exports, {
@@ -157,7 +156,7 @@ __export(external_exports, {
   ksuid: () => ksuid,
   lazy: () => lazy,
   length: () => _length,
-  literal: () => literal,
+  literal: () => literal$1,
   locales: () => locales_exports,
   looseObject: () => looseObject,
   looseRecord: () => looseRecord,
@@ -672,13 +671,13 @@ function convertSchema(schema, ctx) {
   let baseSchema = convertBaseSchema(schema, ctx);
   const hasExplicitType = schema.type || schema.enum !== void 0 || schema.const !== void 0;
   if (schema.anyOf && Array.isArray(schema.anyOf)) {
-    const options = schema.anyOf.map((s) => convertSchema(s, ctx));
-    const anyOfUnion = z.union(options);
+    const options2 = schema.anyOf.map((s) => convertSchema(s, ctx));
+    const anyOfUnion = z.union(options2);
     baseSchema = hasExplicitType ? z.intersection(baseSchema, anyOfUnion) : anyOfUnion;
   }
   if (schema.oneOf && Array.isArray(schema.oneOf)) {
-    const options = schema.oneOf.map((s) => convertSchema(s, ctx));
-    const oneOfUnion = z.xor(options);
+    const options2 = schema.oneOf.map((s) => convertSchema(s, ctx));
+    const oneOfUnion = z.xor(options2);
     baseSchema = hasExplicitType ? z.intersection(baseSchema, oneOfUnion) : oneOfUnion;
   }
   if (schema.allOf && Array.isArray(schema.allOf)) {
@@ -791,17 +790,17 @@ function fail(err) {
   return { content: [{ type: "text", text }], isError: true };
 }
 var schemas = /* @__PURE__ */ new Map();
-function exposeActions(source, definitions, selector = "action") {
-  source.description += " Individually exposed operations: " + definitions.map((action) => action.name).join(", ") + ".";
-  const handler = source.handler;
+function exposeActions(source2, definitions, selector = "action") {
+  source2.description += " Individually exposed operations: " + definitions.map((action) => action.name).join(", ") + ".";
+  const handler = source2.handler;
   return definitions.map(({ action, required: required2, optional: optional2 = [], ...definition }) => {
     let schema = schemas.get(definition.name);
     if (!schema) {
       const fields = {};
       for (const key of [...required2, ...optional2]) {
-        if (key === selector || !source.inputSchema[key])
+        if (key === selector || !source2.inputSchema[key])
           throw new Error(`Invalid action field: ${definition.name}.${key}`);
-        fields[key] = source.inputSchema[key];
+        fields[key] = source2.inputSchema[key];
       }
       schema = external_exports.object(fields).required(Object.fromEntries(required2.map((key) => [key, true]))).strict();
       if (required2.includes("confirm"))
@@ -822,284 +821,6 @@ function exposeActions(source, definitions, selector = "action") {
       }
     };
   });
-}
-createRequire(import.meta.url);
-var newPackSet = () => ({ schemas: null, definitions: {}, packs: null, derived: /* @__PURE__ */ new Map() });
-var processSet = newPackSet();
-var store = new AsyncLocalStorage();
-var activePackSet = () => store.getStore() ?? processSet;
-var inPackSet = (set2, work) => store.run(set2, work);
-createRequire(import.meta.url);
-var offline;
-function libraryPacksAll() {
-  const discovered = activePackSet().packs;
-  if (discovered)
-    return discovered;
-  if (offline === void 0) {
-    try {
-      const path = resolve(dirname(fileURLToPath(import.meta.url)), "../data/library-pack.json");
-      offline = JSON.parse(readFileSync(path, "utf8"));
-    } catch {
-      offline = null;
-    }
-  }
-  return offline ? [offline] : [];
-}
-function registerLibraryPacks(packs) {
-  const set2 = activePackSet();
-  set2.packs = packs;
-}
-var serverLibraryPacks = () => activePackSet().packs ?? [];
-function libraryPack() {
-  return libraryPacksAll()[0] ?? null;
-}
-var isBuiltin = (pack) => pack.kind === "builtin";
-var packOfType = (type) => typeof type === "string" ? libraryPacksAll().find((p) => type.startsWith(p.prefix)) : void 0;
-var isLibraryPackType = (type) => !!packOfType(type);
-var packComponentOf = (type) => Object.values(packOfType(type)?.components ?? {}).find((entry) => entry.type === type);
-var slotNamesOf = (component, kind) => (component?.slots ?? []).filter((slot) => kind === void 0 || slot.kind === kind).map((slot) => String(slot.name ?? "")).filter(Boolean);
-function packSlotNames(type) {
-  const component = packComponentOf(type);
-  return component && component.slotsKnown !== false ? slotNamesOf(component) : void 0;
-}
-function packRowSlotNames(type) {
-  return slotNamesOf(packComponentOf(type), "rows");
-}
-function packSlotOnOwnId(type, slotName) {
-  const component = packComponentOf(type);
-  const rows = slotNamesOf(component, "rows");
-  if (!rows.length)
-    return false;
-  if (slotName)
-    return rows.includes(slotName);
-  return slotNamesOf(component).every((name2) => rows.includes(name2));
-}
-var dashless = (id) => id.replace(/-/g, "");
-var propertyValue = (properties, key) => {
-  const entry = properties?.[key];
-  return entry && typeof entry === "object" && "value" in entry ? entry.value : entry;
-};
-function libraryCorrelationId(component) {
-  const properties = component.properties;
-  const id = propertyValue(properties, "correlationId");
-  return typeof id === "string" && id && !propertyValue(properties, "codePage") ? id : void 0;
-}
-var isPinned = (pins, correlationId) => pins[dashless(correlationId)] != null || pins[correlationId] != null;
-function missingLibraryPins(components, pins) {
-  const missing = {};
-  for (const component of components) {
-    const id = libraryCorrelationId(component);
-    if (!id || isPinned(pins, id))
-      continue;
-    const pack = libraryPacksAll().find((p) => !isBuiltin(p) && p.correlationId === id);
-    if (pack)
-      missing[dashless(id)] = pack.version;
-  }
-  return Object.keys(missing).length ? missing : void 0;
-}
-function unpinnedLibraries(components, pins) {
-  const byLibrary = /* @__PURE__ */ new Map();
-  for (const component of components) {
-    const id = libraryCorrelationId(component);
-    if (!id || isPinned(pins, id))
-      continue;
-    const library = String(propertyValue(component.properties, "libraryName") ?? id);
-    byLibrary.set(library, [...byLibrary.get(library) ?? [], String(component.name ?? "unnamed")]);
-  }
-  return [...byLibrary].map(([library, names]) => ({ library, components: names }));
-}
-function toLibraryComponent(spec) {
-  const pack = packOfType(spec.type);
-  if (!pack)
-    return spec;
-  const componentName = spec.type.slice(pack.prefix.length);
-  if (isBuiltin(pack)) {
-    return {
-      ...spec,
-      type: "PackComponent",
-      properties: {
-        ...spec.properties ?? {},
-        pack: { value: pack.pack },
-        componentName: { value: componentName }
-      }
-    };
-  }
-  return {
-    ...spec,
-    type: "LibraryComponent",
-    properties: {
-      ...spec.properties ?? {},
-      libraryId: { value: pack.libraryId },
-      correlationId: { value: pack.correlationId },
-      libraryName: { value: pack.libraryName },
-      componentName: { value: componentName }
-    }
-  };
-}
-function isEmptyLibraryHost(component) {
-  if (component.type !== "LibraryComponent" && component.type !== "PackComponent")
-    return false;
-  return !["componentName", "pack", "libraryId", "correlationId", "libraryName"].some((key) => {
-    const entry = component.properties?.[key];
-    const value = entry && typeof entry === "object" && "value" in entry ? entry.value : entry;
-    return typeof value === "string" && value.trim() !== "";
-  });
-}
-function emptyLibraryHostError(component, options = {}) {
-  if (!isEmptyLibraryHost(component))
-    return null;
-  return `Component "${component.name ?? component.id ?? component.type}" is a ${component.type} that names no component, so it draws an empty box: it is ToolJet's internal host, stored with the component it draws. ${options.persisted ? "Delete it and add" : "Write"} the pack's own type, Lib_<pack>_<Component> (get_component_catalog lists them).`;
-}
-function libraryTypeOf(component) {
-  if (component.type !== "LibraryComponent" && component.type !== "PackComponent")
-    return void 0;
-  const value = (key) => {
-    const entry = component.properties?.[key];
-    return entry && typeof entry === "object" && "value" in entry ? entry.value : entry;
-  };
-  if (component.type === "PackComponent") {
-    const id = value("pack");
-    const name22 = value("componentName");
-    if (typeof id !== "string" || typeof name22 !== "string")
-      return void 0;
-    const known = libraryPacksAll().find((p) => p.pack === id);
-    if (!known)
-      return `Lib_${id.toLowerCase().replace(/[^a-z0-9]+/g, "")}_${name22}`;
-    return known.components[name22] ? `${known.prefix}${name22}` : void 0;
-  }
-  const pack = libraryPacksAll().find((p) => p.correlationId === value("correlationId"));
-  const name2 = value("componentName");
-  return pack && typeof name2 === "string" && pack.components[name2] ? `${pack.prefix}${name2}` : void 0;
-}
-var FLEX_DOWNGRADE = {
-  alignItems: { stretch: "flex-start", "last baseline": "flex-start" },
-  justifyContent: { "space-between": "flex-start" }
-};
-function downgradeFlexForLibrary(spec) {
-  if (process.env.TOOLJET_FLEX_V1 !== "1" || !libraryPack() || spec.type !== "FlexContainer" || !spec.properties)
-    return spec;
-  const properties = { ...spec.properties };
-  for (const [key, map2] of Object.entries(FLEX_DOWNGRADE)) {
-    const entry = properties[key];
-    const value = entry && typeof entry === "object" ? entry.value : entry;
-    if (typeof value === "string" && map2[value])
-      properties[key] = { value: map2[value] };
-  }
-  return { ...spec, properties };
-}
-createRequire(import.meta.url);
-function componentLibraryChoices() {
-  return serverLibraryPacks().map((p) => ({
-    value: p.kind === "builtin" ? `pack:${p.pack}` : `lib:${p.libraryId}`,
-    name: p.kind === "builtin" && p.pack === "shadcn" ? "Rocket 2.0" : p.libraryName,
-    ...p.kind === "builtin" && p.pack === "shadcn" && p.libraryName !== "Rocket 2.0" && { aliases: [p.libraryName] },
-    pack: p.prefix.slice(4, -1)
-  }));
-}
-function checkedLibrarySelection(value, library, pack) {
-  if (library !== void 0 || pack !== void 0)
-    throw new Error("Provide only one library selection.");
-  if (!componentLibraryChoices().some((choice) => choice.value === value)) {
-    throw new Error(`Component library "${value}" is unavailable in this workspace. Read get_app_summary for the available choices.`);
-  }
-  return value;
-}
-var defaultPack = () => {
-  const raw = process.env.MCP_AGENT_PACK;
-  return (raw === void 0 ? "shadcn" : raw).trim().toLowerCase() || void 0;
-};
-var savedComponentLibrary = (library, pack) => {
-  const chosen = pack?.trim().toLowerCase() || defaultPack();
-  return library === "ui2" && chosen ? `pack:${chosen}` : library;
-};
-var COMPONENT_PACK_DESCRIPTION = "A shipped component pack ID for UI 2.0. For named libraries use library_selection with a value from the workspace catalog.";
-var COMPONENT_LIBRARY_NAMES = {
-  ui1: "ToolJet UI 1.0",
-  ui2: "ToolJet UI 2.0"
-};
-var isUi2Type = (type) => typeof type === "string" && /^Shad[A-Z]/.test(type);
-var isPackType = (type) => typeof type === "string" && /^Lib_[a-z0-9]+_/i.test(type);
-function resolveComponentLibrary(globalSettings, componentTypes) {
-  const settings = globalSettings;
-  const saved = settings?.componentLibrary ?? settings?.component_library;
-  if (saved === "ui1" || saved === "ui2")
-    return { library: saved, source: "saved" };
-  if (typeof saved === "string" && saved.startsWith("pack:") && saved.length > 5) {
-    const id = saved.slice(5);
-    const catalogId = componentLibraryChoices().find((choice) => choice.value === saved)?.pack ?? id;
-    return { library: "ui2", source: "saved", pack: catalogId, ...id !== catalogId && { selection: saved } };
-  }
-  if (typeof saved === "string" && saved.startsWith("lib:")) {
-    const choice = componentLibraryChoices().find((item) => item.value === saved);
-    return { library: "ui2", source: "saved", selection: saved, ...choice && { pack: choice.pack } };
-  }
-  for (const type of componentTypes)
-    if (isUi2Type(type) || isPackType(type))
-      return { library: "ui2", source: "inferred" };
-  return { library: "ui1", source: "inferred" };
-}
-var styleValue = (styles, key) => {
-  const entry = styles?.[key];
-  return entry && typeof entry === "object" && "value" in entry ? entry.value : entry;
-};
-function nativeFitsUi2(component) {
-  if (component.type === "FlexContainer" || component.type === "Map")
-    return true;
-  return component.type === "Table" && styleValue(component.styles, "tableLook") !== "default";
-}
-function buildPack(library) {
-  if (library.pack)
-    return library.pack;
-  return serverLibraryPacks().length ? defaultPack() : void 0;
-}
-function packFix(pack) {
-  const components = libraryPacksAll().find((p) => p.prefix === `Lib_${pack}_`)?.components ?? {};
-  const first = (...names) => names.find((name2) => components[name2]);
-  const dialog = first("Dialog", "Modal");
-  const sheet = first("Drawer", "Sheet");
-  return `Build with the app's component pack instead: types whose names start with Lib_${pack}_ (get_component_catalog lists them), laid out in FlexContainers; ` + (dialog ? `Lib_${pack}_${dialog} for dialogs; ` : "") + (sheet ? `Lib_${pack}_${sheet} for side sheets; ` : "") + `for tables ToolJet's Table (styles.tableLook "shadcn").`;
-}
-function componentLibraryWarnings(library, pages, request) {
-  if (request?.trim())
-    return [];
-  const selectedPack = "pack" in library ? library.pack : void 0;
-  const off = /* @__PURE__ */ new Map();
-  for (const page of pages ?? []) {
-    for (const component of page.components ?? []) {
-      const type = String(component.type ?? "");
-      const ui2Side = isUi2Type(type) || isPackType(type);
-      const mismatch = library.library === "ui1" ? ui2Side : selectedPack ? !type.startsWith(`Lib_${selectedPack}_`) && !nativeFitsUi2(component) && type !== "ModalV2" : !ui2Side && !nativeFitsUi2(component);
-      if (!mismatch)
-        continue;
-      off.set(type, [...off.get(type) ?? [], component.name ?? type]);
-    }
-  }
-  if (!off.size)
-    return [];
-  const listed = [...off].map(([type, names]) => `${type} (${names.slice(0, 3).join(", ")}${names.length > 3 ? ", ..." : ""})`).join("; ");
-  const how = library.source === "saved" ? "its saved library" : library.source === "inferred" ? "the library its widgets imply" : "new apps are; pass app_id to check the plan against an existing app";
-  const appName = COMPONENT_LIBRARY_NAMES[library.library];
-  const pack = library.library === "ui2" ? buildPack(library) : void 0;
-  const fix = library.library === "ui1" ? "Build with the native ToolJet types instead (Table, Chart, TextInput, DropdownV2, ModalV2, Container, ...)." : pack ? packFix(pack) : `Build with the UI 2.0 types instead: types whose names start with Shad, laid out in FlexContainers; ShadDialog for dialogs and side sheets; for tables ToolJet's Table (styles.tableLook "shadcn").`;
-  return [
-    `This app is built in ${appName} (${how}), and the plan adds widgets from the other library: ${listed}. ${fix} If the user asked for the other library in this request, keep the plan and put their words in component_library_request.`
-  ];
-}
-function verifyLibrarySelection(library, pages, expected, existingIds) {
-  const choice = componentLibraryChoices().find((item) => item.value === expected);
-  const saved = library?.selection ?? (library?.pack ? `pack:${library.pack}` : void 0);
-  if (!choice || saved !== expected)
-    return ["The app version does not have the requested component library selected and available."];
-  const existing = new Set(existingIds);
-  const added = pages.flatMap((page) => page.components).filter((component) => !existing.has(component.id));
-  const prefix2 = `Lib_${choice.pack}_`;
-  const mismatches = added.filter((c) => !c.type?.startsWith(prefix2) && !nativeFitsUi2(c) && c.type !== "ModalV2");
-  if (mismatches.length)
-    return [`Use ${choice.name} components for: ${mismatches.map((c) => c.name ?? c.id).join(", ")} (expected ${prefix2}*).`];
-  if (!existing.size && added.length && !added.some((c) => c.type?.startsWith(prefix2))) {
-    return [`The new UI contains no components from ${choice.name}.`];
-  }
-  return [];
 }
 createRequire(import.meta.url);
 var SETTING_KEYS = [
@@ -1261,6 +982,148 @@ function updateAppSettingsTool(client) {
       }
     }
   };
+}
+createRequire(import.meta.url);
+var DIALECTS = {
+  postgresql: { quote: "double", limit: "limit", metadata: "postgresql" },
+  mysql: { quote: "backtick", limit: "limit", metadata: "mysql" },
+  mssql: { quote: "bracket", limit: "top", metadata: "mssql" },
+  snowflake: { quote: "double", limit: "limit" },
+  bigquery: { quote: "backtick", limit: "limit" },
+  oracledb: { quote: "double", limit: "fetch" }
+};
+function assertIdentifier(identifier, label) {
+  if (!identifier.trim() || identifier.length > 256 || /[\0-\x1f\x7f;`"\[\]\\]/.test(identifier)) {
+    throw new Error(`${label} contains unsupported or unsafe identifier characters.`);
+  }
+}
+function quote(kind, identifier) {
+  assertIdentifier(identifier, "SQL identifier");
+  const style = DIALECTS[kind].quote;
+  if (style === "backtick")
+    return `\`${identifier}\``;
+  if (style === "bracket")
+    return `[${identifier}]`;
+  return `"${identifier}"`;
+}
+function literal(value) {
+  return `'${value.replaceAll("'", "''")}'`;
+}
+function source(kind, schema, table) {
+  return schema ? `${quote(kind, schema)}.${quote(kind, table)}` : quote(kind, table);
+}
+function boundedSelect(kind, projection, from, limit, distinct = false) {
+  const prefix2 = `SELECT ${distinct ? "DISTINCT " : ""}`;
+  if (DIALECTS[kind].limit === "top")
+    return `${prefix2}TOP (${limit}) ${projection} FROM ${from}`;
+  if (DIALECTS[kind].limit === "fetch")
+    return `${prefix2}${projection} FROM ${from} FETCH FIRST ${limit} ROWS ONLY`;
+  return `${prefix2}${projection} FROM ${from} LIMIT ${limit}`;
+}
+function options(kind, query) {
+  return {
+    mode: "sql",
+    query,
+    ...!["snowflake"].includes(kind) ? { query_params: [] } : {},
+    runOnPageLoad: false
+  };
+}
+function metadataSql(kind, purpose, schema, table) {
+  const metadata = "metadata" in DIALECTS[kind] ? DIALECTS[kind].metadata : void 0;
+  if (!metadata)
+    return void 0;
+  if (purpose !== "views" && !table)
+    throw new Error(`${purpose} discovery requires table.`);
+  if (metadata !== "mysql" && !schema)
+    throw new Error(`${purpose} discovery for ${kind} requires schema.`);
+  const schemaFilter = metadata === "mysql" && !schema ? "DATABASE()" : literal(schema);
+  const tableFilter = table ? literal(table) : void 0;
+  if (metadata === "postgresql") {
+    if (purpose === "primary_keys")
+      return `SELECT kcu.column_name, kcu.ordinal_position, tc.constraint_name FROM information_schema.table_constraints tc JOIN information_schema.key_column_usage kcu ON tc.constraint_catalog = kcu.constraint_catalog AND tc.constraint_schema = kcu.constraint_schema AND tc.constraint_name = kcu.constraint_name WHERE tc.constraint_type = 'PRIMARY KEY' AND tc.table_schema = ${schemaFilter} AND tc.table_name = ${tableFilter} ORDER BY kcu.ordinal_position`;
+    if (purpose === "foreign_keys")
+      return `SELECT kcu.constraint_name, kcu.column_name, ccu.table_schema AS referenced_schema, ccu.table_name AS referenced_table, ccu.column_name AS referenced_column FROM information_schema.table_constraints tc JOIN information_schema.key_column_usage kcu ON tc.constraint_catalog = kcu.constraint_catalog AND tc.constraint_schema = kcu.constraint_schema AND tc.constraint_name = kcu.constraint_name JOIN information_schema.constraint_column_usage ccu ON ccu.constraint_catalog = tc.constraint_catalog AND ccu.constraint_schema = tc.constraint_schema AND ccu.constraint_name = tc.constraint_name WHERE tc.constraint_type = 'FOREIGN KEY' AND tc.table_schema = ${schemaFilter} AND tc.table_name = ${tableFilter} ORDER BY kcu.constraint_name, kcu.ordinal_position`;
+    if (purpose === "indexes")
+      return `SELECT indexname AS index_name, indexdef AS definition FROM pg_indexes WHERE schemaname = ${schemaFilter} AND tablename = ${tableFilter} ORDER BY indexname`;
+    return `SELECT table_schema, table_name AS view_name FROM information_schema.views WHERE table_schema = ${schemaFilter} ORDER BY table_name`;
+  }
+  if (metadata === "mysql") {
+    if (purpose === "primary_keys")
+      return `SELECT column_name, ordinal_position, constraint_name FROM information_schema.key_column_usage WHERE table_schema = ${schemaFilter} AND table_name = ${tableFilter} AND constraint_name = 'PRIMARY' ORDER BY ordinal_position`;
+    if (purpose === "foreign_keys")
+      return `SELECT constraint_name, column_name, referenced_table_schema AS referenced_schema, referenced_table_name AS referenced_table, referenced_column_name AS referenced_column FROM information_schema.key_column_usage WHERE table_schema = ${schemaFilter} AND table_name = ${tableFilter} AND referenced_table_name IS NOT NULL ORDER BY constraint_name, ordinal_position`;
+    if (purpose === "indexes")
+      return `SELECT index_name, column_name, non_unique, seq_in_index FROM information_schema.statistics WHERE table_schema = ${schemaFilter} AND table_name = ${tableFilter} ORDER BY index_name, seq_in_index`;
+    return `SELECT table_schema, table_name AS view_name FROM information_schema.views WHERE table_schema = ${schemaFilter} ORDER BY table_name`;
+  }
+  if (purpose === "primary_keys")
+    return `SELECT kcu.COLUMN_NAME AS column_name, kcu.ORDINAL_POSITION AS ordinal_position, tc.CONSTRAINT_NAME AS constraint_name FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS tc JOIN INFORMATION_SCHEMA.KEY_COLUMN_USAGE kcu ON tc.CONSTRAINT_NAME = kcu.CONSTRAINT_NAME AND tc.TABLE_SCHEMA = kcu.TABLE_SCHEMA AND tc.TABLE_NAME = kcu.TABLE_NAME WHERE tc.CONSTRAINT_TYPE = 'PRIMARY KEY' AND tc.TABLE_SCHEMA = ${schemaFilter} AND tc.TABLE_NAME = ${tableFilter} ORDER BY kcu.ORDINAL_POSITION`;
+  if (purpose === "foreign_keys")
+    return `SELECT fk.name AS constraint_name, pc.name AS column_name, rs.name AS referenced_schema, rt.name AS referenced_table, rc.name AS referenced_column FROM sys.foreign_key_columns fkc JOIN sys.foreign_keys fk ON fk.object_id = fkc.constraint_object_id JOIN sys.tables pt ON pt.object_id = fkc.parent_object_id JOIN sys.schemas ps ON ps.schema_id = pt.schema_id JOIN sys.columns pc ON pc.object_id = pt.object_id AND pc.column_id = fkc.parent_column_id JOIN sys.tables rt ON rt.object_id = fkc.referenced_object_id JOIN sys.schemas rs ON rs.schema_id = rt.schema_id JOIN sys.columns rc ON rc.object_id = rt.object_id AND rc.column_id = fkc.referenced_column_id WHERE ps.name = ${schemaFilter} AND pt.name = ${tableFilter} ORDER BY fk.name, fkc.constraint_column_id`;
+  if (purpose === "indexes")
+    return `SELECT i.name AS index_name, c.name AS column_name, i.is_unique, ic.key_ordinal FROM sys.indexes i JOIN sys.tables t ON t.object_id = i.object_id JOIN sys.schemas s ON s.schema_id = t.schema_id JOIN sys.index_columns ic ON ic.object_id = i.object_id AND ic.index_id = i.index_id JOIN sys.columns c ON c.object_id = ic.object_id AND c.column_id = ic.column_id WHERE s.name = ${schemaFilter} AND t.name = ${tableFilter} AND i.is_hypothetical = 0 ORDER BY i.name, ic.key_ordinal`;
+  return `SELECT TABLE_SCHEMA AS table_schema, TABLE_NAME AS view_name FROM INFORMATION_SCHEMA.VIEWS WHERE TABLE_SCHEMA = ${schemaFilter} ORDER BY TABLE_NAME`;
+}
+function boundMetadata(kind, sql) {
+  if (DIALECTS[kind].limit === "top")
+    return sql.replace(/^SELECT\s+/i, "SELECT TOP (100) ");
+  if (DIALECTS[kind].limit === "fetch")
+    return `${sql} FETCH FIRST 100 ROWS ONLY`;
+  return `${sql} LIMIT 100`;
+}
+function safeName(value) {
+  return value.replace(/[^A-Za-z0-9_]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 40) || "table";
+}
+function prepareSqlDiscoveryQueries(args) {
+  if (!(args.kind in DIALECTS))
+    throw new Error(`Datasource kind "${args.kind}" is not supported by SQL discovery.`);
+  const kind = args.kind;
+  if (args.schema)
+    assertIdentifier(args.schema, "schema");
+  if (args.table)
+    assertIdentifier(args.table, "table");
+  for (const column of [...args.columns ?? [], ...args.distinctColumns ?? []])
+    assertIdentifier(column, "column");
+  const tablePurposes = args.purposes.filter((purpose) => purpose !== "views");
+  if (tablePurposes.length && !args.table)
+    throw new Error("Table-scoped SQL discovery requires table.");
+  if (args.purposes.includes("preview") && !args.columns?.length) {
+    throw new Error("Preview discovery requires one or more explicit columns; SELECT * is never generated.");
+  }
+  if (args.purposes.includes("distinct") && !args.distinctColumns?.length) {
+    throw new Error("Distinct discovery requires one or more explicit distinct_columns.");
+  }
+  const from = args.table ? source(kind, args.schema, args.table) : void 0;
+  const prefix2 = safeName(args.namePrefix ?? args.table ?? args.schema ?? "schema");
+  const queries = [];
+  const unsupported = [];
+  for (const purpose of [...new Set(args.purposes)]) {
+    let sql;
+    if (purpose === "count")
+      sql = `SELECT COUNT(*) AS row_count FROM ${from}`;
+    else if (purpose === "preview") {
+      sql = boundedSelect(kind, args.columns.map((column) => quote(kind, column)).join(", "), from, args.limit);
+    } else if (purpose === "distinct") {
+      sql = boundedSelect(kind, args.distinctColumns.map((column) => quote(kind, column)).join(", "), from, args.limit, true);
+    } else {
+      sql = metadataSql(kind, purpose, args.schema, args.table);
+      if (!sql) {
+        unsupported.push({
+          purpose,
+          reason: `${args.kind} does not expose a verified ${purpose} selector and MCP has no curated read-only SQL contract for it yet.`
+        });
+        continue;
+      }
+      sql = boundMetadata(kind, sql);
+    }
+    queries.push({
+      purpose,
+      name: `${prefix2}_${purpose}`,
+      datasource_id: args.datasourceId,
+      options: options(kind, sql)
+    });
+  }
+  return { queries, unsupported };
 }
 createRequire(import.meta.url);
 var FORMAT = "tooljet-catalog-parts-v1";
@@ -1480,8 +1343,8 @@ return { id: snapshot.id, patch, changed: Object.keys(patch).length > 0 };`;
     const initial = `variables.${snapshot} && variables.${snapshot}.values[${q(f.field)}]`;
     let value = `{{${initial} != null ? variables.${snapshot}.values[${q(f.field)}] : ${f.type === "boolean" ? "false" : "''"}}}`;
     if (f.choices) {
-      const options = Array.isArray(f.choices) ? q(f.choices) : `(queries.${f.choices.query}.data || []).map(r=>({label:r[${q(f.choices.label_field)}],value:r[${q(f.choices.value_field)}]}))`;
-      value = `{{(${options}).map(option=>({label:option.label,value:option.value,visible:true,default:!!variables.${snapshot} && option.value === variables.${snapshot}.values[${q(f.field)}]}))}}`;
+      const options2 = Array.isArray(f.choices) ? q(f.choices) : `(queries.${f.choices.query}.data || []).map(r=>({label:r[${q(f.choices.label_field)}],value:r[${q(f.choices.value_field)}]}))`;
+      value = `{{(${options2}).map(option=>({label:option.label,value:option.value,visible:true,default:!!variables.${snapshot} && option.value === variables.${snapshot}.values[${q(f.field)}]}))}}`;
     }
     const exposedValue = `components.${f.component}.${exposed}`;
     const changedValue = f.choices && f.nullable ? `(${exposedValue} == null ? null : ${exposedValue})` : exposedValue;
@@ -1722,8 +1585,8 @@ var workspaceUsers = [
     annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false }
   }
 ];
-function workspaceUserActionTools(source) {
-  return exposeActions(source, workspaceUsers);
+function workspaceUserActionTools(source2) {
+  return exposeActions(source2, workspaceUsers);
 }
 createRequire(import.meta.url);
 function resolveRef(candidates, ref, kind, scope, describe = (candidate) => `${candidate.name ?? "(unnamed)"}=${candidate.id}`) {
@@ -2192,9 +2055,9 @@ var ExportedTokenType = class {
   }
 };
 var keywords = /* @__PURE__ */ new Map();
-function createKeyword(name2, options = {}) {
-  options.keyword = name2;
-  const token = createToken(name2, options);
+function createKeyword(name2, options2 = {}) {
+  options2.keyword = name2;
+  const token = createToken(name2, options2);
   keywords.set(name2, token);
   return token;
 }
@@ -2208,25 +2071,25 @@ var tokenBinops = [];
 var tokenBeforeExprs = [];
 var tokenStartsExprs = [];
 var tokenPrefixes = [];
-function createToken(name2, options = {}) {
+function createToken(name2, options2 = {}) {
   ++tokenTypeCounter;
   tokenLabels.push(name2);
-  tokenBinops.push(options.binop ?? -1);
-  tokenBeforeExprs.push(options.beforeExpr ?? false);
-  tokenStartsExprs.push(options.startsExpr ?? false);
-  tokenPrefixes.push(options.prefix ?? false);
-  tokenTypes.push(new ExportedTokenType(name2, options));
+  tokenBinops.push(options2.binop ?? -1);
+  tokenBeforeExprs.push(options2.beforeExpr ?? false);
+  tokenStartsExprs.push(options2.startsExpr ?? false);
+  tokenPrefixes.push(options2.prefix ?? false);
+  tokenTypes.push(new ExportedTokenType(name2, options2));
   return tokenTypeCounter;
 }
-function createKeywordLike(name2, options = {}) {
+function createKeywordLike(name2, options2 = {}) {
   ++tokenTypeCounter;
   keywords.set(name2, tokenTypeCounter);
   tokenLabels.push(name2);
-  tokenBinops.push(options.binop ?? -1);
-  tokenBeforeExprs.push(options.beforeExpr ?? false);
-  tokenStartsExprs.push(options.startsExpr ?? false);
-  tokenPrefixes.push(options.prefix ?? false);
-  tokenTypes.push(new ExportedTokenType("name", options));
+  tokenBinops.push(options2.binop ?? -1);
+  tokenBeforeExprs.push(options2.beforeExpr ?? false);
+  tokenStartsExprs.push(options2.startsExpr ?? false);
+  tokenPrefixes.push(options2.prefix ?? false);
+  tokenTypes.push(new ExportedTokenType("name", options2));
   return tokenTypeCounter;
 }
 var tt = {
@@ -2831,175 +2694,6 @@ var ClassElementType = /* @__PURE__ */ ((ClassElementType2) => {
   ] = "INSTANCE_SETTER";
   return ClassElementType2;
 })(ClassElementType || {});
-createRequire(import.meta.url);
-var NameType = /* @__PURE__ */ ((NameType2) => {
-  NameType2[NameType2["Var"] = 1] = "Var";
-  NameType2[NameType2["Lexical"] = 2] = "Lexical";
-  NameType2[NameType2["Function"] = 4] = "Function";
-  return NameType2;
-})(NameType || {});
-var Scope = class {
-  flags = 0;
-  names = /* @__PURE__ */ new Map();
-  firstLexicalName = "";
-  constructor(flags) {
-    this.flags = flags;
-  }
-};
-var ScopeHandler = class {
-  parser;
-  scopeStack = [];
-  inModule;
-  undefinedExports = /* @__PURE__ */ new Map();
-  constructor(parser, inModule) {
-    this.parser = parser;
-    this.inModule = inModule;
-  }
-  get inTopLevel() {
-    return (this.currentScope().flags & ScopeFlag.PROGRAM) > 0;
-  }
-  get inFunction() {
-    return (this.currentVarScopeFlags() & ScopeFlag.FUNCTION_BASE) > 0;
-  }
-  get allowSuper() {
-    return (this.currentThisScopeFlags() & ScopeFlag.SUPER) > 0;
-  }
-  get allowDirectSuper() {
-    return (this.currentThisScopeFlags() & ScopeFlag.DIRECT_SUPER) > 0;
-  }
-  get allowNewTarget() {
-    return (this.currentThisScopeFlags() & ScopeFlag.NEW_TARGET) > 0;
-  }
-  get inClass() {
-    return (this.currentThisScopeFlags() & ScopeFlag.CLASS_BASE) > 0;
-  }
-  get inClassAndNotInNonArrowFunction() {
-    const flags = this.currentThisScopeFlags();
-    return (flags & ScopeFlag.CLASS_BASE) > 0 && (flags & ScopeFlag.FUNCTION_BASE) === 0;
-  }
-  get inStaticBlock() {
-    for (let i = this.scopeStack.length - 1; ; i--) {
-      const { flags } = this.scopeStack[i];
-      if (flags & ScopeFlag.STATIC_BLOCK) {
-        return true;
-      }
-      if (flags & (ScopeFlag.VAR | ScopeFlag.CLASS_BASE)) {
-        return false;
-      }
-    }
-  }
-  get inNonArrowFunction() {
-    return (this.currentThisScopeFlags() & ScopeFlag.FUNCTION_BASE) > 0;
-  }
-  get inBareCaseStatement() {
-    return (this.currentScope().flags & ScopeFlag.SWITCH) > 0;
-  }
-  get treatFunctionsAsVar() {
-    return this.treatFunctionsAsVarInScope(this.currentScope());
-  }
-  createScope(flags) {
-    return new Scope(flags);
-  }
-  enter(flags) {
-    this.scopeStack.push(this.createScope(flags));
-  }
-  exit() {
-    const scope = this.scopeStack.pop();
-    return scope.flags;
-  }
-  // The spec says:
-  // > At the top level of a function, or script, function declarations are
-  // > treated like var declarations rather than like lexical declarations.
-  treatFunctionsAsVarInScope(scope) {
-    return !!(scope.flags & (ScopeFlag.FUNCTION_BASE | ScopeFlag.STATIC_BLOCK) || !this.parser.inModule && scope.flags & ScopeFlag.PROGRAM);
-  }
-  declareName(name2, bindingType, loc) {
-    let scope = this.currentScope();
-    if (bindingType & BindingFlag.SCOPE_LEXICAL || bindingType & BindingFlag.SCOPE_FUNCTION) {
-      this.checkRedeclarationInScope(scope, name2, bindingType, loc);
-      let type = scope.names.get(name2) || 0;
-      if (bindingType & BindingFlag.SCOPE_FUNCTION) {
-        type = type | 4;
-      } else {
-        if (!scope.firstLexicalName) {
-          scope.firstLexicalName = name2;
-        }
-        type = type | 2;
-      }
-      scope.names.set(name2, type);
-      if (bindingType & BindingFlag.SCOPE_LEXICAL) {
-        this.maybeExportDefined(scope, name2);
-      }
-    } else if (bindingType & BindingFlag.SCOPE_VAR) {
-      for (let i = this.scopeStack.length - 1; i >= 0; --i) {
-        scope = this.scopeStack[i];
-        this.checkRedeclarationInScope(scope, name2, bindingType, loc);
-        scope.names.set(
-          name2,
-          (scope.names.get(name2) || 0) | 1
-          /* Var */
-        );
-        this.maybeExportDefined(scope, name2);
-        if (scope.flags & ScopeFlag.VAR) break;
-      }
-    }
-    if (this.parser.inModule && scope.flags & ScopeFlag.PROGRAM) {
-      this.undefinedExports.delete(name2);
-    }
-  }
-  maybeExportDefined(scope, name2) {
-    if (this.parser.inModule && scope.flags & ScopeFlag.PROGRAM) {
-      this.undefinedExports.delete(name2);
-    }
-  }
-  checkRedeclarationInScope(scope, name2, bindingType, loc) {
-    if (this.isRedeclaredInScope(scope, name2, bindingType)) {
-      this.parser.raise(Errors.VarRedeclaration, loc, {
-        identifierName: name2
-      });
-    }
-  }
-  isRedeclaredInScope(scope, name2, bindingType) {
-    if (!(bindingType & BindingFlag.KIND_VALUE)) return false;
-    if (bindingType & BindingFlag.SCOPE_LEXICAL) {
-      return scope.names.has(name2);
-    }
-    const type = scope.names.get(name2) || 0;
-    if (bindingType & BindingFlag.SCOPE_FUNCTION) {
-      return (type & 2) > 0 || !this.treatFunctionsAsVarInScope(scope) && (type & 1) > 0;
-    }
-    return (type & 2) > 0 && // Annex B.3.4
-    // https://tc39.es/ecma262/#sec-variablestatements-in-catch-blocks
-    !(scope.flags & ScopeFlag.SIMPLE_CATCH && scope.firstLexicalName === name2) || !this.treatFunctionsAsVarInScope(scope) && (type & 4) > 0;
-  }
-  checkLocalExport(id) {
-    const { name: name2 } = id;
-    const topLevelScope = this.scopeStack[0];
-    if (!topLevelScope.names.has(name2)) {
-      this.undefinedExports.set(name2, id.loc.start);
-    }
-  }
-  currentScope() {
-    return this.scopeStack[this.scopeStack.length - 1];
-  }
-  currentVarScopeFlags() {
-    for (let i = this.scopeStack.length - 1; ; i--) {
-      const { flags } = this.scopeStack[i];
-      if (flags & ScopeFlag.VAR) {
-        return flags;
-      }
-    }
-  }
-  // Could be useful for `arguments`, `this`, `new.target`, `super()`, `super.property`, and `super[property]`.
-  currentThisScopeFlags() {
-    for (let i = this.scopeStack.length - 1; ; i--) {
-      const { flags } = this.scopeStack[i];
-      if (flags & (ScopeFlag.VAR | ScopeFlag.CLASS_BASE) && !(flags & ScopeFlag.ARROW)) {
-        return flags;
-      }
-    }
-  }
-};
 export {
   lowercaseO as $,
   backslash as A,
@@ -3030,7 +2724,7 @@ export {
   lowercaseX as Z,
   uppercaseX as _,
   rightCurlyBrace as a,
-  tokenComesBeforeExpression as a$,
+  external_exports as a$,
   uppercaseO as a0,
   lowercaseB as a1,
   uppercaseB as a2,
@@ -3042,32 +2736,32 @@ export {
   leftParenthesis as a8,
   createPositionWithColumnOffset as a9,
   isDigit as aA,
-  ParseErrorEnum as aB,
-  tokenIsIdentifier as aC,
+  tokenIsIdentifier as aB,
+  tokenIsLoop as aC,
   tokenIsKeywordOrIdentifier as aD,
-  tokenIsTSTypeOperator as aE,
-  tokenIsTSDeclarationStart as aF,
-  tokenIsTemplate as aG,
-  tokenCanStartExpression as aH,
-  tokenOperatorPrecedence as aI,
-  ScopeHandler as aJ,
-  NameType as aK,
-  Scope as aL,
-  tokenIsFlowInterfaceOrTypeOrOpaque as aM,
-  isIteratorStart as aN,
-  tokenIsLoop as aO,
-  tokenIsAssignment as aP,
-  tokenIsOperator as aQ,
-  tokenIsRightAssociative as aR,
-  UnparenthesizedPipeBodyDescriptions as aS,
-  tokenIsPrefix as aT,
-  tokenIsPostfix as aU,
-  canBeReservedWord as aV,
-  isKeyword as aW,
-  isReservedWord as aX,
-  isStrictReservedWord as aY,
-  getExportedToken as aZ,
-  tokenKeywordOrIdentifierIsKeyword as a_,
+  tokenIsAssignment as aE,
+  tokenCanStartExpression as aF,
+  tokenOperatorPrecedence as aG,
+  tokenIsOperator as aH,
+  tokenIsRightAssociative as aI,
+  UnparenthesizedPipeBodyDescriptions as aJ,
+  tokenIsPrefix as aK,
+  tokenIsPostfix as aL,
+  tokenIsTemplate as aM,
+  canBeReservedWord as aN,
+  isKeyword as aO,
+  isReservedWord as aP,
+  isStrictReservedWord as aQ,
+  getExportedToken as aR,
+  tokenKeywordOrIdentifierIsKeyword as aS,
+  ParseErrorEnum as aT,
+  tokenIsTSTypeOperator as aU,
+  tokenIsTSDeclarationStart as aV,
+  tokenIsFlowInterfaceOrTypeOrOpaque as aW,
+  isIteratorStart as aX,
+  tokenComesBeforeExpression as aY,
+  getComponentSchema as aZ,
+  readCatalog as a_,
   lowercaseV as aa,
   lowercaseU as ab,
   lowercaseN as ac,
@@ -3095,50 +2789,25 @@ export {
   uppercaseF as ay,
   lowercaseA as az,
   isStrictBindOnlyReservedWord as b,
-  getComponentSchema as b0,
-  isLibraryPackType as b1,
-  readCatalog as b2,
-  external_exports as b3,
-  packSlotOnOwnId as b4,
-  internalComponentTypeNote as b5,
-  emptyLibraryHostError as b6,
-  getCatalog as b7,
-  defaultPack as b8,
-  serverLibraryPacks as b9,
-  updateAppSettingsTool as bA,
-  newPackSet as bB,
-  editContractSchema as bC,
-  generateEditContract as bD,
-  verifyLibrarySelection as bE,
-  workspaceUserActionTools as bF,
-  readCatalogBytes as bG,
-  allComponentSchemas as bH,
-  getLegacyComponentReplacement as ba,
-  packRowSlotNames as bb,
-  packSlotNames as bc,
-  fail as bd,
-  resolveRef as be,
-  ok as bf,
-  activePackSet as bg,
-  registerComponentSchemas as bh,
-  registerLibraryPacks as bi,
-  componentLibraryChoices as bj,
-  downgradeFlexForLibrary as bk,
-  resolveComponentLibrary as bl,
-  toLibraryComponent as bm,
-  missingLibraryPins as bn,
-  libraryTypeOf as bo,
-  savedComponentLibrary as bp,
-  checkedLibrarySelection as bq,
-  COMPONENT_PACK_DESCRIPTION as br,
-  exposeActions as bs,
-  componentLibraryWarnings as bt,
-  unpinnedLibraries as bu,
-  inPackSet as bv,
-  listWorkspaceAppsTool as bw,
-  listWorkspaceFoldersTool as bx,
-  listWorkspaceUsersTool as by,
-  manageWorkspaceUsersTool as bz,
+  internalComponentTypeNote as b0,
+  getCatalog as b1,
+  getLegacyComponentReplacement as b2,
+  fail as b3,
+  resolveRef as b4,
+  ok as b5,
+  registerComponentSchemas as b6,
+  exposeActions as b7,
+  listWorkspaceAppsTool as b8,
+  listWorkspaceFoldersTool as b9,
+  listWorkspaceUsersTool as ba,
+  manageWorkspaceUsersTool as bb,
+  updateAppSettingsTool as bc,
+  prepareSqlDiscoveryQueries as bd,
+  editContractSchema as be,
+  generateEditContract as bf,
+  workspaceUserActionTools as bg,
+  readCatalogBytes as bh,
+  allComponentSchemas as bi,
   isIdentifierChar as c,
   tokenIsLiteralPropertyName as d,
   ScopeFlag as e,
