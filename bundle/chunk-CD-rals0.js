@@ -1,15 +1,12 @@
 import { createRequire } from "node:module";
-import { h as hasNonEmptyDefinition, b as bodyParentId, i as isFlexContainerType, a as batchChildOrders, c as childOrderProperty, d as appendedChildOrders, e as isCodeModeApp, p as packDefaultDefinition, f as definition, g as codeCliProblem, n as nodeCatalog, v as validateGraph, s as specSchema, j as compileGraph, k as assertWorkflowJavaScript, l as controlFlowEdges, m as humanConfigurationErrors } from "./chunk-BFqpMBPU.js";
-import { e5 as tableQuotaError, eb as staticBooleanBinding, ec as TableQuotaError, ed as booleanBindingValue, ee as isCanonicalStaticBooleanBinding, ef as paintsDarkCanvasInLightMode } from "./chunk-ClD2P6QX.js";
-import { b3 as external_exports, bn as branchIdFor, bo as downgradeFlexForLibrary, bm as sameVersionId, bp as resolveComponentLibrary, bq as versionIdentityOf, bk as componentLibraryChoices, br as toLibraryComponent, bs as missingLibraryPins, bt as APP_UUID, bu as VersionMismatchError, bv as versionBranchMismatch, bw as libraryTypeOf, be as fail, bg as ok, bx as savedComponentLibrary, by as checkedLibrarySelection, b8 as defaultPack, bz as COMPONENT_PACK_DESCRIPTION, bA as exposeActions } from "./chunk-C4LG2rIm.js";
-import { e as encodeComponentParent, d as decodeComponentParent, i as isPackContainerType, n as assertPageIcon, o as isMisplacedStyleKey } from "./chunk-CYQPO5o1.js";
-import { h as resolvePackSlot } from "./chunk-CDVmqfWU.js";
-import { a as assertPersistableQueryToggles, n as normalizeToolJetDbSqlMode, r as runpyReturnError, c as normalizeWorkflowQueryOptions, d as assertWorkflowQueryOptions, w as workflowMappingMatches, e as normalizeQueryOptions, f as normalizeQueryToggles, v as validateQueryOptions, i as issueMessages } from "./chunk-4Cl41bwJ.js";
+import { eo as downgradeFlexForLibrary, e5 as tableQuotaError, ep as staticBooleanBinding, eq as resolveComponentLibrary, en as componentLibraryChoices, er as TableQuotaError, es as toLibraryComponent, et as missingLibraryPins, eu as booleanBindingValue, ev as isCanonicalStaticBooleanBinding, ew as libraryTypeOf } from "./chunk-CqXAPOCM.js";
+import { b as branchIdFor, h as hasNonEmptyDefinition, a as bodyParentId, i as isFlexContainerType, c as batchChildOrders, d as childOrderProperty, e as appendedChildOrders, s as sameVersionId, v as versionIdentityOf, f as isCodeModeApp, p as packDefaultDefinition, A as APP_UUID, V as VersionMismatchError, g as versionBranchMismatch, j as definition } from "./chunk-CqLXuF4f.js";
+import { e as encodeComponentParent, d as decodeComponentParent, i as isPackContainerType, n as assertPageIcon, o as isMisplacedStyleKey } from "./chunk-CUY35Y-j.js";
+import { j as resolvePackSlot } from "./chunk-DvdzIN5V.js";
+import { a as assertPersistableQueryToggles, n as normalizeToolJetDbSqlMode, r as runpyReturnError, c as normalizeWorkflowQueryOptions, d as assertWorkflowQueryOptions, w as workflowMappingMatches } from "./chunk-DaYFzIbg.js";
+import { a$ as external_exports } from "./chunk-CCGPIoWL.js";
 import { randomUUID, createHash } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
-import { existsSync, readFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
 createRequire(import.meta.url);
 var record = (value) => value && typeof value === "object" && !Array.isArray(value) ? value : {};
 var branchId = (version) => version.branchId ?? version.branch_id ?? record(version.branch).id;
@@ -1240,6 +1237,15 @@ var workspaceFoldersResponse = external_exports.object({
     folder_apps: external_exports.array(external_exports.object({ app_id: external_exports.string().min(1) }))
   }))
 });
+var queryFoldersResponse = external_exports.object({
+  folders: external_exports.array(external_exports.object({ id: external_exports.string().min(1), name: external_exports.string() }).loose()),
+  folderMappings: external_exports.array(external_exports.object({
+    parentId: external_exports.string().nullable().optional(),
+    childId: external_exports.string().min(1),
+    childType: external_exports.string(),
+    index: external_exports.number()
+  }).loose())
+}).loose();
 var workspaceAppsResponse = external_exports.object({
   apps: external_exports.array(external_exports.object({ id: external_exports.string().min(1) }).loose()),
   meta: external_exports.object({ folder_count: external_exports.number().int().nonnegative() }).loose()
@@ -1279,6 +1285,7 @@ function workspaceAccessKeys(type) {
     return ["canEdit", "canView"];
   return WORKSPACE_ACCESS_KEYS.filter((key) => !["canConfigure", "canUse"].includes(key));
 }
+var APP_LOOKUP_PAGE_LIMIT = 50;
 var PartialWriteError = class extends Error {
   completed;
   failures;
@@ -1732,31 +1739,90 @@ function createClient(auth, config) {
   async function getQueryAppSummary(versionId, appId) {
     if (!appId && lastAppVersion?.versionId === versionId)
       appId = lastAppVersion.appId;
-    if (appId)
-      return getAppSummary(appId, versionId);
+    return getAppSummary(appId || await findAppForVersion(versionId), versionId);
+  }
+  async function findAppForVersion(versionId) {
+    const owns = (app) => app.editing_version?.id === versionId || app.current_version_id === versionId || Boolean(app.app_versions?.some((version) => version.id === versionId));
+    const inVersions = async (ids, tolerant) => {
+      for (const id2 of ids) {
+        const res = await auth.authedFetch(`/api/apps/${encodeURIComponent(id2)}/versions?includeDefaultBranchVersions=true`);
+        if (res.status === 403 || res.status === 404 || tolerant && !res.ok)
+          continue;
+        await assertOk(res, "find target app version");
+        const { versions } = await res.json();
+        if (versions.some((version) => version.id === versionId))
+          return id2;
+      }
+      return void 0;
+    };
     const candidates = /* @__PURE__ */ new Set();
+    const morePages = /* @__PURE__ */ new Map();
     for (const type of ["front-end", "module", "workflow"]) {
       const res = await auth.authedFetch(`/api/apps?all=true&type=${type}`);
       if (res.status === 403)
         continue;
       await assertOk(res, "find app for script query");
-      const { apps } = await res.json();
+      const { apps, meta } = await res.json();
       for (const app of apps) {
-        if (app.editing_version?.id === versionId || app.current_version_id === versionId || app.app_versions?.some((version) => version.id === versionId))
-          return getAppSummary(app.id, versionId);
+        if (owns(app))
+          return app.id;
         candidates.add(app.id);
       }
+      if (typeof meta?.total_pages === "number" && meta.total_pages > 1)
+        morePages.set(type, meta.total_pages);
     }
-    for (const id2 of candidates) {
-      const res = await auth.authedFetch(`/api/apps/${encodeURIComponent(id2)}/versions?includeDefaultBranchVersions=true`);
-      if (res.status === 403 || res.status === 404)
-        continue;
-      await assertOk(res, "find target app version");
-      const { versions } = await res.json();
-      if (versions.some((version) => version.id === versionId))
-        return getAppSummary(id2, versionId);
+    const found = await inVersions(candidates, false);
+    if (found)
+      return found;
+    const later = /* @__PURE__ */ new Set();
+    for (const [type, pages] of morePages) {
+      for (let page2 = 2; page2 <= Math.min(pages, APP_LOOKUP_PAGE_LIMIT); page2++) {
+        const res = await auth.authedFetch(`/api/apps?all=true&type=${type}&page=${page2}`).catch(() => void 0);
+        if (!res?.ok)
+          break;
+        const { apps } = await res.json().catch(() => ({ apps: [] }));
+        for (const app of apps ?? []) {
+          if (owns(app))
+            return app.id;
+          if (!candidates.has(app.id))
+            later.add(app.id);
+        }
+      }
     }
+    const paged = await inVersions(later, true);
+    if (paged)
+      return paged;
     throw new Error("Cannot find the target version in your accessible apps. Pass its app_id to check it directly.");
+  }
+  async function getVersionEditState(versionId, appId) {
+    if (!appId && lastAppVersion?.versionId === versionId)
+      appId = lastAppVersion.appId;
+    const owner = appId || await findAppForVersion(versionId);
+    const res = await auth.authedFetch(`/api/v2/apps/${encodeURIComponent(owner)}/versions/${encodeURIComponent(versionId)}?mode=edit`);
+    await assertOk(res, "getVersionEditState");
+    const full = await res.json();
+    const editing = full.editing_version ?? full.editingVersion;
+    if (String(editing?.id ?? "").toLowerCase() !== versionId.toLowerCase()) {
+      throw new Error(`ToolJet getVersionEditState failed: requested version ${versionId} of app ${owner}, but the response identified ${String(editing?.id)}. Pass the version's own app_id.`);
+    }
+    const releasePointer = "current_version_id" in full ? full.current_version_id : "currentVersionId" in full ? full.currentVersionId : void 0;
+    const missing = [
+      !("status" in editing) || editing.status !== null && typeof editing.status !== "string" ? "draft status" : "",
+      releasePointer === void 0 ? "release pointer" : "",
+      typeof full.should_freeze_editor !== "boolean" ? "editor freeze flag" : ""
+    ].filter(Boolean);
+    if (missing.length) {
+      throw new Error(`ToolJet's version read for ${versionId} has no ${missing.join(", ")}`);
+    }
+    if (full.id)
+      lastAppVersion = { appId: full.id, versionId };
+    return {
+      appId: full.id ?? owner,
+      status: editing.status,
+      released: String(releasePointer ?? "").toLowerCase() === versionId.toLowerCase(),
+      frozen: full.should_freeze_editor === true,
+      ...typeof full.editorEnvironment?.name === "string" ? { environment: full.editorEnvironment.name } : {}
+    };
   }
   async function codeAppsRefuseScripts() {
     const res = await auth.authedFetch("/api/config");
@@ -2231,7 +2297,7 @@ function createClient(auth, config) {
             if (!(error instanceof SavedBuildScanRequired))
               throw error;
             timeoutError = error;
-            await Promise.race([new Promise((resolve2) => setTimeout(resolve2, 2e3)), timeout]);
+            await Promise.race([new Promise((resolve) => setTimeout(resolve, 2e3)), timeout]);
           }
         }
       } finally {
@@ -2827,7 +2893,7 @@ function createClient(auth, config) {
         return res;
       if (Array.isArray(row) && /['"]0['"] column|column ['"]0['"]/i.test(body))
         return res;
-      await new Promise((resolve2) => setTimeout(resolve2, SCHEMA_CACHE_RETRY_DELAYS_MS[schemaWaits]));
+      await new Promise((resolve) => setTimeout(resolve, SCHEMA_CACHE_RETRY_DELAYS_MS[schemaWaits]));
       schemaWaits += 1;
     }
   }
@@ -2913,8 +2979,8 @@ function createClient(auth, config) {
   async function createQuery(params, batchCheck) {
     const previous = queryCreateTails.get(params.versionId);
     let release;
-    const tail = new Promise((resolve2) => {
-      release = resolve2;
+    const tail = new Promise((resolve) => {
+      release = resolve;
     });
     queryCreateTails.set(params.versionId, tail);
     await previous;
@@ -2948,7 +3014,8 @@ function createClient(auth, config) {
     const res = await auth.authedFetch(`/api/data-queries/data-sources/${params.dataSourceId}/versions/${params.versionId}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ kind, name: params.name, options: params.options })
+      // folder_id only when asked: a server older than query folders may refuse a property it does not know.
+      body: JSON.stringify({ kind, name: params.name, options: params.options, ...params.folderId ? { folder_id: params.folderId } : {} })
     });
     await assertOk(res, "createQuery");
     const body = await res.json();
@@ -2976,9 +3043,13 @@ function createClient(auth, config) {
       dataSourceId: q.dataSourceId,
       name: q.name,
       options: q.options,
-      kind: q.kind
+      kind: q.kind,
+      ...q.folderId ? { folderId: q.folderId } : {}
     }, batchCheck)));
-    const completed = settled.flatMap((result) => result.status === "fulfilled" ? [result.value] : result.reason instanceof PartialWriteError ? result.reason.completed : []);
+    const saved = settled.map((result) => result.status === "fulfilled" ? [result.value] : result.reason instanceof PartialWriteError ? result.reason.completed : []);
+    if (params.onCreated)
+      saved.forEach((queries, index) => queries.forEach((query2) => params.onCreated(index, query2)));
+    const completed = saved.flat();
     const failures = settled.flatMap((result, index) => result.status === "rejected" ? [`${params.queries[index].name}: ${result.reason instanceof Error ? result.reason.message : String(result.reason)}`] : []);
     if (failures.length)
       throw new PartialWriteError("createQueries", completed, failures);
@@ -3386,6 +3457,51 @@ function createClient(auth, config) {
       ...query2.data_source_id ? { datasource_settings_url: datasourceManagementUrl(orgSlug, query2.data_source_id) } : {}
     }));
   }
+  async function listQueryFolders(versionId) {
+    const res = await auth.authedFetch(`/api/data-query-folders?appVersionId=${encodeURIComponent(versionId)}`);
+    await assertOk(res, "listQueryFolders");
+    const parsed = queryFoldersResponse.safeParse(await res.json());
+    if (!parsed.success)
+      throw new Error("Unexpected query folders response from ToolJet.");
+    return parsed.data;
+  }
+  async function createQueryFolder(versionId, name) {
+    const res = await auth.authedFetch("/api/data-query-folders", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name, appVersionId: versionId })
+    });
+    await assertOk(res, "createQueryFolder");
+    const body = await res.json();
+    if (typeof body.folder?.id !== "string")
+      throw new Error("Unexpected create query folder response from ToolJet.");
+    return { id: body.folder.id, name: typeof body.folder.name === "string" ? body.folder.name : name };
+  }
+  async function renameQueryFolder(folderId, name) {
+    const res = await auth.authedFetch(`/api/data-query-folders/${encodeURIComponent(folderId)}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name })
+    });
+    await assertOk(res, "renameQueryFolder");
+  }
+  async function deleteQueryFolder(folderId) {
+    const res = await auth.authedFetch(`/api/data-query-folders/${encodeURIComponent(folderId)}`, {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      // folder_and_queries would delete the queries without delete_query's reference checks: never sent.
+      body: JSON.stringify({ mode: "folder_only" })
+    });
+    await assertOk(res, "deleteQueryFolder");
+  }
+  async function reorderQueryFolderItems(items) {
+    const res = await auth.authedFetch("/api/data-query-folders/batch-reorder", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ items })
+    });
+    await assertOk(res, "reorderQueryFolderItems");
+  }
   async function getQuery(queryId, versionId) {
     const query2 = (await getQueries(versionId)).find((candidate) => candidate.id === queryId);
     if (!query2)
@@ -3617,6 +3733,12 @@ function createClient(auth, config) {
     updateQueryDatasource,
     deleteQuery,
     getQueries,
+    listQueryFolders,
+    getVersionEditState,
+    createQueryFolder,
+    renameQueryFolder,
+    deleteQueryFolder,
+    reorderQueryFolderItems,
     getQuery,
     hasRows,
     runQuery,
@@ -3637,764 +3759,20 @@ function pageOrderIndex(page2) {
     return page2.pageGroupIndex;
   return typeof page2?.index === "number" ? page2.index : void 0;
 }
-createRequire(import.meta.url);
-var colorPair = external_exports.object({
-  light: external_exports.string().trim().min(1).max(100).describe("Color used in light mode; hex is recommended."),
-  dark: external_exports.string().trim().min(1).max(100).describe("Color used in dark mode; hex is recommended.")
-}).strict();
-var themeDefinition = external_exports.object({
-  brand: external_exports.object({
-    colors: external_exports.object({
-      primary: colorPair,
-      secondary: colorPair.optional(),
-      tertiary: colorPair.optional()
-    }).strict()
-  }).strict(),
-  text: external_exports.object({
-    font: external_exports.string().trim().min(1).max(200),
-    colors: external_exports.object({
-      primary: colorPair,
-      placeholder: colorPair.optional(),
-      disabled: colorPair.optional()
-    }).strict()
-  }).strict(),
-  border: external_exports.object({
-    radius: external_exports.object({
-      default: external_exports.number().nonnegative(),
-      small: external_exports.number().nonnegative(),
-      large: external_exports.number().nonnegative()
-    }).strict(),
-    colors: external_exports.object({
-      default: colorPair,
-      weak: colorPair.optional(),
-      disabled: colorPair.optional()
-    }).strict()
-  }).strict(),
-  systemStatus: external_exports.object({
-    colors: external_exports.object({
-      success: colorPair,
-      error: colorPair.optional(),
-      warning: colorPair.optional()
-    }).strict()
-  }).strict(),
-  surface: external_exports.object({
-    colors: external_exports.object({
-      appBackground: colorPair,
-      surface1: colorPair,
-      surface2: colorPair,
-      surface3: colorPair
-    }).strict()
-  }).strict()
-}).strict();
-var ACCENT_MENU = [
-  { name: "Indigo", hex: "#4F46E5", fits: "software, analytics, internal tools" },
-  { name: "Violet", hex: "#7C3AED", fits: "creative, education, product teams" },
-  { name: "Fuchsia", hex: "#C026D3", fits: "consumer, beauty, events" },
-  { name: "Rose", hex: "#E11D48", fits: "hospitality, retail, food" },
-  { name: "Coral", hex: "#EA580C", fits: "logistics, field service, sports" },
-  { name: "Amber", hex: "#B45309", fits: "manufacturing, construction, real estate" },
-  { name: "Emerald", hex: "#059669", fits: "finance, sustainability, health" },
-  { name: "Teal", hex: "#0D9488", fits: "healthcare, travel, operations" },
-  { name: "Sky", hex: "#0284C7", fits: "support, IT, aviation, marine" }
-];
-var MENU_TEXT = ACCENT_MENU.map((a) => `${a.name} ${a.hex} (${a.fits})`).join(", ");
-var hsl = (hex2) => {
-  const m = /^#?([0-9a-f]{6}|[0-9a-f]{3})$/i.exec(hex2.trim());
-  if (!m)
-    return null;
-  const full = m[1].length === 3 ? m[1].replace(/./g, (c) => c + c) : m[1];
-  const [r, g, b] = [0, 2, 4].map((i) => parseInt(full.slice(i, i + 2), 16) / 255);
-  const max = Math.max(r, g, b);
-  const min = Math.min(r, g, b);
-  const l = (max + min) / 2;
-  const d = max - min;
-  if (d === 0)
-    return { h: 0, s: 0, l };
-  const s = d / (1 - Math.abs(2 * l - 1));
-  const h = max === r ? (g - b) / d % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
-  return { h: (h * 60 + 360) % 360, s, l };
-};
-var accentWarning = (definition2) => {
-  const light = definition2?.brand?.colors?.primary?.light;
-  if (typeof light !== "string")
-    return null;
-  const c = hsl(light);
-  if (!c)
-    return null;
-  const kind = c.l < 0.22 ? "near-black" : c.s < 0.2 ? "grey" : c.h >= 212 && c.h <= 226 && c.s > 0.75 && c.l >= 0.45 && c.l <= 0.66 ? "the stock blue" : null;
-  if (!kind)
-    return null;
-  return `The theme's primary ${light} is ${kind}, which reads plain. Unless the request names this colour or the brand uses it, pick an accent from the menu by the request's brand, industry or mood: ${MENU_TEXT}. Keep the canvas and neutrals light and lightly tinted toward it.`;
-};
-var STANDARD_PRIMARY = { brand: { colors: { primary: { light: "#2563EB" } } } };
-var here = dirname(fileURLToPath(import.meta.url));
-var standardThemeCandidates = [
-  resolve(here, "../../data/default-theme.json"),
-  resolve(here, "../data/default-theme.json")
-];
-var standardThemeCache;
-function loadStandardTheme() {
-  if (!standardThemeCache) {
-    const path = standardThemeCandidates.find((candidate) => existsSync(candidate));
-    if (!path) {
-      throw new Error(`standard theme file not found (looked in ${standardThemeCandidates.join(", ")})`);
-    }
-    standardThemeCache = JSON.parse(readFileSync(path, "utf8"));
-  }
-  return standardThemeCache;
-}
-var derivedThemeSchema = external_exports.object({
-  name: external_exports.string().trim().min(5).max(100),
-  definition: themeDefinition
-}).strict();
-async function resolveTheme(client, choice) {
-  const themes2 = await client.listAppThemes();
-  if (process.env.MCP_AGENT_PACK_LOOK === "own" && (choice === "standard" || choice === "workspace_default")) {
-    const basic = themes2.find((theme) => theme.isBasic && !theme.isDisabled);
-    if (basic)
-      return basic;
-  }
-  const wanted = choice === "standard" ? loadStandardTheme() : typeof choice === "object" ? choice : void 0;
-  if (wanted) {
-    const existing = themes2.find((theme) => theme.name === wanted.name && !theme.isDisabled);
-    if (existing)
-      return existing;
-    return client.createAppTheme({ name: wanted.name, definition: wanted.definition, isDefault: false });
-  }
-  const named = themes2.find((theme) => theme.name === choice || theme.id === choice);
-  if (!named)
-    throw new Error(`Theme "${String(choice)}" is not available in the active workspace.`);
-  if (named.isDisabled)
-    throw new Error(`Theme "${named.name}" is disabled and cannot be selected.`);
-  return named;
-}
-function createAppTool(client) {
-  return {
-    name: "create_app",
-    title: "Create App",
-    annotations: {
-      readOnlyHint: false,
-      destructiveHint: false,
-      openWorldHint: false
-    },
-    description: 'Create a new ToolJet app with a first version and home page. Returns app_id, version_id, home_page_id, editor_url, viewer_url, datasources_url, app_url (a backward-compatible alias for editor_url), and the theme that was applied. Honor explicit or selected themes first. Otherwise derive a theme from a brand, industry or customer type (see references/themes.md) and pass theme:{name, definition}; include complete brand, text, border, systemStatus and surface tokens with light/dark values, not a font-only or partial definition. It is created once per workspace by name and applied. Otherwise the app gets the standard theme ("ToolJet Modern": neutral greys, hairline borders, 8/6/12 radii, blue primary). Pass theme:"workspace_default" to leave the app on the workspace default, or an existing theme name/id to reuse one. No theme is ever set as the workspace default. If a theme cannot be created (for example a licence gate) the app is still created and the result carries a theme warning. New apps are built in ToolJet UI 2.0 (component_library "ui2": types starting with Shad, laid out in FlexContainers); pass component_library "ui1" only when the user asks for the classic ToolJet widgets. For a Code mode app (React code, built with the code_app_* tools) pass build_mode "code": the build mode is fixed when the app is created, so an app created without it stays visual. A Code mode app takes no theme, component_library or component_pack (its look lives in its code); call code_app_scaffold with its app_id next.',
-    inputSchema: {
-      name: external_exports.string().min(1),
-      theme: external_exports.union([external_exports.string().min(1), derivedThemeSchema]).optional(),
-      app_mode: external_exports.enum(["light", "dark"]).optional().describe("Open the app in this mode. Pass 'dark' when the request asks for a dark app, so the theme's dark values paint every surface; never paint dark backgrounds by hand on a light-mode app."),
-      component_library: external_exports.enum(["ui1", "ui2"]).optional().describe('The component library the app is built in, saved on the app (the components panel lists it). Default "ui2", ToolJet UI 2.0; "ui1" (ToolJet UI 1.0, the native widgets) only when the user asks for it.'),
-      library_selection: external_exports.string().optional().describe("Exact picker value published in the workspace catalog; use for a named pack or custom library."),
-      component_pack: external_exports.string().regex(/^[a-z0-9]+$/i).optional().describe(COMPONENT_PACK_DESCRIPTION),
-      build_mode: external_exports.enum(["visual", "code"]).optional().describe('How the app is built, fixed at creation. Default "visual" (ToolJet components on the canvas). "code" makes a Code mode app: React code written with the code_app_* tools. Ask the user which they want when the request does not say.')
-    },
-    async handler(args) {
-      try {
-        if (args.build_mode === "code") {
-          const cliProblem = await codeCliProblem();
-          if (cliProblem)
-            return fail(new Error(cliProblem));
-          const created2 = await client.createApp(args.name, { buildMode: "code" });
-          const ignored = ["theme", "app_mode", "component_library", "component_pack", "library_selection"].filter((k) => args[k] !== void 0);
-          return ok({
-            ...created2,
-            ...ignored.length ? { note: `Not applied to a Code mode app: ${ignored.join(", ")}. Its look is set in its code (frontend/styles/theme.css).` } : {},
-            next: "code_app_scaffold with this app_id."
-          });
-        }
-        if (typeof args.theme === "object")
-          derivedThemeSchema.parse(args.theme);
-        const savedLibrary = args.library_selection === void 0 ? savedComponentLibrary(args.component_library ?? "ui2", args.component_pack) : checkedLibrarySelection(args.library_selection, args.component_library, args.component_pack);
-        const created = await client.createApp(args.name);
-        const componentLibrary = args.component_library ?? "ui2";
-        const choice = args.theme ?? "standard";
-        const result = {
-          ...created,
-          component_library: componentLibrary,
-          ...args.library_selection ? { library_selection: args.library_selection } : {},
-          ...!args.library_selection && componentLibrary === "ui2" && (args.component_pack || defaultPack()) ? { component_pack: (args.component_pack || defaultPack()).toLowerCase() } : {},
-          theme: { mode: "workspace_default" }
-        };
-        const saveLibrary = () => Promise.resolve().then(() => client.updateAppSettings({
-          appId: created.app_id,
-          versionId: created.version_id,
-          globalSettings: { componentLibrary: savedLibrary }
-        })).catch((libraryErr) => {
-          result.component_library_warning = `Could not save component_library "${savedLibrary}": ${libraryErr instanceof Error ? libraryErr.message : String(libraryErr)}. ` + (args.library_selection ? "Retry update_app_settings on this version before placing components." : "Build in it anyway.");
-        });
-        if (choice === "workspace_default") {
-          await saveLibrary();
-          return ok(result);
-        }
-        const label = typeof choice === "object" ? choice.name : choice;
-        try {
-          const theme = await resolveTheme(client, choice);
-          const appMode = args.app_mode ?? (typeof choice === "object" && paintsDarkCanvasInLightMode(choice.definition) ? "dark" : void 0);
-          await client.updateAppSettings({
-            appId: created.app_id,
-            versionId: created.version_id,
-            globalSettings: { theme, componentLibrary: savedLibrary, ...appMode ? { appMode } : {} }
-          });
-          const mode = choice === "standard" ? "standard" : typeof choice === "object" ? "derived" : "named";
-          const accentNote = mode === "standard" ? accentWarning(STANDARD_PRIMARY) : mode === "derived" ? accentWarning(choice.definition) : null;
-          result.theme = { mode, id: theme.id, name: theme.name, ...appMode ? { app_mode: appMode } : {}, ...accentNote ? { accent_note: accentNote } : {} };
-        } catch (themeErr) {
-          await saveLibrary();
-          result.theme = {
-            mode: "workspace_default",
-            warning: `Could not apply theme "${label}": ${themeErr instanceof Error ? themeErr.message : String(themeErr)}. The app was created on the workspace default theme.`
-          };
-        }
-        return ok(result);
-      } catch (err) {
-        return fail(err);
-      }
-    }
-  };
-}
-var THEME_LICENCE_USER_MESSAGE = "Custom themes are not included in your current ToolJet plan, so this app uses the workspace default theme. Upgrading your plan enables branded themes; the app can be re-themed in one request afterwards.";
-async function applyToApp(client, theme, args, definition2) {
-  if (!args.app_id || !args.version_id)
-    return void 0;
-  const mode = args.app_mode ?? (paintsDarkCanvasInLightMode(definition2) ? "dark" : void 0);
-  await client.updateAppSettings({
-    appId: args.app_id,
-    versionId: args.version_id,
-    globalSettings: { theme, ...mode ? { appMode: mode } : {} }
-  });
-  return { app_id: args.app_id, version_id: args.version_id, ...mode ? { app_mode: mode } : {} };
-}
-var hex = (h, s, l) => {
-  const channel = (n) => {
-    const k = (n + h / 30) % 12;
-    return Math.round(255 * (l - s * Math.min(l, 1 - l) * Math.max(-1, Math.min(k - 3, 9 - k, 1)))).toString(16).padStart(2, "0");
-  };
-  return `#${channel(0)}${channel(8)}${channel(4)}`;
-};
-function definitionFromChoices(args) {
-  const accent = args.primary ? hsl(args.primary) : null;
-  if (!args.primary || !accent)
-    return void 0;
-  const { h, s: sat, l } = accent;
-  const pair = (light, dark, hue = h) => ({ light: hex(hue, light[0], light[1]), dark: hex(hue, dark[0], dark[1]) });
-  const base = loadStandardTheme().definition;
-  const radius = args.radius ?? base.border.radius.default;
-  return {
-    brand: {
-      colors: {
-        primary: { light: args.primary, dark: hex(h, sat, Math.max(l, 0.62)) },
-        secondary: pair([0.45, 0.22], [0.4, 0.78]),
-        tertiary: pair([0.65, 0.42], [0.65, 0.68], (h + 35) % 360)
-      }
-    },
-    text: {
-      font: args.font ?? base.text.font,
-      colors: { primary: pair([0.28, 0.13], [0.18, 0.94]), placeholder: pair([0.12, 0.45], [0.1, 0.65]), disabled: pair([0.1, 0.68], [0.08, 0.45]) }
-    },
-    border: {
-      radius: { default: radius, small: Math.max(radius - 2, 0), large: radius + 4 },
-      colors: { default: pair([0.22, 0.86], [0.12, 0.24]), weak: pair([0.24, 0.91], [0.12, 0.19]), disabled: pair([0.16, 0.82], [0.1, 0.28]) }
-    },
-    systemStatus: base.systemStatus,
-    surface: {
-      colors: {
-        appBackground: pair([0.3, 0.965], [0.16, 0.075]),
-        surface1: { light: "#ffffff", dark: hex(h, 0.14, 0.11) },
-        surface2: pair([0.28, 0.94], [0.13, 0.145]),
-        surface3: pair([0.24, 0.9], [0.12, 0.19])
-      }
-    }
-  };
-}
-function requireValue(value, label) {
-  if (value === void 0)
-    throw new Error(`manage_theme requires ${label} for this action.`);
-  return value;
-}
-async function readTheme(client, themeId) {
-  const theme = (await client.listAppThemes()).find((candidate) => candidate.id === themeId);
-  if (!theme)
-    throw new Error(`Theme "${themeId}" is not available in the active workspace.`);
-  return theme;
-}
-function manageThemeTool(client) {
-  return {
-    name: "manage_theme",
-    title: "Manage Workspace Theme",
-    // list/create/rename are safe, but the same tool also deletes a theme, so the hint covers its widest action.
-    annotations: {
-      readOnlyHint: false,
-      destructiveHint: true,
-      openWorldHint: false
-    },
-    description: "Manage workspace theme objects through ToolJet's typed theme API. Actions: list, create, set_default, update_definition, rename, delete. Definitions contain brand, text, border, systemStatus, and surface tokens with light/dark values. create with app_id and version_id also applies the theme to that app (in app_mode, else in dark mode when its light-mode canvas is dark), so a new app needs no update_app_settings call; create reuses a theme of the same name, so there is no need to list themes first. Delete requires confirm:true after exact-target approval. list returns id, name and flags only; pass include_definitions:true (or theme_id) to get a definition.",
-    inputSchema: {
-      action: external_exports.enum(["list", "create", "set_default", "update_definition", "rename", "delete"]),
-      theme_id: external_exports.string().uuid().optional(),
-      name: external_exports.string().trim().min(1).max(100).optional(),
-      primary: external_exports.string().regex(/^#[0-9a-fA-F]{6}$/).optional().describe("create: the accent colour as a hex. With font and radius, this is all a theme needs; the rest is derived from its hue"),
-      font: external_exports.string().trim().min(1).max(100).optional().describe("create, with primary: one font family name"),
-      radius: external_exports.number().min(0).max(32).optional().describe("create, with primary: corner radius in px"),
-      definition: themeDefinition.optional(),
-      is_default: external_exports.boolean().optional(),
-      confirm: external_exports.boolean().optional(),
-      include_definitions: external_exports.boolean().optional(),
-      app_id: external_exports.string().uuid().optional().describe("create only: apply the theme to this app as well"),
-      version_id: external_exports.string().uuid().optional().describe("create only, with app_id: the app version to apply it to"),
-      app_mode: external_exports.enum(["light", "dark"]).optional().describe("create only, with app_id: open the app in this mode. Pass 'dark' when the request asks for a dark app: the theme's dark values then paint every surface, and ToolJet's own parts (tables, inputs) draw for them. Never paint dark backgrounds by hand on a light-mode app.")
-    },
-    async handler(args) {
-      try {
-        if (args.action === "list") {
-          const themes2 = await client.listAppThemes();
-          if (args.include_definitions)
-            return ok({ themes: themes2 });
-          if (args.theme_id) {
-            const one = themes2.find((theme) => theme.id === args.theme_id);
-            return one ? ok({ themes: [one] }) : fail(new Error(`Theme "${args.theme_id}" not found.`));
-          }
-          return ok({
-            themes: themes2.map(({ id: id2, name, isDefault, isBasic, isDisabled }) => ({ id: id2, name, isDefault, isBasic, isDisabled })),
-            note: "Definitions omitted; pass include_definitions:true or theme_id to read one."
-          });
-        }
-        if (args.action === "create") {
-          const missing = [
-            ...args.name === void 0 ? ['name (at least 5 characters, the brand or app, e.g. "Harbor Ledger")'] : [],
-            ...args.definition === void 0 && !definitionFromChoices(args) ? ['primary (the accent as a hex colour, e.g. "#0f766e"; font and radius are optional)'] : []
-          ];
-          if (missing.length)
-            throw new Error(`manage_theme create needs ${missing.join(" and ")}. Send them together in one call.`);
-          const name = requireValue(args.name, "name");
-          if (name.length < 5)
-            throw new Error("Theme name must contain at least 5 characters.");
-          if (name === "ToolJet")
-            throw new Error('The reserved theme name "ToolJet" cannot be used.');
-          const existing = (await client.listAppThemes()).find((theme) => theme.name === name && !theme.isDisabled);
-          if (existing) {
-            const applied = await applyToApp(client, existing, args, existing.definition ?? args.definition);
-            return ok({
-              theme: existing,
-              reused: true,
-              ...applied ? { applied } : {},
-              warnings: [
-                `Theme "${name}" already exists in this workspace; returned it instead of creating a duplicate. ` + (applied ? "It is applied to the app." : "Apply it with update_app_settings, or use update_definition to change it.")
-              ]
-            });
-          }
-          try {
-            const definition2 = requireValue(args.definition ?? definitionFromChoices(args), "primary (a hex colour; font and radius are optional)");
-            const created = await client.createAppTheme({
-              name,
-              definition: definition2,
-              isDefault: args.is_default ?? false
-            });
-            const applied = await applyToApp(client, created, args, definition2);
-            const accent = accentWarning(definition2);
-            return ok({ theme: created, ...applied ? { applied } : {}, ...accent ? { warnings: [accent] } : {} });
-          } catch (error) {
-            if (error instanceof ToolJetHttpError && error.status === 451) {
-              return ok({
-                theme: null,
-                licensed: false,
-                user_message: THEME_LICENCE_USER_MESSAGE,
-                warnings: [
-                  "Custom themes are not included in this ToolJet plan (HTTP 451). The app keeps the workspace default theme. Do not retry theme creation or guess a theme id; build the app on the default theme and repeat `user_message` to the user in the closing handoff."
-                ]
-              });
-            }
-            throw error;
-          }
-        }
-        const themeId = requireValue(args.theme_id, "theme_id");
-        await readTheme(client, themeId);
-        if (args.action === "set_default") {
-          await client.setDefaultAppTheme(themeId, args.is_default ?? true);
-          return ok({ theme: await readTheme(client, themeId) });
-        }
-        if (args.action === "update_definition") {
-          await client.updateAppThemeDefinition(themeId, requireValue(args.definition, "definition"));
-          const accent = accentWarning(args.definition);
-          return ok({ theme: await readTheme(client, themeId), ...accent ? { warnings: [accent] } : {} });
-        }
-        if (args.action === "rename") {
-          await client.renameAppTheme(themeId, requireValue(args.name, "name"));
-          return ok({ theme: await readTheme(client, themeId) });
-        }
-        if (args.confirm !== true) {
-          throw new Error(`Deleting theme "${themeId}" requires confirm:true after exact-target user approval.`);
-        }
-        await client.deleteAppTheme(themeId);
-        return ok({ deleted: true, theme_id: themeId });
-      } catch (error) {
-        return fail(error);
-      }
-    }
-  };
-}
-var themes = [
-  {
-    action: "list",
-    name: "list_workspace_themes",
-    title: "List Workspace Theme Definitions",
-    description: "Read workspace themes with id, name, and flags. Unlike list_app_themes, this also supports include_definitions:true for all definitions or theme_id for one full definition. Does not change themes.",
-    required: [],
-    optional: ["theme_id", "include_definitions"],
-    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false }
-  },
-  {
-    action: "create",
-    name: "create_workspace_theme",
-    title: "Create Workspace Theme",
-    description: "Create a custom workspace theme, or reuse an existing active theme of the same name. Supply a name of at least five characters and either a full definition or primary (a hex accent), with optional font and radius, for a new theme. is_default can replace the workspace default. With both app_id and version_id, applies it to that app and selects dark mode for a dark light-mode canvas. License gates apply.",
-    required: ["name"],
-    optional: ["definition", "primary", "font", "radius", "is_default", "app_id", "version_id", "app_mode"],
-    annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false }
-  },
-  {
-    action: "set_default",
-    name: "set_default_workspace_theme",
-    title: "Set Default Workspace Theme",
-    description: "Change whether an existing workspace theme is the default. is_default defaults to true; false removes its default status. Changes the workspace default used by apps.",
-    required: ["theme_id"],
-    optional: ["is_default"],
-    annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false }
-  },
-  {
-    action: "update_definition",
-    name: "update_workspace_theme_definition",
-    title: "Update Workspace Theme Definition",
-    description: "Replace the full token definition of an existing workspace theme, affecting apps using it. Definitions require brand, text, border, systemStatus, and surface tokens with light/dark colors. License gates apply.",
-    required: ["theme_id", "definition"],
-    annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false }
-  },
-  {
-    action: "rename",
-    name: "rename_workspace_theme",
-    title: "Rename Workspace Theme",
-    description: "Replace the name of an existing workspace theme. Requires a theme_id from the active workspace; ToolJet permissions and license gates apply.",
-    required: ["theme_id", "name"],
-    annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false }
-  },
-  {
-    action: "delete",
-    name: "delete_workspace_theme",
-    title: "Delete Workspace Theme",
-    description: "Delete an existing workspace theme only after explicit approval of that exact theme. Requires confirm:true. ToolJet permissions and license gates apply.",
-    required: ["theme_id", "confirm"],
-    annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false }
-  }
-];
-function themeActionTools(source) {
-  return exposeActions(source, themes);
-}
-createRequire(import.meta.url);
-var capabilityRequestSchema = external_exports.object({
-  version_id: external_exports.string().uuid()
-}).strict();
-var datasourceCapabilitySchema = external_exports.enum(["query", "ai-model", "email"]);
-var workflowCapabilityReportSchema = external_exports.object({
-  version_id: external_exports.string().uuid(),
-  authorable_node_types: external_exports.array(external_exports.string()),
-  datasources: external_exports.array(external_exports.object({
-    id: external_exports.string(),
-    name: external_exports.string(),
-    kind: external_exports.string(),
-    capabilities: external_exports.array(datasourceCapabilitySchema)
-  }).strict())
-}).strict();
-var AI_DATASOURCE_KINDS = /* @__PURE__ */ new Set(["openai", "anthropic", "gemini", "mistral_ai"]);
-var EMAIL_DATASOURCE_KINDS = /* @__PURE__ */ new Set(["smtp", "sendgrid", "mailgun"]);
-function datasourceCapabilities(kind) {
-  const capabilities = ["query"];
-  if (AI_DATASOURCE_KINDS.has(kind))
-    capabilities.push("ai-model");
-  if (EMAIL_DATASOURCE_KINDS.has(kind))
-    capabilities.push("email");
-  return capabilities;
-}
-async function getWorkflowCapabilities(client, input) {
-  const { version_id } = capabilityRequestSchema.parse(input);
-  const datasources = await client.workflows.listDatasources(version_id);
-  return workflowCapabilityReportSchema.parse({
-    version_id,
-    authorable_node_types: nodeCatalog.nodes.map((node) => node.type),
-    datasources: datasources.map((datasource) => ({
-      id: datasource.id,
-      name: datasource.name,
-      kind: datasource.kind,
-      capabilities: datasourceCapabilities(datasource.kind)
-    }))
-  });
-}
-function workflowReadiness(graph, structuralErrors) {
-  if (structuralErrors.length)
-    return { runtime_readiness: "blocked", blockers: structuralErrors };
-  const adjacency = new Map(graph.nodes.map((node) => [node.id, []]));
-  for (const edge of controlFlowEdges(graph))
-    adjacency.get(edge.source)?.push(edge.target);
-  const reachable = /* @__PURE__ */ new Set();
-  const visit = (id2) => {
-    if (reachable.has(id2))
-      return;
-    reachable.add(id2);
-    for (const target of adjacency.get(id2) ?? [])
-      visit(target);
-  };
-  for (const start of graph.nodes.filter((node) => node.type === "input" && node.data.nodeType === "start"))
-    visit(start.id);
-  const blockers = [];
-  for (const node of graph.nodes.filter((node2) => reachable.has(node2.id))) {
-    const issues = [];
-    if (node.type === "query" && node.data.looped === true && (typeof node.data.iterationValuesCode !== "string" || !node.data.iterationValuesCode.trim()))
-      issues.push("Loop requires an array expression.");
-    if (node.type === "human")
-      issues.push(...humanConfigurationErrors(node.data));
-    if (node.type === "wait") {
-      const duration = node.data.durationSeconds;
-      if (typeof duration !== "number" || !Number.isFinite(duration) || duration < 1 || duration > 2592e3)
-        issues.push("Wait duration must be between 1 second and 30 days.");
-    }
-    if (node.type === "filter" && [node.data.inputExpression, node.data.predicateExpression].some((value) => typeof value !== "string" || !value.trim()))
-      issues.push("Filter requires input and predicate expressions.");
-    if (node.type === "if-condition") {
-      const conditions = Array.isArray(node.data.conditions) ? node.data.conditions : [{ code: node.data.code }];
-      if (!conditions.length || conditions.some((branch) => !branch || typeof branch.code !== "string" || !branch.code.trim()))
-        issues.push("Every condition branch requires an expression.");
-    }
-    for (const message of issues)
-      blockers.push({ code: "node_configuration", path: `nodes.${node.id}`, message });
-  }
-  for (const filter of graph.nodes.filter((node) => node.type === "filter")) {
-    if (!controlFlowEdges(graph).some((edge) => edge.target === filter.id))
-      blockers.push({
-        code: "filter_missing_input",
-        path: `nodes.${filter.id}`,
-        message: "Filter requires one upstream connection before it can run."
-      });
-  }
-  for (const agent of graph.nodes.filter((node) => node.type === "agent" && reachable.has(node.id))) {
-    const attachment = graph.edges.find((edge) => edge.target === agent.id && edge.targetHandle === "ai-model");
-    const child = attachment && graph.nodes.find((node) => node.id === attachment.source);
-    const definitionId = child?.data.idOnDefinition;
-    const mapping = typeof definitionId === "string" && graph.queries.find((query2) => query2.idOnDefinition === definitionId);
-    if (!attachment || !child || !mapping)
-      blockers.push({
-        code: "agent_missing_model",
-        path: `nodes.${agent.id}.model`,
-        message: "Reachable Agent requires one configured AI model attachment."
-      });
-  }
-  return { runtime_readiness: blockers.length ? "draft_only" : "runnable", blockers };
-}
-var plans = /* @__PURE__ */ new Map();
-var TTL = 30 * 6e4;
-function prune() {
-  for (const [key, plan] of plans)
-    if (plan.expires <= Date.now())
-      plans.delete(key);
-}
-async function prepare(client, workflowId, versionId, spec, ids) {
-  const snapshot = await client.get(workflowId, versionId);
-  if (!snapshot.editable)
-    throw new Error("Only editable draft workflow versions can be changed.");
-  const [queries, datasources] = await Promise.all([client.getQueries(versionId), client.listDatasources(versionId)]);
-  const compiled = compileGraph(snapshot.definition, spec, ids, new Map(datasources.map((datasource) => [datasource.id, datasource.kind])));
-  const warnings = [];
-  const writes = [];
-  const finalDefinitionIds = new Set(compiled.graph.nodes.map((node) => node.data.idOnDefinition).filter((value) => typeof value === "string"));
-  const removedDefinitionIds = new Set(snapshot.definition.nodes.map((node) => node.data.idOnDefinition).filter((value) => typeof value === "string" && !finalDefinitionIds.has(value)));
-  const deletions = [];
-  for (const mapping of snapshot.definition.queries) {
-    if (!removedDefinitionIds.has(mapping.idOnDefinition))
-      continue;
-    if (compiled.graph.queries.some((retained) => retained.id === mapping.id))
-      continue;
-    if (deletions.some((deletion) => deletion.query_id === mapping.id))
-      continue;
-    const node = snapshot.definition.nodes.find((candidate) => candidate.data.idOnDefinition === mapping.idOnDefinition);
-    if (!node)
-      continue;
-    if (!queries.some((query2) => query2.id === mapping.id))
-      throw new Error(`Query ${mapping.id} is missing from the target version.`);
-    deletions.push({ node_id: node.id, definition_id: mapping.idOnDefinition, query_id: mapping.id });
-  }
-  const claimedNames = /* @__PURE__ */ new Set();
-  for (const item of compiled.query_nodes) {
-    const existingMapping = snapshot.definition.queries.find((q) => q.idOnDefinition === item.definition_id);
-    const oldQuery = queries.find((q) => q.id === existingMapping?.id);
-    if (existingMapping && !oldQuery)
-      throw new Error(`Query ${existingMapping.id} is missing from the target version.`);
-    if (oldQuery && snapshot.definition.nodes.filter((n) => snapshot.definition.queries.some((q) => q.id === oldQuery.id && q.idOnDefinition === n.data.idOnDefinition)).length > 1)
-      throw new Error(`Query ${oldQuery.id} is shared by multiple nodes. Shared query editing is unsupported.`);
-    const input = item.role === "workflow-node" ? item.spec : void 0;
-    const datasource = item.role === "agent-model" ? datasources.find((d) => d.id === item.datasource_id) : input.type === "javascript" || input.type === "loop" ? datasources.find((d) => d.kind === "runjs") : datasources.find((d) => d.id === input.datasource_id);
-    const label = item.role === "agent-model" ? "Agent model" : `node ${input.ref}`;
-    if (!datasource)
-      throw new Error(`Datasource unavailable for ${label}.`);
-    if (item.role === "agent-model" && !AI_DATASOURCE_KINDS.has(datasource.kind))
-      throw new Error(`Datasource ${datasource.id} is not an AI model datasource.`);
-    const kind = datasource.kind;
-    const dataSourceId = datasource.id;
-    const name = item.role === "agent-model" ? item.name : input.name;
-    if (oldQuery && (oldQuery.kind !== kind || oldQuery.data_source_id !== dataSourceId))
-      throw new Error(item.role === "agent-model" ? "Changing an Agent model datasource is unsupported; remove the model first, then add its replacement in a second phase." : "Changing an existing query datasource is unsupported; add a new node.");
-    if (oldQuery?.name !== void 0 && oldQuery.name !== name)
-      throw new Error(item.role === "agent-model" ? "Renaming an Agent model query is unsupported; remove the model first, then add its replacement in a second phase." : "Renaming existing queries is unsupported because code references cannot be rewritten safely.");
-    if (claimedNames.has(name) || queries.some((q) => q.name === name && q.id !== oldQuery?.id))
-      throw new Error(`Duplicate query name: ${name}`);
-    claimedNames.add(name);
-    const requestedOptions = item.role === "agent-model" ? item.options : input.type === "javascript" || input.type === "loop" ? { ...oldQuery?.options ?? {}, code: input.code } : input.options;
-    let options = item.role === "agent-model" ? structuredClone(requestedOptions) : normalizeQueryOptions(kind, requestedOptions);
-    if (kind === "workflows")
-      options = (await client.resolveReference(options, snapshot)).options;
-    if (item.role === "workflow-node" && kind === "runjs")
-      assertWorkflowJavaScript(options.code, label);
-    if (item.role === "workflow-node" && kind === "tooljetdb") {
-      const { notes } = normalizeToolJetDbSqlMode(normalizeQueryToggles(requestedOptions));
-      if (notes.length)
-        warnings.push(`${label}: ToolJet DB query: ${notes.join("; ")}.`);
-    }
-    if (item.role === "workflow-node") {
-      const validation2 = validateQueryOptions(kind, options, "workflow");
-      if (validation2.errors.length)
-        throw new Error(issueMessages(validation2.errors).join(" "));
-      warnings.push(...issueMessages(validation2.warnings));
-    }
-    writes.push({ node_id: item.node_id, definition_id: item.definition_id, existing_id: oldQuery?.id, name, dataSourceId: dataSourceId ?? "", kind, options });
-    if (!existingMapping && !compiled.graph.queries.some((mapping) => mapping.idOnDefinition === item.definition_id))
-      compiled.graph.queries.push({ idOnDefinition: item.definition_id, id: `pending:${item.node_id}` });
-  }
-  const stateNames = /* @__PURE__ */ new Set();
-  for (const node of compiled.graph.nodes) {
-    const mapping = compiled.graph.queries.find((mapping2) => mapping2.idOnDefinition === node.data.idOnDefinition);
-    const write = writes.find((write2) => write2.node_id === node.id);
-    const name = node.type === "query" ? write?.name ?? queries.find((query2) => query2.id === mapping?.id)?.name : node.data.nodeName;
-    if (typeof name !== "string" || !name.trim())
-      continue;
-    if (stateNames.has(name))
-      throw new Error(`Duplicate workflow node name: ${name}`);
-    stateNames.add(name);
-  }
-  const queryIds = /* @__PURE__ */ new Set([...queries.map((q) => q.id), ...writes.filter((q) => !q.existing_id).map((q) => `pending:${q.node_id}`)]);
-  const validation = validateGraph(compiled.graph, queryIds);
-  const readiness = workflowReadiness(compiled.graph, validation.errors);
-  return { snapshot, compiled, writes, deletions, validation, readiness, warnings };
-}
-async function lint(client, workflowId, versionId, spec, allowDraft = false) {
-  const prepared = await prepare(client, workflowId, versionId, spec);
-  if (prepared.validation.errors.length || prepared.readiness.runtime_readiness === "draft_only" && !allowDraft)
-    return { ...prepared.validation, ...prepared.readiness, query_warnings: prepared.warnings };
-  prune();
-  while (plans.size >= 200)
-    plans.delete(plans.keys().next().value);
-  const token = randomUUID();
-  plans.set(token, { scope: await client.planScope(), workflowId, versionId, spec: structuredClone(spec), ids: prepared.compiled, allowDraft, expires: Date.now() + TTL });
-  return {
-    plan_token: token,
-    expires_in_seconds: TTL / 1e3,
-    node_ids: prepared.compiled.node_ids,
-    edge_ids: prepared.compiled.edge_ids,
-    ...prepared.validation,
-    ...prepared.readiness,
-    query_warnings: prepared.warnings,
-    changes: { node_upserts: spec.nodes.length, edge_upserts: spec.edges.length, node_removals: spec.remove_node_ids, edge_removals: spec.remove_edge_ids, queries: [...prepared.writes.map((q) => ({ name: q.name, operation: q.existing_id ? "update" : "create" })), ...prepared.deletions.map((q) => ({ query_id: q.query_id, operation: "delete" }))] }
-  };
-}
-async function apply(client, token) {
-  prune();
-  const scope2 = await client.planScope();
-  const plan = plans.get(token);
-  if (!plan || plan.scope !== scope2)
-    throw new Error("Unknown, expired, consumed, or differently scoped plan. Run lint_workflow_spec again.");
-  plans.delete(token);
-  const { compiled, snapshot, writes, deletions, validation, readiness } = await prepare(client, plan.workflowId, plan.versionId, plan.spec, plan.ids);
-  if (validation.errors.length)
-    throw new Error(JSON.stringify(validation.errors));
-  if (readiness.runtime_readiness === "draft_only" && !plan.allowDraft)
-    throw new Error(JSON.stringify(readiness.blockers));
-  const completed = [];
-  let phase = "queries";
-  let attemptedQuery;
-  try {
-    for (const write of writes) {
-      attemptedQuery = { name: write.name, node_id: write.node_id, existing_id: write.existing_id };
-      const result = write.existing_id ? await client.updateQuery({ queryId: write.existing_id, versionId: plan.versionId, name: write.name, options: write.options }) : await client.createWorkflowQuery({ workflowId: plan.workflowId, versionId: plan.versionId, name: write.name, dataSourceId: write.dataSourceId || void 0, kind: write.kind, options: write.options });
-      completed.push({ operation: write.existing_id ? "update" : "create", query_id: result.query_id, node_id: write.node_id });
-      compiled.graph.queries = compiled.graph.queries.filter((q) => q.idOnDefinition !== write.definition_id);
-      compiled.graph.queries.push({ idOnDefinition: write.definition_id, id: result.query_id });
-      attemptedQuery = void 0;
-    }
-    phase = "save";
-    await client.save(snapshot, compiled.graph);
-    phase = "readback";
-    const [saved, queries] = await Promise.all([client.get(plan.workflowId, plan.versionId), client.getQueries(plan.versionId)]);
-    const validation2 = validateGraph(saved.definition, new Set(queries.map((q) => q.id)));
-    if (!isDeepStrictEqual(saved.definition, compiled.graph))
-      throw new Error("Saved definition differs from the intended graph. Inspect get_workflow before retrying.");
-    for (const write of writes) {
-      const id2 = completed.find((q) => q.node_id === write.node_id).query_id;
-      const persisted = queries.find((q) => q.id === id2);
-      if (!persisted || persisted.name !== write.name || persisted.kind !== write.kind || persisted.data_source_id !== write.dataSourceId || !isDeepStrictEqual(persisted.options, write.options))
-        throw new Error(`Query ${id2} readback differs from intended datasource, kind, name, or options.`);
-    }
-    if (validation2.errors.length)
-      throw new Error(JSON.stringify(validation2.errors));
-    phase = "query_deletions";
-    for (const deletion of deletions) {
-      attemptedQuery = { name: deletion.query_id, node_id: deletion.node_id, existing_id: deletion.query_id };
-      await client.deleteQuery({ queryId: deletion.query_id, versionId: plan.versionId });
-      completed.push({ operation: "delete", query_id: deletion.query_id, node_id: deletion.node_id });
-      attemptedQuery = void 0;
-    }
-    return { workflow_id: plan.workflowId, version_id: plan.versionId, editor_url: saved.editor_url, node_ids: compiled.node_ids, edge_ids: compiled.edge_ids, completed, validation: validation2, ...readiness };
-  } catch (error) {
-    return {
-      failed: true,
-      workflow_id: plan.workflowId,
-      version_id: plan.versionId,
-      phase,
-      completed,
-      attempted_query: attemptedQuery,
-      node_ids: compiled.node_ids,
-      edge_ids: compiled.edge_ids,
-      graph_persistence: phase === "queries" ? "not_attempted" : phase === "save" ? "unknown" : "saved",
-      error: error instanceof Error ? error.message : String(error),
-      recovery: "Inspect get_workflow and its queries; reuse persisted IDs when replanning. Do not repeat creation blindly. No resources were automatically deleted."
-    };
-  }
-}
-async function deleteNode(client, workflowId, versionId, nodeId) {
-  const snapshot = await client.get(workflowId, versionId);
-  if (!snapshot.definition.nodes.some((node) => node.id === nodeId))
-    throw new Error(`Unknown workflow node: ${nodeId}`);
-  const spec = specSchema.parse({ remove_node_ids: [nodeId], remove_edge_ids: snapshot.definition.edges.filter((edge) => edge.source === nodeId || edge.target === nodeId).map((edge) => edge.id) });
-  const result = await lint(client, workflowId, versionId, spec, true);
-  if (!("plan_token" in result))
-    throw new Error(JSON.stringify({ errors: result.errors, blockers: result.blockers }));
-  return apply(client, result.plan_token);
-}
 export {
   PartialWriteError as P,
   ReleaseScanTimeout as R,
-  TOOLJET_DB_DATA_TYPES as T,
+  ToolJetHttpError as T,
   WORKSPACE_ACCESS_KEYS as W,
   WORKSPACE_PERMISSION_KEYS as a,
-  invalidSeedTimestamps as b,
+  TOOLJET_DB_DATA_TYPES as b,
   componentRef as c,
-  completedPartialWrites as d,
-  createClient as e,
-  createAppTool as f,
-  capabilityRequestSchema as g,
-  getWorkflowCapabilities as h,
+  invalidSeedTimestamps as d,
+  completedPartialWrites as e,
+  createClient as f,
+  workflowOperations as g,
   indexComponentReferences as i,
-  apply as j,
-  deleteNode as k,
-  lint as l,
-  manageThemeTool as m,
   normalizeType as n,
-  ToolJetHttpError as o,
-  workflowOperations as p,
-  themeActionTools as t,
   validateTableBatch as v,
   workspaceAccessKeys as w
 };

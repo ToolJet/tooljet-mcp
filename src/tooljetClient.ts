@@ -34,6 +34,7 @@ import { booleanBindingValue, isCanonicalStaticBooleanBinding, staticBooleanBind
 import { invalidSeedTimestamps } from './seedTimestampValidation.js';
 import { z } from 'zod';
 import { isCodeModeApp } from './serverUserBindings.js';
+import type { FolderReorderItem, FolderVersionState, QueryFoldersResponse } from './queryFolders.js';
 
 export interface CreateAppResult {
   branch_id?: string;
@@ -146,6 +147,17 @@ const workspaceFoldersResponse = z.object({
   })),
 });
 
+// GET /api/data-query-folders (queryFolders.ts). Only the fields the tree needs; extra fields are ignored.
+const queryFoldersResponse = z.object({
+  folders: z.array(z.object({ id: z.string().min(1), name: z.string() }).loose()),
+  folderMappings: z.array(z.object({
+    parentId: z.string().nullable().optional(),
+    childId: z.string().min(1),
+    childType: z.string(),
+    index: z.number(),
+  }).loose()),
+}).loose();
+
 const workspaceAppsResponse = z.object({
   apps: z.array(z.object({ id: z.string().min(1) }).loose()),
   meta: z.object({ folder_count: z.number().int().nonnegative() }).loose(),
@@ -250,6 +262,8 @@ export interface CreateQueryParams {
   options: Record<string, unknown>;
   /** Query kind = the datasource's kind (tooljetdb/postgresql/runjs/servicenow/…). Resolved from the datasource if omitted. */
   kind?: string;
+  /** Existing query folder id (ToolJet 3.20.146-lts / 3.21.23-beta and later): ToolJet saves the query at the top of it. */
+  folderId?: string;
 }
 
 export interface CreateQueryResult {
@@ -258,6 +272,9 @@ export interface CreateQueryResult {
   /** What the client changed in the options before sending them (a ToolJet DB SQL query's editor tab). */
   warnings?: string[];
 }
+
+/** Most dashboard pages an app lookup by version reads per app type (servers that ignore all=true page by 9). */
+const APP_LOOKUP_PAGE_LIMIT = 50;
 
 /** A multi-request batch persisted some items before an upstream failure. Callers must report
  * completed items and must not retry the whole batch or auto-delete user resources. */
@@ -362,11 +379,15 @@ export interface QuerySpec {
   name: string;
   options: Record<string, unknown>;
   kind?: string;
+  /** Existing query folder id; see CreateQueryParams.folderId. */
+  folderId?: string;
 }
 
 export interface CreateQueriesParams {
   versionId: string;
   queries: QuerySpec[];
+  /** Called with each saved query and its index in `queries`, also for those saved before the batch failed. */
+  onCreated?: (index: number, query: CreateQueryResult) => void;
 }
 
 /** A column when creating a ToolJet-DB table. */
@@ -767,6 +788,16 @@ export interface ToolJetClient {
   deleteQuery(params: { queryId: string; versionId: string }): Promise<{ deleted: boolean }>;
   getQueries(versionId: string): Promise<QuerySummary[]>;
   getQuery(queryId: string, versionId: string): Promise<QuerySummary>;
+  /** The version's query folders and their mappings (GET /api/data-query-folders); see queryFolders.ts. */
+  listQueryFolders(versionId: string): Promise<QueryFoldersResponse>;
+  /** Whether a version may change, from one GET of it (the folder writes check before writing). */
+  getVersionEditState(versionId: string, appId?: string): Promise<FolderVersionState>;
+  createQueryFolder(versionId: string, name: string): Promise<{ id: string; name: string }>;
+  renameQueryFolder(folderId: string, name: string): Promise<void>;
+  /** Deletes the folder only: ToolJet moves its queries to the top level (mode folder_only), never deletes them. */
+  deleteQueryFolder(folderId: string): Promise<void>;
+  /** Writes exact positions in one ToolJet transaction (PATCH /api/data-query-folders/batch-reorder). */
+  reorderQueryFolderItems(items: FolderReorderItem[]): Promise<void>;
   runQuery(params: { queryId: string; versionId: string; environmentId?: string; resolvedOptions?: Record<string, unknown> }): Promise<RunQueryResult>;
   assertDatasourceAllowed(dataSourceId: string, versionId?: string, environmentId?: string): Promise<void>;
   invokeDatasourceMethod(params: InvokeDatasourceMethodParams): Promise<RunQueryResult>;
@@ -1315,31 +1346,103 @@ export function createClient(auth: Auth, config: Config): ToolJetClient {
   let lastAppVersion: { appId: string; versionId: string } | undefined;
   async function getQueryAppSummary(versionId: string, appId?: string): Promise<AppSummary> {
     if (!appId && lastAppVersion?.versionId === versionId) appId = lastAppVersion.appId;
-    if (appId) return getAppSummary(appId, versionId);
+    return getAppSummary(appId || await findAppForVersion(versionId), versionId);
+  }
+
+  async function findAppForVersion(versionId: string): Promise<string> {
     // Legacy calls only have a version. The dashboard returns editing and released IDs;
     // a different draft can still belong to any of the apps the caller is allowed to edit.
+    type DashboardApp = {
+      id: string; editing_version?: { id: string }; current_version_id?: string; app_versions?: { id: string }[];
+    };
+    const owns = (app: DashboardApp) => app.editing_version?.id === versionId || app.current_version_id === versionId ||
+      Boolean(app.app_versions?.some(version => version.id === versionId));
+    const inVersions = async (ids: Iterable<string>, tolerant: boolean): Promise<string | undefined> => {
+      for (const id of ids) {
+        const res = await auth.authedFetch(`/api/apps/${encodeURIComponent(id)}/versions?includeDefaultBranchVersions=true`);
+        if (res.status === 403 || res.status === 404 || (tolerant && !res.ok)) continue;
+        await assertOk(res, 'find target app version');
+        const { versions } = await res.json() as { versions: Array<{ id: string }> };
+        if (versions.some(version => version.id === versionId)) return id;
+      }
+      return undefined;
+    };
     const candidates = new Set<string>();
+    const morePages = new Map<string, number>();
     for (const type of ['front-end', 'module', 'workflow']) {
       const res = await auth.authedFetch(`/api/apps?all=true&type=${type}`);
       if (res.status === 403) continue;
       await assertOk(res, 'find app for script query');
-      const { apps } = await res.json() as { apps: Array<{
-        id: string; editing_version?: { id: string }; current_version_id?: string; app_versions?: { id: string }[];
-      }> };
+      const { apps, meta } = await res.json() as { apps: DashboardApp[]; meta?: { total_pages?: unknown } };
       for (const app of apps) {
-        if (app.editing_version?.id === versionId || app.current_version_id === versionId ||
-            app.app_versions?.some(version => version.id === versionId)) return getAppSummary(app.id, versionId);
+        if (owns(app)) return app.id;
         candidates.add(app.id);
       }
+      if (typeof meta?.total_pages === 'number' && meta.total_pages > 1) morePages.set(type, meta.total_pages);
     }
-    for (const id of candidates) {
-      const res = await auth.authedFetch(`/api/apps/${encodeURIComponent(id)}/versions?includeDefaultBranchVersions=true`);
-      if (res.status === 403 || res.status === 404) continue;
-      await assertOk(res, 'find target app version');
-      const { versions } = await res.json() as { versions: Array<{ id: string }> };
-      if (versions.some(version => version.id === versionId)) return getAppSummary(id, versionId);
+    const found = await inVersions(candidates, false);
+    if (found) return found;
+    // Only where the lookup above found nothing: a dashboard that ignores all=true answers one page at a time, so the
+    // later pages are read too (capped). A failure there ends the search instead of failing it.
+    const later = new Set<string>();
+    for (const [type, pages] of morePages) {
+      for (let page = 2; page <= Math.min(pages, APP_LOOKUP_PAGE_LIMIT); page++) {
+        const res = await auth.authedFetch(`/api/apps?all=true&type=${type}&page=${page}`).catch(() => undefined);
+        if (!res?.ok) break;
+        const { apps } = await res.json().catch(() => ({ apps: [] })) as { apps: DashboardApp[] };
+        for (const app of apps ?? []) {
+          if (owns(app)) return app.id;
+          if (!candidates.has(app.id)) later.add(app.id);
+        }
+      }
     }
+    const paged = await inVersions(later, true);
+    if (paged) return paged;
     throw new Error('Cannot find the target version in your accessible apps. Pass its app_id to check it directly.');
+  }
+
+  /**
+   * One read of the version as the editor opens it: whether ToolJet would let it change (query folder writes). It
+   * also proves the caller may open the version. A response without the draft status, the release pointer or the
+   * freeze flag is refused: unknown is not editable.
+   */
+  async function getVersionEditState(versionId: string, appId?: string): Promise<FolderVersionState> {
+    if (!appId && lastAppVersion?.versionId === versionId) appId = lastAppVersion.appId;
+    const owner = appId || await findAppForVersion(versionId);
+    const res = await auth.authedFetch(
+      `/api/v2/apps/${encodeURIComponent(owner)}/versions/${encodeURIComponent(versionId)}?mode=edit`
+    );
+    await assertOk(res, 'getVersionEditState');
+    const full = await res.json() as {
+      id?: string; current_version_id?: string | null; currentVersionId?: string | null; should_freeze_editor?: unknown;
+      editing_version?: { id?: string; status?: unknown }; editingVersion?: { id?: string; status?: unknown };
+      editorEnvironment?: { name?: unknown };
+    };
+    const editing = full.editing_version ?? full.editingVersion;
+    if (String(editing?.id ?? '').toLowerCase() !== versionId.toLowerCase()) {
+      throw new Error(
+        `ToolJet getVersionEditState failed: requested version ${versionId} of app ${owner}, ` +
+          `but the response identified ${String(editing?.id)}. Pass the version's own app_id.`
+      );
+    }
+    const releasePointer = 'current_version_id' in full ? full.current_version_id
+      : 'currentVersionId' in full ? full.currentVersionId : undefined;
+    const missing = [
+      !('status' in editing!) || (editing!.status !== null && typeof editing!.status !== 'string') ? 'draft status' : '',
+      releasePointer === undefined ? 'release pointer' : '',
+      typeof full.should_freeze_editor !== 'boolean' ? 'editor freeze flag' : '',
+    ].filter(Boolean);
+    if (missing.length) {
+      throw new Error(`ToolJet's version read for ${versionId} has no ${missing.join(', ')}`);
+    }
+    if (full.id) lastAppVersion = { appId: full.id, versionId };
+    return {
+      appId: full.id ?? owner,
+      status: editing!.status as string | null,
+      released: String(releasePointer ?? '').toLowerCase() === versionId.toLowerCase(),
+      frozen: full.should_freeze_editor === true,
+      ...(typeof full.editorEnvironment?.name === 'string' ? { environment: full.editorEnvironment.name } : {}),
+    };
   }
 
   async function codeAppsRefuseScripts(): Promise<boolean> {
@@ -2821,7 +2924,8 @@ export function createClient(auth: Auth, config: Config): ToolJetClient {
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ kind, name: params.name, options: params.options }),
+        // folder_id only when asked: a server older than query folders may refuse a property it does not know.
+        body: JSON.stringify({ kind, name: params.name, options: params.options, ...(params.folderId ? { folder_id: params.folderId } : {}) }),
       }
     );
     await assertOk(res, 'createQuery');
@@ -2856,11 +2960,14 @@ export function createClient(auth: Auth, config: Config): ToolJetClient {
           name: q.name,
           options: q.options,
           kind: q.kind,
+          ...(q.folderId ? { folderId: q.folderId } : {}),
         }, batchCheck)
       )
     );
-    const completed = settled.flatMap((result) => result.status === 'fulfilled' ? [result.value] :
-      result.reason instanceof PartialWriteError ? result.reason.completed : []);
+    const saved = settled.map((result) => result.status === 'fulfilled' ? [result.value] :
+      result.reason instanceof PartialWriteError ? result.reason.completed as CreateQueryResult[] : []);
+    if (params.onCreated) saved.forEach((queries, index) => queries.forEach((query) => params.onCreated!(index, query)));
+    const completed = saved.flat();
     const failures = settled.flatMap((result, index) => result.status === 'rejected'
       ? [`${params.queries[index]!.name}: ${result.reason instanceof Error ? result.reason.message : String(result.reason)}`]
       : []);
@@ -3396,6 +3503,54 @@ export function createClient(auth: Auth, config: Config): ToolJetClient {
     }));
   }
 
+  async function listQueryFolders(versionId: string): Promise<QueryFoldersResponse> {
+    const res = await auth.authedFetch(`/api/data-query-folders?appVersionId=${encodeURIComponent(versionId)}`);
+    await assertOk(res, 'listQueryFolders');
+    const parsed = queryFoldersResponse.safeParse(await res.json());
+    if (!parsed.success) throw new Error('Unexpected query folders response from ToolJet.');
+    return parsed.data;
+  }
+
+  async function createQueryFolder(versionId: string, name: string): Promise<{ id: string; name: string }> {
+    const res = await auth.authedFetch('/api/data-query-folders', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name, appVersionId: versionId }),
+    });
+    await assertOk(res, 'createQueryFolder');
+    const body = (await res.json()) as { folder?: { id?: unknown; name?: unknown } };
+    if (typeof body.folder?.id !== 'string') throw new Error('Unexpected create query folder response from ToolJet.');
+    return { id: body.folder.id, name: typeof body.folder.name === 'string' ? body.folder.name : name };
+  }
+
+  async function renameQueryFolder(folderId: string, name: string): Promise<void> {
+    const res = await auth.authedFetch(`/api/data-query-folders/${encodeURIComponent(folderId)}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name }),
+    });
+    await assertOk(res, 'renameQueryFolder');
+  }
+
+  async function deleteQueryFolder(folderId: string): Promise<void> {
+    const res = await auth.authedFetch(`/api/data-query-folders/${encodeURIComponent(folderId)}`, {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json' },
+      // folder_and_queries would delete the queries without delete_query's reference checks: never sent.
+      body: JSON.stringify({ mode: 'folder_only' }),
+    });
+    await assertOk(res, 'deleteQueryFolder');
+  }
+
+  async function reorderQueryFolderItems(items: FolderReorderItem[]): Promise<void> {
+    const res = await auth.authedFetch('/api/data-query-folders/batch-reorder', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ items }),
+    });
+    await assertOk(res, 'reorderQueryFolderItems');
+  }
+
   async function getQuery(queryId: string, versionId: string): Promise<QuerySummary> {
     const query = (await getQueries(versionId)).find((candidate) => candidate.id === queryId);
     if (!query) throw new Error(`ToolJet getQuery failed: query ${queryId} not found in version ${versionId}`);
@@ -3688,6 +3843,12 @@ export function createClient(auth: Auth, config: Config): ToolJetClient {
     updateQueryDatasource,
     deleteQuery,
     getQueries,
+    listQueryFolders,
+    getVersionEditState,
+    createQueryFolder,
+    renameQueryFolder,
+    deleteQueryFolder,
+    reorderQueryFolderItems,
     getQuery,
     hasRows,
     runQuery,
