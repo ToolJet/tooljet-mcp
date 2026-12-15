@@ -100,6 +100,7 @@ export const noCodeIdentity = (client: CodeContext['client']): CodeContext => ({
 
 interface CodeScope extends CodeContext {
   workspace: string;
+  reader: string;
   /** The folder name of the ToolJet backend this request is authenticated against (deploymentKey). */
   deployment: string;
   authorized: Map<string, Grant>;
@@ -141,7 +142,9 @@ const inScope = <A, R>(context: CodeContext, handler: (args: A) => Promise<R>) =
     const deployment = deploymentKey(context.apiUrl);
     const workspace = await context.workspaceId();
     if (!SAFE_WORKSPACE.test(workspace)) throw new Error('This request has no valid workspace.');
-    return await scope.run({ ...context, workspace, deployment, authorized: authorizedFor(context) }, () => handler(args));
+    const { sessionToken, pat } = context.credential;
+    const reader = sha(sessionToken ? `session:${sessionToken}` : `pat:${pat}`);
+    return await scope.run({ ...context, workspace, deployment, reader, authorized: authorizedFor(context) }, () => handler(args));
   } catch (err) {
     return fail(err);
   }
@@ -755,11 +758,23 @@ const freshProjects = new Set<string>();
 const nothingStored = new Set<string>();
 /** The files as scaffolded, by project and path: replacing the template's own file is not a rewrite of anyone's work. */
 const scaffoldHashes = new Map<string, string>();
-const readHashes = new Map<string, string>();
-/** Files an edit has changed since the agent last read them: their lines moved, so near_line is refused until a read. */
-const editedSinceRead = new Set<string>();
-/** The files as this build last wrote them: replacing the build's own file whole is not a rewrite of anyone's work. */
-const ownWrites = new Map<string, string>();
+// HTTP callers share a project. One caller reading a file must never refresh another's stale line numbers.
+type FileRead = { hash: string; moved: boolean; ownWrite?: string };
+const fileReaders = new Map<string, Map<string, FileRead>>();
+const lastRead = (dir: string, rel: string) => fileReaders.get(readKey(dir, rel))?.get(current().reader);
+
+function rememberFile(dir: string, rel: string, content: string, action: 'read' | 'write' | 'edit'): void {
+  const key = readKey(dir, rel);
+  const readers = fileReaders.get(key) ?? new Map<string, FileRead>();
+  const { reader } = current();
+  const hash = sha(content);
+  const ownWrite = action === 'read' ? readers.get(reader)?.ownWrite : hash;
+  readers.delete(reader);
+  // Bound session churn on long-lived servers. An evicted caller has to read the file again.
+  if (readers.size >= 32) readers.delete(readers.keys().next().value!);
+  readers.set(reader, { hash, moved: action === 'edit', ownWrite });
+  fileReaders.set(key, readers);
+}
 /*
   When each project last checked the stored code. Every read ran `tooljet app source-pull` (a CLI process and a request,
   1.6 to 2 s), and an edit reads 7 files on average, several in one turn (2026-11-02 traces). A read within
@@ -889,9 +904,7 @@ export function resetCodeSessionForTests(): void {
   freshProjects.clear();
   nothingStored.clear();
   scaffoldHashes.clear();
-  readHashes.clear();
-  editedSinceRead.clear();
-  ownWrites.clear();
+  fileReaders.clear();
   wroteHere.clear();
   lastSynced.clear();
   prefetchedScans.clear();
@@ -1373,10 +1386,7 @@ export function codeAppReadFilesTool(context: CodeContext): ToolDef {
             return { p, rel, content: readFileSync(full, 'utf8') };
           });
           // Only once every path has been read: a read that fails part way gives the agent none of the files.
-          for (const { rel, content } of read) {
-            readHashes.set(readKey(dir, rel), sha(content));
-            editedSinceRead.delete(readKey(dir, rel));
-          }
+          for (const { rel, content } of read) rememberFile(dir, rel, content, 'read');
           const files = Object.fromEntries(read.map(({ p, content }) => [p, content]));
           return ok({ project_dir: dir, ...sync, files });
         });
@@ -1442,7 +1452,7 @@ export function codeAppWriteFilesTool(context: CodeContext): ToolDef {
           const current = (rel: string, full: string): string | undefined => next.get(rel)?.content ?? (existsSync(full) ? readFileSync(full, 'utf8') : undefined);
           const stale = (rel: string, full: string): string | undefined => {
             if (next.has(rel) || !existsSync(full)) return undefined;
-            const known = readHashes.get(readKey(dir, rel));
+            const known = lastRead(dir, rel)?.hash;
             if (!known) return `${rel} has not been read in this build: read it with code_app_read_files first`;
             if (known !== sha(readFileSync(full, 'utf8'))) return `${rel} changed on ToolJet (an edit in the editor) since you read it: read it again and apply your change to what is there now`;
             return undefined;
@@ -1459,7 +1469,7 @@ export function codeAppWriteFilesTool(context: CodeContext): ToolDef {
             // Until the first install stores the code, a file this build wrote may be sent whole again: 20 builds had 11
             // whole-file writes of their own files refused (2026-11-04), 10 of them before the first install, and 7 were
             // resent as rewrite: true with no files at all. After it, the guard against regenerating a file stands.
-            const ownFile = before !== undefined && nothingStored.has(dir) && ownWrites.get(readKey(dir, rel)) === sha(before);
+            const ownFile = before !== undefined && nothingStored.has(dir) && lastRead(dir, rel)?.ownWrite === sha(before);
             if (!why && before !== undefined && !args.rewrite && !stillTemplate && !ownFile && isRewrite(before, file.content))
               refusals.push(`${rel}: this replaces most of the file; change only what the request needs with edits (find/replace), or, if the request really is a rewrite, send these files again with rewrite: true in the same call`);
             next.set(rel, { full, content: file.content });
@@ -1487,7 +1497,7 @@ export function codeAppWriteFilesTool(context: CodeContext): ToolDef {
             const placed = placeEdit(before, edit, {
               showLines: stretches < 3,
               changedInCall: next.has(rel),
-              movedSinceRead: editedSinceRead.has(readKey(dir, rel)),
+              movedSinceRead: lastRead(dir, rel)?.moved,
             });
             if ('refusal' in placed) {
               if (/ Lines \d+-\d+ as /.test(placed.refusal)) stretches++;
@@ -1521,10 +1531,7 @@ export function codeAppWriteFilesTool(context: CodeContext): ToolDef {
             }
             mkdirSync(dirname(full), { recursive: true });
             writeFileSync(full, content);
-            readHashes.set(readKey(dir, rel), sha(content)); // the agent knows what it just wrote
-            if (edited.has(rel) || content !== sent) editedSinceRead.add(readKey(dir, rel)); // lines the agent has not seen
-            else editedSinceRead.delete(readKey(dir, rel));
-            ownWrites.set(readKey(dir, rel), sha(content));
+            rememberFile(dir, rel, content, edited.has(rel) || content !== sent ? 'edit' : 'write');
             written.push(rel);
           }
           const types = await typeCheckAfterWrite(dir, written).catch(() => undefined);

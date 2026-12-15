@@ -1625,7 +1625,9 @@ var inScope = (context, handler) => async (args) => {
     const workspace = await context.workspaceId();
     if (!SAFE_WORKSPACE.test(workspace))
       throw new Error("This request has no valid workspace.");
-    return await scope.run({ ...context, workspace, deployment, authorized: authorizedFor(context) }, () => handler(args));
+    const { sessionToken, pat } = context.credential;
+    const reader = sha(sessionToken ? `session:${sessionToken}` : `pat:${pat}`);
+    return await scope.run({ ...context, workspace, deployment, reader, authorized: authorizedFor(context) }, () => handler(args));
   } catch (err) {
     return fail(err);
   }
@@ -2077,9 +2079,20 @@ async function syncEditorEdits(dir, { force = false } = {}) {
 var freshProjects = /* @__PURE__ */ new Set();
 var nothingStored = /* @__PURE__ */ new Set();
 var scaffoldHashes = /* @__PURE__ */ new Map();
-var readHashes = /* @__PURE__ */ new Map();
-var editedSinceRead = /* @__PURE__ */ new Set();
-var ownWrites = /* @__PURE__ */ new Map();
+var fileReaders = /* @__PURE__ */ new Map();
+var lastRead = (dir, rel) => fileReaders.get(readKey(dir, rel))?.get(current().reader);
+function rememberFile(dir, rel, content, action) {
+  const key = readKey(dir, rel);
+  const readers = fileReaders.get(key) ?? /* @__PURE__ */ new Map();
+  const { reader } = current();
+  const hash = sha(content);
+  const ownWrite = action === "read" ? readers.get(reader)?.ownWrite : hash;
+  readers.delete(reader);
+  if (readers.size >= 32)
+    readers.delete(readers.keys().next().value);
+  readers.set(reader, { hash, moved: action === "edit", ownWrite });
+  fileReaders.set(key, readers);
+}
 var lastSynced = /* @__PURE__ */ new Map();
 var readSyncWindowMs = () => Number(process.env.MCP_CODE_APP_READ_SYNC_MS ?? 2e4);
 var syncedRecently = (dir) => Date.now() - (lastSynced.get(dir) ?? -Infinity) < readSyncWindowMs();
@@ -2540,10 +2553,8 @@ function codeAppReadFilesTool(context) {
             const rel = relative(dir, full).split(sep).join("/");
             return { p, rel, content: readFileSync(full, "utf8") };
           });
-          for (const { rel, content } of read) {
-            readHashes.set(readKey(dir, rel), sha(content));
-            editedSinceRead.delete(readKey(dir, rel));
-          }
+          for (const { rel, content } of read)
+            rememberFile(dir, rel, content, "read");
           const files = Object.fromEntries(read.map(({ p, content }) => [p, content]));
           return ok({ project_dir: dir, ...sync, files });
         });
@@ -2590,7 +2601,7 @@ function codeAppWriteFilesTool(context) {
           const stale2 = (rel, full) => {
             if (next.has(rel) || !existsSync(full))
               return void 0;
-            const known = readHashes.get(readKey(dir, rel));
+            const known = lastRead(dir, rel)?.hash;
             if (!known)
               return `${rel} has not been read in this build: read it with code_app_read_files first`;
             if (known !== sha(readFileSync(full, "utf8")))
@@ -2607,7 +2618,7 @@ function codeAppWriteFilesTool(context) {
               refusals.push(why);
             const before = current2(rel, full);
             const stillTemplate = before !== void 0 && scaffoldHashes.get(readKey(dir, rel)) === sha(before);
-            const ownFile = before !== void 0 && nothingStored.has(dir) && ownWrites.get(readKey(dir, rel)) === sha(before);
+            const ownFile = before !== void 0 && nothingStored.has(dir) && lastRead(dir, rel)?.ownWrite === sha(before);
             if (!why && before !== void 0 && !args.rewrite && !stillTemplate && !ownFile && isRewrite(before, file.content))
               refusals.push(`${rel}: this replaces most of the file; change only what the request needs with edits (find/replace), or, if the request really is a rewrite, send these files again with rewrite: true in the same call`);
             next.set(rel, { full, content: file.content });
@@ -2643,7 +2654,7 @@ function codeAppWriteFilesTool(context) {
             const placed = placeEdit(before, edit, {
               showLines: stretches < 3,
               changedInCall: next.has(rel),
-              movedSinceRead: editedSinceRead.has(readKey(dir, rel))
+              movedSinceRead: lastRead(dir, rel)?.moved
             });
             if ("refusal" in placed) {
               if (/ Lines \d+-\d+ as /.test(placed.refusal))
@@ -2680,12 +2691,7 @@ function codeAppWriteFilesTool(context) {
             }
             mkdirSync(dirname(full), { recursive: true });
             writeFileSync(full, content);
-            readHashes.set(readKey(dir, rel), sha(content));
-            if (edited.has(rel) || content !== sent)
-              editedSinceRead.add(readKey(dir, rel));
-            else
-              editedSinceRead.delete(readKey(dir, rel));
-            ownWrites.set(readKey(dir, rel), sha(content));
+            rememberFile(dir, rel, content, edited.has(rel) || content !== sent ? "edit" : "write");
             written.push(rel);
           }
           const types = await typeCheckAfterWrite(dir, written).catch(() => void 0);

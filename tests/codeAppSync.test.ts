@@ -202,6 +202,22 @@ describe('Code mode edits start from the stored code', () => {
     expect(readFileSync(join(project(), queue), 'utf8')).toBe(['// top', '// added', '// added', '<p>Same</p>', '<div>', '<p>New</p>', '</div>', ''].join('\n'));
   });
 
+  it('keeps line anchors and read hashes separate for callers sharing a project', async () => {
+    const original = ['// shelves', 'stock();', 'restock();', 'stock();'].join('\n');
+    await write({ files: [{ path: queue, content: original }] });
+    const second = codeContext({ credential: { sessionToken: 'inventory-session' } });
+    const readSecond = () => codeAppReadFilesTool(second).handler({ name: 'desk', paths: [queue] });
+    const edit = { name: 'desk', edits: [{ path: queue, find: 'stock();', replace: 'count();', near_line: 4 }] };
+    expect((await readSecond()).isError).toBeFalsy();
+    expect((await write({ edits: [{ path: queue, find: '// shelves', replace: '// bins\n// crates\n// boxes' }] })).isError).toBeFalsy();
+    const stale = await codeAppWriteFilesTool(second).handler(edit);
+    expect(stale.isError).toBe(true);
+    expect((await readSecond()).isError).toBeFalsy();
+    expect(text(await write(edit))).toMatch(/an edit written since then has moved them/);
+    expect(text(stale)).toMatch(/changed on ToolJet/);
+    expect(readFileSync(join(project(), queue), 'utf8')).toBe(original.replace('// shelves', '// bins\n// crates\n// boxes'));
+  });
+
   it('refuses an empty find even when its replace is empty too, and writes nothing of the call', async () => {
     await write({ files: [{ path: queue, content: QUEUE('bg-card', 'Report an issue') }] });
     await read([queue]);
