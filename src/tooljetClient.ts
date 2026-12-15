@@ -748,7 +748,8 @@ export interface ToolJetClient {
     manifest: import('./packCatalog.js').InstalledLibrary['manifest'];
   }> | null>;
   updateLayouts(params: UpdateLayoutsParams): Promise<{ updated: number }>;
-  updateQuery(params: UpdateQueryParams): Promise<{ query_id: string }>;
+  /** warnings: what was changed on the way, such as a ToolJet DB SQL query's editor mode. */
+  updateQuery(params: UpdateQueryParams): Promise<{ query_id: string; warnings?: string[] }>;
   updateQueryDatasource(params: { queryId: string; versionId: string; dataSourceId: string }): Promise<void>;
   deleteQuery(params: { queryId: string; versionId: string }): Promise<{ deleted: boolean }>;
   getQueries(versionId: string): Promise<QuerySummary[]>;
@@ -3239,12 +3240,18 @@ export function createClient(auth: Auth, config: Config): ToolJetClient {
   }
 
   // Update query = PATCH /:id/versions/:versionId. `options` REPLACES the stored options wholesale.
-  async function updateQuery(params: UpdateQueryParams): Promise<{ query_id: string }> {
+  async function updateQuery(params: UpdateQueryParams): Promise<{ query_id: string; warnings?: string[] }> {
     assertPersistableQueryToggles(params.options, `ToolJet updateQuery refused query "${params.queryId}"`);
     const query = await assertQueryDatasourceAllowed(params.queryId, params.versionId);
     // A bare-ID update only learns the saved kind at this point.
     // ToolJet DB: a SQL query saved without activeTab "SQL mode" opens in the editor in GUI mode (toolJetDbSqlMode.ts).
-    if (query.kind === 'tooljetdb') params = { ...params, options: normalizeToolJetDbSqlMode(params.options, { aliases: false }).options };
+    // Only activeTab is set (aliases off): nothing is removed or renamed, and GUI queries are left as they are.
+    const modeNotes: string[] = [];
+    if (query.kind === 'tooljetdb') {
+      const sqlMode = normalizeToolJetDbSqlMode(params.options, { aliases: false });
+      params = { ...params, options: sqlMode.options };
+      modeNotes.push(...sqlMode.notes);
+    }
     if (query.kind === 'runpy') {
       const message = runpyReturnError(params.options.code);
       if (message) throw new Error(message);
@@ -3268,7 +3275,7 @@ export function createClient(auth: Auth, config: Config): ToolJetClient {
       try { await verifyWorkflowMapping(params.queryId, params.versionId, params.options); }
       catch (error) { throw new PartialWriteError('updateQuery', [{ query_id: params.queryId, datasource_id: query.data_source_id }], [String(error)]); }
     }
-    return { query_id: params.queryId };
+    return { query_id: params.queryId, ...(modeNotes.length ? { warnings: [`ToolJet DB query: ${modeNotes.join('; ')}.`] } : {}) };
   }
 
   async function verifyWorkflowMapping(queryId: string, versionId: string, options: Record<string, unknown>): Promise<void> {

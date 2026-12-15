@@ -159,6 +159,7 @@ export function updateQueryTool(client: ToolJetClient): ToolDef {
           }
           throw error;
         }
+        warnings.push(...(result?.warnings ?? []));
         return ok({
           ...result,
           ...(args.datasource_id ? { datasource_id: args.datasource_id } : {}),

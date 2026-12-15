@@ -26,7 +26,8 @@ export function prepareQueryOptionsForWrite(
   raw: Record<string, unknown>,
   subject?: string,
   /** false when the kind is the caller's word, not the datasource's or the saved query's (update_query with kind only):
-   * ToolJet DB SQL sent in other shapes is then not rewritten, since a PostgreSQL { mode, query } is one of them. */
+   * ToolJet DB SQL mode is then not touched here, since the query may be another kind's (a PostgreSQL { mode, query }
+   * is one of the SQL shapes). The client sets the mode once it learns the saved kind. */
   { kindVerified = true }: { kindVerified?: boolean } = {},
 ): PreparedQueryOptions {
   const prefix = subject ? `${subject}: ` : '';
@@ -43,11 +44,11 @@ export function prepareQueryOptionsForWrite(
   }
   // ToolJet DB SQL mode is set here first so its own note replaces the column-map one below (normalizeQueryOptions
   // repeats it, a no-op by then, for the routes that call it directly). Setting activeTab alone is not worth a warning.
-  const sqlMode = kind === 'tooljetdb'
-    ? normalizeToolJetDbSqlMode(toggled, { aliases: kindVerified })
+  const sqlMode = kind === 'tooljetdb' && kindVerified
+    ? normalizeToolJetDbSqlMode(toggled)
     : { options: toggled, notes: [] as string[] };
   if (sqlMode.notes.length) warnings.push(line(`ToolJet DB query: ${sqlMode.notes.join('; ')}.`));
-  const options = normalizeQueryOptions(kind, sqlMode.options, { toolJetDbAliases: kindVerified });
+  const options = normalizeQueryOptions(kind, sqlMode.options, { kindVerified });
   if (options !== sqlMode.options) {
     warnings.push(line(kind === 'workflows' ? 'normalized legacy workflow selectors to workflowId/workflowVersionId.' : kind === 'mongodb'
       ? 'serialized MongoDB document fields to the JSON text expected by the plugin.'
@@ -56,6 +57,8 @@ export function prepareQueryOptionsForWrite(
   }
   // validateQueryOptions includes the toggle issues, so they are not added twice.
   const validation = validateQueryOptions(kind, options);
-  warnings.push(...issueMessages(validation.warnings, subject));
+  // With an unverified kind the client sets the tab once the saved query proves to be ToolJet DB.
+  warnings.push(...issueMessages(kindVerified ? validation.warnings
+    : validation.warnings.filter((issue) => issue.code !== 'tooljetdb_sql_mode_tab'), subject));
   return { options, errors: issueMessages(validation.errors, subject), warnings, validation };
 }

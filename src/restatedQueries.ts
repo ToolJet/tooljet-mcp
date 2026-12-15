@@ -54,9 +54,13 @@ export function restatedQueryNames(
     if (prepared.errors.length) continue;
     // A ToolJet DB query saved with an editor mode that does not match its operation (a SQL query saved before writes
     // set activeTab) is still the same query: restating it stays a use of it, as it was, rather than a name collision.
-    // Marked update: true, it is compared as saved, so the update that repairs the mode is kept.
+    // Only the editor keys are evened out (tidy, no aliases): a saved query whose operation does not run, such as "sql",
+    // stays different from its native restatement. Marked update: true, it is compared as saved, so the update that
+    // repairs the mode is kept.
     const stored = (existing.options ?? {}) as Record<string, unknown>;
-    const comparable = datasource.kind === 'tooljetdb' && !query.update ? normalizeToolJetDbSqlMode(stored, { aliases: false }).options : stored;
+    const comparable = datasource.kind === 'tooljetdb' && !query.update
+      ? normalizeToolJetDbSqlMode(stored, { aliases: false, tidy: true }).options
+      : stored;
     if (stable(prepared.options) === stable(comparable)) restated.push(query.name);
   }
   return restated;

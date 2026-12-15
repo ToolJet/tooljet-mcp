@@ -11,9 +11,10 @@
  * normalizeToolJetDbSqlMode makes the two agree on every write: a SQL query is saved with activeTab "SQL mode" and a GUI
  * operation never keeps a SQL tab. With aliases (the default, for a query whose kind is known to be ToolJet DB), the
  * shapes models send for a SQL query also become the native shape instead of being refused: the PostgreSQL
- * `{ mode: "sql", query }` form, the statement as a string or under `query`/`sql`, an operation named "sql". Without them
- * (the client, a caller-supplied kind, a stored query) only the mode follows a native operation. It never changes what
- * the server runs for a query that was already valid, and it is idempotent.
+ * `{ mode: "sql", query }` form, the statement as a string or under `query`/`sql`, an operation named "sql", and a GUI
+ * operation saved with a SQL tab gets the GUI tab. Without them (the client, which learns the kind only from the saved
+ * query) only activeTab is set, to "SQL mode", for the native operation: no key is removed or renamed and GUI queries
+ * are left as they are. It never changes what the server runs for a query that was already valid, and it is idempotent.
  */
 
 export const TOOLJETDB_SQL_OPERATION = 'sql_execution';
@@ -44,9 +45,10 @@ function hasStatement(value: unknown): value is string {
   return typeof value === 'string' && value.trim() !== '';
 }
 
-/** A whole-value binding: ToolJet resolves it to whatever the expression returns, an object included. */
+/** A whole-value binding, one {{...}} and nothing else: ToolJet resolves it to whatever the expression returns, an
+ * object included. "{{a}} LIMIT {{b}}" is a statement. */
 function isWholeBinding(value: string): boolean {
-  return /^\s*\{\{[\s\S]*\}\}\s*$/.test(value);
+  return /^\s*\{\{(?:(?!\}\})[\s\S])*\}\}\s*$/.test(value);
 }
 
 export interface ToolJetDbSqlModeResult {
@@ -56,9 +58,19 @@ export interface ToolJetDbSqlModeResult {
   notes: string[];
 }
 
+export interface ToolJetDbSqlModeOptions {
+  /** Accept other SQL shapes (operation aliases, a missing operation beside a SQL tab, the statement under another
+   * key) as the native one. They change what runs, so only for a query known to be ToolJet DB. Default true. */
+  aliases?: boolean;
+  /** Drop the PostgreSQL mode key beside native SQL and give a GUI operation saved with a SQL tab the GUI tab. Neither
+   * changes what a ToolJet DB query runs, but both remove or change a key, so only for a known ToolJet DB query.
+   * Defaults to aliases. */
+  tidy?: boolean;
+}
+
 export function normalizeToolJetDbSqlMode(
   raw: Record<string, unknown>,
-  { aliases = true }: { aliases?: boolean } = {},
+  { aliases = true, tidy = aliases }: ToolJetDbSqlModeOptions = {},
 ): ToolJetDbSqlModeResult {
   if (!isRecord(raw)) return { options: raw, notes: [] };
   const notes: string[] = [];
@@ -73,10 +85,11 @@ export function normalizeToolJetDbSqlMode(
     edit().operation = TOOLJETDB_SQL_OPERATION;
     notes.push(`operation "${String(raw.operation)}" saved as "${TOOLJETDB_SQL_OPERATION}"`);
     sql = true;
-  } else if (!sql && aliases && noOperation && !namesGuiMode(raw.activeTab) &&
-      (namesSqlMode(raw.activeTab) || namesSqlMode(raw.mode))) {
-    // No operation, but the options name SQL mode: the editor's own tab, or the PostgreSQL mode key. A bare
-    // sql_execution is not enough: the editor leaves it behind on a query switched back to GUI mode.
+  } else if (!sql && aliases && noOperation && !namesGuiMode(raw.activeTab) && (namesSqlMode(raw.activeTab) ||
+      (namesSqlMode(raw.mode) && STATEMENT_KEYS.some((key) => hasStatement(raw[key]))))) {
+    // No operation, but the options name SQL mode: the editor's own tab, or the PostgreSQL { mode: "sql", query } shape
+    // with its statement. A bare sql_execution is not enough, nor a mode key beside one: the editor leaves
+    // sql_execution behind on a query switched back to GUI mode, and SQL must not start running from leftovers.
     edit().operation = TOOLJETDB_SQL_OPERATION;
     notes.push(`no operation was set; saved as operation "${TOOLJETDB_SQL_OPERATION}"`);
     sql = true;
@@ -117,15 +130,15 @@ export function normalizeToolJetDbSqlMode(
   }
 
   if (sql) {
-    // The PostgreSQL mode key means nothing to ToolJet DB; once it has chosen SQL it is dropped.
-    if (namesSqlMode(raw.mode)) delete edit().mode;
+    // The PostgreSQL mode key means nothing to ToolJet DB; once a verified ToolJet DB query has chosen SQL it is dropped.
+    if (tidy && namesSqlMode(raw.mode)) delete edit().mode;
     if (options.activeTab !== TOOLJETDB_SQL_TAB) {
       if (options.activeTab !== undefined && !namesSqlMode(options.activeTab)) {
         notes.push(`activeTab ${JSON.stringify(options.activeTab)} saved as "${TOOLJETDB_SQL_TAB}", the mode that runs`);
       }
       edit().activeTab = TOOLJETDB_SQL_TAB;
     }
-  } else if (operation && !operation.includes('{{') && namesSqlMode(options.activeTab)) {
+  } else if (tidy && operation && !operation.includes('{{') && namesSqlMode(options.activeTab)) {
     // A GUI operation runs; SQL mode in the editor would show a statement that never runs.
     notes.push(`activeTab "${String(options.activeTab)}" saved as "${TOOLJETDB_GUI_TAB}": operation "${operation}" ` +
       `is a GUI operation. For SQL, set operation "${TOOLJETDB_SQL_OPERATION}"`);
