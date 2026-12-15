@@ -20,22 +20,7 @@ const queryShape = {
       '(checked with one read); omit to save it at the top level.'
   ),
 };
-const QUERY_KEYS = new Set(Object.keys(queryShape));
-// A folder under another key would be dropped like any unknown key, saving the query outside its folder unasked.
-const MISSPELT_FOLDER = ['folderId', 'folder', 'folder_name', 'folderName', 'query_folder_id', 'queryFolderId', 'parent_id', 'parentId'];
-
-// Unknown keys are still ignored as before; only a misspelt folder key is refused.
-const querySchema = z.looseObject(queryShape)
-  .superRefine((query, ctx) => {
-    for (const key of MISSPELT_FOLDER) {
-      if (key in query) {
-        ctx.addIssue({ code: 'custom', path: [key], message: `"${key}" is not a query field: pass the query folder as folder_id. No query was written.` });
-      }
-    }
-  })
-  .transform((query) => Object.fromEntries(Object.entries(query).filter(([key]) => QUERY_KEYS.has(key))) as {
-    client_ref?: string; datasource_id: string; name: string; options: Record<string, unknown>; kind?: string; folder_id?: string;
-  });
+const querySchema = z.object(queryShape);
 
 export function addQueriesTool(client: ToolJetClient): ToolDef {
   return {

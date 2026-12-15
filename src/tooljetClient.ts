@@ -1337,31 +1337,52 @@ export function createClient(auth: Auth, config: Config): ToolJetClient {
   async function findAppForVersion(versionId: string): Promise<string> {
     // Legacy calls only have a version. The dashboard returns editing and released IDs;
     // a different draft can still belong to any of the apps the caller is allowed to edit.
+    type DashboardApp = {
+      id: string; editing_version?: { id: string }; current_version_id?: string; app_versions?: { id: string }[];
+    };
+    const owns = (app: DashboardApp) => app.editing_version?.id === versionId || app.current_version_id === versionId ||
+      Boolean(app.app_versions?.some(version => version.id === versionId));
+    const inVersions = async (ids: Iterable<string>, tolerant: boolean): Promise<string | undefined> => {
+      for (const id of ids) {
+        const res = await auth.authedFetch(`/api/apps/${encodeURIComponent(id)}/versions?includeDefaultBranchVersions=true`);
+        if (res.status === 403 || res.status === 404 || (tolerant && !res.ok)) continue;
+        await assertOk(res, 'find target app version');
+        const { versions } = await res.json() as { versions: Array<{ id: string }> };
+        if (versions.some(version => version.id === versionId)) return id;
+      }
+      return undefined;
+    };
     const candidates = new Set<string>();
+    const morePages = new Map<string, number>();
     for (const type of ['front-end', 'module', 'workflow']) {
-      // Releases whose dashboard ignores all=true answer one page at a time: follow meta.total_pages (capped).
-      for (let page = 1, pages = 1; page <= Math.min(pages, APP_LOOKUP_PAGE_LIMIT); page++) {
-        const res = await auth.authedFetch(`/api/apps?all=true&type=${type}${page > 1 ? `&page=${page}` : ''}`);
-        if (res.status === 403) break;
-        await assertOk(res, 'find app for script query');
-        const { apps, meta } = await res.json() as { meta?: { total_pages?: number }; apps: Array<{
-          id: string; editing_version?: { id: string }; current_version_id?: string; app_versions?: { id: string }[];
-        }> };
-        for (const app of apps) {
-          if (app.editing_version?.id === versionId || app.current_version_id === versionId ||
-              app.app_versions?.some(version => version.id === versionId)) return app.id;
-          candidates.add(app.id);
+      const res = await auth.authedFetch(`/api/apps?all=true&type=${type}`);
+      if (res.status === 403) continue;
+      await assertOk(res, 'find app for script query');
+      const { apps, meta } = await res.json() as { apps: DashboardApp[]; meta?: { total_pages?: unknown } };
+      for (const app of apps) {
+        if (owns(app)) return app.id;
+        candidates.add(app.id);
+      }
+      if (typeof meta?.total_pages === 'number' && meta.total_pages > 1) morePages.set(type, meta.total_pages);
+    }
+    const found = await inVersions(candidates, false);
+    if (found) return found;
+    // Only where the lookup above found nothing: a dashboard that ignores all=true answers one page at a time, so the
+    // later pages are read too (capped). A failure there ends the search instead of failing it.
+    const later = new Set<string>();
+    for (const [type, pages] of morePages) {
+      for (let page = 2; page <= Math.min(pages, APP_LOOKUP_PAGE_LIMIT); page++) {
+        const res = await auth.authedFetch(`/api/apps?all=true&type=${type}&page=${page}`).catch(() => undefined);
+        if (!res?.ok) break;
+        const { apps } = await res.json().catch(() => ({ apps: [] })) as { apps: DashboardApp[] };
+        for (const app of apps ?? []) {
+          if (owns(app)) return app.id;
+          if (!candidates.has(app.id)) later.add(app.id);
         }
-        if (typeof meta?.total_pages === 'number') pages = meta.total_pages;
       }
     }
-    for (const id of candidates) {
-      const res = await auth.authedFetch(`/api/apps/${encodeURIComponent(id)}/versions?includeDefaultBranchVersions=true`);
-      if (res.status === 403 || res.status === 404) continue;
-      await assertOk(res, 'find target app version');
-      const { versions } = await res.json() as { versions: Array<{ id: string }> };
-      if (versions.some(version => version.id === versionId)) return id;
-    }
+    const paged = await inVersions(later, true);
+    if (paged) return paged;
     throw new Error('Cannot find the target version in your accessible apps. Pass its app_id to check it directly.');
   }
 

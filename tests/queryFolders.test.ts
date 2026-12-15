@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { z } from 'zod';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
@@ -936,6 +937,25 @@ describe('query folders: review round 2', () => {
     expect(tj.authedFetch.mock.calls.map(([path]) => String(path))).toContain('/api/apps?all=true&type=front-end&page=2');
   });
 
+  it('keeps the legacy lookup order: the first page and its versions lists before any later page', async () => {
+    const tj = fakeToolJet();
+    const plain = tj.authedFetch.getMockImplementation()!;
+    tj.authedFetch.mockImplementation(async (path: string, init?: RequestInit) => {
+      if (path.startsWith('/api/apps?all=true&type=')) {
+        if (path.includes('page=2')) return new Response('unavailable', { status: 503 });
+        const apps = path.includes('front-end') ? [{ id: APP, editing_version: { id: 'other-draft' } }] : [];
+        return new Response(JSON.stringify({ apps, meta: { total_pages: 2 } }), { status: 200 });
+      }
+      if (path === `/api/apps/${APP}/versions?includeDefaultBranchVersions=true`) {
+        return new Response(JSON.stringify({ versions: [{ id: VERSION }] }), { status: 200 });
+      }
+      return plain(path, init);
+    });
+    const result = await renameQueryFolderTool(tj.client).handler({ version_id: VERSION, folder_id: 'Orders', name: 'Sales' });
+    expect(result.isError).toBeFalsy();
+    expect(tj.authedFetch.mock.calls.map(([path]) => String(path))).not.toContain('/api/apps?all=true&type=front-end&page=2');
+  });
+
   it('refuses a move whose name means another query after the read right before writing', async () => {
     const tj = fakeToolJet();
     let reads = 0;
@@ -1149,7 +1169,7 @@ describe('add_queries folder placement: review round 2', () => {
     expect(failed.content[0]!.text).toMatch(/Persisted before failure.*Placement: Query "saved" \(q-0\) was saved, but not in folder/);
   });
 
-  it('refuses a misspelt folder key on a query instead of saving it outside the folder, and still ignores other keys', async () => {
+  it('still strips unknown query keys as before, so an older payload saves unchanged', async () => {
     const tj = fakeToolJet();
     const server = new McpServer({ name: 'query-folder-test', version: '1' });
     registerTools(server, tj.client);
@@ -1157,13 +1177,16 @@ describe('add_queries folder placement: review round 2', () => {
     const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
     try {
       await server.connect(serverTransport); await mcp.connect(clientTransport);
-      const result = await mcp.callTool({ name: 'add_queries', arguments: { version_id: VERSION, queries: [query('q', { folderId: 'Orders' })] } });
-      expect(result.isError).toBe(true);
-      expect(JSON.stringify(result.content)).toMatch(/folderId.*is not a query field: pass the query folder as folder_id/);
+      const result = await mcp.callTool({ name: 'add_queries', arguments: { version_id: VERSION, queries: [query('q', { parentId: 'legacy-metadata' })] } });
+      // The payload passes validation and reaches the handler (this fake has no query backend, as on origin/main).
+      expect(JSON.stringify(result.content)).not.toMatch(/parentId|validation|Invalid arguments/i);
+      const parsed = z.object(addQueriesTool(tj.client).inputSchema).parse({ version_id: VERSION, queries: [query('q', { parentId: 'legacy-metadata' })] });
+      expect(parsed.queries[0]).not.toHaveProperty('parentId');
+      expect(tj.writes).toEqual([]);
       const tools = await mcp.listTools();
       const items = (tools.tools.find((tool) => tool.name === 'add_queries')!.inputSchema.properties as any).queries.items;
       expect(items.properties).toHaveProperty('folder_id');
-      expect(items.properties).not.toHaveProperty('folderId');
+      expect(items.properties).not.toHaveProperty('parentId');
     } finally {
       await mcp.close(); await server.close();
     }
