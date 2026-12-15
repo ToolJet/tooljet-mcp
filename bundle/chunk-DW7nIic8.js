@@ -1,17 +1,17 @@
 import { createRequire } from "node:module";
-import { h as hasNonEmptyDefinition, b as bodyParentId, i as isFlexContainerType, a as batchChildOrders, c as childOrderProperty, d as appendedChildOrders, e as isCodeModeApp, p as packDefaultDefinition, f as definition, g as codeCliProblem } from "./chunk-Km9X48TD.js";
+import { h as hasNonEmptyDefinition, b as bodyParentId, i as isFlexContainerType, a as batchChildOrders, c as childOrderProperty, d as appendedChildOrders, e as isCodeModeApp, p as packDefaultDefinition, f as definition, g as codeCliProblem, n as nodeCatalog, v as validateGraph, s as specSchema, j as compileGraph, k as assertWorkflowJavaScript, l as controlFlowEdges, m as humanConfigurationErrors } from "./chunk-CJAkIKew.js";
 import { e5 as tableQuotaError, eb as staticBooleanBinding, ec as TableQuotaError, ed as booleanBindingValue, ee as isCanonicalStaticBooleanBinding, ef as paintsDarkCanvasInLightMode } from "./chunk-DPS93mWD.js";
-import { b3 as external_exports, bj as downgradeFlexForLibrary, bk as resolveComponentLibrary, bl as componentLibraryChoices, bm as toLibraryComponent, bn as missingLibraryPins, bo as libraryTypeOf, bd as fail, bf as ok, bp as savedComponentLibrary, bq as checkedLibrarySelection, b8 as defaultPack, br as COMPONENT_PACK_DESCRIPTION, bs as exposeActions, be as resolveRef } from "./chunk-CDQG-265.js";
-import { readFileSync, existsSync } from "node:fs";
-import { join, dirname, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
-import { e as encodeComponentParent, d as decodeComponentParent, i as isPackContainerType, n as assertPageIcon, o as isMisplacedStyleKey } from "./chunk-DtUN__ga.js";
-import { h as resolvePackSlot } from "./chunk-DuD9Tcy9.js";
-import { a as assertPersistableQueryToggles, r as runpyReturnError, n as normalizeWorkflowQueryOptions, c as assertWorkflowQueryOptions, w as workflowMappingMatches } from "./chunk-BbSTvE8-.js";
+import { b3 as external_exports, bk as downgradeFlexForLibrary, bl as resolveComponentLibrary, bj as componentLibraryChoices, bm as toLibraryComponent, bn as missingLibraryPins, bo as libraryTypeOf, bd as fail, bf as ok, bp as savedComponentLibrary, bq as checkedLibrarySelection, b8 as defaultPack, br as COMPONENT_PACK_DESCRIPTION, bs as exposeActions } from "./chunk-2Lq72mlp.js";
+import { e as encodeComponentParent, d as decodeComponentParent, i as isPackContainerType, n as assertPageIcon, o as isMisplacedStyleKey } from "./chunk-BXXl0yAP.js";
+import { h as resolvePackSlot } from "./chunk-Dk9lDnlf.js";
+import { a as assertPersistableQueryToggles, r as runpyReturnError, n as normalizeWorkflowQueryOptions, c as assertWorkflowQueryOptions, w as workflowMappingMatches, d as normalizeQueryOptions, v as validateQueryOptions, i as issueMessages } from "./chunk-MiyRtD1g.js";
 import { randomUUID, createHash } from "node:crypto";
 import { AsyncLocalStorage } from "node:async_hooks";
+import { readFileSync, existsSync } from "node:fs";
 import { homedir } from "node:os";
+import { join, dirname, resolve } from "node:path";
 import { isDeepStrictEqual } from "node:util";
+import { fileURLToPath } from "node:url";
 createRequire(import.meta.url);
 var record = (value) => value && typeof value === "object" && !Array.isArray(value) ? value : {};
 var branchId = (version) => version.branchId ?? version.branch_id ?? record(version.branch).id;
@@ -1980,8 +1980,9 @@ function createClient(auth, config) {
   async function getQueryAppSummary(versionId, appId) {
     if (!appId && lastAppVersion?.versionId === versionId)
       appId = lastAppVersion.appId;
-    if (appId)
-      return getAppSummary(appId, versionId);
+    return getAppSummary(appId ?? await findAppForVersion(versionId), versionId);
+  }
+  async function findAppForVersion(versionId) {
     const candidates = /* @__PURE__ */ new Set();
     for (const type of ["front-end", "module", "workflow"]) {
       const res = await auth.authedFetch(`/api/apps?all=true&type=${type}`);
@@ -1991,7 +1992,7 @@ function createClient(auth, config) {
       const { apps } = await res.json();
       for (const app of apps) {
         if (app.editing_version?.id === versionId || app.current_version_id === versionId || app.app_versions?.some((version) => version.id === versionId))
-          return getAppSummary(app.id, versionId);
+          return app.id;
         candidates.add(app.id);
       }
     }
@@ -2002,9 +2003,30 @@ function createClient(auth, config) {
       await assertOk(res, "find target app version");
       const { versions } = await res.json();
       if (versions.some((version) => version.id === versionId))
-        return getAppSummary(id2, versionId);
+        return id2;
     }
     throw new Error("Cannot find the target version in your accessible apps. Pass its app_id to check it directly.");
+  }
+  async function getVersionEditState(versionId, appId) {
+    if (!appId && lastAppVersion?.versionId === versionId)
+      appId = lastAppVersion.appId;
+    const owner = appId ?? await findAppForVersion(versionId);
+    const res = await auth.authedFetch(`/api/v2/apps/${encodeURIComponent(owner)}/versions/${encodeURIComponent(versionId)}?mode=edit`);
+    await assertOk(res, "getVersionEditState");
+    const full = await res.json();
+    const editing = full.editing_version ?? full.editingVersion;
+    if (editing?.id !== versionId) {
+      throw new Error(`ToolJet getVersionEditState failed: requested version ${versionId} of app ${owner}, but the response identified ${String(editing?.id)}. Pass the version's own app_id.`);
+    }
+    if (full.id)
+      lastAppVersion = { appId: full.id, versionId };
+    return {
+      appId: full.id ?? owner,
+      ...typeof editing.status === "string" ? { status: editing.status } : {},
+      released: (full.current_version_id ?? full.currentVersionId) === versionId,
+      frozen: full.should_freeze_editor === true,
+      ...typeof full.editorEnvironment?.name === "string" ? { environment: full.editorEnvironment.name } : {}
+    };
   }
   async function codeAppsRefuseScripts() {
     const res = await auth.authedFetch("/api/config");
@@ -3880,6 +3902,7 @@ function createClient(auth, config) {
     deleteQuery,
     getQueries,
     listQueryFolders,
+    getVersionEditState,
     createQueryFolder,
     renameQueryFolder,
     deleteQueryFolder,
@@ -4355,442 +4378,318 @@ function themeActionTools(source) {
   return exposeActions(source, themes);
 }
 createRequire(import.meta.url);
-var QUERY_FOLDERS_MIN_TOOLJET = "3.20.146-lts or 3.21.23-beta";
-var FOLDER_NAME = /^[a-zA-Z0-9 ]+$/;
-function buildLayout(raw, queries) {
-  const folders = new Map(raw.folders.map((folder) => [folder.id, folder]));
-  const queryById = new Map(queries.map((query2) => [query2.id, query2]));
-  const sorted = raw.folderMappings.map((mapping, order) => ({ mapping, order })).sort((a, b) => a.mapping.index - b.mapping.index || a.order - b.order).map(({ mapping }) => mapping);
-  const folderItems = /* @__PURE__ */ new Map();
-  const mappedQueries = /* @__PURE__ */ new Set();
-  const top = [];
-  const pendingChildren = [];
-  for (const mapping of sorted) {
-    if (mapping.childType === "folder") {
-      const folder = folders.get(mapping.childId);
-      if (!folder || folderItems.has(folder.id))
-        continue;
-      const item = { type: "folder", id: folder.id, name: folder.name, queries: [] };
-      folderItems.set(folder.id, item);
-      top.push(item);
-    } else if (mapping.childType === "query") {
-      const query2 = queryById.get(mapping.childId);
-      if (!query2 || mappedQueries.has(query2.id))
-        continue;
-      mappedQueries.add(query2.id);
-      const item = { type: "query", id: query2.id, ...query2.name !== void 0 ? { name: query2.name } : {} };
-      if (mapping.parentId && folders.has(mapping.parentId))
-        pendingChildren.push({ parentId: mapping.parentId, item });
-      else
-        top.push(item);
-    }
-  }
-  for (const folder of raw.folders) {
-    if (folderItems.has(folder.id))
-      continue;
-    const item = { type: "folder", id: folder.id, name: folder.name, queries: [] };
-    folderItems.set(folder.id, item);
-    top.push(item);
-  }
-  for (const { parentId, item } of pendingChildren)
-    folderItems.get(parentId).queries.push(item);
-  const unmapped = queries.filter((query2) => !mappedQueries.has(query2.id)).map((query2) => ({ type: "query", id: query2.id, ...query2.name !== void 0 ? { name: query2.name } : {} }));
-  return [...unmapped, ...top];
-}
-function layoutFolders(items) {
-  return items.filter((item) => item.type === "folder");
-}
-function layoutQueries(items) {
-  return items.flatMap((item) => item.type === "folder" ? item.queries : [item]);
-}
-function describeLayout(versionId, items) {
-  const folders = layoutFolders(items);
-  return {
-    version_id: versionId,
-    items,
-    folder_count: folders.length,
-    query_count: layoutQueries(items).length,
-    top_level_query_count: items.filter((item) => item.type === "query").length
-  };
-}
-function resolveFolder(items, ref, versionId) {
-  const resolution = resolveRef(layoutFolders(items), ref, "Query folder", `in version "${versionId}"`);
-  if (!resolution.ok)
-    throw new Error(resolution.error);
-  return resolution.target;
-}
-function resolveQuery(items, ref, versionId) {
-  const resolution = resolveRef(layoutQueries(items), ref, "Query", `in version "${versionId}"`);
-  if (!resolution.ok)
-    throw new Error(resolution.error);
-  return resolution.target;
-}
-function folderNameProblem(name) {
-  if (!name.trim())
-    return "Query folder names cannot be empty.";
-  if (!FOLDER_NAME.test(name)) {
-    return `Query folder name "${name}" is not allowed: ToolJet accepts letters, digits and spaces only.`;
-  }
-  return void 0;
-}
-function moveShapeProblem(move, index) {
-  const label = `moves[${index}]`;
-  if (move.query_id === void 0 === (move.folder_id === void 0)) {
-    return `${label}: name exactly one of query_id (a query to move) or folder_id (a folder to reposition).`;
-  }
-  for (const key of ["query_id", "folder_id", "to_folder_id"]) {
-    if (move[key] !== void 0 && !move[key].trim())
-      return `${label}: ${key} is empty; pass an id or exact name, or leave it out.`;
-  }
-  if (move.to_folder_id !== void 0 && move.to_top_level) {
-    return `${label}: give to_folder_id (into a folder) or to_top_level:true (out of any folder), not both.`;
-  }
-  if (move.folder_id !== void 0 && move.to_folder_id !== void 0) {
-    return `${label}: folders stay at the top level (the editor nests one level), so a folder cannot move into "${move.to_folder_id}".`;
-  }
-  return void 0;
-}
-function applyMoves(items, moves, versionId) {
-  const next = items.map((item) => item.type === "folder" ? { ...item, queries: [...item.queries] } : item);
-  for (const [index, move] of moves.entries()) {
-    const problem = moveShapeProblem(move, index);
-    if (problem)
-      throw new Error(problem);
-    if (move.folder_id !== void 0) {
-      const folder = resolveFolder(next, move.folder_id, versionId);
-      next.splice(next.indexOf(folder), 1);
-      insertAt(next, folder, move.position);
-      continue;
-    }
-    const query2 = resolveQuery(next, move.query_id, versionId);
-    const from = next.includes(query2) ? null : layoutFolders(next).find((folder) => folder.queries.includes(query2));
-    const destination = move.to_top_level ? null : move.to_folder_id === void 0 ? from : resolveFolder(next, move.to_folder_id, versionId);
-    if (from)
-      from.queries.splice(from.queries.indexOf(query2), 1);
-    else
-      next.splice(next.indexOf(query2), 1);
-    if (destination)
-      insertAt(destination.queries, query2, move.position);
-    else
-      insertAt(next, query2, move.position);
-  }
-  const changedParents = /* @__PURE__ */ new Set();
-  if (!sameOrder(items, next))
-    changedParents.add("");
-  const before = new Map(layoutFolders(items).map((folder) => [folder.id, folder.queries]));
-  for (const folder of layoutFolders(next)) {
-    if (!sameOrder(before.get(folder.id) ?? [], folder.queries))
-      changedParents.add(folder.id);
-  }
-  return { items: next, changedParents };
-}
-function insertAt(list, item, position) {
-  const at = position === void 0 ? list.length : Math.max(0, Math.min(position, list.length));
-  list.splice(at, 0, item);
-}
-function sameOrder(a, b) {
-  return a.length === b.length && a.every((item, index) => item.type === b[index].type && item.id === b[index].id);
-}
-function reorderItems(items, changedParents) {
-  const result = [];
-  if (changedParents.has("")) {
-    items.forEach((item, index) => result.push({ childId: item.id, childType: item.type, index, parentId: null }));
-  }
-  for (const folder of layoutFolders(items)) {
-    if (!changedParents.has(folder.id))
-      continue;
-    folder.queries.forEach((query2, index) => result.push({ childId: query2.id, childType: "query", index, parentId: folder.id }));
-  }
-  return result;
-}
-function layoutMatches(expected, actual, changedParents) {
-  if (changedParents.has("") && !sameOrder(expected, actual))
-    return false;
-  const actualFolders = new Map(layoutFolders(actual).map((folder) => [folder.id, folder.queries]));
-  return layoutFolders(expected).every((folder) => !changedParents.has(folder.id) || sameOrder(folder.queries, actualFolders.get(folder.id) ?? []));
-}
-function queryFolderError(err) {
-  if (!(err instanceof ToolJetHttpError))
-    return err;
-  if (err.status === 404 && missingFolderRoute(err.method, err.detail)) {
-    return new Error(`Query folders need ToolJet ${QUERY_FOLDERS_MIN_TOOLJET}, or a later release: this ToolJet server has no query-folder API (${err.method} answered 404). Nothing was changed. Its queries stay ungrouped, and every other query tool works as before.`);
-  }
-  if (err.status === 451 || err.status >= 500 && /not implemented/i.test(err.detail)) {
-    return new Error(`Query folders are not available on this ToolJet edition or plan (${err.method} answered ${err.status}). Nothing was changed. Its queries stay ungrouped, and every other query tool works as before.`);
-  }
-  return err;
-}
-var FOLDER_METHODS = /* @__PURE__ */ new Set([
-  "listQueryFolders",
-  "createQueryFolder",
-  "renameQueryFolder",
-  "deleteQueryFolder",
-  "reorderQueryFolderItems"
-]);
-function missingFolderRoute(method, detail) {
-  if (/Cannot (GET|POST|PATCH|PUT|DELETE) \/api\/data-query-folders/i.test(detail))
-    return true;
-  if (!FOLDER_METHODS.has(method))
-    return false;
-  try {
-    const body = JSON.parse(detail);
-    return !(body && typeof body === "object" && "statusCode" in body);
-  } catch {
-    return true;
-  }
-}
-var VERSION_NOTE = `Query folders need ToolJet ${QUERY_FOLDERS_MIN_TOOLJET} or later (Enterprise or Cloud for changes); an older or Community server gets a clear error and nothing changes.`;
-async function readLayout(client, versionId) {
-  try {
-    const [raw, queries] = await Promise.all([client.listQueryFolders(versionId), client.getQueries(versionId)]);
-    return buildLayout(raw, queries);
-  } catch (error) {
-    throw queryFolderError(error);
-  }
-}
-async function readFolders(client, versionId) {
-  try {
-    return (await client.listQueryFolders(versionId)).folders.map(({ id: id2, name }) => ({ type: "folder", id: id2, name, queries: [] }));
-  } catch (error) {
-    throw queryFolderError(error);
-  }
-}
-async function readBack(client, versionId, accepted) {
-  try {
-    const [raw, queries] = await Promise.all([client.listQueryFolders(versionId), client.getQueries(versionId)]);
-    return buildLayout(raw, queries);
-  } catch (error) {
-    throw new Error(`${accepted}, but reading the folders back failed (${error instanceof Error ? error.message : String(error)}). The change may have been saved: check with list_query_folders before trying again.`);
-  }
-}
-async function folderWrite(write) {
-  try {
-    return await write();
-  } catch (error) {
-    throw queryFolderError(error);
-  }
-}
-function listQueryFoldersTool(client) {
-  return {
-    name: "list_query_folders",
-    title: "List Query Folders",
-    strictInput: true,
-    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
-    description: `List an app version's query folders and which queries are in each, in the query panel's Custom order (as saved, before the panel sorts by name or type or filters a search). Returns {version_id, items, folder_count, query_count, top_level_query_count}: items is the top level, where queries in no folder come first and folders and the other top-level queries follow in their saved order, each {type:"folder", id, name, queries:[{type:"query", id, name}]} or {type:"query", id, name}. A position is the index in items, or in a folder's queries. Folders hold queries only; they do not nest. ` + VERSION_NOTE,
-    inputSchema: {
-      version_id: external_exports.string().describe("The app version whose queries to list.")
-    },
-    async handler(args) {
-      try {
-        return ok(describeLayout(args.version_id, await readLayout(client, args.version_id)));
-      } catch (error) {
-        return fail(error);
-      }
-    }
-  };
-}
-function createQueryFoldersTool(client) {
-  return {
-    name: "create_query_folders",
-    title: "Create Query Folders",
-    strictInput: true,
-    annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
-    description: "Create one or more query folders in an app version's query panel. Names use letters, digits and spaces (ToolJet's rule) and are unique per version: a name that already exists is returned with created:false instead of failing, so a retry is safe. New folders go to the top of the saved order, keeping the order of names among themselves (queries in no folder still show first). Returns {version_id, folders:[{id, name, created}]}. Then place queries with move_queries, or pass folder_id per query to add_queries. " + VERSION_NOTE,
-    inputSchema: {
-      version_id: external_exports.string().describe("The app version to add the folders to."),
-      names: external_exports.array(external_exports.string()).min(1).max(20).describe("Folder names, in the order they should appear.")
-    },
-    async handler(args) {
-      try {
-        const names = args.names.map((name) => name.trim());
-        const problems = names.map((name, index) => folderNameProblem(name) ?? (names.indexOf(name) !== index ? `Query folder name "${name}" is given twice.` : void 0)).filter(Boolean);
-        if (problems.length)
-          throw new Error(`${problems.join(" ")} Nothing was created.`);
-        const folders = await readFolders(client, args.version_id);
-        const ambiguous = names.map((name) => folders.filter((folder) => folder.name === name)).filter((matches) => matches.length > 1).map((matches) => `${matches.length} query folders are already named "${matches[0].name}" (${matches.map((folder) => folder.id).join(", ")}).`);
-        if (ambiguous.length)
-          throw new Error(`${ambiguous.join(" ")} Rename all but one first. Nothing was created.`);
-        const existing = new Map(folders.map((folder) => [folder.name, folder.id]));
-        const created = /* @__PURE__ */ new Map();
-        for (const name of [...names].reverse()) {
-          if (existing.has(name))
-            continue;
-          try {
-            const folder = await folderWrite(() => client.createQueryFolder(args.version_id, name));
-            created.set(name, folder.id);
-          } catch (error) {
-            if (!created.size)
-              throw error;
-            throw new PartialWriteError("createQueryFolders", [...created].map(([folderName, id2]) => ({ id: id2, name: folderName })), [`${name}: ${error instanceof Error ? error.message : String(error)}`], error);
-          }
-        }
-        return ok({
-          version_id: args.version_id,
-          folders: names.map((name) => ({ id: created.get(name) ?? existing.get(name), name, created: created.has(name) }))
-        });
-      } catch (error) {
-        return fail(error);
-      }
-    }
-  };
-}
-var moveSchema = external_exports.object({
-  query_id: external_exports.string().optional().describe("A query to move: its id or exact name."),
-  folder_id: external_exports.string().optional().describe("Instead of query_id: a folder to reposition at the top level (id or exact name)."),
-  to_folder_id: external_exports.string().optional().describe("The folder the query goes into: its id or exact name. Not for a folder."),
-  to_top_level: external_exports.boolean().optional().describe("true moves the query out of its folder to the top level (a folder is always there)."),
-  position: external_exports.number().int().min(0).optional().describe("0-based position in the destination; omitted or past the end means the end.")
+var capabilityRequestSchema = external_exports.object({
+  version_id: external_exports.string().uuid()
 }).strict();
-function moveQueriesTool(client) {
-  return {
-    name: "move_queries",
-    title: "Move Queries Between Query Folders",
-    strictInput: true,
-    annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
-    description: "Move queries into a query folder, between folders, or back out to the top level, and reorder queries and folders in the query panel's saved (Custom) order. Each move names query_id (or folder_id, to reposition a folder at the top level), then to_folder_id (into that folder) or to_top_level:true (out of any folder), or neither to stay in the current folder or top level, and an optional 0-based position there (omitted, or past the end, means the end; to keep an item where it is, leave it out of moves). Moves apply in order, each seeing the ones before it, and are written in one ToolJet transaction, then read back. Only placement changes: no query is edited or run. Returns the new tree as list_query_folders does, with changed:false when nothing moved. " + VERSION_NOTE,
-    inputSchema: {
-      version_id: external_exports.string().describe("The app version whose queries to move."),
-      moves: external_exports.array(moveSchema).min(1).max(200)
-    },
-    async handler(args) {
-      try {
-        const problems = args.moves.map(moveShapeProblem).filter(Boolean);
-        if (problems.length)
-          throw new Error(`${problems.join(" ")} Nothing was moved.`);
-        const before = await readLayout(client, args.version_id);
-        const { items, changedParents } = applyMoves(before, args.moves, args.version_id);
-        if (!changedParents.size)
-          return ok({ changed: false, ...describeLayout(args.version_id, before) });
-        const writes = reorderItems(items, changedParents);
-        await folderWrite(() => client.reorderQueryFolderItems(writes));
-        const after = await readBack(client, args.version_id, `move_queries: ToolJet accepted the move (${writes.length} positions)`);
-        if (!layoutMatches(items, after, changedParents)) {
-          throw new Error(`move_queries: ToolJet accepted the move but reading the folders back shows a different order. Read it with list_query_folders before moving again. Now: ${JSON.stringify(describeLayout(args.version_id, after).items)}`);
-        }
-        return ok({ changed: true, positions_written: writes.length, ...describeLayout(args.version_id, after) });
-      } catch (error) {
-        return fail(error);
-      }
-    }
-  };
+var datasourceCapabilitySchema = external_exports.enum(["query", "ai-model", "email"]);
+var workflowCapabilityReportSchema = external_exports.object({
+  version_id: external_exports.string().uuid(),
+  authorable_node_types: external_exports.array(external_exports.string()),
+  datasources: external_exports.array(external_exports.object({
+    id: external_exports.string(),
+    name: external_exports.string(),
+    kind: external_exports.string(),
+    capabilities: external_exports.array(datasourceCapabilitySchema)
+  }).strict())
+}).strict();
+var AI_DATASOURCE_KINDS = /* @__PURE__ */ new Set(["openai", "anthropic", "gemini", "mistral_ai"]);
+var EMAIL_DATASOURCE_KINDS = /* @__PURE__ */ new Set(["smtp", "sendgrid", "mailgun"]);
+function datasourceCapabilities(kind) {
+  const capabilities = ["query"];
+  if (AI_DATASOURCE_KINDS.has(kind))
+    capabilities.push("ai-model");
+  if (EMAIL_DATASOURCE_KINDS.has(kind))
+    capabilities.push("email");
+  return capabilities;
 }
-function renameQueryFolderTool(client) {
-  return {
-    name: "rename_query_folder",
-    title: "Rename Query Folder",
-    strictInput: true,
-    annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
-    description: "Rename one query folder. The new name uses letters, digits and spaces and must not be taken by another folder of the version. Queries stay where they are. Returns {folder_id, old_name, name, renamed}. " + VERSION_NOTE,
-    inputSchema: {
-      version_id: external_exports.string().describe("The folder's app version."),
-      folder_id: external_exports.string().describe("The folder: its id or exact name."),
-      name: external_exports.string().describe("The new name.")
-    },
-    async handler(args) {
-      try {
-        const name = args.name.trim();
-        const problem = folderNameProblem(name);
-        if (problem)
-          throw new Error(`${problem} Nothing was renamed.`);
-        const folders = await readFolders(client, args.version_id);
-        const folder = resolveFolder(folders, args.folder_id, args.version_id);
-        if (folder.name === name)
-          return ok({ folder_id: folder.id, old_name: folder.name, name, renamed: false });
-        const taken = folders.find((candidate) => candidate.name === name);
-        if (taken)
-          throw new Error(`Another query folder is already named "${name}" (${taken.id}). Nothing was renamed.`);
-        await folderWrite(() => client.renameQueryFolder(folder.id, name));
-        return ok({ folder_id: folder.id, old_name: folder.name, name, renamed: true });
-      } catch (error) {
-        return fail(error);
-      }
-    }
-  };
-}
-function deleteQueryFolderTool(client) {
-  return {
-    name: "delete_query_folder",
-    title: "Delete Query Folder",
-    strictInput: true,
-    annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
-    description: "Delete one query folder after the user approves; pass confirm:true. Only the folder goes: its queries move to the top level of the query panel and are never deleted (delete a query with delete_query). The deletion is read back. Returns {deleted, folder_id, name, queries_moved_to_top_level} (the folder's queries now at the top level). " + VERSION_NOTE,
-    inputSchema: {
-      version_id: external_exports.string().describe("The folder's app version."),
-      folder_id: external_exports.string().describe("The folder: its id or exact name."),
-      confirm: external_exports.literal(true)
-    },
-    async handler(args) {
-      try {
-        const folder = resolveFolder(await readLayout(client, args.version_id), args.folder_id, args.version_id);
-        await folderWrite(() => client.deleteQueryFolder(folder.id));
-        const after = await readBack(client, args.version_id, `delete_query_folder: ToolJet accepted deleting folder ${folder.id}`);
-        if (layoutFolders(after).some((candidate) => candidate.id === folder.id)) {
-          throw new Error(`delete_query_folder: ToolJet returned success but folder ${folder.id} still exists.`);
-        }
-        const topLevel = new Set(after.filter((item) => item.type === "query").map((item) => item.id));
-        return ok({
-          deleted: true,
-          folder_id: folder.id,
-          name: folder.name,
-          queries_moved_to_top_level: folder.queries.filter(({ id: id2 }) => topLevel.has(id2)).map(({ id: id2, name }) => ({ id: id2, name }))
-        });
-      } catch (error) {
-        return fail(error);
-      }
-    }
-  };
-}
-async function resolveQueryFolderIds(client, versionId, refs) {
-  if (refs.every((ref) => ref === void 0))
-    return refs;
-  const blank = refs.flatMap((ref, index) => ref !== void 0 && !ref.trim() ? [`queries[${index}].folder_id`] : []);
-  if (blank.length) {
-    throw new Error(`${blank.join(", ")} is empty: pass a query folder id or exact name, or leave it out. No query was written.`);
-  }
-  const folders = await readFolders(client, versionId);
-  return refs.map((ref) => {
-    if (ref === void 0)
-      return void 0;
-    try {
-      return resolveFolder(folders, ref, versionId).id;
-    } catch (error) {
-      throw new Error(`${error instanceof Error ? error.message : String(error)} Create it with create_query_folders first. No query was written.`);
-    }
+async function getWorkflowCapabilities(client, input) {
+  const { version_id } = capabilityRequestSchema.parse(input);
+  const datasources = await client.workflows.listDatasources(version_id);
+  return workflowCapabilityReportSchema.parse({
+    version_id,
+    authorable_node_types: nodeCatalog.nodes.map((node) => node.type),
+    datasources: datasources.map((datasource) => ({
+      id: datasource.id,
+      name: datasource.name,
+      kind: datasource.kind,
+      capabilities: datasourceCapabilities(datasource.kind)
+    }))
   });
+}
+function workflowReadiness(graph, structuralErrors) {
+  if (structuralErrors.length)
+    return { runtime_readiness: "blocked", blockers: structuralErrors };
+  const adjacency = new Map(graph.nodes.map((node) => [node.id, []]));
+  for (const edge of controlFlowEdges(graph))
+    adjacency.get(edge.source)?.push(edge.target);
+  const reachable = /* @__PURE__ */ new Set();
+  const visit = (id2) => {
+    if (reachable.has(id2))
+      return;
+    reachable.add(id2);
+    for (const target of adjacency.get(id2) ?? [])
+      visit(target);
+  };
+  for (const start of graph.nodes.filter((node) => node.type === "input" && node.data.nodeType === "start"))
+    visit(start.id);
+  const blockers = [];
+  for (const node of graph.nodes.filter((node2) => reachable.has(node2.id))) {
+    const issues = [];
+    if (node.type === "query" && node.data.looped === true && (typeof node.data.iterationValuesCode !== "string" || !node.data.iterationValuesCode.trim()))
+      issues.push("Loop requires an array expression.");
+    if (node.type === "human")
+      issues.push(...humanConfigurationErrors(node.data));
+    if (node.type === "wait") {
+      const duration = node.data.durationSeconds;
+      if (typeof duration !== "number" || !Number.isFinite(duration) || duration < 1 || duration > 2592e3)
+        issues.push("Wait duration must be between 1 second and 30 days.");
+    }
+    if (node.type === "filter" && [node.data.inputExpression, node.data.predicateExpression].some((value) => typeof value !== "string" || !value.trim()))
+      issues.push("Filter requires input and predicate expressions.");
+    if (node.type === "if-condition") {
+      const conditions = Array.isArray(node.data.conditions) ? node.data.conditions : [{ code: node.data.code }];
+      if (!conditions.length || conditions.some((branch) => !branch || typeof branch.code !== "string" || !branch.code.trim()))
+        issues.push("Every condition branch requires an expression.");
+    }
+    for (const message of issues)
+      blockers.push({ code: "node_configuration", path: `nodes.${node.id}`, message });
+  }
+  for (const filter of graph.nodes.filter((node) => node.type === "filter")) {
+    if (!controlFlowEdges(graph).some((edge) => edge.target === filter.id))
+      blockers.push({
+        code: "filter_missing_input",
+        path: `nodes.${filter.id}`,
+        message: "Filter requires one upstream connection before it can run."
+      });
+  }
+  for (const agent of graph.nodes.filter((node) => node.type === "agent" && reachable.has(node.id))) {
+    const attachment = graph.edges.find((edge) => edge.target === agent.id && edge.targetHandle === "ai-model");
+    const child = attachment && graph.nodes.find((node) => node.id === attachment.source);
+    const definitionId = child?.data.idOnDefinition;
+    const mapping = typeof definitionId === "string" && graph.queries.find((query2) => query2.idOnDefinition === definitionId);
+    if (!attachment || !child || !mapping)
+      blockers.push({
+        code: "agent_missing_model",
+        path: `nodes.${agent.id}.model`,
+        message: "Reachable Agent requires one configured AI model attachment."
+      });
+  }
+  return { runtime_readiness: blockers.length ? "draft_only" : "runnable", blockers };
+}
+var plans = /* @__PURE__ */ new Map();
+var TTL = 30 * 6e4;
+function prune() {
+  for (const [key, plan] of plans)
+    if (plan.expires <= Date.now())
+      plans.delete(key);
+}
+async function prepare(client, workflowId, versionId, spec, ids) {
+  const snapshot = await client.get(workflowId, versionId);
+  if (!snapshot.editable)
+    throw new Error("Only editable draft workflow versions can be changed.");
+  const [queries, datasources] = await Promise.all([client.getQueries(versionId), client.listDatasources(versionId)]);
+  const compiled = compileGraph(snapshot.definition, spec, ids, new Map(datasources.map((datasource) => [datasource.id, datasource.kind])));
+  const warnings = [];
+  const writes = [];
+  const finalDefinitionIds = new Set(compiled.graph.nodes.map((node) => node.data.idOnDefinition).filter((value) => typeof value === "string"));
+  const removedDefinitionIds = new Set(snapshot.definition.nodes.map((node) => node.data.idOnDefinition).filter((value) => typeof value === "string" && !finalDefinitionIds.has(value)));
+  const deletions = [];
+  for (const mapping of snapshot.definition.queries) {
+    if (!removedDefinitionIds.has(mapping.idOnDefinition))
+      continue;
+    if (compiled.graph.queries.some((retained) => retained.id === mapping.id))
+      continue;
+    if (deletions.some((deletion) => deletion.query_id === mapping.id))
+      continue;
+    const node = snapshot.definition.nodes.find((candidate) => candidate.data.idOnDefinition === mapping.idOnDefinition);
+    if (!node)
+      continue;
+    if (!queries.some((query2) => query2.id === mapping.id))
+      throw new Error(`Query ${mapping.id} is missing from the target version.`);
+    deletions.push({ node_id: node.id, definition_id: mapping.idOnDefinition, query_id: mapping.id });
+  }
+  const claimedNames = /* @__PURE__ */ new Set();
+  for (const item of compiled.query_nodes) {
+    const existingMapping = snapshot.definition.queries.find((q) => q.idOnDefinition === item.definition_id);
+    const oldQuery = queries.find((q) => q.id === existingMapping?.id);
+    if (existingMapping && !oldQuery)
+      throw new Error(`Query ${existingMapping.id} is missing from the target version.`);
+    if (oldQuery && snapshot.definition.nodes.filter((n) => snapshot.definition.queries.some((q) => q.id === oldQuery.id && q.idOnDefinition === n.data.idOnDefinition)).length > 1)
+      throw new Error(`Query ${oldQuery.id} is shared by multiple nodes. Shared query editing is unsupported.`);
+    const input = item.role === "workflow-node" ? item.spec : void 0;
+    const datasource = item.role === "agent-model" ? datasources.find((d) => d.id === item.datasource_id) : input.type === "javascript" || input.type === "loop" ? datasources.find((d) => d.kind === "runjs") : datasources.find((d) => d.id === input.datasource_id);
+    const label = item.role === "agent-model" ? "Agent model" : `node ${input.ref}`;
+    if (!datasource)
+      throw new Error(`Datasource unavailable for ${label}.`);
+    if (item.role === "agent-model" && !AI_DATASOURCE_KINDS.has(datasource.kind))
+      throw new Error(`Datasource ${datasource.id} is not an AI model datasource.`);
+    const kind = datasource.kind;
+    const dataSourceId = datasource.id;
+    const name = item.role === "agent-model" ? item.name : input.name;
+    if (oldQuery && (oldQuery.kind !== kind || oldQuery.data_source_id !== dataSourceId))
+      throw new Error(item.role === "agent-model" ? "Changing an Agent model datasource is unsupported; remove the model first, then add its replacement in a second phase." : "Changing an existing query datasource is unsupported; add a new node.");
+    if (oldQuery?.name !== void 0 && oldQuery.name !== name)
+      throw new Error(item.role === "agent-model" ? "Renaming an Agent model query is unsupported; remove the model first, then add its replacement in a second phase." : "Renaming existing queries is unsupported because code references cannot be rewritten safely.");
+    if (claimedNames.has(name) || queries.some((q) => q.name === name && q.id !== oldQuery?.id))
+      throw new Error(`Duplicate query name: ${name}`);
+    claimedNames.add(name);
+    const requestedOptions = item.role === "agent-model" ? item.options : input.type === "javascript" || input.type === "loop" ? { ...oldQuery?.options ?? {}, code: input.code } : input.options;
+    let options = item.role === "agent-model" ? structuredClone(requestedOptions) : normalizeQueryOptions(kind, requestedOptions);
+    if (kind === "workflows")
+      options = (await client.resolveReference(options, snapshot)).options;
+    if (item.role === "workflow-node" && kind === "runjs")
+      assertWorkflowJavaScript(options.code, label);
+    if (item.role === "workflow-node") {
+      const validation2 = validateQueryOptions(kind, options, "workflow");
+      if (validation2.errors.length)
+        throw new Error(issueMessages(validation2.errors).join(" "));
+      warnings.push(...issueMessages(validation2.warnings));
+    }
+    writes.push({ node_id: item.node_id, definition_id: item.definition_id, existing_id: oldQuery?.id, name, dataSourceId: dataSourceId ?? "", kind, options });
+    if (!existingMapping && !compiled.graph.queries.some((mapping) => mapping.idOnDefinition === item.definition_id))
+      compiled.graph.queries.push({ idOnDefinition: item.definition_id, id: `pending:${item.node_id}` });
+  }
+  const stateNames = /* @__PURE__ */ new Set();
+  for (const node of compiled.graph.nodes) {
+    const mapping = compiled.graph.queries.find((mapping2) => mapping2.idOnDefinition === node.data.idOnDefinition);
+    const write = writes.find((write2) => write2.node_id === node.id);
+    const name = node.type === "query" ? write?.name ?? queries.find((query2) => query2.id === mapping?.id)?.name : node.data.nodeName;
+    if (typeof name !== "string" || !name.trim())
+      continue;
+    if (stateNames.has(name))
+      throw new Error(`Duplicate workflow node name: ${name}`);
+    stateNames.add(name);
+  }
+  const queryIds = /* @__PURE__ */ new Set([...queries.map((q) => q.id), ...writes.filter((q) => !q.existing_id).map((q) => `pending:${q.node_id}`)]);
+  const validation = validateGraph(compiled.graph, queryIds);
+  const readiness = workflowReadiness(compiled.graph, validation.errors);
+  return { snapshot, compiled, writes, deletions, validation, readiness, warnings };
+}
+async function lint(client, workflowId, versionId, spec, allowDraft = false) {
+  const prepared = await prepare(client, workflowId, versionId, spec);
+  if (prepared.validation.errors.length || prepared.readiness.runtime_readiness === "draft_only" && !allowDraft)
+    return { ...prepared.validation, ...prepared.readiness, query_warnings: prepared.warnings };
+  prune();
+  while (plans.size >= 200)
+    plans.delete(plans.keys().next().value);
+  const token = randomUUID();
+  plans.set(token, { scope: await client.planScope(), workflowId, versionId, spec: structuredClone(spec), ids: prepared.compiled, allowDraft, expires: Date.now() + TTL });
+  return {
+    plan_token: token,
+    expires_in_seconds: TTL / 1e3,
+    node_ids: prepared.compiled.node_ids,
+    edge_ids: prepared.compiled.edge_ids,
+    ...prepared.validation,
+    ...prepared.readiness,
+    query_warnings: prepared.warnings,
+    changes: { node_upserts: spec.nodes.length, edge_upserts: spec.edges.length, node_removals: spec.remove_node_ids, edge_removals: spec.remove_edge_ids, queries: [...prepared.writes.map((q) => ({ name: q.name, operation: q.existing_id ? "update" : "create" })), ...prepared.deletions.map((q) => ({ query_id: q.query_id, operation: "delete" }))] }
+  };
+}
+async function apply(client, token) {
+  prune();
+  const scope2 = await client.planScope();
+  const plan = plans.get(token);
+  if (!plan || plan.scope !== scope2)
+    throw new Error("Unknown, expired, consumed, or differently scoped plan. Run lint_workflow_spec again.");
+  plans.delete(token);
+  const { compiled, snapshot, writes, deletions, validation, readiness } = await prepare(client, plan.workflowId, plan.versionId, plan.spec, plan.ids);
+  if (validation.errors.length)
+    throw new Error(JSON.stringify(validation.errors));
+  if (readiness.runtime_readiness === "draft_only" && !plan.allowDraft)
+    throw new Error(JSON.stringify(readiness.blockers));
+  const completed = [];
+  let phase = "queries";
+  let attemptedQuery;
+  try {
+    for (const write of writes) {
+      attemptedQuery = { name: write.name, node_id: write.node_id, existing_id: write.existing_id };
+      const result = write.existing_id ? await client.updateQuery({ queryId: write.existing_id, versionId: plan.versionId, name: write.name, options: write.options }) : await client.createWorkflowQuery({ workflowId: plan.workflowId, versionId: plan.versionId, name: write.name, dataSourceId: write.dataSourceId || void 0, kind: write.kind, options: write.options });
+      completed.push({ operation: write.existing_id ? "update" : "create", query_id: result.query_id, node_id: write.node_id });
+      compiled.graph.queries = compiled.graph.queries.filter((q) => q.idOnDefinition !== write.definition_id);
+      compiled.graph.queries.push({ idOnDefinition: write.definition_id, id: result.query_id });
+      attemptedQuery = void 0;
+    }
+    phase = "save";
+    await client.save(snapshot, compiled.graph);
+    phase = "readback";
+    const [saved, queries] = await Promise.all([client.get(plan.workflowId, plan.versionId), client.getQueries(plan.versionId)]);
+    const validation2 = validateGraph(saved.definition, new Set(queries.map((q) => q.id)));
+    if (!isDeepStrictEqual(saved.definition, compiled.graph))
+      throw new Error("Saved definition differs from the intended graph. Inspect get_workflow before retrying.");
+    for (const write of writes) {
+      const id2 = completed.find((q) => q.node_id === write.node_id).query_id;
+      const persisted = queries.find((q) => q.id === id2);
+      if (!persisted || persisted.name !== write.name || persisted.kind !== write.kind || persisted.data_source_id !== write.dataSourceId || !isDeepStrictEqual(persisted.options, write.options))
+        throw new Error(`Query ${id2} readback differs from intended datasource, kind, name, or options.`);
+    }
+    if (validation2.errors.length)
+      throw new Error(JSON.stringify(validation2.errors));
+    phase = "query_deletions";
+    for (const deletion of deletions) {
+      attemptedQuery = { name: deletion.query_id, node_id: deletion.node_id, existing_id: deletion.query_id };
+      await client.deleteQuery({ queryId: deletion.query_id, versionId: plan.versionId });
+      completed.push({ operation: "delete", query_id: deletion.query_id, node_id: deletion.node_id });
+      attemptedQuery = void 0;
+    }
+    return { workflow_id: plan.workflowId, version_id: plan.versionId, editor_url: saved.editor_url, node_ids: compiled.node_ids, edge_ids: compiled.edge_ids, completed, validation: validation2, ...readiness };
+  } catch (error) {
+    return {
+      failed: true,
+      workflow_id: plan.workflowId,
+      version_id: plan.versionId,
+      phase,
+      completed,
+      attempted_query: attemptedQuery,
+      node_ids: compiled.node_ids,
+      edge_ids: compiled.edge_ids,
+      graph_persistence: phase === "queries" ? "not_attempted" : phase === "save" ? "unknown" : "saved",
+      error: error instanceof Error ? error.message : String(error),
+      recovery: "Inspect get_workflow and its queries; reuse persisted IDs when replanning. Do not repeat creation blindly. No resources were automatically deleted."
+    };
+  }
+}
+async function deleteNode(client, workflowId, versionId, nodeId) {
+  const snapshot = await client.get(workflowId, versionId);
+  if (!snapshot.definition.nodes.some((node) => node.id === nodeId))
+    throw new Error(`Unknown workflow node: ${nodeId}`);
+  const spec = specSchema.parse({ remove_node_ids: [nodeId], remove_edge_ids: snapshot.definition.edges.filter((edge) => edge.source === nodeId || edge.target === nodeId).map((edge) => edge.id) });
+  const result = await lint(client, workflowId, versionId, spec, true);
+  if (!("plan_token" in result))
+    throw new Error(JSON.stringify({ errors: result.errors, blockers: result.blockers }));
+  return apply(client, result.plan_token);
 }
 export {
   ALLOWED_API_ORIGINS_VAR as A,
   BASE_URL_HEADER as B,
-  PAT_HEADER as C,
   PartialWriteError as P,
   ReleaseScanTimeout as R,
   SESSION_TOKEN_HEADER as S,
-  TOOLJET_DB_DATA_TYPES as T,
+  ToolJetHttpError as T,
   WORKSPACE_ACCESS_KEYS as W,
   WORKSPACE_PERMISSION_KEYS as a,
-  invalidSeedTimestamps as b,
+  TOOLJET_DB_DATA_TYPES as b,
   componentRef as c,
-  completedPartialWrites as d,
-  currentBranchId as e,
-  createClient as f,
-  createAppTool as g,
-  listQueryFoldersTool as h,
+  invalidSeedTimestamps as d,
+  completedPartialWrites as e,
+  currentBranchId as f,
+  createClient as g,
+  createAppTool as h,
   indexComponentReferences as i,
-  createQueryFoldersTool as j,
-  deleteQueryFolderTool as k,
+  capabilityRequestSchema as j,
+  getWorkflowCapabilities as k,
   loadConfig as l,
-  moveQueriesTool as m,
+  manageThemeTool as m,
   normalizeType as n,
-  manageThemeTool as o,
-  ToolJetHttpError as p,
-  resolveQueryFolderIds as q,
-  renameQueryFolderTool as r,
-  workflowOperations as s,
+  lint as o,
+  apply as p,
+  deleteNode as q,
+  workflowOperations as r,
+  branchIdFor as s,
   themeActionTools as t,
-  branchIdFor as u,
+  withBranchContext as u,
   validateTableBatch as v,
   workspaceAccessKeys as w,
-  withBranchContext as x,
-  allowedApiOrigins as y,
-  identityFromHeaders as z
+  allowedApiOrigins as x,
+  identityFromHeaders as y,
+  PAT_HEADER as z
 };
