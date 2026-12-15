@@ -42,6 +42,133 @@ describe('disabled state authoring alias', () => {
     expect(result.errors.join(' ')).toMatch(/isDisabled.*disabledState/);
   });
 });
+
+// An update wrote properties.disabled on a Button and answered updated:1 with "renamed alias", but the rename reached
+// only the copy it linted: the button never disabled, since a Button reads disabledState. Each update writes the key
+// it linted.
+describe('update_components writes an alias under the key it was renamed to', () => {
+  const page = { app_id: 'app-1', version_id: 'version-1', page_id: 'page-1' };
+  // As stored: a Button's definition already carries disabledState and its colours.
+  const storedButton = (type = 'Button', extra: Record<string, unknown> = {}) => ({
+    id: 'button-1', name: 'addItemButton', type,
+    properties: { text: { value: 'Add item' }, disabledState: { value: '{{false}}' }, ...extra },
+    styles: { textColor: { value: '#ffffff' }, backgroundColor: { value: '#4368E3' } },
+    layouts: { desktop: { top: 10, left: 1, width: 6, height: 40 } },
+  });
+  async function update(definition: Record<string, unknown>, stored: Record<string, unknown> = storedButton()) {
+    const client = {
+      getAppSummary: vi.fn().mockResolvedValue({ app_id: page.app_id, pages: [{ id: page.page_id, components: [stored] }], queries: [], events: [] }),
+      updateComponents: vi.fn().mockResolvedValue({ updated: 1 }),
+      updateLayouts: vi.fn().mockResolvedValue({ updated: 1 }),
+    };
+    const result = await updateComponentsTool(client as unknown as ToolJetClient).handler({
+      ...page, updates: [{ component_id: 'addItemButton', definition }],
+    });
+    const written = client.updateComponents.mock.calls[0]?.[0].updates[0].definition as
+      { properties?: Record<string, { value: unknown }>; styles?: Record<string, { value: unknown }> } | undefined;
+    const text = (result as { content: Array<{ text: string }> }).content[0]!.text;
+    return { result, written, warnings: (result.isError ? [] : JSON.parse(text).warnings) as string[], text };
+  }
+  const guard = '{{!components.itemName.value || !components.itemQty.value}}';
+
+  it('writes properties.disabled as properties.disabledState, over the stored value', async () => {
+    const { written, warnings } = await update({ properties: { disabled: guard } });
+    expect(written?.properties?.disabledState).toEqual({ value: guard });
+    expect(written?.properties).not.toHaveProperty('disabled');
+    expect(warnings).toContain('Button "addItemButton": renamed alias "disabled" to "disabledState".');
+    // What was written lints clean against the stored definition: no alias left to refuse.
+    const saved = { ...storedButton(), properties: { ...storedButton().properties, ...written!.properties } };
+    expect(lintComponentSpec(saved as LintComponent).errors.join(' ')).not.toMatch(/disabled/);
+  });
+
+  it('keeps an fx envelope and matches the alias case-insensitively', async () => {
+    const { written } = await update({ properties: { isDisabled: { value: guard, fxActive: true } } });
+    expect(written?.properties).toEqual({ disabledState: { value: guard, fxActive: true } });
+  });
+
+  it('keeps disabledState written beside the alias and says the alias was dropped', async () => {
+    const { written, warnings } = await update({ properties: { disabled: guard, disabledState: '{{true}}' } });
+    expect(written?.properties).toEqual({ disabledState: { value: '{{true}}' } });
+    expect(warnings.join(' ')).toMatch(/dropped alias "disabled"; properties\.disabledState is also set and was kept/);
+    expect(warnings.join(' ')).not.toMatch(/renamed alias/);
+  });
+
+  it('writes a style alias and a style key authored under properties under styles', async () => {
+    const { written, warnings } = await update({ properties: { text: 'Add', color: '#111111', bgcolor: '#eeeeee', borderRadius: 8 } });
+    expect(written?.properties).toEqual({ text: { value: 'Add' } });
+    expect(written?.styles).toEqual({
+      textColor: { value: '#111111' }, backgroundColor: { value: '#eeeeee' }, borderRadius: { value: 8 },
+    });
+    expect(warnings).toEqual(expect.arrayContaining([
+      expect.stringMatching(/moved alias "color" to styles\.textColor/),
+      expect.stringMatching(/moved alias "bgcolor" to styles\.backgroundColor/),
+      expect.stringMatching(/moved style key "borderRadius" to styles\.borderRadius/),
+    ]));
+  });
+
+  it('keeps a style written under styles over the same style authored under properties', async () => {
+    const { written, warnings } = await update({ properties: { color: '#111111' }, styles: { textColor: '#222222' } });
+    expect(written).toEqual({ styles: { textColor: { value: '#222222' } } });
+    expect(warnings.join(' ')).toMatch(/dropped alias "color" from properties; styles\.textColor is also set and was kept/);
+  });
+
+  it('writes correct keys unchanged, with no placement note', async () => {
+    const { written, warnings } = await update({ properties: { disabledState: guard }, styles: { textColor: '#111111' } });
+    expect(written).toEqual({ properties: { disabledState: { value: guard } }, styles: { textColor: { value: '#111111' } } });
+    expect(warnings.join(' ')).not.toMatch(/alias|style key/);
+  });
+
+  it('does not claim to rename an alias already stored, which the update does not write', async () => {
+    const { written, warnings } = await update({ properties: { text: 'Add' } }, storedButton('Button', { disabled: { value: guard } }));
+    expect(written).toEqual({ properties: { text: { value: 'Add' } } });
+    expect(warnings.join(' ')).not.toMatch(/renamed alias/);
+  });
+
+  // The moves an update makes on a live component are the unambiguous ones; anything else is written as authored, as
+  // before this fix (review of the fix).
+  it("leaves a key the type declares as a style, so ColorPicker's color does not overwrite its textColor", async () => {
+    const stored = {
+      id: 'button-1', name: 'addItemButton', type: 'ColorPicker', properties: {},
+      styles: { color: { value: '#000000' }, textColor: { value: '#333333' } },
+      layouts: { desktop: { top: 10, left: 1, width: 6, height: 40 } },
+    };
+    const { written } = await update({ properties: { color: '#f5f5f5' } }, stored);
+    expect(written).toEqual({ properties: { color: { value: '#f5f5f5' } } });
+  });
+
+  it('leaves a malformed binding where it was authored instead of replacing a working style', async () => {
+    const broken = { value: '{{variables.themeColor', fxActive: true };
+    const { written } = await update({ properties: { text: 'Save draft', color: broken } });
+    expect(written?.properties?.color).toEqual(broken);
+    expect(written).not.toHaveProperty('styles');
+  });
+
+  it('leaves a style key the type does not declare, and every key of a pack widget', async () => {
+    const divider = { ...storedButton('Divider'), properties: {}, styles: {} };
+    expect((await update({ properties: { textColor: '#111111' } }, divider)).written).toEqual({ properties: { textColor: { value: '#111111' } } });
+    const pack = await update({ properties: { color: '#111111', backgroundColor: '#eeeeee' } }, storedButton('Lib_shadcn_Button'));
+    expect(pack.written).toEqual({ properties: { color: { value: '#111111' }, backgroundColor: { value: '#eeeeee' } } });
+  });
+
+  it('still warns on a truly unknown key and refuses a near-miss', async () => {
+    expect((await update({ properties: { wobble: '1' } })).warnings.join(' ')).toMatch(/unknown property key "wobble" for Button/);
+    const nearMiss = await update({ properties: { disabledStat: guard } });
+    expect(nearMiss.result.isError).toBe(true);
+    expect(nearMiss.text).toMatch(/"disabledStat".*use "disabledState"/);
+  });
+
+  it("leaves a pack Button's own disabled and size as written", async () => {
+    const { written, warnings } = await update({ properties: { disabled: guard, size: 'sm' } }, storedButton('Lib_shadcn_Button'));
+    expect(written?.properties).toEqual({ disabled: { value: guard }, size: { value: 'sm' } });
+    expect(warnings.join(' ')).not.toMatch(/alias/);
+  });
+
+  it('writes keys as authored for a type with no catalog schema, as before', async () => {
+    const { written } = await update({ properties: { disabled: guard, color: '#111111' } }, storedButton('Lib_custom_Button'));
+    expect(written?.properties).toEqual({ disabled: { value: guard }, color: { value: '#111111' } });
+    expect(written).not.toHaveProperty('styles');
+  });
+});
 }
 
 // tableTimezone

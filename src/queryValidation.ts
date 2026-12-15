@@ -16,6 +16,7 @@ import { primitiveWriteBindingEntries } from './writeBindingShape.js';
 import { conditionalWriteWarning } from './arithmeticWriteContract.js';
 import { mongoArrayReplacementIssues } from './mongoWriteContract.js';
 import { normalizeWorkflowQueryOptions, workflowQueryIssues } from './workflowQueryOptions.js';
+import { TOOLJETDB_EDITOR_STATE_KEYS, TOOLJETDB_GUI_TAB, TOOLJETDB_SQL_OPERATION, TOOLJETDB_SQL_TAB, normalizeToolJetDbSqlMode } from './toolJetDbSqlMode.js';
 
 export interface QueryValidationIssue {
   code: string;
@@ -547,7 +548,14 @@ function influxTransformWarnings(kind: string, options: Record<string, unknown>)
 /** Fields naming what a query acts on. */
 const TARGET_FIELD = /(^|_)(table|table_name|table_id|collection|collection_name|spreadsheet_id|base_id|bucket|bucket_name|index|index_name|container|url|endpoint|list_id|database_id|page_id|object_type|resource_name)$/i;
 
-export function validateQueryOptions(kind: string, options: Record<string, unknown>, executionContext: 'app' | 'workflow' = 'app'): QueryValidationResult {
+export function validateQueryOptions(
+  kind: string,
+  options: Record<string, unknown>,
+  executionContext: 'app' | 'workflow' = 'app',
+  /** false when the kind is only the caller's word: the ToolJet DB SQL exception for a top-level query then does not
+   * apply, since the saved query may be another kind's that runs that query. */
+  { kindVerified = true }: { kindVerified?: boolean } = {},
+): QueryValidationResult {
   const errors: QueryValidationIssue[] = [];
   errors.push(...queryToggleIssues(options));
   if (kind === 'workflows') errors.push(...workflowQueryIssues(options));
@@ -596,7 +604,9 @@ export function validateQueryOptions(kind: string, options: Record<string, unkno
   }
   warnings.push(...transformationWarnings(options));
   warnings.push(...influxTransformWarnings(kind, options));
-  if (typeof options.query === "string") {
+  // ToolJet DB SQL runs sql_execution.sqlQuery and never reads a top-level query (checked below with its own remedies).
+  if (typeof options.query === "string" &&
+      !(kind === 'tooljetdb' && kindVerified && options.operation === TOOLJETDB_SQL_OPERATION)) {
     errors.push(...unquotedSqlBindingIssues(options.query));
     warnings.push(...interpolatedSqlBindingIssues(options.query));
   }
@@ -715,6 +725,28 @@ export function validateQueryOptions(kind: string, options: Record<string, unkno
   // `table` for `get_table_name`; catalog sweep 2026-09-26). The plugin drops the key and runs without the field, so it is
   // an error. Other unknown keys (an upstream wrapper, a legacy key) stay warnings: the plugin ignores them harmlessly.
   const own = [...allowedTopLevel].filter((k) => !(k in COMMON_QUERY_OPTION_FIELDS));
+  // The ToolJet DB editor saves its own state beside the plugin options (its Mode dropdown, the GUI operation to restore)
+  // and reads it back; it is not a misplaced plugin field, and dropping it would reopen a SQL query in GUI mode.
+  if (kind === 'tooljetdb') for (const key of TOOLJETDB_EDITOR_STATE_KEYS) allowedTopLevel.add(key);
+  if (kind === 'tooljetdb' && operation === TOOLJETDB_SQL_OPERATION && options.activeTab !== TOOLJETDB_SQL_TAB) {
+    // Every MCP write adds it (normalizeQueryOptions); this finds a query saved before that, or by another client.
+    const tab = options.activeTab;
+    const runs = isObject(options.sql_execution) && typeof options.sql_execution.sqlQuery === 'string'
+      ? 'it runs its SQL' : 'it runs as SQL';
+    // The editor shows `activeTab || "GUI mode"`: a falsy tab is GUI mode, any other string it does not know shows neither.
+    const shown = !tab
+      ? `has no activeTab: ${runs}, but ToolJet editors that read the mode only from activeTab open it in GUI mode with its SQL hidden`
+      : tab === TOOLJETDB_GUI_TAB
+        ? `has activeTab "${TOOLJETDB_GUI_TAB}": ${runs}, but the editor opens it in GUI mode with its SQL hidden`
+        : `has activeTab ${JSON.stringify(tab)}, which the editor does not recognize: ${runs}, but the editor shows ` +
+          'neither the GUI nor the SQL controls';
+    warnings.push({
+      code: 'tooljetdb_sql_mode_tab',
+      path: 'activeTab',
+      message: `ToolJet DB SQL query that ${shown}. Save it again with update_query and the same options; MCP sets ` +
+        `activeTab "${TOOLJETDB_SQL_TAB}".`,
+    });
+  }
   for (const key of Object.keys(options)) {
     if (allowedTopLevel.has(key)) continue;
     const exactReplacement = KNOWN_IGNORED_KEYS[key];
@@ -1073,10 +1105,16 @@ function normalizeWriteColumnMap(columns: unknown): Record<string, unknown> | nu
   return normalized;
 }
 
-/** Normalize a tooljetdb create_row / update_rows column map in place-ish (returns a new options
- * object when something changed, else the original). Call this on every authoring path so a
- * persisted query is never the silently-broken flat shape. */
-export function normalizeQueryOptions(kind: string, rawOptions: Record<string, unknown>): Record<string, unknown> {
+/** Normalize a tooljetdb query's SQL mode (toolJetDbSqlMode.ts) and its create_row / update_rows column map in
+ * place-ish (returns a new options object when something changed, else the original). Call this on every authoring
+ * path so a persisted query is never the silently-broken flat shape, nor a SQL query the editor opens in GUI mode. */
+export function normalizeQueryOptions(
+  kind: string,
+  rawOptions: Record<string, unknown>,
+  /** false when the kind is only the caller's word (update_query with kind alone): ToolJet DB SQL mode is then left to
+   * the client, which learns the saved kind, since the query may be another kind's. */
+  { kindVerified = true }: { kindVerified?: boolean } = {},
+): Record<string, unknown> {
   const options = normalizeQueryToggles(rawOptions);
   if (kind === 'workflows') return normalizeWorkflowQueryOptions(options);
   if (kind === 'mongodb' && isObject(options)) {
@@ -1093,6 +1131,11 @@ export function normalizeQueryOptions(kind: string, rawOptions: Record<string, u
     return result;
   }
   if (kind !== 'tooljetdb' || !isObject(options)) return options;
+  // SQL mode first: it may set the operation (a SQL query sent in another shape) that the write repairs below key on.
+  return normalizeToolJetDbWriteMaps(kindVerified ? normalizeToolJetDbSqlMode(options).options : options);
+}
+
+function normalizeToolJetDbWriteMaps(options: Record<string, unknown>): Record<string, unknown> {
   const operation = typeof options.operation === 'string' ? options.operation : '';
 
   if (operation === 'create_row') {
