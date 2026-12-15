@@ -1,10 +1,10 @@
 import { createRequire } from "node:module";
-import { h as hasNonEmptyDefinition, b as bodyParentId, i as isFlexContainerType, a as batchChildOrders, c as childOrderProperty, d as appendedChildOrders, e as isCodeModeApp, p as packDefaultDefinition, f as definition, g as codeCliProblem, n as nodeCatalog, v as validateGraph, s as specSchema, j as compileGraph, k as assertWorkflowJavaScript, l as controlFlowEdges, m as humanConfigurationErrors } from "./chunk-CJAkIKew.js";
-import { e5 as tableQuotaError, eb as staticBooleanBinding, ec as TableQuotaError, ed as booleanBindingValue, ee as isCanonicalStaticBooleanBinding, ef as paintsDarkCanvasInLightMode } from "./chunk-DPS93mWD.js";
-import { b3 as external_exports, bk as downgradeFlexForLibrary, bl as resolveComponentLibrary, bj as componentLibraryChoices, bm as toLibraryComponent, bn as missingLibraryPins, bo as libraryTypeOf, bd as fail, bf as ok, bp as savedComponentLibrary, bq as checkedLibrarySelection, b8 as defaultPack, br as COMPONENT_PACK_DESCRIPTION, bs as exposeActions } from "./chunk-2Lq72mlp.js";
-import { e as encodeComponentParent, d as decodeComponentParent, i as isPackContainerType, n as assertPageIcon, o as isMisplacedStyleKey } from "./chunk-BXXl0yAP.js";
-import { h as resolvePackSlot } from "./chunk-Dk9lDnlf.js";
-import { a as assertPersistableQueryToggles, r as runpyReturnError, n as normalizeWorkflowQueryOptions, c as assertWorkflowQueryOptions, w as workflowMappingMatches, d as normalizeQueryOptions, v as validateQueryOptions, i as issueMessages } from "./chunk-MiyRtD1g.js";
+import { h as hasNonEmptyDefinition, b as bodyParentId, i as isFlexContainerType, a as batchChildOrders, c as childOrderProperty, d as appendedChildOrders, e as isCodeModeApp, p as packDefaultDefinition, f as definition, g as codeCliProblem, n as nodeCatalog, v as validateGraph, s as specSchema, j as compileGraph, k as assertWorkflowJavaScript, l as controlFlowEdges, m as humanConfigurationErrors } from "./chunk-DheDeAEm.js";
+import { e5 as tableQuotaError, eb as staticBooleanBinding, ec as TableQuotaError, ed as booleanBindingValue, ee as isCanonicalStaticBooleanBinding, ef as paintsDarkCanvasInLightMode } from "./chunk-BtazzO7x.js";
+import { b3 as external_exports, bk as downgradeFlexForLibrary, bl as resolveComponentLibrary, bj as componentLibraryChoices, bm as toLibraryComponent, bn as missingLibraryPins, bo as libraryTypeOf, bd as fail, bf as ok, bp as savedComponentLibrary, bq as checkedLibrarySelection, b8 as defaultPack, br as COMPONENT_PACK_DESCRIPTION, bs as exposeActions } from "./chunk-CRwDtra2.js";
+import { e as encodeComponentParent, d as decodeComponentParent, i as isPackContainerType, n as assertPageIcon, o as isMisplacedStyleKey } from "./chunk-BEnRRVMv.js";
+import { h as resolvePackSlot } from "./chunk-BGlMCV7k.js";
+import { a as assertPersistableQueryToggles, r as runpyReturnError, n as normalizeWorkflowQueryOptions, c as assertWorkflowQueryOptions, w as workflowMappingMatches, d as normalizeQueryOptions, v as validateQueryOptions, i as issueMessages } from "./chunk-D2wp8B_G.js";
 import { randomUUID, createHash } from "node:crypto";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { readFileSync, existsSync } from "node:fs";
@@ -1527,6 +1527,7 @@ function workspaceAccessKeys(type) {
     return ["canEdit", "canView"];
   return WORKSPACE_ACCESS_KEYS.filter((key) => !["canConfigure", "canUse"].includes(key));
 }
+var APP_LOOKUP_PAGE_LIMIT = 50;
 var PartialWriteError = class extends Error {
   completed;
   failures;
@@ -1980,20 +1981,24 @@ function createClient(auth, config) {
   async function getQueryAppSummary(versionId, appId) {
     if (!appId && lastAppVersion?.versionId === versionId)
       appId = lastAppVersion.appId;
-    return getAppSummary(appId ?? await findAppForVersion(versionId), versionId);
+    return getAppSummary(appId || await findAppForVersion(versionId), versionId);
   }
   async function findAppForVersion(versionId) {
     const candidates = /* @__PURE__ */ new Set();
     for (const type of ["front-end", "module", "workflow"]) {
-      const res = await auth.authedFetch(`/api/apps?all=true&type=${type}`);
-      if (res.status === 403)
-        continue;
-      await assertOk(res, "find app for script query");
-      const { apps } = await res.json();
-      for (const app of apps) {
-        if (app.editing_version?.id === versionId || app.current_version_id === versionId || app.app_versions?.some((version) => version.id === versionId))
-          return app.id;
-        candidates.add(app.id);
+      for (let page2 = 1, pages = 1; page2 <= Math.min(pages, APP_LOOKUP_PAGE_LIMIT); page2++) {
+        const res = await auth.authedFetch(`/api/apps?all=true&type=${type}${page2 > 1 ? `&page=${page2}` : ""}`);
+        if (res.status === 403)
+          break;
+        await assertOk(res, "find app for script query");
+        const { apps, meta } = await res.json();
+        for (const app of apps) {
+          if (app.editing_version?.id === versionId || app.current_version_id === versionId || app.app_versions?.some((version) => version.id === versionId))
+            return app.id;
+          candidates.add(app.id);
+        }
+        if (typeof meta?.total_pages === "number")
+          pages = meta.total_pages;
       }
     }
     for (const id2 of candidates) {
@@ -2010,20 +2015,29 @@ function createClient(auth, config) {
   async function getVersionEditState(versionId, appId) {
     if (!appId && lastAppVersion?.versionId === versionId)
       appId = lastAppVersion.appId;
-    const owner = appId ?? await findAppForVersion(versionId);
+    const owner = appId || await findAppForVersion(versionId);
     const res = await auth.authedFetch(`/api/v2/apps/${encodeURIComponent(owner)}/versions/${encodeURIComponent(versionId)}?mode=edit`);
     await assertOk(res, "getVersionEditState");
     const full = await res.json();
     const editing = full.editing_version ?? full.editingVersion;
-    if (editing?.id !== versionId) {
+    if (String(editing?.id ?? "").toLowerCase() !== versionId.toLowerCase()) {
       throw new Error(`ToolJet getVersionEditState failed: requested version ${versionId} of app ${owner}, but the response identified ${String(editing?.id)}. Pass the version's own app_id.`);
+    }
+    const releasePointer = "current_version_id" in full ? full.current_version_id : "currentVersionId" in full ? full.currentVersionId : void 0;
+    const missing = [
+      !("status" in editing) || editing.status !== null && typeof editing.status !== "string" ? "draft status" : "",
+      releasePointer === void 0 ? "release pointer" : "",
+      typeof full.should_freeze_editor !== "boolean" ? "editor freeze flag" : ""
+    ].filter(Boolean);
+    if (missing.length) {
+      throw new Error(`ToolJet's version read for ${versionId} has no ${missing.join(", ")}`);
     }
     if (full.id)
       lastAppVersion = { appId: full.id, versionId };
     return {
       appId: full.id ?? owner,
-      ...typeof editing.status === "string" ? { status: editing.status } : {},
-      released: (full.current_version_id ?? full.currentVersionId) === versionId,
+      status: editing.status,
+      released: String(releasePointer ?? "").toLowerCase() === versionId.toLowerCase(),
       frozen: full.should_freeze_editor === true,
       ...typeof full.editorEnvironment?.name === "string" ? { environment: full.editorEnvironment.name } : {}
     };
@@ -3223,7 +3237,10 @@ function createClient(auth, config) {
       kind: q.kind,
       ...q.folderId ? { folderId: q.folderId } : {}
     }, batchCheck)));
-    const completed = settled.flatMap((result) => result.status === "fulfilled" ? [result.value] : result.reason instanceof PartialWriteError ? result.reason.completed : []);
+    const saved = settled.map((result) => result.status === "fulfilled" ? [result.value] : result.reason instanceof PartialWriteError ? result.reason.completed : []);
+    if (params.onCreated)
+      saved.forEach((queries, index) => queries.forEach((query2) => params.onCreated(index, query2)));
+    const completed = saved.flat();
     const failures = settled.flatMap((result, index) => result.status === "rejected" ? [`${params.queries[index].name}: ${result.reason instanceof Error ? result.reason.message : String(result.reason)}`] : []);
     if (failures.length)
       throw new PartialWriteError("createQueries", completed, failures);
@@ -4664,14 +4681,14 @@ export {
   PartialWriteError as P,
   ReleaseScanTimeout as R,
   SESSION_TOKEN_HEADER as S,
-  ToolJetHttpError as T,
+  TOOLJET_DB_DATA_TYPES as T,
   WORKSPACE_ACCESS_KEYS as W,
   WORKSPACE_PERMISSION_KEYS as a,
-  TOOLJET_DB_DATA_TYPES as b,
+  invalidSeedTimestamps as b,
   componentRef as c,
-  invalidSeedTimestamps as d,
-  completedPartialWrites as e,
-  currentBranchId as f,
+  completedPartialWrites as d,
+  currentBranchId as e,
+  ToolJetHttpError as f,
   createClient as g,
   createAppTool as h,
   indexComponentReferences as i,
