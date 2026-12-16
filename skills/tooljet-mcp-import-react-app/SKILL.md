@@ -1,6 +1,6 @@
 ---
 name: tooljet-mcp-import-react-app
-description: Migrates an existing React application into a ToolJet Code mode app using only the ToolJet MCP connection, with no ToolJet CLI installed. Scans the app read-only, reports what migrates automatically, what needs help, what the user must do and what blocks migration, then migrates only after the user approves. Use when asked to import, migrate, convert, port or move a React app (Vite, CRA, Lovable, v0, Bolt, Replit, Next.js) into ToolJet and the CLI is not available. Requires a ToolJet MCP connection.
+description: Migrates an existing React application into a ToolJet Code mode app using only the ToolJet MCP connection. Scans the app read-only, reports what migrates automatically, what needs help, what the user must do and what blocks migration, then migrates only after the user approves. Use when asked to import, migrate, convert, port or move a React app (Vite, CRA, Lovable, v0, Bolt, Replit, Next.js) into ToolJet. Requires a ToolJet MCP connection.
 ---
 
 # Import a React app into ToolJet (MCP)
@@ -31,7 +31,7 @@ Then check, before scanning:
    Two things the MCP host needs, which you can't fix yourself: the security scanner (`code_app_add_dependency`, `code_app_build`'s scan and `code_app_install` refuse without it; the error says to set `TOOLJET_APP_SCANNER_BIN` or install `@tooljet/app-scanner`) and ToolJet's database service (PostgREST), for tables and seed rows. When either is missing, stop at that step and tell the user; don't work around it.
 2. **Instance and workspace:** `list_workspaces` must show the workspace that holds the app; confirm it with the user and select it with `use_workspace`. If it is the wrong instance or workspace, stop and tell the user.
 3. **The app in ToolJet:** creating it is an outward action, so ask once: "Create the app '<name>' in ToolJet now?" Do not create it before approval in phase 3 unless the user says so.
-   - If the app already exists, take its id; `code_app_read_files` shows whether it already has Code mode files. An existing visual app cannot become a Code mode app (the mode is fixed at creation): tell the user and offer a new app.
+   - If the app already exists, take its id; `code_app_read_files` shows whether it already has Code mode files. The migration replaces whatever code the app holds, so the target must be a fresh app. An existing visual app cannot become a Code mode app (the mode is fixed at creation): tell the user and offer a new app.
 4. **Data sources:** `list_datasources` needs a `version_id`, which only `create_app` returns, so list them right after the app is created (Phase 3 step 1); until then, ask the user which data sources the app will use. The MCP server creates queries and ToolJet Database tables, but not data sources: anything the app needs beyond ToolJet Database (REST, GraphQL, SQL, SaaS) must already exist or be created by the user in ToolJet with their credentials. Say in the report which.
 
 ## Phase 2: Scan (read-only) and report
@@ -173,4 +173,3 @@ Saving the app version (`release_app` saves a draft first) freezes the code: do 
 - Ask before any decision the approved plan doesn't cover. Don't guess.
 - Never claim a step succeeded without the tool result that shows it. A build that returns errors, a query whose read check failed or a package that failed the check stops the migration until it is fixed or the user decides.
 - Never read credential files or ask the user to paste a token; the connection is already configured.
-- If the ToolJet CLI is installed and the user prefers it, the `tooljet-import-react-app` skill that ships with the CLI does the same migration into a local folder. Don't mix the two on one app.

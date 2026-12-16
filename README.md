@@ -192,7 +192,7 @@ missing token is reported at handshake rather than killing the server.
 
 ### Migrating a React app (no CLI)
 
-The `tooljet-mcp-import-react-app` skill ships in the same packages as `tooljet-app-builder`. It migrates an existing React app into a ToolJet Code mode app using only this MCP connection (the `code_app_*` tools), so the ToolJet CLI is not needed. Ask your agent to "import this React app into ToolJet": it scans the app, reports what migrates, and migrates after you approve.
+The `tooljet-mcp-import-react-app` skill ships in the same packages as `tooljet-app-builder`. It migrates an existing React app into a ToolJet Code mode app using only this MCP connection (the `code_app_*` tools). Ask your agent to "import this React app into ToolJet": it scans the app, reports what migrates, and migrates after you approve.
 
 ## Skill-only plugin for remote MCP connections
 
