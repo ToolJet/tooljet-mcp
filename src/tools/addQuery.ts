@@ -1,3 +1,4 @@
+import { checkQueryScripts } from '../codeAppQueryScripts.js';
 import { z } from 'zod';
 import type { ToolJetClient } from '../tooljetClient.js';
 import { prepareQueryOptionsForWrite } from '../queryPersistence.js';
@@ -20,6 +21,7 @@ export function addQueryTool(client: ToolJetClient): ToolDef {
       'silently drop them. Call get_datasource_query_schema with datasource_id + version_id + operation first.',
     inputSchema: {
       version_id: z.string(),
+      app_id: z.string().optional().describe("The owning app for checking script queries and transformations"),
       datasource_id: z.string(),
       name: z.string(),
       options: z.record(z.string(), z.any()),
@@ -27,6 +29,7 @@ export function addQueryTool(client: ToolJetClient): ToolDef {
     },
     async handler(args: {
       version_id: string;
+      app_id?: string;
       datasource_id: string;
       name: string;
       options: Record<string, unknown>;
@@ -49,6 +52,8 @@ export function addQueryTool(client: ToolJetClient): ToolDef {
             `Caller kind "${args.kind}" was ignored; datasource "${args.datasource_id}" is kind "${datasource.kind}".`
           );
         }
+        const errors = await checkQueryScripts(client, args.version_id, args.app_id, [{ name: args.name, kind: datasource.kind, options }]);
+        if (errors.length) return fail(new Error(errors.join(' ')));
         warnings.push(...await inspectUpdateCompatibility(client, [{ name: args.name, kind: datasource.kind, options }]));
         const result = await client.createQuery({
           versionId: args.version_id,

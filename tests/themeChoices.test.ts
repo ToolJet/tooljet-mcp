@@ -50,14 +50,14 @@ describe('workspace theme formats', () => {
   const legacy = definitionFromChoices({ primary: '#703561', font: 'Georgia', radius: 11 })!;
   const pair = { light: '#191526', dark: '#dbd8e8' };
   const colors = {
-    brand: legacy.brand.colors, text: { primary: pair }, border: { strong: pair },
+    brand: legacy.brand.colors, text: { primary: pair }, border: { default: pair },
     systemStatus: legacy.systemStatus.colors, surface: legacy.surface.colors,
   };
   const modern = { version: 2 as const, colors };
   const hosts = [{ definition: modern }];
 
   it('accepts v2-only and mixed rows, and preserves typography and scale on update', () => {
-    const input = { ...modern, borderRadius: [{ id: 'panel', name: 'Panel', value: 19 }] };
+    const input = { ...modern, borderRadius: [{ id: 'panel', name: 'panel', value: 19 }] };
     expect(themeDefinition.parse(input)).toEqual(input);
     const written = themeForWrite(input, hosts, legacy, { definition: legacy });
     expect(written).toMatchObject({ ...input, text: { font: 'Georgia' }, border: {
@@ -80,27 +80,40 @@ describe('workspace theme formats', () => {
     expect(themeForWrite(modern, old, legacy)).not.toHaveProperty('colors');
     expect(() => themeForWrite({ ...modern, shadows: [] }, old, legacy)).toThrow(/legacy themes/);
     expect(themeDefinition.safeParse({ colors: { text: { onSolid: pair } } }).success).toBe(false);
-    expect(themeDefinition.safeParse({ ...modern, borderRadius: [{ id: 'arch', name: 'Arch', value: -1 }] }).success).toBe(false);
+    expect(themeDefinition.safeParse({ ...modern, borderRadius: [{ id: 'arch', name: 'arch', value: -1 }] }).success).toBe(false);
   });
 
   it('rejects ambiguous names, repeated ids and changes to existing identities before writing', () => {
-    const entry = { id: 'rim', name: 'Rim', value: 3 };
+    const entry = { id: 'rim', name: 'rim', value: 3 };
     const def = { ...modern, borderRadius: [entry] };
-    const large = { id: 'large', name: 'Large', value: 6 };
-    expect(themeDefinition.safeParse({ ...modern, borderRadius: [{ ...large, name: 'large' }] }).success).toBe(false);
+    const large = { id: 'large', name: 'large', value: 6 };
+    expect(themeDefinition.safeParse({ ...modern, borderRadius: [{ ...large, name: 'Large' }] }).success).toBe(false);
     const damaged = { definition: { ...modern, borderRadius: [large, { ...large, id: 'Large' }] } };
     expect(themeForWrite({ ...modern, borderRadius: [large] }, hosts, legacy, damaged).borderRadius).toEqual([large]);
-    for (const duplicate of [{ ...entry, id: 'other', name: ' RIM ' }, { ...entry, name: 'Other' }]) {
+    for (const duplicate of [{ ...entry, id: 'RIM', name: 'RIM' }, { ...entry, name: 'Other' }]) {
       expect(themeDefinition.safeParse({ ...def, borderRadius: [entry, duplicate] }).success).toBe(false);
     }
-    expect(() => themeForWrite({ ...def, borderRadius: [{ ...entry, name: 'Rim II' }] }, hosts, legacy, { definition: def }))
-      .toThrow(/rename/);
-    // Replacing the list deletes an omitted custom item, so its name may be reused.
-    const replacement = { ...entry, id: 'rim2' };
+    expect(() => themeForWrite({ ...def, borderRadius: [{ ...entry, name: 'rimII' }] }, hosts, legacy, { definition: def }))
+      .toThrow(/id must be its name/);
+    // Omitted custom items can be replaced by a new item with its own identity.
+    const replacement = { ...entry, id: 'rim_2', name: 'rim_2' };
     expect(themeForWrite({ ...def, borderRadius: [replacement] }, hosts, legacy, { definition: def }).borderRadius)
       .toEqual([replacement]);
     expect(themeForWrite({ ...def, borderRadius: [{ ...entry, value: 7 }] }, hosts, legacy, { definition: def }))
       .toMatchObject({ borderRadius: [{ ...entry, value: 7 }] });
+  });
+
+  it.each(['300', 'Card large', '_edge', 'card-lift'])('explains invalid shadow name %s', (name) => {
+    const shadow = { id: name, name, x: 0, y: 2, blur: 4, spread: 0, color: pair };
+    expect(() => themeDefinition.parse({ ...modern, shadows: [shadow] }))
+      .toThrow(/letters, digits and _, starting with a letter/);
+  });
+
+  it('requires an exact id and permits case-sensitive custom names with underscores', () => {
+    const shadow = { id: 'sidePanel_2', name: 'sidePanel_2', x: 0, y: 1, blur: 2, spread: 0, color: pair };
+    expect(themeDefinition.parse({ ...modern, shadows: [shadow] }).shadows).toEqual([shadow]);
+    expect(() => themeDefinition.parse({ ...modern, shadows: [{ ...shadow, id: 'sidepanel_2' }] }))
+      .toThrow(/id must be its name/);
   });
 
   it('round-trips typography and mirrors the family for servers with the earlier schema', () => {
@@ -129,11 +142,11 @@ describe('workspace theme formats', () => {
   });
 
   it('reserves Custom and counts omitted built-ins towards the saved list limit', () => {
-    const entry = { id: 'arch', name: 'Arch', value: 8 };
-    for (const item of [{ ...entry, id: 'custom' }, { ...entry, name: ' CUSTOM ' }]) {
+    const entry = { id: 'arch', name: 'arch', value: 8 };
+    for (const item of [{ ...entry, id: 'custom', name: 'custom' }, { ...entry, id: 'Custom', name: 'Custom' }]) {
       expect(themeDefinition.safeParse({ ...modern, borderRadius: [item] }).success).toBe(false);
     }
-    const radii = Array.from({ length: 97 }, (_, i) => ({ id: 'r' + i, name: 'R ' + i, value: i }));
+    const radii = Array.from({ length: 97 }, (_, i) => ({ id: 'r' + i, name: 'r' + i, value: i }));
     expect(themeDefinition.safeParse({ ...modern, borderRadius: radii.slice(1) }).success).toBe(true);
     expect(themeDefinition.safeParse({ ...modern, borderRadius: radii }).success).toBe(false);
   });

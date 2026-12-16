@@ -216,6 +216,20 @@ describe('create_app tool', () => {
     expect(result.isError).toBeUndefined();
   });
 
+  it.each(['standard', 'derived'])('creates a %s app theme with v2 radius names', async (mode) => {
+    const client = makeClient();
+    client.createApp.mockResolvedValue(createdApp);
+    client.listAppThemes.mockResolvedValue([{ id: 'base', name: 'ToolJet', definition: { version: 2 } }]);
+    client.createAppTheme.mockResolvedValue({ id: 'book', name: 'Bookbinding' });
+    const theme = mode === 'standard' ? 'standard' : { name: 'Bookbinding', definition: loadStandardTheme().definition };
+    const result = await createAppTool(client as unknown as ToolJetClient).handler({ name: 'Bindery', theme });
+
+    expect(textOf(result).theme.mode).toBe(mode);
+    expect(client.createAppTheme.mock.calls[0][0].definition.borderRadius).toEqual(
+      ['none', 'small', 'medium', 'large'].map(id => expect.objectContaining({ id, name: id }))
+    );
+  });
+
   it('reuses an existing standard theme by name instead of creating a duplicate', async () => {
     const client = makeClient();
     client.createApp.mockResolvedValue(createdApp);

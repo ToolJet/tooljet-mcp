@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import { describe, expect, it, vi } from 'vitest';
 import { ToolJetHttpError, type ToolJetClient } from '../src/tooljetClient.js';
 import { manageThemeTool, THEME_LICENCE_USER_MESSAGE } from '../src/tools/manageTheme.js';
@@ -20,6 +21,43 @@ const definition = {
 function textOf(result: { content: Array<{ text: string }> }): any {
   return JSON.parse(result.content[0]!.text);
 }
+
+describe('manage_theme on a v2 workspace', () => {
+  const id = 'a1e20e44-c62a-49db-9afe-45806ec20be6';
+  const saved = {
+    ...definition, version: 2,
+    colors: {
+      brand: definition.brand.colors, text: definition.text.colors, border: definition.border.colors,
+      surface: definition.surface.colors, systemStatus: definition.systemStatus.colors,
+    },
+    borderRadius: ['none', 'small', 'medium', 'large'].map((name, i) => ({ id: name, name, value: 2 * i, locked: true })),
+    shadows: ['none', 'b100', 'b200', 'b300', 'b400', 'b500'].map((name, i) => ({
+      id: name, name, x: 0, y: i, blur: 2 * i, spread: 0, color: { light: '#00000040', dark: '#00000060' }, locked: true,
+    })),
+  };
+  const listAppThemes = async () => [{ id, name: 'Library', definition: saved }];
+
+  it('accepts a list result through the update schema and preserves the saved palette and built-ins', async () => {
+    const updateAppThemeDefinition = vi.fn();
+    const tool = manageThemeTool({ listAppThemes, updateAppThemeDefinition } as unknown as ToolJetClient);
+    const read = textOf(await tool.handler({ action: 'list', theme_id: id })).themes[0];
+    const input = z.object(tool.inputSchema).parse({ action: 'update_definition', theme_id: id, definition: read.definition });
+    expect((await tool.handler(input)).isError).toBeFalsy();
+    expect(updateAppThemeDefinition).toHaveBeenCalledWith(id, saved);
+  });
+
+  it('sends matching radius ids and names for a primary and radius create', async () => {
+    const createAppTheme = vi.fn().mockResolvedValue({ id: 'new', name: 'Orchard' });
+    const tool = manageThemeTool({ listAppThemes, createAppTheme } as unknown as ToolJetClient);
+    expect((await tool.handler({ action: 'create', name: 'Orchard', primary: '#6C3BAA', radius: 7 })).isError).toBeFalsy();
+    expect(createAppTheme.mock.calls[0][0].definition.borderRadius).toEqual([
+      { id: 'none', name: 'none', value: 0 },
+      { id: 'small', name: 'small', value: 5 },
+      { id: 'medium', name: 'medium', value: 7 },
+      { id: 'large', name: 'large', value: 11 },
+    ]);
+  });
+});
 
 describe('manage_theme create on an unlicensed instance', () => {
   it('returns a plain result with the user-facing message instead of an error', async () => {

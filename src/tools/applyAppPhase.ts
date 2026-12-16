@@ -1,3 +1,4 @@
+import { checkQueryScripts } from '../codeAppQueryScripts.js';
 import { componentRef } from '../componentReferences.js';
 import { prepareQueryOptionsForWrite } from '../queryPersistence.js';
 import { frozenAppRefusal } from '../frozenApp.js';
@@ -284,6 +285,12 @@ export function applyAppPhaseTool(client: ToolJetClient): ToolDef {
           if (prepared.errors.length) throw new Error(`${prepared.errors.join(' ')} Nothing was written; lint the phase again.`);
           return { kind, options: prepared.options };
         });
+        const scriptErrors = await checkQueryScripts(client, args.version_id, args.app_id,
+          (spec.queries ?? []).map((query, index) => ({
+            ...preparedQueryOptions[index]!, name: query.name, dataSourceId: query.datasource_id,
+            stored: initialSummary.queries.find(saved => saved.id === replacing?.queriesToUpdate.get(query.name)),
+          })), initialSummary);
+        if (scriptErrors.length) throw new Error(scriptErrors.join(' '));
         // Resolve workflow targets before creating resources or moving an existing query's datasource.
         for (const query of preparedQueryOptions) {
           if (query.kind === 'workflows') await client.assertWorkflowQueryTarget(query.options, args.version_id);

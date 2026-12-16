@@ -54,14 +54,14 @@ const legacy = legacyThemeDefinition.shape;
 const colors = z.strictObject({
   brand: legacy.brand.shape.colors,
   text: legacy.text.shape.colors.omit({ disabled: true }).extend({ onSolid: colorPair.optional() }),
-  border: legacy.border.shape.colors.omit({ default: true, disabled: true }).extend({ strong: colorPair }),
+  border: legacy.border.shape.colors.omit({ disabled: true }),
   systemStatus: legacy.systemStatus.shape.colors,
   surface: legacy.surface.shape.colors,
 });
 
 const item = z.strictObject({
   id: z.string().min(1).max(64),
-  name: z.string().min(1).max(50),
+  name: z.string().min(1).max(50).describe('Must equal id. Use letters, digits and _, starting with a letter.'),
   locked: z.boolean().optional(),
 });
 const offset = z.number().min(-999).max(999);
@@ -73,14 +73,15 @@ const lists = {
 
 type NamedItem = { id: string; name: string };
 const builtInNames = {
-  borderRadius: ['None', 'Small', 'Medium', 'Large'],
-  shadows: ['None', '100', '200', '300', '400', '500'],
+  borderRadius: ['none', 'small', 'medium', 'large'],
+  shadows: ['none', 'b100', 'b200', 'b300', 'b400', 'b500'],
 } as const;
 
 function itemListError(key: keyof typeof builtInNames, incoming?: NamedItem[], stored?: unknown): string | undefined {
   if (!incoming) return;
-  const builtIns = builtInNames[key];
-  const namesById = new Map<string, string>(builtIns.map(name => [name.toLowerCase(), name]));
+  const builtIns: readonly string[] = builtInNames[key];
+  const itemType = key === 'borderRadius' ? 'border radius' : 'box shadow';
+  const namesById = new Map<string, string>();
   if (Array.isArray(stored)) {
     for (const entry of stored) {
       if (typeof entry?.id === 'string' && typeof entry.name === 'string' && !namesById.has(entry.id)) {
@@ -89,8 +90,6 @@ function itemListError(key: keyof typeof builtInNames, incoming?: NamedItem[], s
     }
   }
   const normalize = (name: string) => name.trim().toLowerCase();
-  // Omitted built-ins are restored by the server. Omitted custom items are deleted.
-  const builtInIdsByName = new Map<string, string>(builtIns.map(name => [normalize(name), name.toLowerCase()]));
   const seenIds = new Set<string>();
   const seenNames = new Set<string>();
   for (const { id, name } of incoming) {
@@ -99,13 +98,17 @@ function itemListError(key: keyof typeof builtInNames, incoming?: NamedItem[], s
     if (!normalized || !id.trim()) return `${key} items need a nonempty id and name.`;
     if (seenIds.has(id)) return `Duplicate id "${id}" in ${key}.`;
     if (seenNames.has(normalized)) return `Duplicate name "${name.trim()}" in ${key}.`;
+    if (!/^[A-Za-z][A-Za-z0-9_]*$/.test(name)) {
+      return `Invalid ${itemType} name "${name}": use letters, digits and _, starting with a letter.`;
+    }
+    if (id !== name) return `A ${itemType}'s id must be its name: "${name}", not "${id}".`;
     if (namesById.has(id) && namesById.get(id) !== name) return `Cannot rename ${key} item "${namesById.get(id)}" (id "${id}").`;
-    const builtInId = builtInIdsByName.get(normalized);
-    if (builtInId && builtInId !== id) return `The ${key} name "${name}" belongs to built-in id "${builtInId}".`;
+    if (builtIns.includes(normalized) && normalized !== id) return `The ${key} name "${name}" belongs to built-in id "${normalized}".`;
     seenIds.add(id);
     seenNames.add(normalized);
   }
-  const missingBuiltIns = builtIns.filter(name => !seenIds.has(name.toLowerCase())).length;
+  // Omitted built-ins are restored by the server. Omitted custom items are deleted.
+  const missingBuiltIns = builtIns.filter(name => !seenIds.has(name)).length;
   if (incoming.length + missingBuiltIns > 100) return `${key} accepts at most 100 items including built-ins.`;
 }
 
@@ -170,10 +173,10 @@ export function themeForWrite(def: Definition, themes: Stored[], defaults: Legac
   // Only new themes inherit the pack scale. Legacy edits to an existing theme must keep its named items.
   if (supportsV2 && !stored && !def.borderRadius && scale && Object.values(scale).every(value => value <= 999)) {
     def = { ...def, borderRadius: [
-      { id: 'none', name: 'None', value: 0 },
-      { id: 'small', name: 'Small', value: scale.small },
-      { id: 'medium', name: 'Medium', value: scale.default },
-      { id: 'large', name: 'Large', value: scale.large },
+      { id: 'none', name: 'none', value: 0 },
+      { id: 'small', name: 'small', value: scale.small },
+      { id: 'medium', name: 'medium', value: scale.default },
+      { id: 'large', name: 'large', value: scale.large },
     ] };
   }
   if (!def.colors && !def.borderRadius && !def.shadows && !def.version) return def;
@@ -185,12 +188,11 @@ export function themeForWrite(def: Definition, themes: Stored[], defaults: Legac
   if (!rest.colors) return oldServer ? rest : def;
   const { colors: palette } = rest;
   const { onSolid, ...textColors } = palette.text;
-  const { strong, ...borderColors } = palette.border;
   const groups = {
     brand: { colors: palette.brand },
     text: { font: rest.text?.font ?? storedFamily ?? defaults.text.font, colors: textColors },
     border: { radius: rest.border?.radius ?? before?.border?.radius ?? defaults.border.radius,
-      colors: { default: strong, ...borderColors } },
+      colors: palette.border },
     systemStatus: { colors: palette.systemStatus },
     surface: { colors: palette.surface },
   };

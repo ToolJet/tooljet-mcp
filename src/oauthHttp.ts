@@ -1,4 +1,6 @@
-import { createExchangeLimiter, createVerifiedExchangeCache } from './oauthExchangeLimiter.js';
+import { createPrivateOAuthRelay } from './privateOAuthRelay.js';
+import { privateAccessTokenFor, privateRoute } from './privateOAuthResource.js';
+import { callerAddress, createExchangeLimiter, createVerifiedExchangeCache } from './oauthExchangeLimiter.js';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
@@ -10,6 +12,7 @@ const INITIAL_SCOPES = ['apps', 'data', 'workflows', 'workspace_users'];
 // A supported 10 MiB chat image becomes roughly 13.4 MiB when embedded in component JSON.
 export const OAUTH_MAX_BODY_BYTES = 15 * 1024 * 1024;
 export interface OAuthHttpOptions {
+  privateWorker?: boolean;
   issuer: string;
   resourceUrl: string;
   apiUrl: string;
@@ -97,7 +100,9 @@ export function createOAuthHttpServer(options: OAuthHttpOptions): Server {
     throw new Error('OAuth exchange secret must contain at least 32 characters');
   const openaiAppsChallenge = options.openaiAppsChallenge?.trim();
   const resource = new URL(resourceBase);
-  const factory = options.serverFactory ?? buildServer;
+  const factory = options.serverFactory ?? (identity => buildServer(identity, {
+    hosted: true, requireIdentity: true, apiToolsOnly: options.privateWorker,
+  }));
   const fetchImpl = options.fetchImpl ?? fetch;
   const maxBodyBytes = options.maxBodyBytes ?? OAUTH_MAX_BODY_BYTES;
   if (!Number.isSafeInteger(maxBodyBytes) || maxBodyBytes <= 0) throw new Error('Invalid OAuth request body limit');
@@ -109,10 +114,14 @@ export function createOAuthHttpServer(options: OAuthHttpOptions): Server {
   const resourcePath = resource.pathname.replace(/\/$/, '');
   const metadataPrefix = `/.well-known/oauth-protected-resource${resourcePath}/`;
   const pathPrefix = `${resourcePath}/`;
+  const trustedProxyHops = Number(process.env.MCP_OAUTH_TRUST_PROXY_HOPS ?? 0);
   const exchangeLimit = createExchangeLimiter(Number(process.env.MCP_OAUTH_EXCHANGE_RATE_LIMIT ?? 300),
-    Number(process.env.MCP_OAUTH_TRUST_PROXY_HOPS ?? 0));
+    trustedProxyHops);
   const verifiedExchanges = createVerifiedExchangeCache();
+  const verifiedPrivateExchanges = createVerifiedExchangeCache();
+  const privateFailures = createExchangeLimiter(Number(process.env.MCP_OAUTH_EXCHANGE_RATE_LIMIT ?? 300), trustedProxyHops);
   let exchangesInFlight = 0;
+  const relay = options.privateWorker ? undefined : createPrivateOAuthRelay(resource, trustedProxyHops);
   const httpServer = createServer((req, res) => {
     let exchangeFailure: 'exchange_request_failed' | 'invalid_delegation_response' | undefined;
     void (async () => {
@@ -136,17 +145,20 @@ export function createOAuthHttpServer(options: OAuthHttpOptions): Server {
       const prefix = metadata ? metadataPrefix : pathPrefix;
       const shared = url.pathname === prefix.slice(0, -1);
       const workspace = url.pathname.startsWith(prefix) ? url.pathname.slice(prefix.length) : '';
-      if (!shared && !/^[A-Za-z0-9_-]{1,128}$/.test(workspace)) {
+      const team = relay && privateRoute(workspace);
+      if (!shared && !team && !/^[A-Za-z0-9_-]{1,128}$/.test(workspace)) {
         sendOAuthJson(res, 404, { error: 'not_found' });
         return;
       }
       const canonicalResource = shared ? resourceBase : `${resourceBase}/${workspace}`;
       const metadataUrl = `${resource.origin}${shared ? metadataPrefix.slice(0, -1) : metadataPrefix + workspace}`;
       if (metadata && req.method === 'GET') {
+        const authority = team ? relay!.issuer(team.id) : issuer;
+        if (!authority) return sendOAuthJson(res, 503, { error: 'instance_offline' });
         res.setHeader('access-control-allow-origin', '*');
         sendOAuthJson(res, 200, {
           resource: canonicalResource,
-          authorization_servers: [issuer],
+          authorization_servers: [authority],
           scopes_supported: INITIAL_SCOPES,
           bearer_methods_supported: ['header'],
           resource_name: 'ToolJet workspace',
@@ -184,7 +196,10 @@ export function createOAuthHttpServer(options: OAuthHttpOptions): Server {
         sendOAuthJson(res, 405, { error: 'method_not_allowed' });
         return;
       }
-      const token = /^Bearer (tj_oauth_at_[A-Za-z0-9_-]+)$/i.exec(req.headers.authorization || '')?.[1];
+      const bearer = /^Bearer ([A-Za-z0-9_-]+)$/i.exec(req.headers.authorization || '')?.[1];
+      const token = bearer && (team || options.privateWorker
+        ? privateAccessTokenFor(bearer, canonicalResource)
+        : /^tj_oauth_at_[A-Za-z0-9_-]+$/.test(bearer)) ? bearer : undefined;
       const challenge = (error?: string) => res.setHeader('www-authenticate',
         `Bearer resource_metadata="${metadataUrl}", scope="${INITIAL_SCOPES.join(' ')}"` +
         (error ? `, error="${error}"` : ''));
@@ -194,11 +209,50 @@ export function createOAuthHttpServer(options: OAuthHttpOptions): Server {
         sendOAuthJson(res, 401, { error: 'invalid_token' });
         return;
       }
-      const retryAfter = verifiedExchanges.has(token, canonicalResource) ? 0 : exchangeLimit.retryAfter(req);
+      const limiter = team ? privateFailures : exchangeLimit;
+      // The edge limits private clients by their real address. The worker only sees loopback.
+      const recentlyVerified = (team ? verifiedPrivateExchanges : verifiedExchanges).has(token, canonicalResource);
+      const retryAfter = options.privateWorker || recentlyVerified
+        ? 0 : limiter.retryAfter(req, Date.now(), team?.id);
       if (retryAfter) {
         res.setHeader('retry-after', String(retryAfter));
         sendOAuthJson(res, 429, { error: 'temporarily_unavailable' });
         return;
+      }
+      if (team) {
+        const reservation = relay!.reserve(team.id, callerAddress(req, trustedProxyHops), recentlyVerified);
+        if (!reservation) {
+          res.setHeader('retry-after', '1');
+          return sendOAuthJson(res, 503, { error: 'temporarily_unavailable' });
+        }
+        try {
+          let body: unknown;
+          // Bound the complete upload, including a body that trickles bytes indefinitely.
+          const deadline = setTimeout(() => req.destroy(), 10_000).unref();
+          try { body = await readOAuthBody(req, maxBodyBytes); }
+          catch (error) { return sendOAuthJson(res, error instanceof BodyTooLarge ? 413 : 400, { error: 'invalid_request' }); }
+          finally { clearTimeout(deadline); }
+          if (res.destroyed) return;
+          const abort = new AbortController();
+          res.once('close', () => abort.abort());
+          const version = req.headers['mcp-protocol-version'];
+          const result = await reservation.call({ token, workspace: team.workspace, body,
+            protocol: typeof version === 'string' ? version : undefined }, abort.signal);
+          if (result.status === 200 || result.status === 202) verifiedPrivateExchanges.remember(token, canonicalResource);
+          if (result.status === 401) {
+            verifiedPrivateExchanges.forget(token, canonicalResource);
+            limiter.failed(req, Date.now(), team.id);
+            challenge('invalid_token');
+          }
+          if (result.status === 202) { res.writeHead(202).end(); return; }
+          if (result.status === 200 && result.rawBody) {
+            res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' });
+            res.end(result.rawBody);
+            return;
+          }
+          const error = result.status === 504 ? 'outcome_unknown' : result.status === 401 ? 'invalid_token' : 'temporarily_unavailable';
+          return sendOAuthJson(res, result.status, { error });
+        } finally { reservation.release(); }
       }
       if (exchangesInFlight >= 64) {
         res.setHeader('retry-after', '1');
@@ -211,7 +265,7 @@ export function createOAuthHttpServer(options: OAuthHttpOptions): Server {
       let exchange: Response;
       let exchangeBody: any;
       try {
-        exchange = await fetchImpl(`${issuer}/exchange`, {
+        exchange = await fetchImpl(options.privateWorker ? `${apiUrl}/api/mcp-oauth/exchange` : `${issuer}/exchange`, {
         method: 'POST',
         redirect: 'error',
         signal: AbortSignal.timeout(10000),
@@ -298,6 +352,7 @@ export function createOAuthHttpServer(options: OAuthHttpOptions): Server {
       else res.end();
     });
   });
+  relay?.attach(httpServer);
   httpServer.requestTimeout = 60_000;
   httpServer.headersTimeout = 15_000;
   return httpServer;

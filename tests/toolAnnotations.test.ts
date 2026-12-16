@@ -234,6 +234,7 @@ describe('catalog tool execution boundaries', () => {
 
   it('creates and updates stored code definitions without executing them', async () => {
     const calls = {
+      getQueryAppSummary: vi.fn().mockResolvedValue({ build_mode: 'visual' }),
       listDatasources: vi.fn(async () => [{ id: 'orbital-code', kind: 'runjs', name: 'Orbital calculations' }]),
       createQueries: vi.fn(async () => [{ query_id: 'orbit-query', name: 'computeOrbit' }]),
       updateQuery: vi.fn(async () => ({ query_id: 'orbit-query', name: 'computeOrbit' })),

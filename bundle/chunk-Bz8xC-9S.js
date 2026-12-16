@@ -1,11 +1,10 @@
 import { createRequire } from "node:module";
-import { c as codeCliProblem } from "./chunk-CroQHJzZ.js";
-import { h as hasNonEmptyDefinition, b as bodyParentId, i as isFlexContainerType, a as batchChildOrders, c as childOrderProperty, d as appendedChildOrders, p as packDefaultDefinition, e as definition } from "./chunk-t-J7ubdw.js";
-import { e5 as tableQuotaError, ea as TableQuotaError } from "./chunk-BSIUjP8l.js";
-import { e as encodeComponentParent, d as decodeComponentParent, i as isPackContainerType, w as assertPageIcon, n as isMisplacedStyleKey } from "./chunk-CRFH6tNv.js";
-import { Q as downgradeFlexForLibrary, n as resolvePackSlot, R as resolveComponentLibrary, P as componentLibraryChoices, S as toLibraryComponent, O as splitThemeStyles, T as missingLibraryPins, U as libraryTypeOf, V as savedComponentLibrary, W as checkedLibrarySelection, t as defaultPack, X as COMPONENT_PACK_DESCRIPTION } from "./chunk-f1piKIQF.js";
-import { a as assertPersistableQueryToggles, r as runpyReturnError, c as normalizeWorkflowQueryOptions, d as assertWorkflowQueryOptions, w as workflowMappingMatches } from "./chunk-BcG7ios_.js";
-import { ax as external_exports, ay as fail, az as ok, aA as exposeActions } from "./chunk-BjPiAByC.js";
+import { h as hasNonEmptyDefinition, b as bodyParentId, i as isFlexContainerType, a as batchChildOrders, c as childOrderProperty, d as appendedChildOrders, e as isCodeModeApp, p as packDefaultDefinition, f as definition, g as codeCliProblem, n as nodeCatalog, v as validateGraph, s as specSchema, j as compileGraph, k as assertWorkflowJavaScript, l as controlFlowEdges, m as humanConfigurationErrors } from "./chunk-DXIXQOP4.js";
+import { b3 as external_exports, bk as downgradeFlexForLibrary, bl as tableQuotaError, bm as resolveComponentLibrary, bj as componentLibraryChoices, bn as TableQuotaError, bo as toLibraryComponent, bp as splitThemeStyles, bq as missingLibraryPins, br as libraryTypeOf, bs as themeDefinition, bd as fail, bt as savedComponentLibrary, bu as checkedLibrarySelection, b8 as defaultPack, bf as ok, bv as paintsDarkCanvasInLightMode, bw as COMPONENT_PACK_DESCRIPTION, bx as themeForWrite, by as themeLightColor, bz as exposeActions } from "./chunk-CfIb-k-7.js";
+import { e9 as staticBooleanBinding, e5 as booleanBindingValue, ea as isCanonicalStaticBooleanBinding } from "./chunk-DqJhqFP7.js";
+import { e as encodeComponentParent, d as decodeComponentParent, i as isPackContainerType, n as assertPageIcon, o as isMisplacedStyleKey } from "./chunk-fDOLe-rM.js";
+import { h as resolvePackSlot } from "./chunk-BDP7SiUR.js";
+import { a as assertPersistableQueryToggles, r as runpyReturnError, n as normalizeWorkflowQueryOptions, c as assertWorkflowQueryOptions, w as workflowMappingMatches, d as normalizeQueryOptions, v as validateQueryOptions, i as issueMessages } from "./chunk-Bwku1zOx.js";
 import { randomUUID, createHash } from "node:crypto";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { readFileSync, existsSync } from "node:fs";
@@ -90,12 +89,12 @@ async function resolveWorkflowReference(auth, raw, consumer) {
     } else
       selected = latest(defaultVersions.filter((version) => versionType(version) === "VERSION" && version.status === "DRAFT"), "createdAt");
   } else if (pin) {
-    const legacy2 = versions.find((version) => version.id === pin);
-    if (legacy2) {
-      selected = named(legacy2.name);
-      if (selected?.id !== legacy2.id)
+    const legacy = versions.find((version) => version.id === pin);
+    if (legacy) {
+      selected = named(legacy.name);
+      if (selected?.id !== legacy.id)
         throw new Error("Workflow UUID cannot be translated without changing its version. Use a native named version or branch pin.");
-      pin = legacy2.name;
+      pin = legacy.name;
     } else
       selected = named(pin);
   } else {
@@ -1438,23 +1437,6 @@ function tableCreationLevels(tables) {
   }
   return levels;
 }
-function staticBooleanBinding(value) {
-  return { value: `{{${value}}}`, fxActive: false };
-}
-function booleanBindingValue(value) {
-  if (typeof value === "boolean")
-    return value;
-  if (typeof value !== "string")
-    return void 0;
-  const match = /^\{\{\s*(true|false)\s*\}\}$/.exec(value);
-  return match ? match[1] === "true" : void 0;
-}
-function isCanonicalStaticBooleanBinding(value, expected) {
-  if (!value || typeof value !== "object" || Array.isArray(value))
-    return false;
-  const binding = value;
-  return binding.value === `{{${expected}}}` && binding.fxActive === false;
-}
 function invalidSeedTimestamps(columns, rows) {
   const dates2 = columns.filter((c) => /^(date|timestamp(?:tz)?(?:\(\d+\))?(?: (?:with|without) time zone)?)$/i.test(c.type.trim()));
   const errors = [];
@@ -1789,10 +1771,10 @@ function createClient(auth, config) {
     if (!Array.isArray(items))
       throw new Error("Unexpected group resources response.");
     const appType = { app: "front-end", module: "module", workflow: "workflow" };
-    return items.filter((item2) => type === "data_source" || item2.type === appType[type]).map((item2) => {
-      if (typeof item2.id !== "string" || typeof item2.name !== "string")
+    return items.filter((item) => type === "data_source" || item.type === appType[type]).map((item) => {
+      if (typeof item.id !== "string" || typeof item.name !== "string")
         throw new Error("Unexpected group resource.");
-      return { id: item2.id, name: item2.name };
+      return { id: item.id, name: item.name };
     });
   }
   async function listWorkspaceGroupAccess(groupId) {
@@ -1801,23 +1783,23 @@ function createClient(auth, config) {
     const items = await res.json();
     if (!Array.isArray(items))
       throw new Error("Unexpected granular permissions response.");
-    return items.map((item2) => {
-      if (!item2 || item2.id != null && typeof item2.id !== "string" || typeof item2.name !== "string" || typeof item2.isAll !== "boolean" || !["app", "module", "workflow", "data_source"].includes(item2.type))
+    return items.map((item) => {
+      if (!item || item.id != null && typeof item.id !== "string" || typeof item.name !== "string" || typeof item.isAll !== "boolean" || !["app", "module", "workflow", "data_source"].includes(item.type))
         throw new Error("Unexpected granular permission.");
-      const synthetic = item2.id == null;
-      if (synthetic && !item2.isAll)
+      const synthetic = item.id == null;
+      if (synthetic && !item.isAll)
         throw new Error("Unexpected granular permission without a persisted ID.");
-      const ds = item2.type === "data_source";
-      const detail = ds ? item2.dataSourcesGroupPermission : item2.appsGroupPermissions;
+      const ds = item.type === "data_source";
+      const detail = ds ? item.dataSourcesGroupPermission : item.appsGroupPermissions;
       return {
         ...synthetic ? {
           read_only: true,
           read_only_reason: "These effective permissions are supplied by the current license/plan and cannot be edited."
-        } : { id: item2.id },
-        name: item2.name,
-        type: item2.type,
-        is_all: item2.isAll,
-        actions: booleanFields(detail, workspaceAccessKeys(item2.type)),
+        } : { id: item.id },
+        name: item.name,
+        type: item.type,
+        is_all: item.isAll,
+        actions: booleanFields(detail, workspaceAccessKeys(item.type)),
         resources: (detail?.[ds ? "groupDataSources" : "groupApps"] ?? []).map((link) => {
           const resource = link[ds ? "dataSource" : "app"];
           if (!resource || typeof resource.id !== "string" || typeof resource.name !== "string" || typeof link.id !== "string") {
@@ -1921,7 +1903,7 @@ function createClient(auth, config) {
     async function readUser() {
       for (let page2 = 1; ; page2++) {
         const result = await listWorkspaceUsers({ page: page2 });
-        const user = result.users.find((item2) => item2.id === organizationUserId);
+        const user = result.users.find((item) => item.id === organizationUserId);
         if (user)
           return user;
         if (page2 >= result.meta.total_pages)
@@ -1985,6 +1967,42 @@ function createClient(auth, config) {
     });
     await assertOk(res, `${action}WorkspaceUser`);
   }
+  let lastAppVersion;
+  async function getQueryAppSummary(versionId, appId) {
+    if (!appId && lastAppVersion?.versionId === versionId)
+      appId = lastAppVersion.appId;
+    if (appId)
+      return getAppSummary(appId, versionId);
+    const candidates = /* @__PURE__ */ new Set();
+    for (const type of ["front-end", "module", "workflow"]) {
+      const res = await auth.authedFetch(`/api/apps?all=true&type=${type}`);
+      if (res.status === 403)
+        continue;
+      await assertOk(res, "find app for script query");
+      const { apps } = await res.json();
+      for (const app of apps) {
+        if (app.editing_version?.id === versionId || app.current_version_id === versionId || app.app_versions?.some((version) => version.id === versionId))
+          return getAppSummary(app.id, versionId);
+        candidates.add(app.id);
+      }
+    }
+    for (const id2 of candidates) {
+      const res = await auth.authedFetch(`/api/apps/${encodeURIComponent(id2)}/versions?includeDefaultBranchVersions=true`);
+      if (res.status === 403 || res.status === 404)
+        continue;
+      await assertOk(res, "find target app version");
+      const { versions } = await res.json();
+      if (versions.some((version) => version.id === versionId))
+        return getAppSummary(id2, versionId);
+    }
+    throw new Error("Cannot find the target version in your accessible apps. Pass its app_id to check it directly.");
+  }
+  async function codeAppsRefuseScripts() {
+    const res = await auth.authedFetch("/api/config");
+    await assertOk(res, "get code-mode isolation settings");
+    const settings = await res.json();
+    return settings.CODE_MODE_ISOLATION !== "off" && settings.CODE_MODE_STRICT_BINDINGS !== "false";
+  }
   async function getApp(appId) {
     const res = await auth.authedFetch(`/api/apps/${appId}`);
     await assertOk(res, "getApp");
@@ -2043,6 +2061,9 @@ function createClient(auth, config) {
     } else {
       full = await getApp(appId);
     }
+    const editingId = full.editing_version?.id ?? full.editingVersion?.id;
+    if (editingId && full.id)
+      lastAppVersion = { appId: full.id, versionId: editingId };
     const pages = (full.pages ?? []).map((p) => ({
       id: p.id,
       name: p.name,
@@ -2074,7 +2095,8 @@ function createClient(auth, config) {
     return {
       app_id: full.id,
       name: full.name,
-      version_id: full.editing_version?.id,
+      version_id: editingId,
+      build_mode: full.build_mode ?? full.buildMode ?? (isCodeModeApp(full) ? "code" : "visual"),
       component_library: componentLibrary,
       component_libraries: componentLibraryChoices(),
       ...full.should_freeze_editor === true ? { editor_frozen: true } : {},
@@ -2548,7 +2570,7 @@ function createClient(auth, config) {
     const existingHandles = new Set((app.pages ?? []).map((page2) => String(page2.handle).toLowerCase()));
     const seenNames = /* @__PURE__ */ new Set();
     const seenHandles = /* @__PURE__ */ new Set();
-    const entries = params.pages.map((page2, offset2) => {
+    const entries = params.pages.map((page2, offset) => {
       const nameKey = page2.name.toLowerCase();
       if (existingNames.has(nameKey) || seenNames.has(nameKey)) {
         throw new Error(`ToolJet createPages failed: duplicate page name "${page2.name}".`);
@@ -2561,7 +2583,7 @@ function createClient(auth, config) {
       }
       seenNames.add(nameKey);
       seenHandles.add(handle);
-      return { ...page2, id: randomUUID(), handle, index: startIndex + offset2 };
+      return { ...page2, id: randomUUID(), handle, index: startIndex + offset };
     });
     const createSettled = await Promise.allSettled(entries.map(async (page2) => {
       const res = await auth.authedFetch(`/api/v2/apps/${params.appId}/versions/${params.versionId}/pages`, {
@@ -3752,6 +3774,8 @@ function createClient(auth, config) {
     codeSourceAccess,
     codeSourceFiles,
     getAppSummary,
+    getQueryAppSummary,
+    codeAppsRefuseScripts,
     listAppPermissionSubjects,
     getLicenseFeatureAccess,
     getAppPermission,
@@ -3819,324 +3843,6 @@ function pageOrderIndex(page2) {
   if (typeof page2?.pageGroupIndex === "number" && Number.isFinite(page2.pageGroupIndex))
     return page2.pageGroupIndex;
   return typeof page2?.index === "number" ? page2.index : void 0;
-}
-createRequire(import.meta.url);
-var colorPair = external_exports.object({
-  light: external_exports.string().trim().min(1).max(100),
-  dark: external_exports.string().trim().min(1).max(100)
-}).strict();
-var legacyThemeDefinition = external_exports.object({
-  brand: external_exports.object({
-    colors: external_exports.object({
-      primary: colorPair,
-      secondary: colorPair.optional(),
-      tertiary: colorPair.optional()
-    }).strict()
-  }).strict(),
-  text: external_exports.object({
-    font: external_exports.string().trim().min(1).max(200),
-    colors: external_exports.object({
-      primary: colorPair,
-      placeholder: colorPair.optional(),
-      disabled: colorPair.optional()
-    }).strict()
-  }).strict(),
-  border: external_exports.object({
-    radius: external_exports.object({
-      default: external_exports.number().nonnegative(),
-      small: external_exports.number().nonnegative(),
-      large: external_exports.number().nonnegative()
-    }).strict(),
-    colors: external_exports.object({
-      default: colorPair,
-      weak: colorPair.optional(),
-      disabled: colorPair.optional()
-    }).strict()
-  }).strict(),
-  systemStatus: external_exports.object({
-    colors: external_exports.object({
-      success: colorPair,
-      error: colorPair.optional(),
-      warning: colorPair.optional()
-    }).strict()
-  }).strict(),
-  surface: external_exports.object({
-    colors: external_exports.object({
-      appBackground: colorPair,
-      surface1: colorPair,
-      surface2: colorPair,
-      surface3: colorPair
-    }).strict()
-  }).strict()
-}).strict();
-var legacy = legacyThemeDefinition.shape;
-var colors = external_exports.strictObject({
-  brand: legacy.brand.shape.colors,
-  text: legacy.text.shape.colors.omit({ disabled: true }).extend({ onSolid: colorPair.optional() }),
-  border: legacy.border.shape.colors.omit({ default: true, disabled: true }).extend({ strong: colorPair }),
-  systemStatus: legacy.systemStatus.shape.colors,
-  surface: legacy.surface.shape.colors
-});
-var item = external_exports.strictObject({
-  id: external_exports.string().min(1).max(64),
-  name: external_exports.string().min(1).max(50),
-  locked: external_exports.boolean().optional()
-});
-var offset = external_exports.number().min(-999).max(999);
-var size = external_exports.number().min(0).max(999);
-var lists = {
-  borderRadius: external_exports.array(item.extend({ value: size })).max(100).optional(),
-  shadows: external_exports.array(item.extend({ x: offset, y: offset, blur: size, spread: offset, color: colorPair })).max(100).optional()
-};
-var builtInNames = {
-  borderRadius: ["None", "Small", "Medium", "Large"],
-  shadows: ["None", "100", "200", "300", "400", "500"]
-};
-function itemListError(key, incoming, stored) {
-  if (!incoming)
-    return;
-  const builtIns = builtInNames[key];
-  const namesById = new Map(builtIns.map((name) => [name.toLowerCase(), name]));
-  if (Array.isArray(stored)) {
-    for (const entry of stored) {
-      if (typeof entry?.id === "string" && typeof entry.name === "string" && !namesById.has(entry.id)) {
-        namesById.set(entry.id, entry.name);
-      }
-    }
-  }
-  const normalize = (name) => name.trim().toLowerCase();
-  const builtInIdsByName = new Map(builtIns.map((name) => [normalize(name), name.toLowerCase()]));
-  const seenIds = /* @__PURE__ */ new Set();
-  const seenNames = /* @__PURE__ */ new Set();
-  for (const { id: id2, name } of incoming) {
-    const normalized2 = normalize(name);
-    if (id2 === "custom" || normalized2 === "custom")
-      return `"Custom" is reserved for a widget's own ${key} value.`;
-    if (!normalized2 || !id2.trim())
-      return `${key} items need a nonempty id and name.`;
-    if (seenIds.has(id2))
-      return `Duplicate id "${id2}" in ${key}.`;
-    if (seenNames.has(normalized2))
-      return `Duplicate name "${name.trim()}" in ${key}.`;
-    if (namesById.has(id2) && namesById.get(id2) !== name)
-      return `Cannot rename ${key} item "${namesById.get(id2)}" (id "${id2}").`;
-    const builtInId = builtInIdsByName.get(normalized2);
-    if (builtInId && builtInId !== id2)
-      return `The ${key} name "${name}" belongs to built-in id "${builtInId}".`;
-    seenIds.add(id2);
-    seenNames.add(normalized2);
-  }
-  const missingBuiltIns = builtIns.filter((name) => !seenIds.has(name.toLowerCase())).length;
-  if (incoming.length + missingBuiltIns > 100)
-    return `${key} accepts at most 100 items including built-ins.`;
-}
-var themeDefinition = legacyThemeDefinition.partial().extend({
-  version: external_exports.literal(2).optional(),
-  typography: external_exports.strictObject({ fontFamily: legacy.text.shape.font }).optional(),
-  colors: colors.optional(),
-  text: legacy.text.partial().optional(),
-  border: legacy.border.partial().optional(),
-  ...lists
-}).superRefine((definition2, ctx) => {
-  for (const key of ["borderRadius", "shadows"]) {
-    const error = itemListError(key, definition2[key]);
-    if (error)
-      ctx.addIssue({ code: "custom", path: [key], message: error });
-  }
-  if (definition2.colors)
-    return;
-  const { version, colors: colors2, typography, borderRadius, shadows, ...groups } = definition2;
-  const parsed = legacyThemeDefinition.safeParse(groups);
-  if (!parsed.success) {
-    for (const issue of parsed.error.issues)
-      ctx.addIssue({ code: "custom", path: issue.path, message: issue.message });
-  }
-}).describe("Supply complete legacy brand, text, border, systemStatus and surface groups, or a complete v2 colors palette. Colors are literal light/dark pairs.");
-function themeLightColor(definition2, group, token) {
-  const def = definition2;
-  return (def?.colors?.[group] ?? def?.[group]?.colors)?.[token]?.light;
-}
-function themeForWrite(def, themes2, defaults, stored) {
-  for (const key of ["borderRadius", "shadows"]) {
-    const error = itemListError(key, def[key], stored?.definition?.[key]);
-    if (error)
-      throw new Error(error);
-  }
-  const supportsV2 = themes2.some((theme) => theme.definition?.version === 2 || theme.definition?.colors);
-  const before = stored?.definition;
-  const storedFamily = before?.typography?.fontFamily ?? before?.text?.font;
-  if (def.typography) {
-    const family = def.typography.fontFamily;
-    const inherited = family === storedFamily;
-    const nativeTypography = themes2.some((theme) => theme.definition?.typography) || !!before?.typography;
-    if (!nativeTypography && !inherited && family !== "IBM Plex Sans") {
-      throw new Error("This workspace does not advertise typography. Use text.font for a legacy font choice.");
-    }
-    const { typography, ...rest2 } = def;
-    def = {
-      ...rest2,
-      text: { ...rest2.text, font: family },
-      ...nativeTypography && !inherited ? { typography } : {}
-    };
-  }
-  const scale = def.border?.radius;
-  if (supportsV2 && !stored && !def.borderRadius && scale && Object.values(scale).every((value) => value <= 999)) {
-    def = { ...def, borderRadius: [
-      { id: "none", name: "None", value: 0 },
-      { id: "small", name: "Small", value: scale.small },
-      { id: "medium", name: "Medium", value: scale.default },
-      { id: "large", name: "Large", value: scale.large }
-    ] };
-  }
-  if (!def.colors && !def.borderRadius && !def.shadows && !def.version)
-    return def;
-  const oldServer = !supportsV2;
-  if (oldServer && (def.borderRadius || def.shadows || def.colors?.text.onSolid)) {
-    throw new Error("This workspace exposes legacy themes. Named border radii, shadows and onSolid require theme v2.");
-  }
-  const { version, borderRadius, shadows, ...rest } = def;
-  if (!rest.colors)
-    return oldServer ? rest : def;
-  const { colors: palette } = rest;
-  const { onSolid, ...textColors } = palette.text;
-  const { strong, ...borderColors } = palette.border;
-  const groups = {
-    brand: { colors: palette.brand },
-    text: { font: rest.text?.font ?? storedFamily ?? defaults.text.font, colors: textColors },
-    border: {
-      radius: rest.border?.radius ?? before?.border?.radius ?? defaults.border.radius,
-      colors: { default: strong, ...borderColors }
-    },
-    systemStatus: { colors: palette.systemStatus },
-    surface: { colors: palette.surface }
-  };
-  if (oldServer)
-    return groups;
-  return {
-    ...def,
-    brand: rest.brand ?? groups.brand,
-    text: { ...groups.text, ...rest.text },
-    border: { ...groups.border, ...rest.border },
-    systemStatus: rest.systemStatus ?? groups.systemStatus,
-    surface: rest.surface ?? groups.surface
-  };
-}
-function asRecord(value) {
-  return value && typeof value === "object" && !Array.isArray(value) ? value : {};
-}
-function bindingBoolean(value) {
-  return booleanBindingValue(value) ?? value;
-}
-function compactTheme(theme) {
-  if (!theme)
-    return null;
-  return {
-    ...typeof theme.id === "string" ? { id: theme.id } : {},
-    ...typeof theme.name === "string" ? { name: theme.name } : {},
-    ...typeof theme.isDefault === "boolean" ? { is_default: theme.isDefault } : {},
-    ...typeof theme.isBasic === "boolean" ? { is_basic: theme.isBasic } : {},
-    ...typeof theme.isDisabled === "boolean" ? { is_disabled: theme.isDisabled } : {}
-  };
-}
-function projectAppSettings(snapshot) {
-  const global = snapshot.global_settings ?? {};
-  const properties = pageSettingProperties(snapshot);
-  const disableMenu = asRecord(properties.disableMenu);
-  const theme = asRecord(global.theme);
-  return {
-    app_id: snapshot.app_id,
-    version_id: snapshot.version_id,
-    canvas: {
-      background_color: global.canvasBackgroundColor,
-      max_width: {
-        value: global.canvasMaxWidth,
-        unit: global.canvasMaxWidthType
-      },
-      mode: global.appMode
-    },
-    theme: compactTheme(theme),
-    // The saved component library (ToolJet UI 1.0 or 2.0); absent on apps from before the setting.
-    component_library: global.componentLibrary ?? global.component_library,
-    header: {
-      hidden: properties.hideHeader,
-      logo_hidden: properties.hideLogo,
-      title: properties.name
-    },
-    navigation: {
-      hidden: bindingBoolean(disableMenu.value ?? properties.disableMenu),
-      position: properties.position,
-      style: properties.style,
-      collapsible: properties.collapsable
-    }
-  };
-}
-function pageSettingProperties(snapshot) {
-  return asRecord(asRecord(snapshot.page_settings).properties);
-}
-function projectJavascriptRuntime(snapshot) {
-  const global = snapshot.global_settings ?? {};
-  const raw = asRecord(global.libraries).javascript;
-  const entries = Array.isArray(raw) ? raw : [];
-  const script = asRecord(global.preloadedScript).javascript;
-  return {
-    configuration_state: raw === void 0 || Array.isArray(raw) && !raw.length ? "not_configured" : Array.isArray(raw) ? "configured" : "unknown",
-    total: Array.isArray(raw) ? raw.length : raw === void 0 ? 0 : null,
-    truncated: entries.length > 32,
-    libraries: entries.slice(0, 32).map((value) => {
-      const lib = asRecord(value);
-      let sourceUrl = null;
-      let redacted = false;
-      let https = false;
-      try {
-        if (typeof lib.url === "string" && lib.url.length <= 4096) {
-          const url = new URL(lib.url);
-          if (url.protocol === "https:" || url.protocol === "http:") {
-            https = url.protocol === "https:";
-            redacted = Boolean(url.username || url.password || url.search || url.hash);
-            url.username = "";
-            url.password = "";
-            url.search = "";
-            url.hash = "";
-            sourceUrl = url.toString();
-          }
-        }
-      } catch {
-      }
-      return {
-        name: typeof lib.name === "string" ? lib.name.slice(0, 128) : null,
-        enabled: typeof lib.enabled === "boolean" ? lib.enabled : null,
-        source_url: sourceUrl,
-        url_valid: sourceUrl !== null,
-        url_redacted: redacted,
-        https
-      };
-    }),
-    preloaded_script_present: typeof script === "string" ? Boolean(script.trim()) : null,
-    runtime_verified: false,
-    guidance: "Configuration is not proof of successful loading, export names, worker/CSP compatibility, or deployment support. In ToolJet versions with the native library loader, enabled HTTPS UMD/IIFE library exports are passed to RunJS as lexical parameters by their configured names, not guaranteed globalThis properties. Do not redeclare those parameter names with const/let. Preloaded script exports may add or override names; their code is intentionally omitted here. This MCP does not configure JavaScript libraries through update_app_settings. If required dependencies are missing, report the prerequisite and request supported setup instead of inventing globals or claiming OCR works. PDF.js rasterization, Tesseract worker initialization and actual image/PDF extraction still need runtime testing. Source URLs omit credentials, query strings and fragments; do not reuse redacted URLs as configuration."
-  };
-}
-async function literalCanvasColor(client, appId, versionId) {
-  if (!versionId || typeof client.getAppSettings !== "function")
-    return void 0;
-  try {
-    const snapshot = await client.getAppSettings(appId, versionId);
-    const colour = asRecord(snapshot.global_settings).canvasBackgroundColor;
-    return typeof colour === "string" && /^(#[0-9a-f]{3,8}|rgba?\([\d\s.,%]+\)|hsla?\([\d\s.,%deg]+\))$/i.test(colour.trim()) ? colour.trim() : void 0;
-  } catch {
-    return void 0;
-  }
-}
-function paintsDarkCanvasInLightMode(definition2) {
-  const light = themeLightColor(definition2, "surface", "appBackground");
-  const hex2 = typeof light === "string" ? /^#([0-9a-f]{6})$/i.exec(light.trim())?.[1] : void 0;
-  if (!hex2)
-    return false;
-  const [r, g, b] = [0, 2, 4].map((at) => {
-    const channel = parseInt(hex2.slice(at, at + 2), 16) / 255;
-    return channel <= 0.03928 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
-  });
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b < 0.18;
 }
 createRequire(import.meta.url);
 var ACCENT_MENU = [
@@ -4560,6 +4266,287 @@ var themes = [
 function themeActionTools(source) {
   return exposeActions(source, themes);
 }
+createRequire(import.meta.url);
+var capabilityRequestSchema = external_exports.object({
+  version_id: external_exports.string().uuid()
+}).strict();
+var datasourceCapabilitySchema = external_exports.enum(["query", "ai-model", "email"]);
+var workflowCapabilityReportSchema = external_exports.object({
+  version_id: external_exports.string().uuid(),
+  authorable_node_types: external_exports.array(external_exports.string()),
+  datasources: external_exports.array(external_exports.object({
+    id: external_exports.string(),
+    name: external_exports.string(),
+    kind: external_exports.string(),
+    capabilities: external_exports.array(datasourceCapabilitySchema)
+  }).strict())
+}).strict();
+var AI_DATASOURCE_KINDS = /* @__PURE__ */ new Set(["openai", "anthropic", "gemini", "mistral_ai"]);
+var EMAIL_DATASOURCE_KINDS = /* @__PURE__ */ new Set(["smtp", "sendgrid", "mailgun"]);
+function datasourceCapabilities(kind) {
+  const capabilities = ["query"];
+  if (AI_DATASOURCE_KINDS.has(kind))
+    capabilities.push("ai-model");
+  if (EMAIL_DATASOURCE_KINDS.has(kind))
+    capabilities.push("email");
+  return capabilities;
+}
+async function getWorkflowCapabilities(client, input) {
+  const { version_id } = capabilityRequestSchema.parse(input);
+  const datasources = await client.workflows.listDatasources(version_id);
+  return workflowCapabilityReportSchema.parse({
+    version_id,
+    authorable_node_types: nodeCatalog.nodes.map((node) => node.type),
+    datasources: datasources.map((datasource) => ({
+      id: datasource.id,
+      name: datasource.name,
+      kind: datasource.kind,
+      capabilities: datasourceCapabilities(datasource.kind)
+    }))
+  });
+}
+function workflowReadiness(graph, structuralErrors) {
+  if (structuralErrors.length)
+    return { runtime_readiness: "blocked", blockers: structuralErrors };
+  const adjacency = new Map(graph.nodes.map((node) => [node.id, []]));
+  for (const edge of controlFlowEdges(graph))
+    adjacency.get(edge.source)?.push(edge.target);
+  const reachable = /* @__PURE__ */ new Set();
+  const visit = (id2) => {
+    if (reachable.has(id2))
+      return;
+    reachable.add(id2);
+    for (const target of adjacency.get(id2) ?? [])
+      visit(target);
+  };
+  for (const start of graph.nodes.filter((node) => node.type === "input" && node.data.nodeType === "start"))
+    visit(start.id);
+  const blockers = [];
+  for (const node of graph.nodes.filter((node2) => reachable.has(node2.id))) {
+    const issues = [];
+    if (node.type === "query" && node.data.looped === true && (typeof node.data.iterationValuesCode !== "string" || !node.data.iterationValuesCode.trim()))
+      issues.push("Loop requires an array expression.");
+    if (node.type === "human")
+      issues.push(...humanConfigurationErrors(node.data));
+    if (node.type === "wait") {
+      const duration = node.data.durationSeconds;
+      if (typeof duration !== "number" || !Number.isFinite(duration) || duration < 1 || duration > 2592e3)
+        issues.push("Wait duration must be between 1 second and 30 days.");
+    }
+    if (node.type === "filter" && [node.data.inputExpression, node.data.predicateExpression].some((value) => typeof value !== "string" || !value.trim()))
+      issues.push("Filter requires input and predicate expressions.");
+    if (node.type === "if-condition") {
+      const conditions = Array.isArray(node.data.conditions) ? node.data.conditions : [{ code: node.data.code }];
+      if (!conditions.length || conditions.some((branch) => !branch || typeof branch.code !== "string" || !branch.code.trim()))
+        issues.push("Every condition branch requires an expression.");
+    }
+    for (const message of issues)
+      blockers.push({ code: "node_configuration", path: `nodes.${node.id}`, message });
+  }
+  for (const filter of graph.nodes.filter((node) => node.type === "filter")) {
+    if (!controlFlowEdges(graph).some((edge) => edge.target === filter.id))
+      blockers.push({
+        code: "filter_missing_input",
+        path: `nodes.${filter.id}`,
+        message: "Filter requires one upstream connection before it can run."
+      });
+  }
+  for (const agent of graph.nodes.filter((node) => node.type === "agent" && reachable.has(node.id))) {
+    const attachment = graph.edges.find((edge) => edge.target === agent.id && edge.targetHandle === "ai-model");
+    const child = attachment && graph.nodes.find((node) => node.id === attachment.source);
+    const definitionId = child?.data.idOnDefinition;
+    const mapping = typeof definitionId === "string" && graph.queries.find((query2) => query2.idOnDefinition === definitionId);
+    if (!attachment || !child || !mapping)
+      blockers.push({
+        code: "agent_missing_model",
+        path: `nodes.${agent.id}.model`,
+        message: "Reachable Agent requires one configured AI model attachment."
+      });
+  }
+  return { runtime_readiness: blockers.length ? "draft_only" : "runnable", blockers };
+}
+var plans = /* @__PURE__ */ new Map();
+var TTL = 30 * 6e4;
+function prune() {
+  for (const [key, plan] of plans)
+    if (plan.expires <= Date.now())
+      plans.delete(key);
+}
+async function prepare(client, workflowId, versionId, spec, ids) {
+  const snapshot = await client.get(workflowId, versionId);
+  if (!snapshot.editable)
+    throw new Error("Only editable draft workflow versions can be changed.");
+  const [queries, datasources] = await Promise.all([client.getQueries(versionId), client.listDatasources(versionId)]);
+  const compiled = compileGraph(snapshot.definition, spec, ids, new Map(datasources.map((datasource) => [datasource.id, datasource.kind])));
+  const warnings = [];
+  const writes = [];
+  const finalDefinitionIds = new Set(compiled.graph.nodes.map((node) => node.data.idOnDefinition).filter((value) => typeof value === "string"));
+  const removedDefinitionIds = new Set(snapshot.definition.nodes.map((node) => node.data.idOnDefinition).filter((value) => typeof value === "string" && !finalDefinitionIds.has(value)));
+  const deletions = [];
+  for (const mapping of snapshot.definition.queries) {
+    if (!removedDefinitionIds.has(mapping.idOnDefinition))
+      continue;
+    if (compiled.graph.queries.some((retained) => retained.id === mapping.id))
+      continue;
+    if (deletions.some((deletion) => deletion.query_id === mapping.id))
+      continue;
+    const node = snapshot.definition.nodes.find((candidate) => candidate.data.idOnDefinition === mapping.idOnDefinition);
+    if (!node)
+      continue;
+    if (!queries.some((query2) => query2.id === mapping.id))
+      throw new Error(`Query ${mapping.id} is missing from the target version.`);
+    deletions.push({ node_id: node.id, definition_id: mapping.idOnDefinition, query_id: mapping.id });
+  }
+  const claimedNames = /* @__PURE__ */ new Set();
+  for (const item of compiled.query_nodes) {
+    const existingMapping = snapshot.definition.queries.find((q) => q.idOnDefinition === item.definition_id);
+    const oldQuery = queries.find((q) => q.id === existingMapping?.id);
+    if (existingMapping && !oldQuery)
+      throw new Error(`Query ${existingMapping.id} is missing from the target version.`);
+    if (oldQuery && snapshot.definition.nodes.filter((n) => snapshot.definition.queries.some((q) => q.id === oldQuery.id && q.idOnDefinition === n.data.idOnDefinition)).length > 1)
+      throw new Error(`Query ${oldQuery.id} is shared by multiple nodes. Shared query editing is unsupported.`);
+    const input = item.role === "workflow-node" ? item.spec : void 0;
+    const datasource = item.role === "agent-model" ? datasources.find((d) => d.id === item.datasource_id) : input.type === "javascript" || input.type === "loop" ? datasources.find((d) => d.kind === "runjs") : datasources.find((d) => d.id === input.datasource_id);
+    const label = item.role === "agent-model" ? "Agent model" : `node ${input.ref}`;
+    if (!datasource)
+      throw new Error(`Datasource unavailable for ${label}.`);
+    if (item.role === "agent-model" && !AI_DATASOURCE_KINDS.has(datasource.kind))
+      throw new Error(`Datasource ${datasource.id} is not an AI model datasource.`);
+    const kind = datasource.kind;
+    const dataSourceId = datasource.id;
+    const name = item.role === "agent-model" ? item.name : input.name;
+    if (oldQuery && (oldQuery.kind !== kind || oldQuery.data_source_id !== dataSourceId))
+      throw new Error(item.role === "agent-model" ? "Changing an Agent model datasource is unsupported; remove the model first, then add its replacement in a second phase." : "Changing an existing query datasource is unsupported; add a new node.");
+    if (oldQuery?.name !== void 0 && oldQuery.name !== name)
+      throw new Error(item.role === "agent-model" ? "Renaming an Agent model query is unsupported; remove the model first, then add its replacement in a second phase." : "Renaming existing queries is unsupported because code references cannot be rewritten safely.");
+    if (claimedNames.has(name) || queries.some((q) => q.name === name && q.id !== oldQuery?.id))
+      throw new Error(`Duplicate query name: ${name}`);
+    claimedNames.add(name);
+    const requestedOptions = item.role === "agent-model" ? item.options : input.type === "javascript" || input.type === "loop" ? { ...oldQuery?.options ?? {}, code: input.code } : input.options;
+    let options = item.role === "agent-model" ? structuredClone(requestedOptions) : normalizeQueryOptions(kind, requestedOptions);
+    if (kind === "workflows")
+      options = (await client.resolveReference(options, snapshot)).options;
+    if (item.role === "workflow-node" && kind === "runjs")
+      assertWorkflowJavaScript(options.code, label);
+    if (item.role === "workflow-node") {
+      const validation2 = validateQueryOptions(kind, options, "workflow");
+      if (validation2.errors.length)
+        throw new Error(issueMessages(validation2.errors).join(" "));
+      warnings.push(...issueMessages(validation2.warnings));
+    }
+    writes.push({ node_id: item.node_id, definition_id: item.definition_id, existing_id: oldQuery?.id, name, dataSourceId: dataSourceId ?? "", kind, options });
+    if (!existingMapping && !compiled.graph.queries.some((mapping) => mapping.idOnDefinition === item.definition_id))
+      compiled.graph.queries.push({ idOnDefinition: item.definition_id, id: `pending:${item.node_id}` });
+  }
+  const stateNames = /* @__PURE__ */ new Set();
+  for (const node of compiled.graph.nodes) {
+    const mapping = compiled.graph.queries.find((mapping2) => mapping2.idOnDefinition === node.data.idOnDefinition);
+    const write = writes.find((write2) => write2.node_id === node.id);
+    const name = node.type === "query" ? write?.name ?? queries.find((query2) => query2.id === mapping?.id)?.name : node.data.nodeName;
+    if (typeof name !== "string" || !name.trim())
+      continue;
+    if (stateNames.has(name))
+      throw new Error(`Duplicate workflow node name: ${name}`);
+    stateNames.add(name);
+  }
+  const queryIds = /* @__PURE__ */ new Set([...queries.map((q) => q.id), ...writes.filter((q) => !q.existing_id).map((q) => `pending:${q.node_id}`)]);
+  const validation = validateGraph(compiled.graph, queryIds);
+  const readiness = workflowReadiness(compiled.graph, validation.errors);
+  return { snapshot, compiled, writes, deletions, validation, readiness, warnings };
+}
+async function lint(client, workflowId, versionId, spec, allowDraft = false) {
+  const prepared = await prepare(client, workflowId, versionId, spec);
+  if (prepared.validation.errors.length || prepared.readiness.runtime_readiness === "draft_only" && !allowDraft)
+    return { ...prepared.validation, ...prepared.readiness, query_warnings: prepared.warnings };
+  prune();
+  while (plans.size >= 200)
+    plans.delete(plans.keys().next().value);
+  const token = randomUUID();
+  plans.set(token, { scope: await client.planScope(), workflowId, versionId, spec: structuredClone(spec), ids: prepared.compiled, allowDraft, expires: Date.now() + TTL });
+  return {
+    plan_token: token,
+    expires_in_seconds: TTL / 1e3,
+    node_ids: prepared.compiled.node_ids,
+    edge_ids: prepared.compiled.edge_ids,
+    ...prepared.validation,
+    ...prepared.readiness,
+    query_warnings: prepared.warnings,
+    changes: { node_upserts: spec.nodes.length, edge_upserts: spec.edges.length, node_removals: spec.remove_node_ids, edge_removals: spec.remove_edge_ids, queries: [...prepared.writes.map((q) => ({ name: q.name, operation: q.existing_id ? "update" : "create" })), ...prepared.deletions.map((q) => ({ query_id: q.query_id, operation: "delete" }))] }
+  };
+}
+async function apply(client, token) {
+  prune();
+  const scope2 = await client.planScope();
+  const plan = plans.get(token);
+  if (!plan || plan.scope !== scope2)
+    throw new Error("Unknown, expired, consumed, or differently scoped plan. Run lint_workflow_spec again.");
+  plans.delete(token);
+  const { compiled, snapshot, writes, deletions, validation, readiness } = await prepare(client, plan.workflowId, plan.versionId, plan.spec, plan.ids);
+  if (validation.errors.length)
+    throw new Error(JSON.stringify(validation.errors));
+  if (readiness.runtime_readiness === "draft_only" && !plan.allowDraft)
+    throw new Error(JSON.stringify(readiness.blockers));
+  const completed = [];
+  let phase = "queries";
+  let attemptedQuery;
+  try {
+    for (const write of writes) {
+      attemptedQuery = { name: write.name, node_id: write.node_id, existing_id: write.existing_id };
+      const result = write.existing_id ? await client.updateQuery({ queryId: write.existing_id, versionId: plan.versionId, name: write.name, options: write.options }) : await client.createWorkflowQuery({ workflowId: plan.workflowId, versionId: plan.versionId, name: write.name, dataSourceId: write.dataSourceId || void 0, kind: write.kind, options: write.options });
+      completed.push({ operation: write.existing_id ? "update" : "create", query_id: result.query_id, node_id: write.node_id });
+      compiled.graph.queries = compiled.graph.queries.filter((q) => q.idOnDefinition !== write.definition_id);
+      compiled.graph.queries.push({ idOnDefinition: write.definition_id, id: result.query_id });
+      attemptedQuery = void 0;
+    }
+    phase = "save";
+    await client.save(snapshot, compiled.graph);
+    phase = "readback";
+    const [saved, queries] = await Promise.all([client.get(plan.workflowId, plan.versionId), client.getQueries(plan.versionId)]);
+    const validation2 = validateGraph(saved.definition, new Set(queries.map((q) => q.id)));
+    if (!isDeepStrictEqual(saved.definition, compiled.graph))
+      throw new Error("Saved definition differs from the intended graph. Inspect get_workflow before retrying.");
+    for (const write of writes) {
+      const id2 = completed.find((q) => q.node_id === write.node_id).query_id;
+      const persisted = queries.find((q) => q.id === id2);
+      if (!persisted || persisted.name !== write.name || persisted.kind !== write.kind || persisted.data_source_id !== write.dataSourceId || !isDeepStrictEqual(persisted.options, write.options))
+        throw new Error(`Query ${id2} readback differs from intended datasource, kind, name, or options.`);
+    }
+    if (validation2.errors.length)
+      throw new Error(JSON.stringify(validation2.errors));
+    phase = "query_deletions";
+    for (const deletion of deletions) {
+      attemptedQuery = { name: deletion.query_id, node_id: deletion.node_id, existing_id: deletion.query_id };
+      await client.deleteQuery({ queryId: deletion.query_id, versionId: plan.versionId });
+      completed.push({ operation: "delete", query_id: deletion.query_id, node_id: deletion.node_id });
+      attemptedQuery = void 0;
+    }
+    return { workflow_id: plan.workflowId, version_id: plan.versionId, editor_url: saved.editor_url, node_ids: compiled.node_ids, edge_ids: compiled.edge_ids, completed, validation: validation2, ...readiness };
+  } catch (error) {
+    return {
+      failed: true,
+      workflow_id: plan.workflowId,
+      version_id: plan.versionId,
+      phase,
+      completed,
+      attempted_query: attemptedQuery,
+      node_ids: compiled.node_ids,
+      edge_ids: compiled.edge_ids,
+      graph_persistence: phase === "queries" ? "not_attempted" : phase === "save" ? "unknown" : "saved",
+      error: error instanceof Error ? error.message : String(error),
+      recovery: "Inspect get_workflow and its queries; reuse persisted IDs when replanning. Do not repeat creation blindly. No resources were automatically deleted."
+    };
+  }
+}
+async function deleteNode(client, workflowId, versionId, nodeId) {
+  const snapshot = await client.get(workflowId, versionId);
+  if (!snapshot.definition.nodes.some((node) => node.id === nodeId))
+    throw new Error(`Unknown workflow node: ${nodeId}`);
+  const spec = specSchema.parse({ remove_node_ids: [nodeId], remove_edge_ids: snapshot.definition.edges.filter((edge) => edge.source === nodeId || edge.target === nodeId).map((edge) => edge.id) });
+  const result = await lint(client, workflowId, versionId, spec, true);
+  if (!("plan_token" in result))
+    throw new Error(JSON.stringify({ errors: result.errors, blockers: result.blockers }));
+  return apply(client, result.plan_token);
+}
 export {
   ALLOWED_API_ORIGINS_VAR as A,
   BASE_URL_HEADER as B,
@@ -4573,17 +4560,17 @@ export {
   componentRef as c,
   completedPartialWrites as d,
   currentBranchId as e,
-  loadConfig as f,
-  createClient as g,
-  createAppTool as h,
+  createClient as f,
+  createAppTool as g,
+  capabilityRequestSchema as h,
   indexComponentReferences as i,
-  projectAppSettings as j,
-  compactTheme as k,
-  literalCanvasColor as l,
+  getWorkflowCapabilities as j,
+  lint as k,
+  loadConfig as l,
   manageThemeTool as m,
   normalizeType as n,
-  pageSettingProperties as o,
-  projectJavascriptRuntime as p,
+  apply as o,
+  deleteNode as p,
   ToolJetHttpError as q,
   workflowOperations as r,
   branchIdFor as s,

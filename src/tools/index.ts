@@ -125,11 +125,12 @@ export function registerTools(
   server: McpServer,
   client: ToolJetClient,
   runtime: RuntimeFreshnessMonitor = runtimeFreshness,
-  code: CodeContext = noCodeIdentity(client)
+  code: CodeContext = noCodeIdentity(client),
+  apiToolsOnly = false
 ): void {
   const viewerBase = () => process.env.TOOLJET_APP_URL || process.env.TOOLJET_DEPLOYMENT_URL || 'http://localhost:8082';
   const verifyPageRender = verifyPageRenderTool(client, viewerBase);
-  const canRender = renderAuditAvailable();
+  const canRender = !apiToolsOnly && renderAuditAvailable();
   const tools: ToolDef[] = [
     getWorkflowNodeCatalogTool(client),
     getWorkflowCapabilitiesTool(client),
@@ -143,13 +144,13 @@ export function registerTools(
     runWorkflowTool(client),
     getWorkflowExecutionTool(client),
     getRuntimeInfoTool(runtime),
-    codeAppScaffoldTool(code),
+    ...(apiToolsOnly ? [] : [codeAppScaffoldTool(code),
     codeAppReadFilesTool(code),
     codeAppWriteFilesTool(code),
     codeAppBuildTool(code),
     // verify: true renders each route through the same check verify_page_render runs.
     codeAppInstallTool(code, canRender ? { render: verifyPageRender.handler, renderConcurrency: client.renderAuditGrant ? 1 : 2 } : {}),
-    codeAppAddDependencyTool(code),
+    codeAppAddDependencyTool(code)]),
     codeAppDataTool(client),
     listWorkspacesTool(client),
     listWorkspaceBranchesTool(client),
