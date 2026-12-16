@@ -1,3 +1,4 @@
+import { themeLightColor } from './tools/themeDefinition.js';
 /* The accent of a theme, checked when the theme is created. Without palette guidance the models fell back to their
    favourites: near-black (DeepSeek), grey or stock blue primaries, and the apps read plain (2026-10-12). The menu is
    mid-saturation colours that carry white button text; pick by the request's brand, industry or mood, and vary. */
@@ -33,7 +34,7 @@ export const hsl = (hex: string): { h: number; s: number; l: number } | null => 
 
 /** A warning for a theme whose primary is near-black, grey or the stock blue, naming the accent menu; null otherwise. */
 export const accentWarning = (definition: unknown): string | null => {
-  const light = (definition as { brand?: { colors?: { primary?: { light?: unknown } } } })?.brand?.colors?.primary?.light;
+  const light = themeLightColor(definition, 'brand', 'primary');
   if (typeof light !== 'string') return null;
   const c = hsl(light);
   if (!c) return null;

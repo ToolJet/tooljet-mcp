@@ -1,7 +1,7 @@
 import { createRequire } from "node:module";
-import { b3 as external_exports, bd as fail, be as resolveRef, bf as ok, bg as activePackSet, bh as registerComponentSchemas, bi as registerLibraryPacks, bj as componentLibraryChoices, b7 as getCatalog, b5 as internalComponentTypeNote, b0 as getComponentSchema, ba as getLegacyComponentReplacement } from "./chunk-Dz3lem1Y.js";
-import { d as decodeComponentParent, c as componentSlotSchema, r as resolveParentRef, a as applyResolvedParent, i as isPackContainerType, e as encodeComponentParent, b as introducedLintFindings, l as lintComponentSlots, f as lintComponentSpec, g as lintUnusableTextGeometry, h as lintNestedContainerWidths, j as lintStandardSingleLineInputHeight, k as lintTextGeometry, m as lintRenderedGeometry } from "./chunk-BfiE0R2n.js";
-import { h as resolvePackSlot, v as packSlotsFromManifest, w as describePackSlots } from "./chunk-D3RNxCc-.js";
+import { b3 as external_exports, bd as fail, be as resolveRef, bf as ok, bg as activePackSet, bh as registerComponentSchemas, bi as registerLibraryPacks, bj as componentLibraryChoices, b7 as getCatalog, b5 as internalComponentTypeNote, b0 as getComponentSchema, ba as getLegacyComponentReplacement } from "./chunk-CfIb-k-7.js";
+import { d as decodeComponentParent, c as componentSlotSchema, r as resolveParentRef, a as applyResolvedParent, i as isPackContainerType, e as encodeComponentParent, b as introducedLintFindings, l as lintComponentSlots, f as lintComponentSpec, g as lintUnusableTextGeometry, h as lintNestedContainerWidths, j as lintStandardSingleLineInputHeight, k as lintTextGeometry, m as lintRenderedGeometry } from "./chunk-fDOLe-rM.js";
+import { h as resolvePackSlot, v as packSlotsFromManifest, w as describePackSlots } from "./chunk-BDP7SiUR.js";
 import { readFileSync, mkdtempSync, rmSync, existsSync, mkdirSync, writeFileSync, statSync, readdirSync, renameSync, lstatSync, realpathSync, utimesSync, openSync, closeSync } from "node:fs";
 import { resolve, dirname, join, relative, sep, basename, isAbsolute } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -699,8 +699,9 @@ function selectEntries(entries, keys, detail) {
   const selected = keys?.length ? entries.filter((entry) => keys.includes(entry.key)) : entries;
   if (detail === "full" || keys?.length)
     return selected;
-  return selected.map(({ key, valueType, valueTypes, allowedValues, requires, mutuallyExclusiveWith }) => ({
+  return selected.map(({ key, valueType, valueTypes, allowedValues, requires, mutuallyExclusiveWith, themeTokens }) => ({
     key,
+    ...themeTokens ? { themeTokens } : {},
     ...valueType !== void 0 ? { valueType } : {},
     ...valueTypes !== void 0 ? { valueTypes } : {},
     ...allowedValues !== void 0 ? { allowedValues } : {},

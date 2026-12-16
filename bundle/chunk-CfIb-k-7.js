@@ -1,11 +1,11 @@
 import { createRequire } from "node:module";
-import { _ as __export, R as util_exports, a as _uppercase, b as _trim, cJ as treeifyError, c as _toUpperCase, e as _toLowerCase, cK as toJSONSchema, f as _startsWith, g as _slugify, h as _size, cS as registry, S as regexes_exports, i as _regex, j as _property, cU as prettifyError, k as _positive, l as _overwrite, n as _normalize, o as _nonpositive, p as _nonnegative, q as _negative, r as _multipleOf, s as _minSize, t as _minLength, u as _mime, v as _maxSize, w as _maxLength, x as _lte, y as _lt, z as _lowercase, A as _length, B as _includes, C as _gte, D as _gt, aY as globalRegistry, aR as formatError, aQ as flattenError, E as _endsWith, d6 as config, at as clone, dB as TimePrecision, dC as NEVER, dE as $output, dF as $input, dG as $brand, du as _coercedString, dv as _coercedNumber, dx as _coercedBoolean, dy as _coercedBigint, dw as _coercedDate, e5 as tableQuotaError, e6 as pageSettingProperties, e7 as projectAppSettings } from "./chunk-ClD2P6QX.js";
+import { _ as __export, R as util_exports, a as _uppercase, b as _trim, cJ as treeifyError, c as _toUpperCase, e as _toLowerCase, cK as toJSONSchema, f as _startsWith, g as _slugify, h as _size, cS as registry, S as regexes_exports, i as _regex, j as _property, cU as prettifyError, k as _positive, l as _overwrite, n as _normalize, o as _nonpositive, p as _nonnegative, q as _negative, r as _multipleOf, s as _minSize, t as _minLength, u as _mime, v as _maxSize, w as _maxLength, x as _lte, y as _lt, z as _lowercase, A as _length, B as _includes, C as _gte, D as _gt, aY as globalRegistry, aR as formatError, aQ as flattenError, E as _endsWith, d6 as config, at as clone, dB as TimePrecision, dC as NEVER, dE as $output, dF as $input, dG as $brand, du as _coercedString, dv as _coercedNumber, dx as _coercedBoolean, dy as _coercedBigint, dw as _coercedDate, e5 as booleanBindingValue } from "./chunk-DqJhqFP7.js";
 import { readFileSync } from "node:fs";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { AsyncLocalStorage } from "node:async_hooks";
-import { x as xor, c as xid, _ as _void2, u as uuidv7, d as uuidv6, e as uuidv4, f as uuid, g as url, i as unknown, j as union, k as _undefined2, l as ulid, m as uint64, n as uint32, o as tuple, p as transform, q as templateLiteral, s as symbol, v as superRefine, w as success, y as stringbool, z as stringFormat, A as string, B as strictObject, C as set, D as safeParseAsync, E as safeParse, F as safeEncodeAsync, G as safeEncode, H as safeDecodeAsync, I as safeDecode, J as refine, K as record, L as readonly, M as promise, N as preprocess, O as prefault, P as pipe, Q as partialRecord, R as parseAsync, S as parse, T as optional, U as object, V as number, W as nullish, X as nullable, Y as _null2, Z as nonoptional, $ as never, a0 as nativeEnum, a1 as nanoid, a2 as nan, a3 as meta2, a4 as map, a5 as mac, a6 as looseRecord, a7 as looseObject, a8 as literal, a9 as lazy, aa as ksuid, ab as keyof, ac as jwt, ad as json$1, ae as iso_exports, af as ipv6, ag as ipv4, ah as invertCodec, ai as intersection, aj as int64, ak as int32, al as int, am as _instanceof, an as httpUrl, ao as hostname, ap as hex, aq as hash, ar as guid, as as _function, at as float64, au as float32, av as file, aw as exactOptional, ax as _enum, ay as encodeAsync, az as encode, aA as emoji, aB as email, aC as e164, aD as discriminatedUnion, aE as describe2, aF as decodeAsync, aG as decode, aH as date2$1, aI as custom, aJ as cuid2, aK as cuid, aL as codec, aM as cidrv6, aN as cidrv4, aO as check, aP as _catch, aQ as boolean, aR as bigint, aS as base64url, aT as base64, aU as array, aV as any, aW as _default, aX as _ZodString, aY as ZodXor, aZ as ZodXID, a_ as ZodVoid, a$ as ZodUnknown, b0 as ZodUnion, b1 as ZodUndefined, b2 as ZodUUID, b3 as ZodURL, b4 as ZodULID, b5 as ZodType, b6 as ZodTuple, b7 as ZodTransform, b8 as ZodTemplateLiteral, b9 as ZodSymbol, ba as ZodSuccess, bb as ZodStringFormat, bc as ZodString, bd as ZodSet, be as ZodRecord, bf as ZodRealError, bg as ZodReadonly, bh as ZodPromise, bi as ZodPreprocess, bj as ZodPrefault, bk as ZodPipe, bl as ZodOptional, bm as ZodObject, bn as ZodNumberFormat, bo as ZodNumber, bp as ZodNullable, bq as ZodNull, br as ZodNonOptional, bs as ZodNever, bt as ZodNanoID, bu as ZodNaN, bv as ZodMap, bw as ZodMAC, bx as ZodLiteral, by as ZodLazy, bz as ZodKSUID, bA as ZodJWT, bB as ZodIntersection, bC as ZodISOTime, bD as ZodISODuration, bE as ZodISODateTime, bF as ZodISODate, bG as ZodIPv6, bH as ZodIPv4, bI as ZodGUID, bJ as ZodFunction, bK as ZodFile, bL as ZodExactOptional, bM as ZodError, bN as ZodEnum, bO as ZodEmoji, bP as ZodEmail, bQ as ZodE164, bR as ZodDiscriminatedUnion, bS as ZodDefault, bT as ZodDate, bU as ZodCustomStringFormat, bV as ZodCustom, bW as ZodCodec, bX as ZodCatch, bY as ZodCUID2, bZ as ZodCUID, b_ as ZodCIDRv6, b$ as ZodCIDRv4, c0 as ZodBoolean, c1 as ZodBigIntFormat, c2 as ZodBigInt, c3 as ZodBase64URL, c4 as ZodBase64, c5 as ZodArray, c6 as ZodAny, c7 as checks_exports, c8 as schemas_exports } from "./chunk-Dvzp78cx.js";
-import { l as locales_exports, c as core_exports, e as en_default } from "./chunk-BpGnscN6.js";
+import { x as xor, c as xid, _ as _void2, u as uuidv7, d as uuidv6, e as uuidv4, f as uuid, g as url, i as unknown, j as union, k as _undefined2, l as ulid, m as uint64, n as uint32, o as tuple, p as transform, q as templateLiteral, s as symbol, v as superRefine, w as success, y as stringbool, z as stringFormat, A as string, B as strictObject, C as set, D as safeParseAsync, E as safeParse, F as safeEncodeAsync, G as safeEncode, H as safeDecodeAsync, I as safeDecode, J as refine, K as record, L as readonly, M as promise, N as preprocess, O as prefault, P as pipe, Q as partialRecord, R as parseAsync, S as parse, T as optional, U as object, V as number, W as nullish, X as nullable, Y as _null2, Z as nonoptional, $ as never, a0 as nativeEnum, a1 as nanoid, a2 as nan, a3 as meta2, a4 as map, a5 as mac, a6 as looseRecord, a7 as looseObject, a8 as literal, a9 as lazy, aa as ksuid, ab as keyof, ac as jwt, ad as json$1, ae as iso_exports, af as ipv6, ag as ipv4, ah as invertCodec, ai as intersection, aj as int64, ak as int32, al as int, am as _instanceof, an as httpUrl, ao as hostname, ap as hex, aq as hash, ar as guid, as as _function, at as float64, au as float32, av as file, aw as exactOptional, ax as _enum, ay as encodeAsync, az as encode, aA as emoji, aB as email, aC as e164, aD as discriminatedUnion, aE as describe2, aF as decodeAsync, aG as decode, aH as date2$1, aI as custom, aJ as cuid2, aK as cuid, aL as codec, aM as cidrv6, aN as cidrv4, aO as check, aP as _catch, aQ as boolean, aR as bigint, aS as base64url, aT as base64, aU as array, aV as any, aW as _default, aX as _ZodString, aY as ZodXor, aZ as ZodXID, a_ as ZodVoid, a$ as ZodUnknown, b0 as ZodUnion, b1 as ZodUndefined, b2 as ZodUUID, b3 as ZodURL, b4 as ZodULID, b5 as ZodType, b6 as ZodTuple, b7 as ZodTransform, b8 as ZodTemplateLiteral, b9 as ZodSymbol, ba as ZodSuccess, bb as ZodStringFormat, bc as ZodString, bd as ZodSet, be as ZodRecord, bf as ZodRealError, bg as ZodReadonly, bh as ZodPromise, bi as ZodPreprocess, bj as ZodPrefault, bk as ZodPipe, bl as ZodOptional, bm as ZodObject, bn as ZodNumberFormat, bo as ZodNumber, bp as ZodNullable, bq as ZodNull, br as ZodNonOptional, bs as ZodNever, bt as ZodNanoID, bu as ZodNaN, bv as ZodMap, bw as ZodMAC, bx as ZodLiteral, by as ZodLazy, bz as ZodKSUID, bA as ZodJWT, bB as ZodIntersection, bC as ZodISOTime, bD as ZodISODuration, bE as ZodISODateTime, bF as ZodISODate, bG as ZodIPv6, bH as ZodIPv4, bI as ZodGUID, bJ as ZodFunction, bK as ZodFile, bL as ZodExactOptional, bM as ZodError, bN as ZodEnum, bO as ZodEmoji, bP as ZodEmail, bQ as ZodE164, bR as ZodDiscriminatedUnion, bS as ZodDefault, bT as ZodDate, bU as ZodCustomStringFormat, bV as ZodCustom, bW as ZodCodec, bX as ZodCatch, bY as ZodCUID2, bZ as ZodCUID, b_ as ZodCIDRv6, b$ as ZodCIDRv4, c0 as ZodBoolean, c1 as ZodBigIntFormat, c2 as ZodBigInt, c3 as ZodBase64URL, c4 as ZodBase64, c5 as ZodArray, c6 as ZodAny, c7 as checks_exports, c8 as schemas_exports } from "./chunk-Ch2DDcby.js";
+import { l as locales_exports, c as core_exports, e as en_default } from "./chunk-CEz0guC2.js";
 createRequire(import.meta.url);
 var external_exports = {};
 __export(external_exports, {
@@ -618,7 +618,7 @@ function convertBaseSchema(schema, ctx) {
       const prefixItems = schema.prefixItems;
       const items = schema.items;
       if (prefixItems && Array.isArray(prefixItems)) {
-        const tupleItems = prefixItems.map((item) => convertSchema(item, ctx));
+        const tupleItems = prefixItems.map((item2) => convertSchema(item2, ctx));
         const rest = items && typeof items === "object" && !Array.isArray(items) ? convertSchema(items, ctx) : void 0;
         if (rest) {
           zodSchema = z.tuple(tupleItems).rest(rest);
@@ -632,7 +632,7 @@ function convertBaseSchema(schema, ctx) {
           zodSchema = zodSchema.check(z.maxLength(schema.maxItems));
         }
       } else if (Array.isArray(items)) {
-        const tupleItems = items.map((item) => convertSchema(item, ctx));
+        const tupleItems = items.map((item2) => convertSchema(item2, ctx));
         const rest = schema.additionalItems && typeof schema.additionalItems === "object" ? convertSchema(schema.additionalItems, ctx) : void 0;
         if (rest) {
           zodSchema = z.tuple(tupleItems).rest(rest);
@@ -774,6 +774,347 @@ function date2(params) {
   return _coercedDate(ZodDate, params);
 }
 config(en_default());
+createRequire(import.meta.url);
+var colorPair = external_exports.object({
+  light: external_exports.string().trim().min(1).max(100),
+  dark: external_exports.string().trim().min(1).max(100)
+}).strict();
+var legacyThemeDefinition = external_exports.object({
+  brand: external_exports.object({
+    colors: external_exports.object({
+      primary: colorPair,
+      secondary: colorPair.optional(),
+      tertiary: colorPair.optional()
+    }).strict()
+  }).strict(),
+  text: external_exports.object({
+    font: external_exports.string().trim().min(1).max(200),
+    colors: external_exports.object({
+      primary: colorPair,
+      placeholder: colorPair.optional(),
+      disabled: colorPair.optional()
+    }).strict()
+  }).strict(),
+  border: external_exports.object({
+    radius: external_exports.object({
+      default: external_exports.number().nonnegative(),
+      small: external_exports.number().nonnegative(),
+      large: external_exports.number().nonnegative()
+    }).strict(),
+    colors: external_exports.object({
+      default: colorPair,
+      weak: colorPair.optional(),
+      disabled: colorPair.optional()
+    }).strict()
+  }).strict(),
+  systemStatus: external_exports.object({
+    colors: external_exports.object({
+      success: colorPair,
+      error: colorPair.optional(),
+      warning: colorPair.optional()
+    }).strict()
+  }).strict(),
+  surface: external_exports.object({
+    colors: external_exports.object({
+      appBackground: colorPair,
+      surface1: colorPair,
+      surface2: colorPair,
+      surface3: colorPair
+    }).strict()
+  }).strict()
+}).strict();
+var legacy = legacyThemeDefinition.shape;
+var colors = external_exports.strictObject({
+  brand: legacy.brand.shape.colors,
+  text: legacy.text.shape.colors.omit({ disabled: true }).extend({ onSolid: colorPair.optional() }),
+  border: legacy.border.shape.colors.omit({ disabled: true }),
+  systemStatus: legacy.systemStatus.shape.colors,
+  surface: legacy.surface.shape.colors
+});
+var item = external_exports.strictObject({
+  id: external_exports.string().min(1).max(64),
+  name: external_exports.string().min(1).max(50).describe("Must equal id. Use letters, digits and _, starting with a letter."),
+  locked: external_exports.boolean().optional()
+});
+var offset = external_exports.number().min(-999).max(999);
+var size = external_exports.number().min(0).max(999);
+var lists = {
+  borderRadius: external_exports.array(item.extend({ value: size })).max(100).optional(),
+  shadows: external_exports.array(item.extend({ x: offset, y: offset, blur: size, spread: offset, color: colorPair })).max(100).optional()
+};
+var builtInNames = {
+  borderRadius: ["none", "small", "medium", "large"],
+  shadows: ["none", "b100", "b200", "b300", "b400", "b500"]
+};
+function itemListError(key, incoming, stored) {
+  if (!incoming)
+    return;
+  const builtIns = builtInNames[key];
+  const itemType = key === "borderRadius" ? "border radius" : "box shadow";
+  const namesById = /* @__PURE__ */ new Map();
+  if (Array.isArray(stored)) {
+    for (const entry of stored) {
+      if (typeof entry?.id === "string" && typeof entry.name === "string" && !namesById.has(entry.id)) {
+        namesById.set(entry.id, entry.name);
+      }
+    }
+  }
+  const normalize = (name2) => name2.trim().toLowerCase();
+  const seenIds = /* @__PURE__ */ new Set();
+  const seenNames = /* @__PURE__ */ new Set();
+  for (const { id, name: name2 } of incoming) {
+    const normalized = normalize(name2);
+    if (id === "custom" || normalized === "custom")
+      return `"Custom" is reserved for a widget's own ${key} value.`;
+    if (!normalized || !id.trim())
+      return `${key} items need a nonempty id and name.`;
+    if (seenIds.has(id))
+      return `Duplicate id "${id}" in ${key}.`;
+    if (seenNames.has(normalized))
+      return `Duplicate name "${name2.trim()}" in ${key}.`;
+    if (!/^[A-Za-z][A-Za-z0-9_]*$/.test(name2)) {
+      return `Invalid ${itemType} name "${name2}": use letters, digits and _, starting with a letter.`;
+    }
+    if (id !== name2)
+      return `A ${itemType}'s id must be its name: "${name2}", not "${id}".`;
+    if (namesById.has(id) && namesById.get(id) !== name2)
+      return `Cannot rename ${key} item "${namesById.get(id)}" (id "${id}").`;
+    if (builtIns.includes(normalized) && normalized !== id)
+      return `The ${key} name "${name2}" belongs to built-in id "${normalized}".`;
+    seenIds.add(id);
+    seenNames.add(normalized);
+  }
+  const missingBuiltIns = builtIns.filter((name2) => !seenIds.has(name2)).length;
+  if (incoming.length + missingBuiltIns > 100)
+    return `${key} accepts at most 100 items including built-ins.`;
+}
+var themeDefinition = legacyThemeDefinition.partial().extend({
+  version: external_exports.literal(2).optional(),
+  typography: external_exports.strictObject({ fontFamily: legacy.text.shape.font }).optional(),
+  colors: colors.optional(),
+  text: legacy.text.partial().optional(),
+  border: legacy.border.partial().optional(),
+  ...lists
+}).superRefine((definition, ctx) => {
+  for (const key of ["borderRadius", "shadows"]) {
+    const error = itemListError(key, definition[key]);
+    if (error)
+      ctx.addIssue({ code: "custom", path: [key], message: error });
+  }
+  if (definition.colors)
+    return;
+  const { version, colors: colors2, typography, borderRadius, shadows, ...groups } = definition;
+  const parsed = legacyThemeDefinition.safeParse(groups);
+  if (!parsed.success) {
+    for (const issue of parsed.error.issues)
+      ctx.addIssue({ code: "custom", path: issue.path, message: issue.message });
+  }
+}).describe("Supply complete legacy brand, text, border, systemStatus and surface groups, or a complete v2 colors palette. Colors are literal light/dark pairs.");
+function themeLightColor(definition, group, token) {
+  const def = definition;
+  return (def?.colors?.[group] ?? def?.[group]?.colors)?.[token]?.light;
+}
+function themeForWrite(def, themes, defaults, stored) {
+  for (const key of ["borderRadius", "shadows"]) {
+    const error = itemListError(key, def[key], stored?.definition?.[key]);
+    if (error)
+      throw new Error(error);
+  }
+  const supportsV2 = themes.some((theme) => theme.definition?.version === 2 || theme.definition?.colors);
+  const before = stored?.definition;
+  const storedFamily = before?.typography?.fontFamily ?? before?.text?.font;
+  if (def.typography) {
+    const family = def.typography.fontFamily;
+    const inherited = family === storedFamily;
+    const nativeTypography = themes.some((theme) => theme.definition?.typography) || !!before?.typography;
+    if (!nativeTypography && !inherited && family !== "IBM Plex Sans") {
+      throw new Error("This workspace does not advertise typography. Use text.font for a legacy font choice.");
+    }
+    const { typography, ...rest2 } = def;
+    def = {
+      ...rest2,
+      text: { ...rest2.text, font: family },
+      ...nativeTypography && !inherited ? { typography } : {}
+    };
+  }
+  const scale = def.border?.radius;
+  if (supportsV2 && !stored && !def.borderRadius && scale && Object.values(scale).every((value) => value <= 999)) {
+    def = { ...def, borderRadius: [
+      { id: "none", name: "none", value: 0 },
+      { id: "small", name: "small", value: scale.small },
+      { id: "medium", name: "medium", value: scale.default },
+      { id: "large", name: "large", value: scale.large }
+    ] };
+  }
+  if (!def.colors && !def.borderRadius && !def.shadows && !def.version)
+    return def;
+  const oldServer = !supportsV2;
+  if (oldServer && (def.borderRadius || def.shadows || def.colors?.text.onSolid)) {
+    throw new Error("This workspace exposes legacy themes. Named border radii, shadows and onSolid require theme v2.");
+  }
+  const { version, borderRadius, shadows, ...rest } = def;
+  if (!rest.colors)
+    return oldServer ? rest : def;
+  const { colors: palette } = rest;
+  const { onSolid, ...textColors } = palette.text;
+  const groups = {
+    brand: { colors: palette.brand },
+    text: { font: rest.text?.font ?? storedFamily ?? defaults.text.font, colors: textColors },
+    border: {
+      radius: rest.border?.radius ?? before?.border?.radius ?? defaults.border.radius,
+      colors: palette.border
+    },
+    systemStatus: { colors: palette.systemStatus },
+    surface: { colors: palette.surface }
+  };
+  if (oldServer)
+    return groups;
+  return {
+    ...def,
+    brand: rest.brand ?? groups.brand,
+    text: { ...groups.text, ...rest.text },
+    border: { ...groups.border, ...rest.border },
+    systemStatus: rest.systemStatus ?? groups.systemStatus,
+    surface: rest.surface ?? groups.surface
+  };
+}
+function asRecord(value) {
+  return value && typeof value === "object" && !Array.isArray(value) ? value : {};
+}
+function bindingBoolean(value) {
+  return booleanBindingValue(value) ?? value;
+}
+function compactTheme(theme) {
+  if (!theme)
+    return null;
+  return {
+    ...typeof theme.id === "string" ? { id: theme.id } : {},
+    ...typeof theme.name === "string" ? { name: theme.name } : {},
+    ...typeof theme.isDefault === "boolean" ? { is_default: theme.isDefault } : {},
+    ...typeof theme.isBasic === "boolean" ? { is_basic: theme.isBasic } : {},
+    ...typeof theme.isDisabled === "boolean" ? { is_disabled: theme.isDisabled } : {}
+  };
+}
+function projectAppSettings(snapshot) {
+  const global = snapshot.global_settings ?? {};
+  const properties = pageSettingProperties(snapshot);
+  const disableMenu = asRecord(properties.disableMenu);
+  const theme = asRecord(global.theme);
+  return {
+    app_id: snapshot.app_id,
+    version_id: snapshot.version_id,
+    canvas: {
+      background_color: global.canvasBackgroundColor,
+      max_width: {
+        value: global.canvasMaxWidth,
+        unit: global.canvasMaxWidthType
+      },
+      mode: global.appMode
+    },
+    theme: compactTheme(theme),
+    // The saved component library (ToolJet UI 1.0 or 2.0); absent on apps from before the setting.
+    component_library: global.componentLibrary ?? global.component_library,
+    header: {
+      hidden: properties.hideHeader,
+      logo_hidden: properties.hideLogo,
+      title: properties.name
+    },
+    navigation: {
+      hidden: bindingBoolean(disableMenu.value ?? properties.disableMenu),
+      position: properties.position,
+      style: properties.style,
+      collapsible: properties.collapsable
+    }
+  };
+}
+function pageSettingProperties(snapshot) {
+  return asRecord(asRecord(snapshot.page_settings).properties);
+}
+function projectJavascriptRuntime(snapshot) {
+  const global = snapshot.global_settings ?? {};
+  const raw = asRecord(global.libraries).javascript;
+  const entries = Array.isArray(raw) ? raw : [];
+  const script = asRecord(global.preloadedScript).javascript;
+  return {
+    configuration_state: raw === void 0 || Array.isArray(raw) && !raw.length ? "not_configured" : Array.isArray(raw) ? "configured" : "unknown",
+    total: Array.isArray(raw) ? raw.length : raw === void 0 ? 0 : null,
+    truncated: entries.length > 32,
+    libraries: entries.slice(0, 32).map((value) => {
+      const lib = asRecord(value);
+      let sourceUrl = null;
+      let redacted = false;
+      let https = false;
+      try {
+        if (typeof lib.url === "string" && lib.url.length <= 4096) {
+          const url2 = new URL(lib.url);
+          if (url2.protocol === "https:" || url2.protocol === "http:") {
+            https = url2.protocol === "https:";
+            redacted = Boolean(url2.username || url2.password || url2.search || url2.hash);
+            url2.username = "";
+            url2.password = "";
+            url2.search = "";
+            url2.hash = "";
+            sourceUrl = url2.toString();
+          }
+        }
+      } catch {
+      }
+      return {
+        name: typeof lib.name === "string" ? lib.name.slice(0, 128) : null,
+        enabled: typeof lib.enabled === "boolean" ? lib.enabled : null,
+        source_url: sourceUrl,
+        url_valid: sourceUrl !== null,
+        url_redacted: redacted,
+        https
+      };
+    }),
+    preloaded_script_present: typeof script === "string" ? Boolean(script.trim()) : null,
+    runtime_verified: false,
+    guidance: "Configuration is not proof of successful loading, export names, worker/CSP compatibility, or deployment support. In ToolJet versions with the native library loader, enabled HTTPS UMD/IIFE library exports are passed to RunJS as lexical parameters by their configured names, not guaranteed globalThis properties. Do not redeclare those parameter names with const/let. Preloaded script exports may add or override names; their code is intentionally omitted here. This MCP does not configure JavaScript libraries through update_app_settings. If required dependencies are missing, report the prerequisite and request supported setup instead of inventing globals or claiming OCR works. PDF.js rasterization, Tesseract worker initialization and actual image/PDF extraction still need runtime testing. Source URLs omit credentials, query strings and fragments; do not reuse redacted URLs as configuration."
+  };
+}
+async function literalCanvasColor(client, appId, versionId) {
+  if (!versionId || typeof client.getAppSettings !== "function")
+    return void 0;
+  try {
+    const snapshot = await client.getAppSettings(appId, versionId);
+    const colour = asRecord(snapshot.global_settings).canvasBackgroundColor;
+    return typeof colour === "string" && /^(#[0-9a-f]{3,8}|rgba?\([\d\s.,%]+\)|hsla?\([\d\s.,%deg]+\))$/i.test(colour.trim()) ? colour.trim() : void 0;
+  } catch {
+    return void 0;
+  }
+}
+function paintsDarkCanvasInLightMode(definition) {
+  const light = themeLightColor(definition, "surface", "appBackground");
+  const hex2 = typeof light === "string" ? /^#([0-9a-f]{6})$/i.exec(light.trim())?.[1] : void 0;
+  if (!hex2)
+    return false;
+  const [r, g, b] = [0, 2, 4].map((at) => {
+    const channel = parseInt(hex2.slice(at, at + 2), 16) / 255;
+    return channel <= 0.03928 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b < 0.18;
+}
+createRequire(import.meta.url);
+var TableQuotaError = class extends Error {
+  code = "TJDB_TABLE_LIMIT_REACHED";
+  status = 451;
+  retryable = false;
+  constructor() {
+    super("The workspace has reached its ToolJet Database table limit. Stop creating tables. Ask the user to reuse existing tables, free table capacity, or increase the workspace allowance before continuing. Keep resources already created; do not delete tables automatically.");
+    this.name = "TableQuotaError";
+  }
+};
+function tableQuotaError(error) {
+  const seen = /* @__PURE__ */ new Set();
+  while (error instanceof Error && !seen.has(error)) {
+    if (error instanceof TableQuotaError)
+      return error;
+    seen.add(error);
+    error = error.cause;
+  }
+  return void 0;
+}
 createRequire(import.meta.url);
 function ok(value) {
   return { content: [{ type: "text", text: JSON.stringify(value) }] };
@@ -1030,7 +1371,7 @@ function resolveComponentLibrary(globalSettings, componentTypes) {
     return { library: "ui2", source: "saved", pack: catalogId, ...id !== catalogId && { selection: saved } };
   }
   if (typeof saved === "string" && saved.startsWith("lib:")) {
-    const choice = componentLibraryChoices().find((item) => item.value === saved);
+    const choice = componentLibraryChoices().find((item2) => item2.value === saved);
     return { library: "ui2", source: "saved", selection: saved, ...choice && { pack: choice.pack } };
   }
   for (const type of componentTypes)
@@ -1086,7 +1427,7 @@ function componentLibraryWarnings(library, pages, request) {
   ];
 }
 function verifyLibrarySelection(library, pages, expected, existingIds) {
-  const choice = componentLibraryChoices().find((item) => item.value === expected);
+  const choice = componentLibraryChoices().find((item2) => item2.value === expected);
   const saved = library?.selection ?? (library?.pack ? `pack:${library.pack}` : void 0);
   if (!choice || saved !== expected)
     return ["The app version does not have the requested component library selected and available."];
@@ -1332,14 +1673,21 @@ function internalComponentTypeNote(type) {
   return INTERNAL_TYPES[type] ?? null;
 }
 function getCatalog() {
-  const legacy = loadLegacyReplacements();
-  return Object.values(merged()).filter((c) => !legacy[c.type] && !INTERNAL_TYPES[c.type]).map((c) => ({ type: c.type, description: c.description })).sort((a, b) => a.type.localeCompare(b.type));
+  const legacy2 = loadLegacyReplacements();
+  return Object.values(merged()).filter((c) => !legacy2[c.type] && !INTERNAL_TYPES[c.type]).map((c) => ({ type: c.type, description: c.description })).sort((a, b) => a.type.localeCompare(b.type));
 }
 function getComponentSchema(type) {
   return merged()[type] ?? null;
 }
 function getLegacyComponentReplacement(type) {
   return loadLegacyReplacements()[type] ?? null;
+}
+function splitThemeStyles(type, styles) {
+  if (styles?.boxShadowStyle === void 0 || !getComponentSchema(type)?.styles.some((field) => field.key === "boxShadowStyle" && field.definitionSection === "generalStyles")) {
+    return { styles };
+  }
+  const { boxShadowStyle, ...widgetStyles } = styles;
+  return { styles: widgetStyles, generalStyles: { boxShadowStyle } };
 }
 createRequire(import.meta.url);
 var name = external_exports.string().regex(/^[A-Za-z_][A-Za-z0-9_]*$/).refine((v) => !["__proto__", "prototype", "constructor"].includes(v));
@@ -3105,14 +3453,25 @@ export {
   getCatalog as b7,
   defaultPack as b8,
   serverLibraryPacks as b9,
-  updateAppSettingsTool as bA,
-  newPackSet as bB,
-  editContractSchema as bC,
-  generateEditContract as bD,
-  verifyLibrarySelection as bE,
-  workspaceUserActionTools as bF,
-  readCatalogBytes as bG,
-  allComponentSchemas as bH,
+  componentLibraryWarnings as bA,
+  literalCanvasColor as bB,
+  unpinnedLibraries as bC,
+  inPackSet as bD,
+  listWorkspaceAppsTool as bE,
+  listWorkspaceFoldersTool as bF,
+  listWorkspaceUsersTool as bG,
+  manageWorkspaceUsersTool as bH,
+  updateAppSettingsTool as bI,
+  newPackSet as bJ,
+  projectJavascriptRuntime as bK,
+  projectAppSettings as bL,
+  compactTheme as bM,
+  editContractSchema as bN,
+  generateEditContract as bO,
+  verifyLibrarySelection as bP,
+  workspaceUserActionTools as bQ,
+  readCatalogBytes as bR,
+  allComponentSchemas as bS,
   getLegacyComponentReplacement as ba,
   packRowSlotNames as bb,
   packSlotNames as bc,
@@ -3124,21 +3483,21 @@ export {
   registerLibraryPacks as bi,
   componentLibraryChoices as bj,
   downgradeFlexForLibrary as bk,
-  resolveComponentLibrary as bl,
-  toLibraryComponent as bm,
-  missingLibraryPins as bn,
-  libraryTypeOf as bo,
-  savedComponentLibrary as bp,
-  checkedLibrarySelection as bq,
-  COMPONENT_PACK_DESCRIPTION as br,
-  exposeActions as bs,
-  componentLibraryWarnings as bt,
-  unpinnedLibraries as bu,
-  inPackSet as bv,
-  listWorkspaceAppsTool as bw,
-  listWorkspaceFoldersTool as bx,
-  listWorkspaceUsersTool as by,
-  manageWorkspaceUsersTool as bz,
+  tableQuotaError as bl,
+  resolveComponentLibrary as bm,
+  TableQuotaError as bn,
+  toLibraryComponent as bo,
+  splitThemeStyles as bp,
+  missingLibraryPins as bq,
+  libraryTypeOf as br,
+  themeDefinition as bs,
+  savedComponentLibrary as bt,
+  checkedLibrarySelection as bu,
+  paintsDarkCanvasInLightMode as bv,
+  COMPONENT_PACK_DESCRIPTION as bw,
+  themeForWrite as bx,
+  themeLightColor as by,
+  exposeActions as bz,
   isIdentifierChar as c,
   tokenIsLiteralPropertyName as d,
   ScopeFlag as e,

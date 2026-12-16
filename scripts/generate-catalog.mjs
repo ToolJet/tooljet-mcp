@@ -5,7 +5,7 @@ import { writeCatalog } from '../lib/catalogFiles.js';
 // built-in component, so it can configure any of them without guessing.
 //
 // Usage: node scripts/generate-catalog.mjs   (env: TOOLJET_ROOT)
-import { readFileSync, writeFileSync, readdirSync, mkdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, readdirSync, mkdirSync, existsSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -15,7 +15,8 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 // The generated skill is derived from ToolJet's own source (widget catalog, canvas constants),
 // so a checkout must be reachable. Default to a sibling checkout; TOOLJET_ROOT overrides.
 const TOOLJET = process.env.TOOLJET_ROOT || resolve(root, '..', 'ToolJet');
-const widgetsDir = resolve(TOOLJET, 'frontend/src/AppBuilder/WidgetManager/widgets');
+const sharedDefinitions = resolve(TOOLJET, 'packages/widget-definitions/src');
+const widgetsDir = existsSync(sharedDefinitions) ? resolve(sharedDefinitions, 'widgets') : resolve(TOOLJET, 'frontend/src/AppBuilder/WidgetManager/widgets');
 const tableButtonManager = resolve(
   TOOLJET,
   'frontend/src/AppBuilder/RightSideBar/Inspector/Components/Table/hooks/useButtonManager.js'
@@ -157,7 +158,7 @@ function readNamedLiteral(file, variableName, { optional = false } = {}) {
   return value;
 }
 
-const componentTypesFile = resolve(TOOLJET, 'frontend/src/AppBuilder/WidgetManager/componentTypes.js');
+const componentTypesFile = existsSync(sharedDefinitions) ? resolve(sharedDefinitions, 'utils.js') : resolve(TOOLJET, 'frontend/src/AppBuilder/WidgetManager/componentTypes.js');
 const universalProps = readNamedLiteral(componentTypesFile, 'universalProps');
 // ToolJet briefly split the universal props in two (revamped vs. legacy components) and has since
 // re-merged them, so the legacy half is optional.
@@ -264,6 +265,16 @@ function extractStyles(config) {
       valueType: validation?.schema?.type,
       default: trimDefault(GLOBAL_STYLE_DEFAULTS[key]?.value ?? validation?.defaultValue),
     };
+  }
+  // The inspector picks an id beside the literal style. Some widgets keep the shadow on the outer canvas.
+  for (const section of ['styles', 'generalStyles']) {
+    for (const field of prop(config, section)?.properties ?? []) {
+      if (field.type !== 'ObjectProperty' || !strProp(field.value, 'themeTokens')) continue;
+      const key = keyName(field) + 'Style';
+      if (!meta[key]) order.push(key);
+      meta[key] = { key, valueType: 'string', themeTokens: strProp(field.value, 'themeTokens'),
+        ...(section === 'generalStyles' ? { definitionSection: section } : {}) };
+    }
   }
   return order.map((key) => meta[key]);
 }

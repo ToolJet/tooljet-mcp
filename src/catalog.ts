@@ -17,6 +17,8 @@ export interface ComponentProp {
   /** Source-verified property behavior, available in full or key-selected contracts. */
   description?: string;
   label?: string;
+  themeTokens?: 'borderRadius' | 'shadows';
+  definitionSection?: 'generalStyles';
   valueType?: string;
   /** The member types of a 'union' valueType, e.g. ['array', 'string']. */
   valueTypes?: string[];
@@ -166,4 +168,15 @@ export function getComponentSchema(type: string): ComponentSchema | null {
 /** Modern replacement for a legacy type, when one exists. */
 export function getLegacyComponentReplacement(type: string): string | null {
   return loadLegacyReplacements()[type] ?? null;
+}
+
+/** MCP callers author selector ids in styles. ToolJet stores the outer shadow in generalStyles for
+ * widgets that expose it on the canvas. Keep that storage detail out of plans and readback. */
+export function splitThemeStyles(type: string, styles?: Record<string, unknown>) {
+  if (styles?.boxShadowStyle === undefined ||
+      !getComponentSchema(type)?.styles.some(field => field.key === 'boxShadowStyle' && field.definitionSection === 'generalStyles')) {
+    return { styles };
+  }
+  const { boxShadowStyle, ...widgetStyles } = styles;
+  return { styles: widgetStyles, generalStyles: { boxShadowStyle } };
 }

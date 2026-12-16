@@ -1,3 +1,4 @@
+import { themeLightColor } from './tools/themeDefinition.js';
 import type { AppSettingsSnapshot, AppTheme, ToolJetClient } from './tooljetClient.js';
 import { booleanBindingValue } from './bindings.js';
 
@@ -121,7 +122,7 @@ export async function literalCanvasColor(client: Partial<Pick<ToolJetClient, 'ge
 /** A derived theme whose light-mode canvas is dark: the request wants a dark app. Left in light mode, ToolJet draws
  *  its own light-mode parts (table tags, inputs' chrome) for a light surface, and they read dark on dark. */
 export function paintsDarkCanvasInLightMode(definition: unknown): boolean {
-  const light = (definition as { surface?: { colors?: { appBackground?: { light?: unknown } } } })?.surface?.colors?.appBackground?.light;
+  const light = themeLightColor(definition, 'surface', 'appBackground');
   const hex = typeof light === 'string' ? /^#([0-9a-f]{6})$/i.exec(light.trim())?.[1] : undefined;
   if (!hex) return false;
   const [r, g, b] = [0, 2, 4].map((at) => {

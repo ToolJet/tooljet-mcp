@@ -9,7 +9,7 @@ import { exposeActions, fail, ok, type ActionTool, type ToolDef } from './types.
 import { loadStandardTheme } from './createApp.js';
 import { paintsDarkCanvasInLightMode } from '../appSettings.js';
 import { accentWarning, hsl } from '../themeAccent.js';
-import { themeDefinition } from './themeDefinition.js';
+import { legacyThemeDefinition, themeDefinition, themeForWrite } from './themeDefinition.js';
 
 export { themeDefinition };
 
@@ -51,12 +51,12 @@ const hex = (h: number, s: number, l: number): string => {
  * builds (2026-11-04). Keeping the standard theme's greys around the chosen accent made apps look alike, and they graded
  * 7.71 on design against 8.00 for full themes, so the neutrals and accents here all come from the accent's hue.
  */
-export function definitionFromChoices(args: Pick<Args, 'primary' | 'font' | 'radius'>): z.infer<typeof themeDefinition> | undefined {
+export function definitionFromChoices(args: Pick<Args, 'primary' | 'font' | 'radius'>): z.infer<typeof legacyThemeDefinition> | undefined {
   const accent = args.primary ? hsl(args.primary) : null;
   if (!args.primary || !accent) return undefined;
   const { h, s: sat, l } = accent;
   const pair = (light: [number, number], dark: [number, number], hue = h) => ({ light: hex(hue, light[0], light[1]), dark: hex(hue, dark[0], dark[1]) });
-  const base = loadStandardTheme().definition as z.infer<typeof themeDefinition>;
+  const base = loadStandardTheme().definition;
   const radius = args.radius ?? base.border.radius.default;
   return {
     brand: {
@@ -110,7 +110,7 @@ export function manageThemeTool(client: ToolJetClient): ToolDef {
     description:
       'Manage workspace theme objects through ToolJet\'s typed theme API. Actions: list, create, set_default, ' +
       'update_definition, rename, delete. Definitions contain brand, text, border, systemStatus, and surface tokens ' +
-      'with light/dark values. create with app_id and version_id also applies the theme to that app (in app_mode, else ' +
+      'with light/dark values. V2 definitions use colors.<group>.<token>, borderRadius and shadows. create with app_id and version_id also applies the theme to that app (in app_mode, else ' +
       'in dark mode when its light-mode canvas is dark), so a new app needs no update_app_settings call; create reuses a theme of the same ' +
       'name, so there is no need to list themes first. ' +
       'Delete requires confirm:true after exact-target approval. list returns id, name and flags only; pass ' +
@@ -165,7 +165,8 @@ export function manageThemeTool(client: ToolJetClient): ToolDef {
           // Theme names are unique per workspace and the skill derives them from the brand, so a second
           // build for the same brand hits the same name. Returning the existing theme keeps create
           // idempotent instead of costing the caller a 422 and a retry turn.
-          const existing = (await client.listAppThemes()).find((theme) => theme.name === name && !theme.isDisabled);
+          const themes = await client.listAppThemes();
+          const existing = themes.find((theme) => theme.name === name && !theme.isDisabled);
           if (existing) {
             const applied = await applyToApp(client, existing, args, (existing as { definition?: unknown }).definition ?? args.definition);
             return ok({
@@ -182,7 +183,7 @@ export function manageThemeTool(client: ToolJetClient): ToolDef {
             const definition = requireValue(args.definition ?? definitionFromChoices(args), 'primary (a hex colour; font and radius are optional)');
             const created = await client.createAppTheme({
               name,
-              definition,
+              definition: themeForWrite(definition, themes, loadStandardTheme().definition),
               isDefault: args.is_default ?? false,
             });
             const applied = await applyToApp(client, created, args, definition);
@@ -210,7 +211,9 @@ export function manageThemeTool(client: ToolJetClient): ToolDef {
         }
 
         const themeId = requireValue(args.theme_id, 'theme_id');
-        await readTheme(client, themeId);
+        const themes = await client.listAppThemes();
+        const stored = themes.find(theme => theme.id === themeId);
+        if (!stored) throw new Error(`Theme "${themeId}" is not available in the active workspace.`);
 
         if (args.action === 'set_default') {
           await client.setDefaultAppTheme(themeId, args.is_default ?? true);
@@ -218,7 +221,8 @@ export function manageThemeTool(client: ToolJetClient): ToolDef {
         }
 
         if (args.action === 'update_definition') {
-          await client.updateAppThemeDefinition(themeId, requireValue(args.definition, 'definition'));
+          const definition = requireValue(args.definition, 'definition');
+          await client.updateAppThemeDefinition(themeId, themeForWrite(definition, themes, loadStandardTheme().definition, stored));
           const accent = accentWarning(args.definition);
           return ok({ theme: await readTheme(client, themeId), ...(accent ? { warnings: [accent] } : {}) });
         }
@@ -252,7 +256,7 @@ const themes: ActionTool[] = [
     description: 'Change whether an existing workspace theme is the default. is_default defaults to true; false removes its default status. Changes the workspace default used by apps.',
     required: ['theme_id'], optional: ['is_default'], annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false } },
   { action: 'update_definition', name: 'update_workspace_theme_definition', title: 'Update Workspace Theme Definition',
-    description: 'Replace the full token definition of an existing workspace theme, affecting apps using it. Definitions require brand, text, border, systemStatus, and surface tokens with light/dark colors. License gates apply.',
+    description: 'Replace the full token definition of an existing workspace theme, affecting apps using it. Supply legacy groups or v2 colors, with optional named borderRadius and shadows lists. License gates apply.',
     required: ['theme_id', 'definition'], annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false } },
   { action: 'rename', name: 'rename_workspace_theme', title: 'Rename Workspace Theme',
     description: 'Replace the name of an existing workspace theme. Requires a theme_id from the active workspace; ToolJet permissions and license gates apply.',

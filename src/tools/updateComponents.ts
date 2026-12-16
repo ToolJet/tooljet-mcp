@@ -1,3 +1,4 @@
+import { splitThemeStyles } from '../catalog.js';
 import { suggestedHtmlHeight } from '../renderReadiness.js';
 import { z } from 'zod';
 import type { ToolJetClient } from '../tooljetClient.js';
@@ -102,7 +103,7 @@ export function updateComponentsTool(client: ToolJetClient): ToolDef {
       page_id: string;
       updates: Array<{
         component_id: string;
-        definition?: Record<string, unknown>;
+        definition?: z.infer<typeof definitionSchema>;
         name?: string;
         parent?: string;
         slot_name?: string;
@@ -132,7 +133,7 @@ export function updateComponentsTool(client: ToolJetClient): ToolDef {
         }
         const resolvedUpdates: Array<{
           componentId: string;
-          definition?: Record<string, unknown>;
+          definition?: z.infer<typeof definitionSchema>;
           name?: string;
           parent?: string;
           slotName?: string;
@@ -321,9 +322,15 @@ export function updateComponentsTool(client: ToolJetClient): ToolDef {
               };
             }
           }
+          const split = splitThemeStyles(current.type ?? '', normalizedDefinition?.styles);
+          let wireDefinition: (typeof normalizedDefinition & { generalStyles?: Record<string, unknown> }) | undefined = normalizedDefinition;
+          if (normalizedDefinition && (split.generalStyles || normalizedDefinition.general_styles)) {
+            const { general_styles, ...sections } = normalizedDefinition;
+            wireDefinition = { ...sections, styles: split.styles, generalStyles: { ...general_styles, ...split.generalStyles } };
+          }
           resolvedUpdates.push({
             componentId,
-            definition: normalizedDefinition,
+            definition: wireDefinition,
             name: update.name,
             parent: parentType && parent !== undefined ? encodeComponentParent(parent, slotName, parentType) : parent,
             slotName: parentType ? undefined : update.slot_name,

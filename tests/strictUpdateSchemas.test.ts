@@ -47,6 +47,18 @@ const textComponent = {
 describe('update_components strict entries', () => {
   const tool = updateComponentsTool({} as ToolJetClient);
 
+  it('updates a canvas shadow selector through the same styles key used on creation', async () => {
+    const client = summaryClient([{ ...textComponent, id: 'map-id', name: 'siteMap', type: 'Map', properties: {} }]);
+    const result = await updateComponentsTool(client).handler({
+      app_id: 'app1', version_id: 'draft', page_id: 'p1',
+      updates: [{ component_id: 'map-id', definition: { styles: { boxShadowStyle: 'floating' } } }],
+    } as never);
+    expect(result.isError).toBeFalsy();
+    expect(client.updateComponents).toHaveBeenCalledWith(expect.objectContaining({
+      updates: [expect.objectContaining({ definition: { styles: {}, generalStyles: { boxShadowStyle: { value: 'floating' } } } })],
+    }));
+  });
+
   it('rejects a top-level properties patch and says to nest it under definition', () => {
     const result = parseArgs(tool, {
       app_id: 'a', version_id: 'v', page_id: 'p',
