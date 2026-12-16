@@ -90,18 +90,27 @@ window.Element.prototype.scrollBy = function () {};
 window.Element.prototype.scrollIntoView = function () {};
 window.HTMLCanvasElement.prototype.getContext = () => null;
 
+const TEXT_LIMIT = 4000;
+const cap = (text) => (typeof text === 'string' && text.length > TEXT_LIMIT ? `${text.slice(0, TEXT_LIMIT)}…` : text);
+const capResult = (result) =>
+  result?.error ? { ...result, error: { ...result.error, message: cap(result.error.message), stack: cap(result.error.stack) } } : result;
+
+// Exits only once the result line is flushed: a pipe takes about 64 KB before a write completes.
 const finish = (body) => {
-  process.stdout.write(JSON.stringify({ ...body, blockedRequests }) + '\n');
-  window.close();
-  process.exit(0);
+  const line = JSON.stringify({ ...body, loadError: cap(body.loadError), results: (body.results ?? []).map(capResult), blockedRequests });
+  process.stdout.write(line + '\n', () => {
+    window.close();
+    process.exit(0);
+  });
+  return new Promise(() => {});
 };
 
 try {
   window.eval(code);
 } catch (error) {
-  finish({ results: [], loadError: String(error?.message ?? error) });
+  await finish({ results: [], loadError: String(error?.message ?? error) });
 }
-if (pageErrors.length) finish({ results: [], loadError: pageErrors[0] });
-if (typeof window.__tjRunTests !== 'function') finish({ results: [], loadError: "it does not import from '@tooljet/app-test'" });
+if (pageErrors.length) await finish({ results: [], loadError: pageErrors[0] });
+if (typeof window.__tjRunTests !== 'function') await finish({ results: [], loadError: "it does not import from '@tooljet/app-test'" });
 const names = process.argv[2] ? JSON.parse(process.argv[2]) : undefined;
-finish({ results: await window.__tjRunTests(names) });
+await finish({ results: await window.__tjRunTests(names) });

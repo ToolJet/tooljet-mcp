@@ -78,6 +78,17 @@ test('subtracts', () => { expect(2 - 1).toBe(2); });`,
       expect(run.tests.map((t) => [t.name, t.status])).toEqual([['adds', 'passed'], ['subtracts', 'failed']]);
     }, 30_000);
 
+    it('keeps every result when a failure message is very large', async () => {
+      const dir = app({
+        'big.test.ts': `import { test, expect } from '@tooljet/app-test';
+test('huge message', () => { expect('y'.repeat(1000000)).toBe('z'); });
+test('fine', () => { expect(1).toBe(1); });`,
+      });
+      const run = await runAppTests(dir, { unsandboxed: true });
+      expect(run.tests.map((t) => [t.name, t.status])).toEqual([['huge message', 'failed'], ['fine', 'passed']]);
+      expect(run.tests[0].error!.message.length).toBeLessThan(5000);
+    }, 30_000);
+
     it('blocks network requests and reports them', async () => {
       const dir = app({
         'net.test.ts': `import { test, expect } from '@tooljet/app-test';
