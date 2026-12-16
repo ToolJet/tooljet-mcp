@@ -1,10 +1,10 @@
 import { createRequire } from "node:module";
-import { p as pagesUsingQuery, l as lintPlannedApp, a as prepareQueryOptionsForWrite, m as matchPlannedPage, e as expandQueryLifecycles, v as validateEvents, n as navigationReorders, b as persistedEventSpecs, c as normalizePlannedLayouts, d as materializeRequiredDefaultChildren, f as polishFlexRows } from "./chunk-BIlltm3u.js";
-import { F as FLEX_MIN_WIDTH_PX_DESCRIPTION, E as FLEX_GROW_DESCRIPTION, G as FLEX_WIDTH_PX_DESCRIPTION, H as FLEX_FILL_WIDTH_DESCRIPTION, r as readVersionForWrite, I as mapKeyRefusal, J as literalCanvasColor, f as sameVersionId, n as currentBranchId, i as isFlexContainerType, c as batchChildOrders, d as childOrderProperty } from "./chunk-DtIFNcnY.js";
-import { C as COMPONENT_FX_GUIDANCE, p as plannedCurrency, n as normalizeComponentSpec } from "./chunk-TbZe1LGm.js";
-import { a as autoReadPreflight, N as NOT_CHECKED_AUTOMATICALLY } from "./chunk-BEbhWBUc.js";
+import { p as pagesUsingQuery, l as lintPlannedApp, a as prepareQueryOptionsForWrite, m as matchPlannedPage, e as expandQueryLifecycles, v as validateEvents, n as navigationReorders, b as persistedEventSpecs, c as normalizePlannedLayouts, d as materializeRequiredDefaultChildren, f as polishFlexRows } from "./chunk-CnTHpMR0.js";
+import { F as FLEX_MIN_WIDTH_PX_DESCRIPTION, E as FLEX_GROW_DESCRIPTION, G as FLEX_WIDTH_PX_DESCRIPTION, H as FLEX_FILL_WIDTH_DESCRIPTION, r as readVersionForWrite, I as mapKeyRefusal, J as literalCanvasColor, s as sameVersionId, n as currentBranchId, i as isFlexContainerType, c as batchChildOrders, d as childOrderProperty } from "./chunk-DPW2lC48.js";
+import { C as COMPONENT_FX_GUIDANCE, p as plannedCurrency, n as normalizeComponentSpec } from "./chunk-qKaNVVrP.js";
+import { a as autoReadPreflight, N as NOT_CHECKED_AUTOMATICALLY } from "./chunk-C2_VfYj2.js";
 import { au as external_exports, av as fail, ax as ok, ay as tableQuotaError, aw as resolveRef } from "./chunk-Ciugq_uY.js";
-import { b as TOOLJET_DB_DATA_TYPES, n as normalizeType, d as invalidSeedTimestamps, c as componentRef, e as completedPartialWrites, i as indexComponentReferences, P as PartialWriteError, T as ToolJetHttpError } from "./chunk-CFhbe1ZI.js";
+import { b as TOOLJET_DB_DATA_TYPES, n as normalizeType, d as invalidSeedTimestamps, c as componentRef, e as completedPartialWrites, i as indexComponentReferences, P as PartialWriteError, T as ToolJetHttpError } from "./chunk-Db12pni9.js";
 import { t as componentNameSchema, c as componentSlotSchema, F as pageIconSchema, B as validateAppStructure, G as lintPackItemSlots, A as lintComponents, d as decodeComponentParent, e as encodeComponentParent, H as namespaceReads } from "./chunk-D_q3mg1d.js";
 import { y as resolveComponentLibrary, A as componentLibraryWarnings, z as suggestedHtmlHeight } from "./chunk-C8I9qecK.js";
 import { aP as emptyLibraryHostError, a_ as unpinnedLibraries } from "./chunk-B_QbqBWV.js";

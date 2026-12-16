@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { releaseAppTool } from '../src/tools/releaseApp.js';
 import { PartialWriteError, createClient } from '../src/tooljetClient.js';
-import type { Config } from '../src/config.js';
+import { withBranchContext, type Config } from '../src/config.js';
 import type { Auth } from '../src/auth.js';
 
 const { uuidState } = vi.hoisted(() => ({ uuidState: { n: 0 } }));
@@ -2399,11 +2399,38 @@ describe('createClient', () => {
       });
     });
 
-    it('DELETEs one event by id', async () => {
-      auth.authedFetch.mockResolvedValueOnce(mockResponse({ status: 200, json: {} }));
+    it.each([
+      [{ id: 'ver1', branch_id: 'other' }, 'active', /belongs to branch/],
+      [{ id: 'ver1', version_type: 'branch' }, undefined, /feature branch/],
+      [{ id: 'ver1', isStub: true }, 'active', /placeholder/],
+      [{ id: 'ver2', branch_id: 'active' }, 'active', /requested version/],
+    ] as const)('refuses an event delete for %j before sending DELETE', async (editingVersion, branch, message) => {
+      const appId = 'c1000000-0000-4000-8000-000000000022';
+      auth.authedFetch.mockResolvedValueOnce(mockResponse({ json: { editingVersion } }));
       const client = createClient(auth, config);
-      await client.deleteEvent({ appId: 'app1', versionId: 'ver1', eventId: 'e1' });
-      const [path, init] = auth.authedFetch.mock.calls[0];
+      await expect(withBranchContext(branch, () =>
+        client.deleteEvent({ appId, versionId: 'ver1', eventId: 'e1' })
+      )).rejects.toThrow(message);
+      expect(auth.authedFetch).toHaveBeenCalledTimes(1);
+      expect(auth.authedFetch.mock.calls[0][0]).toBe(`/api/v2/apps/${appId}/versions/ver1?mode=edit`);
+    });
+
+    it('refuses a stale or foreign handler id without claiming a deletion', async () => {
+      auth.authedFetch.mockResolvedValueOnce(mockResponse({
+        json: { editing_version: { id: 'ver1' }, events: [{ id: 'other' }] },
+      }));
+      const client = createClient(auth, config);
+      await expect(client.deleteEvent({ appId: 'app1', versionId: 'ver1', eventId: 'e1' })).rejects.toThrow(/event.*e1/i);
+      expect(auth.authedFetch).toHaveBeenCalledTimes(1);
+    });
+
+    it('DELETEs one event by id on the active branch', async () => {
+      auth.authedFetch.mockResolvedValueOnce(mockResponse({
+        json: { editing_version: { id: 'ver1', branch_id: 'active' }, events: [{ id: 'e1' }] },
+      })).mockResolvedValueOnce(mockResponse({ json: {} }));
+      const client = createClient(auth, config);
+      await withBranchContext('active', () => client.deleteEvent({ appId: 'app1', versionId: 'ver1', eventId: 'e1' }));
+      const [path, init] = auth.authedFetch.mock.calls[1];
       expect(path).toBe('/api/v2/apps/app1/versions/ver1/events/e1');
       expect(init.method).toBe('DELETE');
     });
