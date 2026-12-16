@@ -5,7 +5,7 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { createClient, ToolJetHttpError, type ToolJetClient } from '../src/tooljetClient.js';
 import type { Auth } from '../src/auth.js';
-import type { Config } from '../src/config.js';
+import { withBranchContext, type Config } from '../src/config.js';
 import { registerTools } from '../src/tools/index.js';
 import { addQueriesTool } from '../src/tools/addQueries.js';
 import {
@@ -32,7 +32,7 @@ type Mapping = { id: string; parentId: string | null; childId: string; childType
  * GET /api/v2/apps/:id/versions/:id (status, released, frozen) for the tools to check first.
  */
 function fakeToolJet(mode: 'ee' | 'old' | 'community' = 'ee') {
-  const version = { status: 'DRAFT' as string | null, released: false, frozen: false };
+  const version = { identity: {}, status: 'DRAFT' as string | null, released: false, frozen: false };
   let next = 100;
   const queries = [
     { id: UUID(1), name: 'listOrders' },
@@ -61,7 +61,7 @@ function fakeToolJet(mode: 'ee' | 'old' | 'community' = 'ee') {
     if (path === `/api/v2/apps/${APP}/versions/${VERSION}?mode=edit`) {
       return json({
         id: APP, current_version_id: version.released ? VERSION : null, should_freeze_editor: version.frozen,
-        editing_version: { id: VERSION, status: version.status },
+        editing_version: { id: VERSION, status: version.status, ...version.identity },
         editorEnvironment: { name: version.frozen ? 'production' : 'development' },
       });
     }
@@ -575,6 +575,26 @@ describe('the version check before a folder write', () => {
     rename_query_folder: (client: ToolJetClient, app_id?: string) => renameQueryFolderTool(client).handler({ version_id: VERSION, app_id, folder_id: 'Orders', name: 'Sales' }),
     delete_query_folder: (client: ToolJetClient, app_id?: string) => deleteQueryFolderTool(client).handler({ version_id: VERSION, app_id, folder_id: 'Orders', confirm: true }),
   };
+
+  it.each(Object.entries(writes))('%s checks the branch of the requested draft before writing', async (_name, call) => {
+    for (const [identity, active, message] of [
+      [{ branch_id: UUID(7) }, UUID(8), /belongs to branch/],
+      [{ branchId: UUID(7), versionType: 'branch' }, undefined, /feature branch/],
+      [{ is_stub: true }, UUID(7), /placeholder/],
+    ] as const) {
+      const tj = fakeToolJet();
+      tj.version.identity = identity;
+      const result = await withBranchContext(active, () => call(tj.client, APP));
+      expect(result.isError).toBe(true);
+      expect(result.content[0]!.text).toMatch(message);
+      expect(tj.writes).toEqual([]);
+    }
+    const tj = fakeToolJet();
+    tj.version.identity = { branchId: UUID(7), versionType: 'branch' };
+    const result = await withBranchContext(UUID(7).toUpperCase(), () => call(tj.client));
+    expect(result.isError).toBeFalsy();
+    expect(tj.writes).toHaveLength(1);
+  });
 
   it.each(Object.entries(writes))('%s refuses a released, saved or frozen version that an older ToolJet would accept', async (_name, call) => {
     for (const [state, message] of [

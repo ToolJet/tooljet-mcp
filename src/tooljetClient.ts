@@ -1418,26 +1418,12 @@ export function createClient(auth: Auth, config: Config): ToolJetClient {
   async function getVersionEditState(versionId: string, appId?: string): Promise<FolderVersionState> {
     if (!appId && lastAppVersion?.versionId === versionId) appId = lastAppVersion.appId;
     const owner = appId || await findAppForVersion(versionId);
-    const res = await auth.authedFetch(
-      `/api/v2/apps/${encodeURIComponent(owner)}/versions/${encodeURIComponent(versionId)}?mode=edit`
-    );
-    await assertOk(res, 'getVersionEditState');
-    const full = await res.json() as {
-      id?: string; current_version_id?: string | null; currentVersionId?: string | null; should_freeze_editor?: unknown;
-      editing_version?: { id?: string; status?: unknown }; editingVersion?: { id?: string; status?: unknown };
-      editorEnvironment?: { name?: unknown };
-    };
+    const full = await getAppVersion(owner, versionId, 'getVersionEditState', { write: true });
     const editing = full.editing_version ?? full.editingVersion;
-    if (String(editing?.id ?? '').toLowerCase() !== versionId.toLowerCase()) {
-      throw new Error(
-        `ToolJet getVersionEditState failed: requested version ${versionId} of app ${owner}, ` +
-          `but the response identified ${String(editing?.id)}. Pass the version's own app_id.`
-      );
-    }
     const releasePointer = 'current_version_id' in full ? full.current_version_id
       : 'currentVersionId' in full ? full.currentVersionId : undefined;
     const missing = [
-      !('status' in editing!) || (editing!.status !== null && typeof editing!.status !== 'string') ? 'draft status' : '',
+      !('status' in editing) || (editing.status !== null && typeof editing.status !== 'string') ? 'draft status' : '',
       releasePointer === undefined ? 'release pointer' : '',
       typeof full.should_freeze_editor !== 'boolean' ? 'editor freeze flag' : '',
     ].filter(Boolean);
@@ -1447,7 +1433,7 @@ export function createClient(auth: Auth, config: Config): ToolJetClient {
     if (full.id) lastAppVersion = { appId: full.id, versionId };
     return {
       appId: full.id ?? owner,
-      status: editing!.status as string | null,
+      status: editing.status as string | null,
       released: String(releasePointer ?? '').toLowerCase() === versionId.toLowerCase(),
       frozen: full.should_freeze_editor === true,
       ...(typeof full.editorEnvironment?.name === 'string' ? { environment: full.editorEnvironment.name } : {}),
@@ -3754,6 +3740,11 @@ export function createClient(auth: Auth, config: Config): ToolJetClient {
     versionId: string;
     eventId: string;
   }): Promise<{ deleted: boolean }> {
+    const app = await getAppVersion(params.appId, params.versionId, 'deleteEvent.read', { write: true });
+    // The DELETE endpoint can return success even when no handler matched this draft.
+    if (Array.isArray(app.events) && !app.events.some((event: { id: string }) => sameVersionId(event.id, params.eventId))) {
+      throw new Error(`No event "${params.eventId}" in version "${params.versionId}". Nothing was deleted.`);
+    }
     const res = await auth.authedFetch(
       `/api/v2/apps/${params.appId}/versions/${params.versionId}/events/${params.eventId}`,
       { method: 'DELETE' }

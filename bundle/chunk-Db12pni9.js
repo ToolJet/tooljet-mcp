@@ -1,6 +1,6 @@
 import { createRequire } from "node:module";
 import { aV as downgradeFlexForLibrary, aQ as resolvePackSlot, aW as packDefaultDefinition, aX as toLibraryComponent, aY as missingLibraryPins, aZ as libraryTypeOf } from "./chunk-B_QbqBWV.js";
-import { b as branchIdFor, h as hasNonEmptyDefinition, a as bodyParentId, i as isFlexContainerType, c as batchChildOrders, d as childOrderProperty, e as appendedChildOrders, s as staticBooleanBinding, f as sameVersionId, v as versionIdentityOf, g as isCodeModeApp, A as APP_UUID, V as VersionMismatchError, j as versionBranchMismatch, k as booleanBindingValue, l as isCanonicalStaticBooleanBinding, m as definition } from "./chunk-DtIFNcnY.js";
+import { b as branchIdFor, s as sameVersionId, h as hasNonEmptyDefinition, a as bodyParentId, i as isFlexContainerType, c as batchChildOrders, d as childOrderProperty, e as appendedChildOrders, f as staticBooleanBinding, v as versionIdentityOf, g as isCodeModeApp, A as APP_UUID, V as VersionMismatchError, j as versionBranchMismatch, k as booleanBindingValue, l as isCanonicalStaticBooleanBinding, m as definition } from "./chunk-DPW2lC48.js";
 import { e as encodeComponentParent, d as decodeComponentParent, i as isPackContainerType, n as assertPageIcon, o as isMisplacedStyleKey } from "./chunk-D_q3mg1d.js";
 import { y as resolveComponentLibrary, x as componentLibraryChoices } from "./chunk-C8I9qecK.js";
 import { a as assertPersistableQueryToggles, n as normalizeToolJetDbSqlMode, r as runpyReturnError, c as normalizeWorkflowQueryOptions, d as assertWorkflowQueryOptions, w as workflowMappingMatches } from "./chunk-DvVWIPlM.js";
@@ -1816,13 +1816,8 @@ function createClient(auth, config) {
     if (!appId && lastAppVersion?.versionId === versionId)
       appId = lastAppVersion.appId;
     const owner = appId || await findAppForVersion(versionId);
-    const res = await auth.authedFetch(`/api/v2/apps/${encodeURIComponent(owner)}/versions/${encodeURIComponent(versionId)}?mode=edit`);
-    await assertOk(res, "getVersionEditState");
-    const full = await res.json();
+    const full = await getAppVersion(owner, versionId, "getVersionEditState", { write: true });
     const editing = full.editing_version ?? full.editingVersion;
-    if (String(editing?.id ?? "").toLowerCase() !== versionId.toLowerCase()) {
-      throw new Error(`ToolJet getVersionEditState failed: requested version ${versionId} of app ${owner}, but the response identified ${String(editing?.id)}. Pass the version's own app_id.`);
-    }
     const releasePointer = "current_version_id" in full ? full.current_version_id : "currentVersionId" in full ? full.currentVersionId : void 0;
     const missing = [
       !("status" in editing) || editing.status !== null && typeof editing.status !== "string" ? "draft status" : "",
@@ -3655,6 +3650,10 @@ function createClient(auth, config) {
     return { updated: params.events.length };
   }
   async function deleteEvent(params) {
+    const app = await getAppVersion(params.appId, params.versionId, "deleteEvent.read", { write: true });
+    if (Array.isArray(app.events) && !app.events.some((event) => sameVersionId(event.id, params.eventId))) {
+      throw new Error(`No event "${params.eventId}" in version "${params.versionId}". Nothing was deleted.`);
+    }
     const res = await auth.authedFetch(`/api/v2/apps/${params.appId}/versions/${params.versionId}/events/${params.eventId}`, { method: "DELETE" });
     await assertOk(res, "deleteEvent");
     return { deleted: true };

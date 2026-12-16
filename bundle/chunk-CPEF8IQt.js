@@ -1,6 +1,6 @@
 import { createRequire } from "node:module";
-import { g as isCodeModeApp, r as readVersionForWrite, n as currentBranchId, f as sameVersionId, o as browserUserQueryProblems, p as paintsDarkCanvasInLightMode, q as nodeCatalog, t as validateGraph, u as specSchema, w as compileGraph, x as assertWorkflowJavaScript, y as controlFlowEdges, z as humanConfigurationErrors } from "./chunk-DtIFNcnY.js";
-import { T as ToolJetHttpError } from "./chunk-CFhbe1ZI.js";
+import { g as isCodeModeApp, r as readVersionForWrite, n as currentBranchId, s as sameVersionId, o as browserUserQueryProblems, p as paintsDarkCanvasInLightMode, q as nodeCatalog, t as validateGraph, u as specSchema, w as compileGraph, x as assertWorkflowJavaScript, y as controlFlowEdges, z as humanConfigurationErrors } from "./chunk-DPW2lC48.js";
+import { T as ToolJetHttpError } from "./chunk-Db12pni9.js";
 import { w as savedComponentLibrary, v as checkedLibrarySelection, i as defaultPack, C as COMPONENT_PACK_DESCRIPTION } from "./chunk-C8I9qecK.js";
 import { au as external_exports, av as fail, ax as ok, aA as exposeActions } from "./chunk-Ciugq_uY.js";
 import { execFile, execFileSync } from "node:child_process";
