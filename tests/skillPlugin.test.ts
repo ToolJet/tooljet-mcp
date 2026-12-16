@@ -75,6 +75,8 @@ function fixture(t) {
   const dir = mkdtempSync(join(tmpdir(), 'tooljet-gemini-kiro-'));
   t.onTestFinished(() => rmSync(dir, { recursive: true, force: true }));
   mkdirSync(join(dir, 'skills/tooljet-app-builder/references'), { recursive: true });
+  mkdirSync(join(dir, 'skills/tooljet-mcp-import-react-app'), { recursive: true });
+  writeFileSync(join(dir, 'skills/tooljet-mcp-import-react-app/SKILL.md'), 'import skill');
   writeFileSync(join(dir, 'package.json'), '{"version":"9.8.7"}');
   writeFileSync(join(dir, 'LICENSE'), 'license');
   writeFileSync(join(dir, 'README.md'), ['gemini', 'kiro'].map(name => `<!-- agent-guide:${name}:start -->\n${name} setup\n<!-- agent-guide:${name}:end -->`).join('\n'));
