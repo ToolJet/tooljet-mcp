@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 import { createRequire } from "node:module";
-import { o as oauthHttpOptionsFromEnv, b as buildServer, a as buildUnconfiguredServer, p as packsReady, c as privateResourceId, d as createOAuthHttpServer, i as import_websocket, R as RELAY_FRAME_LIMIT, S as StreamableHTTPServerTransport, e as privateAccessTokenFor, f as RELAY_REPLY_LIMIT, g as RELAY_CALL_TIMEOUT } from "./chunk-BVpawol3.js";
+import { o as oauthHttpOptionsFromEnv, b as buildServer, a as buildUnconfiguredServer, p as packsReady, c as privateResourceId, d as createOAuthHttpServer, i as import_websocket, R as RELAY_FRAME_LIMIT, S as StreamableHTTPServerTransport, e as privateAccessTokenFor, f as RELAY_REPLY_LIMIT, g as RELAY_CALL_TIMEOUT } from "./chunk-CaTtGQNo.js";
 import "./chunk-B_QbqBWV.js";
 import "./chunk-Ciugq_uY.js";
 import { W as allowedApiOrigins, X as ALLOWED_API_ORIGINS_VAR, Y as identityFromHeaders, Z as SESSION_TOKEN_HEADER, _ as BASE_URL_HEADER, $ as PAT_HEADER } from "./chunk-DtIFNcnY.js";
-import "./chunk-Dld-xahZ.js";
+import "./chunk-DyR6Lb1v.js";
 import "./chunk-TbZe1LGm.js";
 import { Y as JSONRPCMessageSchema } from "./chunk-BEbhWBUc.js";
 import "./chunk-BIlltm3u.js";

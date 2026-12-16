@@ -1146,8 +1146,6 @@ export function findHint(content: string, find: string, showLines = false, asRea
     .sort((a, b) => b.score - a.score)
     .slice(0, 2);
   if (!scored.length) return '';
-  // In 2026-11-26..12-09 traces, 289 of 450 finds that matched nothing had left out every double quote of the lines
-  // they were taken from (label="Address" sent as label=Address or label={'Address'}).
   const quotes = !find.includes('"') && scored.some((x) => x.l.includes('"'))
     ? ' The file has double quotes on those lines and the find has none: copy them as they are (\\" inside the JSON string), not left out or rewritten.'
     : '';
@@ -1180,7 +1178,7 @@ const indentOf = (line: string): string => /^[ \t]*/.exec(line)![0];
 /** Past this many line pairs a loose edit is not aligned (and so refused): over 1,000 lines of find by 1,000 of replace. */
 const ALIGN_LIMIT = 1_000_000;
 
-/** Which lines of b are lines of a once trimmed, in order (a longest common subsequence), as b's index to a's. */
+/** Map replacement line indices to identical original lines in a longest common subsequence. */
 function sameLines(a: string[], b: string[]): Map<number, number> {
   const pairs = new Map<number, number>();
   const [n, m] = [a.length, b.length];
@@ -1230,8 +1228,9 @@ function placeLooselyAt(before: string, lines: string[], start: number, edit: Co
   };
   if (findLines.some((l, k) => bare(l) && bare(matched[k]) && offBy(l, k)))
     return { refusal: `the find matches ${span} only with its lines indented differently from the file's, and not all by the same amount: copy them exactly as the file has them.` };
-  const same = sameLines(findLines.map(bare), replaceLines.map(bare));
-  if (same.size === findLines.length && same.size === replaceLines.length && endsWithBreak(edit.find) === endsWithBreak(edit.replace))
+  if (findLines.length === replaceLines.length &&
+      endsWithBreak(edit.find) === endsWithBreak(edit.replace) &&
+      findLines.every((line, i) => bare(line) === bare(replaceLines[i])))
     return { refusal: `the find matches ${span} only with other whitespace, and the replace changes nothing but whitespace: copy the find exactly as the file has it.` };
   // A template literal across lines holds text, not code: moving its lines would change the string. Counting backticks
   // cannot tell (a nested template opens and closes on lines with an even count), so any backtick refuses a move.
@@ -1298,8 +1297,7 @@ function placeLooselyAt(before: string, lines: string[], start: number, edit: Co
  * Where one edit goes in a file's text. An exact find that occurs once is replaced as before; replace_all changes every
  * exact occurrence. near_line (a line of the file as it was read, so only for a file no earlier edit of the call
  * changed: `nearLineUsable`) picks the nearest of every place the find could mean, exact or with other indentation; a
- * tie is refused. Without it, whole lines that differ only in whitespace land when that is one place. Refused whenever
- * none of those say which text to change: 652 of 2,164 write calls were refused in 2026-11-26..12-09 traces.
+ * tie is refused. Without near_line, a whitespace-only match must identify a unique span of whole lines.
  */
 export function placeEdit(
   before: string,
@@ -1322,7 +1320,8 @@ export function placeEdit(
   if (edit.near_line && !anchored)
     return { refusal: 'near_line counts lines of the file as you last read it, and an edit written since then has moved them: add a neighbouring line to the find so it matches one place, or read the file again and send the line it has now.' };
   // A line past the end names no place: the nearest copy would be a guess.
-  const lineCount = before.split('\n').length - (before.endsWith('\n') ? 1 : 0);
+  const lines = before.split('\n');
+  const lineCount = lines.length - (before.endsWith('\n') ? 1 : 0);
   if (edit.near_line && edit.near_line > Math.max(lineCount, 1))
     return { refusal: `near_line ${edit.near_line} is past the end of the file, which has ${lineCount} lines: send the line of the one to change.` };
   const exact = startsOf(before, edit.find);
@@ -1331,7 +1330,6 @@ export function placeEdit(
   if (exact.length > 1 && !edit.near_line && !edit.replace_all)
     return { refusal: `the find text appears ${exact.length} times; it must match exactly once (copy it from the file as it is now).${findHint(before, edit.find, options.showLines, usable, anchored)}` };
   const lineAt = lineFinder(before);
-  const lines = before.split('\n');
   const exactLines = new Set(exact.map(lineAt));
   // The loose scan costs file lines by find lines: for replace_all, whose note is all it feeds, only when that is small.
   const scanned = anchored ? looseStarts(lines, edit.find) : [];
@@ -1343,11 +1341,12 @@ export function placeEdit(
   if (edit.replace_all) {
     if (!exact.length)
       return { refusal: `replace_all changes the places the find occurs exactly, and it occurs 0 times (copy it from the file as it is now).${findHint(before, edit.find, options.showLines, usable, anchored)}` };
-    const count = before.split(edit.find).length - 1;
+    const parts = before.split(edit.find);
+    const count = parts.length - 1;
     const size = before.length + count * (edit.replace.length - edit.find.length);
     if (size > REPLACE_ALL_LIMIT)
       return { refusal: `replace_all would change ${count} places and make the file ${size} characters long: send a narrower find.` };
-    const content = before.split(edit.find).join(edit.replace);
+    const content = parts.join(edit.replace);
     const notes = [
       ...(count > 1 ? [`replaced all ${count} places the find occurs`] : []),
       ...(count < exact.length ? [`matches that overlap were replaced once each: ${count} of ${exact.length}`] : []),
@@ -1361,8 +1360,6 @@ export function placeEdit(
       ...exact.map((at) => ({ exact: true, at, line: lineAt(at), last: lineAt(at + edit.find.length - 1) })),
       ...looseOnly.map((line) => ({ exact: false, at: line - 1, line, last: line + size - 1 })),
     ];
-    // After an earlier edit of the call, near_line still counts lines of the file as read: it says nothing unless the
-    // find means one place both there and now (an earlier edit may have taken the one near_line named).
     if (candidates.length) {
       const { pick, tied } = nearest(candidates, edit.near_line);
       if (!pick) {
@@ -1379,7 +1376,6 @@ export function placeEdit(
         : splice(pick.at);
     }
   }
-  if (exact.length === 1) return splice(exact[0]);
   if (!exact.length && loose.length === 1) return placeLooselyAt(before, lines, loose[0], edit);
   const moved = !exact.length && usable && !anchored
     ? ' An earlier write changed this file since you last read it, so only an exact match places an edit: read it again first (what this edit asks for may already be there).'
@@ -1455,9 +1451,8 @@ export function codeAppWriteFilesTool(context: CodeContext): ToolDef {
         .array(
           z.object({
             path: z.string(),
-            // No minLength: OpenRouter's Together host decodes a string with one under a grammar that has no escapes, so a
-            // find could hold no double quote or line break (0 of 2,796 Together finds did, 2026-11-26..12-09, against 24%
-            // and 43% on Wafer; an A/B call with the production schema reproduced it). placeEdit refuses an empty find.
+            // Together can suppress escapes for quotes and line breaks when minLength is set.
+            // placeEdit checks for an empty find.
             find: z.string(),
             replace: z.string(),
             near_line: z.number().int().positive().optional()
@@ -1516,8 +1511,7 @@ export function codeAppWriteFilesTool(context: CodeContext): ToolDef {
           for (const edit of args.edits ?? []) {
             const full = editable(dir, edit.path);
             const rel = relative(dir, full).split(sep).join('/');
-            // An edit whose find is its replace changes nothing whether it matches or not: 303 of 1,535 edits in
-            // refused calls (2026-11-26..12-09) were these, and one that matched nothing refused the whole call.
+            // An unchanged replacement can be skipped even if the original text is absent.
             if (!edit.find) { refusals.push(`${rel}: the find is empty: send the text to change, copied from the file as it is now.`); continue; }
             if (edit.find === edit.replace) { unchanged.set(rel, (unchanged.get(rel) ?? 0) + 1); continue; }
             const why = stale(rel, full);
@@ -1583,7 +1577,7 @@ export function codeAppWriteFilesTool(context: CodeContext): ToolDef {
 /*
   Git sync keeps one draft per workspace branch, and there is one project folder per app, whichever branch asks. Left
   to choose, the CLI works on the caller's last-used workspace branch (ToolJet's branch-draft), which need not be the
-  branch open in the editor that sent the request: an edit asked on one feature branch went into another (2026-12-11).
+  branch open in the editor that sent the request.
   So a call pins its own branch's draft in app.json "version", which the CLI works on before any branch it would pick
   and never stores with the code. ToolJet names that draft: every ToolJet call carries the request's branch, and the app
   read with it answers with the branch's draft (opening it there first, as the editor does). A default-branch or git-off

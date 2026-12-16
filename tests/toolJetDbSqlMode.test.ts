@@ -653,7 +653,7 @@ describe('a ToolJet DB SQL workflow node', () => {
   });
 });
 
-describe('review round 3', () => {
+describe('ToolJet DB SQL mode aliases, conflicting options and warnings', () => {
   it.each(['sql', 'SQL', 'sql_query', 'sqlquery', 'raw_sql', 'execute_sql', 'run_sql', 'sql_mode', 'sql mode', 'SQL mode', 'Sql_Execution'])(
     'operation alias "%s" is saved as the native operation, with a note', (operation) => {
       const { options, notes } = normalizeToolJetDbSqlMode({ operation, sql_execution: { sqlQuery: STATEMENT } });

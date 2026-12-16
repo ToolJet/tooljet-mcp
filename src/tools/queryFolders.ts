@@ -159,20 +159,6 @@ function refuseUneditable(state: FolderVersionState, versionId: string, outcome:
   if (refusal) throw new Error(refusal);
 }
 
-/**
- * Reads the version and refuses one ToolJet would not let change, right before a write: ToolJet 4.0.11-lts and
- * later refuse a saved or released version themselves, earlier releases do not. Between this read and the write
- * another editor can still release the version; only ToolJet's own guard (4.0.11-lts on) closes that window.
- */
-export async function assertVersionEditable(
-  client: Pick<ToolJetClient, 'getVersionEditState'>,
-  versionId: string,
-  appId: string | undefined,
-  notWritten: string
-): Promise<void> {
-  refuseUneditable(await versionState(client, versionId, appId, notWritten), versionId, notWritten);
-}
-
 /** Folders that share a name after a write: ToolJet's name lock (an Enterprise service detail) is not everywhere. */
 function duplicateNames(layout: Layout, names: Iterable<string>): string[] {
   const all = [...layoutFolders(layout.items), ...layout.unplaced];

@@ -170,8 +170,6 @@ describe('Code mode edits start from the stored code', () => {
     expect(readFileSync(join(project(), queue), 'utf8')).toBe(QUEUE('bg-card', 'Report an issue'));
   });
 
-  // 2026-11-26..12-09: 303 of 1,535 edits in refused calls had find equal to replace, and one that matched nothing
-  // refused the whole call.
   it('skips an edit whose find is its replace, even one that matches nothing, and says so', async () => {
     await write({ files: [{ path: queue, content: QUEUE('bg-card', 'Report an issue') }] });
     await read([queue]);

@@ -1514,8 +1514,7 @@ function placeLooselyAt(before, lines, start, edit) {
   };
   if (findLines.some((l, k) => bare(l) && bare(matched[k]) && offBy(l, k)))
     return { refusal: `the find matches ${span} only with its lines indented differently from the file's, and not all by the same amount: copy them exactly as the file has them.` };
-  const same = sameLines(findLines.map(bare), replaceLines.map(bare));
-  if (same.size === findLines.length && same.size === replaceLines.length && endsWithBreak(edit.find) === endsWithBreak(edit.replace))
+  if (findLines.length === replaceLines.length && endsWithBreak(edit.find) === endsWithBreak(edit.replace) && findLines.every((line, i) => bare(line) === bare(replaceLines[i])))
     return { refusal: `the find matches ${span} only with other whitespace, and the replace changes nothing but whitespace: copy the find exactly as the file has it.` };
   if (from !== to && [...findLines, ...replaceLines].some((l) => l.includes("`")))
     return { refusal: `the find matches ${span}${copy} (a template literal runs across its lines, and moving them would change its text).` };
@@ -1581,7 +1580,8 @@ function placeEdit(before, edit, options = {}) {
     return { refusal: "near_line counts lines of the file as you read it, and an earlier change of this call already changed this file: add a neighbouring line to the find so it matches one place, or send this edit in a call of its own after reading the file again." };
   if (edit.near_line && !anchored)
     return { refusal: "near_line counts lines of the file as you last read it, and an edit written since then has moved them: add a neighbouring line to the find so it matches one place, or read the file again and send the line it has now." };
-  const lineCount = before.split("\n").length - (before.endsWith("\n") ? 1 : 0);
+  const lines = before.split("\n");
+  const lineCount = lines.length - (before.endsWith("\n") ? 1 : 0);
   if (edit.near_line && edit.near_line > Math.max(lineCount, 1))
     return { refusal: `near_line ${edit.near_line} is past the end of the file, which has ${lineCount} lines: send the line of the one to change.` };
   const exact = startsOf(before, edit.find);
@@ -1591,7 +1591,6 @@ function placeEdit(before, edit, options = {}) {
   if (exact.length > 1 && !edit.near_line && !edit.replace_all)
     return { refusal: `the find text appears ${exact.length} times; it must match exactly once (copy it from the file as it is now).${findHint(before, edit.find, options.showLines, usable, anchored)}` };
   const lineAt = lineFinder(before);
-  const lines = before.split("\n");
   const exactLines = new Set(exact.map(lineAt));
   const scanned = anchored ? looseStarts(lines, edit.find) : [];
   if (scanned === void 0 && edit.near_line)
@@ -1601,11 +1600,12 @@ function placeEdit(before, edit, options = {}) {
   if (edit.replace_all) {
     if (!exact.length)
       return { refusal: `replace_all changes the places the find occurs exactly, and it occurs 0 times (copy it from the file as it is now).${findHint(before, edit.find, options.showLines, usable, anchored)}` };
-    const count = before.split(edit.find).length - 1;
+    const parts = before.split(edit.find);
+    const count = parts.length - 1;
     const size = before.length + count * (edit.replace.length - edit.find.length);
     if (size > REPLACE_ALL_LIMIT)
       return { refusal: `replace_all would change ${count} places and make the file ${size} characters long: send a narrower find.` };
-    const content = before.split(edit.find).join(edit.replace);
+    const content = parts.join(edit.replace);
     const notes = [
       ...count > 1 ? [`replaced all ${count} places the find occurs`] : [],
       ...count < exact.length ? [`matches that overlap were replaced once each: ${count} of ${exact.length}`] : [],
@@ -1632,8 +1632,6 @@ function placeEdit(before, edit, options = {}) {
       return candidates.length > 1 ? { ...splice(pick.at), note: `the find could mean ${candidates.length} places; changed the one at line ${pick.line}, nearest line ${edit.near_line}` } : splice(pick.at);
     }
   }
-  if (exact.length === 1)
-    return splice(exact[0]);
   if (!exact.length && loose.length === 1)
     return placeLooselyAt(before, lines, loose[0], edit);
   const moved = !exact.length && usable && !anchored ? " An earlier write changed this file since you last read it, so only an exact match places an edit: read it again first (what this edit asks for may already be there)." : "";
@@ -1692,9 +1690,8 @@ function codeAppWriteFilesTool(context) {
       files: external_exports.array(external_exports.object({ path: external_exports.string(), content: external_exports.string() })).max(40).optional(),
       edits: external_exports.array(external_exports.object({
         path: external_exports.string(),
-        // No minLength: OpenRouter's Together host decodes a string with one under a grammar that has no escapes, so a
-        // find could hold no double quote or line break (0 of 2,796 Together finds did, 2026-11-26..12-09, against 24%
-        // and 43% on Wafer; an A/B call with the production schema reproduced it). placeEdit refuses an empty find.
+        // Together can suppress escapes for quotes and line breaks when minLength is set.
+        // placeEdit checks for an empty find.
         find: external_exports.string(),
         replace: external_exports.string(),
         near_line: external_exports.number().int().positive().optional().describe("When the find occurs several times: the line of the one to change (the nearest is changed)"),

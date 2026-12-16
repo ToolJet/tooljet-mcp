@@ -894,7 +894,7 @@ describe('add_queries folder_id', () => {
   });
 });
 
-describe('query folders: review round 2', () => {
+describe('query folder version checks, layout changes and write failures', () => {
   it('treats an empty app_id as omitted, as every query tool did before', async () => {
     const tj = fakeToolJet();
     const state = await tj.client.getVersionEditState(VERSION, '');
@@ -1081,7 +1081,7 @@ describe('query folders: review round 2', () => {
   });
 });
 
-describe('add_queries folder placement: review round 2', () => {
+describe('add_queries folder placement and partial saves', () => {
   const folders = async () => ({
     folders: [{ id: UUID(10), name: 'Orders' }, { id: UUID(11), name: 'Twin' }, { id: UUID(12), name: 'Twin' }],
     folderMappings: [10, 11, 12].map((n, index) => ({ parentId: null, childId: UUID(n), childType: 'folder', index })),

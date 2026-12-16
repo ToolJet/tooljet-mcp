@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { findHint, placeEdit, startsOf } from '../src/tools/codeApp.js';
 
-// code_app_write_files refused 652 of 2,164 calls in 2026-11-26..12-09 traces, almost all for a find that did not match
-// exactly once. These are the cases the tool now places itself, and the ones it still refuses with a better hint.
 const file = [
   'export function Orders() {',
   '  return (',
