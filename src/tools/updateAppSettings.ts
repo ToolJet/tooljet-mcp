@@ -108,9 +108,10 @@ export function updateAppSettingsTool(client: ToolJetClient): ToolDef {
       navigation_collapsible: z.boolean().optional(),
       component_library: z.enum(['ui1', 'ui2']).optional().describe(
         'The component library the app is built in: "ui1" ToolJet UI 1.0 (native widgets) or "ui2" ToolJet UI 2.0 ' +
-          '(Shad* types). Change it only when the user asks to move the app to the other library.'
+          '(the app pack\'s Lib_<pack>_* types on a ToolJet that ships component packs, elsewhere Shad* types). Change ' +
+          'it only when the user asks to move the app to the other library.'
       ),
-      library_selection: z.string().optional().describe("Exact value from the app summary's component_libraries. Selects a shipped pack or a published workspace library."),
+      library_selection: z.string().optional().describe("Exact value from the app summary's component_libraries. Selects a shipped pack or a published workspace library on its own: a component_library or component_pack sent with it must name the same library."),
       component_pack: z.string().regex(/^[a-z0-9]+$/i).optional().describe(COMPONENT_PACK_DESCRIPTION),
     },
     async handler(requested: Args) {
@@ -119,12 +120,16 @@ export function updateAppSettingsTool(client: ToolJetClient): ToolDef {
         // only repeats the app's name and ToolJet's mark (SkyLine Ops, 2026-10-20). Explicit false values win.
         const headerFollowsMenu = requested.navigation_hidden === true &&
           (requested.hide_header === undefined || requested.hide_logo === undefined);
-        const args: Args = requested.navigation_hidden === true
+        const withHeader: Args = requested.navigation_hidden === true
           ? { ...requested, hide_header: requested.hide_header ?? true, hide_logo: requested.hide_logo ?? true }
           : requested;
-        if (args.library_selection !== undefined) {
-          checkedLibrarySelection(args.library_selection, args.component_library, args.component_pack);
+        if (withHeader.library_selection !== undefined) {
+          checkedLibrarySelection(withHeader.library_selection, withHeader.component_library, withHeader.component_pack);
         }
+        // A component_library or component_pack that agrees with library_selection (checked above) is left to it: the
+        // selection is what is saved and read back, as when it is sent alone.
+        const { component_library: _library, component_pack: _pack, ...selected } = withHeader;
+        const args: Args = withHeader.library_selection !== undefined ? selected : withHeader;
         const changed = SETTING_KEYS.filter((key) => args[key] !== undefined);
         if (!changed.length) throw new Error('update_app_settings requires at least one setting field.');
         if (args.canvas_max_width?.unit === '%' && args.canvas_max_width.value > 100) {

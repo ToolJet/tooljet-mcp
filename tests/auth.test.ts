@@ -55,6 +55,22 @@ describe('createAuth (personal access token)', () => {
     expect(headers.get('tj-workspace-id')).toBe('org1');
   });
 
+  it('shares one PAT exchange across startup reads and retries after a failed exchange', async () => {
+    fetchImpl
+      .mockRejectedValueOnce(new Error('session endpoint unavailable'))
+      .mockResolvedValueOnce(sessionResponse())
+      .mockResolvedValue(mockResponse({ json: {} }));
+    const auth = createAuth(config, fetchImpl as unknown as typeof fetch);
+    const read = () => Promise.all([auth.authedFetch('/api/license/access'), auth.getOrganizationId()]);
+
+    await expect(read()).rejects.toThrow('session endpoint unavailable');
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    const [, organizationId] = await read();
+    expect(organizationId).toBe('org1');
+    expect(fetchImpl).toHaveBeenCalledTimes(3);
+    expect(fetchImpl.mock.calls[2][1].headers.get('Cookie')).toBe('tj_auth_token=TOKEN');
+  });
+
   it('re-exchanges exactly once on a 401 and retries', async () => {
     fetchImpl
       .mockResolvedValueOnce(sessionResponse())

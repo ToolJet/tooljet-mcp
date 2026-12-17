@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { AppSummary, ToolJetClient } from '../tooljetClient.js';
+import { sameVersionId, VersionMismatchError, type AppSummary, type ToolJetClient } from '../tooljetClient.js';
 import { componentInputSchema, prepareComponentBatch, type ComponentInput } from '../componentBatch.js';
 import { ok, fail, type ToolDef } from './types.js';
 import { lintRenderedGeometryBlocking, lintRenderedGeometryAdvisory, type LintComponent } from '../lint.js';
@@ -8,6 +8,7 @@ import { normalizePlanBindingAliases } from '../planBindingAliases.js';
 import { literalCanvasColor } from '../appSettings.js';
 import { applyResolvedParent, resolveParentRef } from '../componentParent.js';
 import { COMPONENT_FX_GUIDANCE } from '../componentFxGuidance.js';
+import { readVersionForWrite } from '../versionBranch.js';
 
 export function addComponentsTool(client: ToolJetClient): ToolDef {
   return {
@@ -56,11 +57,12 @@ export function addComponentsTool(client: ToolJetClient): ToolDef {
       const pageWarnings: string[] = [];
       let summary: AppSummary | undefined;
       try {
-        summary = await client.getAppSummary(args.app_id);
-      } catch {
+        summary = await readVersionForWrite(client, args.app_id, args.version_id);
+      } catch (error) {
+        if (error instanceof VersionMismatchError) return fail(error);
         pageWarnings.push('Existing-page geometry and binding aliases were not checked because the app summary was unavailable; use exact runtime names and verify the target page.');
       }
-      if (summary?.version_id && summary.version_id !== args.version_id) {
+      if (summary?.version_id && !sameVersionId(summary.version_id, args.version_id)) {
         return fail(new Error('Cannot validate this write: the app summary is for a different editing version. Refresh the app version before adding components.'));
       }
       if (summary) pageWarnings.push(...normalizePlanBindingAliases({ pages: [{ components: inputs }] }, summary));

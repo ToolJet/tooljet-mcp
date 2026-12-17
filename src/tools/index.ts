@@ -58,6 +58,13 @@ import { addEventsTool } from './addEvents.js';
 import { addQueryLifecyclesTool } from './addQueryLifecycles.js';
 import { updateQueryTool } from './updateQuery.js';
 import { deleteQueryTool } from './deleteQuery.js';
+import {
+  createQueryFoldersTool,
+  deleteQueryFolderTool,
+  listQueryFoldersTool,
+  moveQueriesTool,
+  renameQueryFolderTool,
+} from './queryFolders.js';
 import { runQueryTool } from './runQuery.js';
 import { runQueriesTool } from './runQueries.js';
 import { listEventsTool } from './listEvents.js';
@@ -208,6 +215,11 @@ export function registerTools(
     addQueriesTool(client),
     updateQueryTool(client),
     deleteQueryTool(client),
+    listQueryFoldersTool(client),
+    createQueryFoldersTool(client),
+    moveQueriesTool(client),
+    renameQueryFolderTool(client),
+    deleteQueryFolderTool(client),
     runQueryTool(client),
     runQueriesTool(client),
     addComponentTool(client),

@@ -1,3 +1,4 @@
+import { readVersionForWrite } from '../versionBranch.js';
 import { suggestedHtmlHeight } from '../renderReadiness.js';
 import { z } from 'zod';
 import type { ToolJetClient } from '../tooljetClient.js';
@@ -18,7 +19,7 @@ import {
 import { applyResolvedParent, COMPONENT_SLOT_NAMES, componentSlotSchema, decodeComponentParent, encodeComponentParent, isPackContainerType, resolveParentRef } from '../componentParent.js';
 import { resolvePackSlot } from '../packSlots.js';
 import { ok, fail, type ToolDef } from './types.js';
-import { normalizeComponentSpec, packValueAsDefault } from '../componentNormalization.js';
+import { normalizeComponentSpec, packValueAsDefault, placeUpdateDefinitionKeys } from '../componentNormalization.js';
 import { resolveRef } from '../refResolution.js';
 import { hasNonEmptyDefinition, strictEntry } from '../strictEntry.js';
 import { componentNameError, componentNameSchema } from '../componentName.js';
@@ -109,7 +110,7 @@ export function updateComponentsTool(client: ToolJetClient): ToolDef {
       }>;
     }) {
       try {
-        const summary = await client.getAppSummary(args.app_id);
+        const summary = await readVersionForWrite(client, args.app_id, args.version_id);
         const page = summary.pages.find((candidate) => candidate.id === args.page_id);
         if (!page) return fail(new Error(`Page "${args.page_id}" does not exist in app "${args.app_id}".`));
         const projected = new Map(page.components.map((component) => [component.id, component as LintComponent]));
@@ -263,6 +264,15 @@ export function updateComponentsTool(client: ToolJetClient): ToolDef {
           if (packValue.warning) {
             warnings.push(packValue.warning);
             update.definition = { ...update.definition, properties: packValue.properties } as typeof update.definition;
+          }
+          // A known alias (disabled) or a style key authored under properties is written where ToolJet reads it, as the
+          // add and plan paths save it. Renamed only in the linted copy, the write still carried properties.disabled, which
+          // a Button ignores, while the warning said it was renamed.
+          const placed = placeUpdateDefinitionKeys(current.type, current.name ?? current.id,
+            update.definition as { properties?: Record<string, unknown>; styles?: Record<string, unknown> } | undefined);
+          if (placed) {
+            warnings.push(...placed.warnings);
+            update.definition = placed.definition as typeof update.definition;
           }
           const definition = update.definition as {
             properties?: Record<string, unknown>;

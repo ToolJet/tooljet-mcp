@@ -6,6 +6,7 @@ import { ok, fail, type ToolDef } from './types.js';
 import { resolveRef } from '../refResolution.js';
 import { inspectUpdateCompatibility } from '../tableQueryCompatibility.js';
 import { refuseBrowserUser } from './addQueries.js';
+import { readVersionForWrite } from '../versionBranch.js';
 
 export function updateQueryTool(client: ToolJetClient): ToolDef {
   return {
@@ -57,8 +58,10 @@ export function updateQueryTool(client: ToolJetClient): ToolDef {
         let currentDatasourceId: string | undefined;
         let originalDatasourceAvailable = false;
         let kind = args.kind;
+        // Whether kind came from the saved query or the new datasource rather than only from the caller.
+        let kindVerified = false;
         if (args.app_id || !input.query_id) {
-          if (args.app_id) summary = await client.getAppSummary(args.app_id, args.version_id);
+          if (args.app_id) summary = await readVersionForWrite(client, args.app_id, args.version_id);
           const queries = summary?.queries ?? await client.getQueries(args.version_id);
           // Accept a query NAME as query_id: the name is the handle the model authored and what every
           // binding uses ({{queries.createVehicle.data}}). Matching on id alone produced a FALSE
@@ -73,6 +76,7 @@ export function updateQueryTool(client: ToolJetClient): ToolDef {
           stored = query;
           args = { ...args, query_id: query.id };
           currentDatasourceId = query.data_source_id;
+          kindVerified = !!query.kind;
           kind = query.kind ?? kind;
         }
         if (args.datasource_id) {
@@ -88,13 +92,14 @@ export function updateQueryTool(client: ToolJetClient): ToolDef {
             return fail(new Error(`Datasource "${args.datasource_id}" is not available on version "${args.version_id}".`));
           }
           kind = datasource.kind;
+          kindVerified = true;
         }
 
         await refuseBrowserUser(client, args.app_id, [{ name: args.name ?? input.query_id ?? args.query_id, options: args.options }]);
 
         // The shared write preparation. Its toggle rules hold with or without a kind; the kind's normalization and
         // contract only when this call can resolve it (a bare query_id + version_id update cannot).
-        const prepared = prepareQueryOptionsForWrite(kind, args.options);
+        const prepared = prepareQueryOptionsForWrite(kind, args.options, undefined, { kindVerified });
         if (prepared.errors.length) return fail(new Error(prepared.errors.join(' ')));
         const warnings: string[] = [...resolutionWarnings, ...prepared.warnings];
         const { options, validation } = prepared;
@@ -155,6 +160,7 @@ export function updateQueryTool(client: ToolJetClient): ToolDef {
           }
           throw error;
         }
+        warnings.push(...(result?.warnings ?? []));
         return ok({
           ...result,
           ...(args.datasource_id ? { datasource_id: args.datasource_id } : {}),
