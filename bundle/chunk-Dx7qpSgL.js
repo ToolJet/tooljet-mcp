@@ -5,6 +5,7 @@ import { g as getDatasourceQuerySchema, s as singleSpecRef, b as SPEC_DISCOVERY_
 import { o as isMisplacedStyleKey, P as PROPERTY_KEY_ALIASES, S as STYLE_KEYS_IN_PROPERTIES, p as nearestCatalogKey, c as componentSlotSchema, q as componentNameSchema, s as componentNameError, r as resolveParentRef, a as applyResolvedParent, d as decodeComponentParent, i as isPackContainerType, e as encodeComponentParent, b as introducedLintFindings, f as lintComponentSpec, l as lintComponentSlots, t as slotFindingKey, g as lintUnusableTextGeometry, j as lintStandardSingleLineInputHeight, k as lintTextGeometry, m as lintRenderedGeometry, u as lintKanbanInteractions, v as lintShadKanbanCards, w as lintShadScheduleScale } from "./chunk-BfiE0R2n.js";
 import { i as retiredUi2Name, h as resolvePackSlot, x as suggestedHtmlHeight } from "./chunk-D3RNxCc-.js";
 import { o as strictEntry, h as hasNonEmptyDefinition, i as isFlexContainerType, r as resolveAuthoredChildOrder, c as childOrderProperty, d as appendedChildOrders, q as reparentAdditions } from "./chunk-BcoTL-Jp.js";
+import { T as ToolJetHttpError } from "./chunk-B9tYotuj.js";
 createRequire(import.meta.url);
 var require_constants = __commonJS({
   "node_modules/ws/lib/constants.js"(exports, module) {
@@ -4790,6 +4791,18 @@ function onlyTouchedBraceNotes(warnings, definition) {
   });
 }
 createRequire(import.meta.url);
+var PLAN_REFUSAL = "App permissions are not available on this workspace's plan. Nothing was changed. Do not retry; tell the user an upgrade is needed to restrict access.";
+function planLacksAppPermissions(features) {
+  if (!features)
+    return false;
+  return ["appPermissionPages", "appPermissionQuery", "appPermissionComponent"].every((key) => features[key] === false);
+}
+function appPermissionPlanRefusal() {
+  return fail(new Error(PLAN_REFUSAL));
+}
+function failOrPlanRefusal(error) {
+  return error instanceof ToolJetHttpError && error.status === 451 ? appPermissionPlanRefusal() : fail(error);
+}
 var CODE_PAGE_TRUE = /* @__PURE__ */ new Set([true, "true", "{{true}}"]);
 function codeScreens(summary) {
   const pageIds = new Set(summary.pages.map((page) => page.id));
@@ -5302,7 +5315,7 @@ A call that works: ${exampleCall(args, summary, codeApp)}`);
         };
         return ok(body);
       } catch (error) {
-        return fail(error);
+        return failOrPlanRefusal(error);
       }
     }
   };
@@ -5358,10 +5371,15 @@ var appPermissions = [
     annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false }
   }
 ];
+var APP_PERMISSION_TOOL_NAMES = /* @__PURE__ */ new Set([
+  "manage_app_permissions",
+  ...appPermissions.map((action) => action.name)
+]);
 function appPermissionActionTools(source) {
   return exposeActions(source, appPermissions);
 }
 export {
+  APP_PERMISSION_TOOL_NAMES as A,
   COMPONENT_FX_GUIDANCE as C,
   require_permessage_deflate as a,
   require_receiver as b,
@@ -5372,6 +5390,8 @@ export {
   datasourceMetadataTools as g,
   appPermissionActionTools as h,
   inspectDatasourceSchemaTool as i,
+  planLacksAppPermissions as j,
+  appPermissionPlanRefusal as k,
   manageAppPermissionsTool as m,
   normalizeComponentSpec as n,
   plannedCurrency as p,
