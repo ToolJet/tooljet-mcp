@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { createServer, request } from "node:http";
 import { lookup } from "node:dns/promises";
 import { BlockList, isIP, connect } from "node:net";
-import { p as plannedCurrency, n as normalizeComponentSpec } from "./chunk-qKaNVVrP.js";
+import { p as plannedCurrency, n as normalizeComponentSpec } from "./chunk-Cgim8ABr.js";
 import { v as validateTableBatch, i as indexComponentReferences, c as componentRef, n as normalizeType } from "./chunk-Db12pni9.js";
 import { aD as getComponentSchema, aW as packDefaultDefinition } from "./chunk-B_QbqBWV.js";
 import { z as pageIconError, A as lintComponents, e as encodeComponentParent, b as introducedLintFindings, l as lintComponentSlots, B as validateAppStructure, C as isModalV2Type, d as decodeComponentParent, D as minimumTextHeight, E as unifyChartAccents, v as slotFindingKey } from "./chunk-D_q3mg1d.js";

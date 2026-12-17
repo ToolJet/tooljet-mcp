@@ -42,6 +42,7 @@ export function createAuth(config: Config, fetchImpl: typeof fetch = fetch): Aut
      retry path with `token` already cleared, so this — not `token` — is what tells us a supplied
      session has already been tried and failed. */
   let suppliedSessionUsed = false;
+  let pendingPatLogin: Promise<void> | undefined;
   let workspaceId: string | undefined;
   let workspaceSlug: string | undefined;
   let workspaceName: string | undefined;
@@ -81,6 +82,15 @@ export function createAuth(config: Config, fetchImpl: typeof fetch = fetch): Aut
       return;
     }
 
+    // Pack discovery and the licence check start together. Share only this client's in-flight
+    // exchange and clear it on either outcome so later attempts can renew or retry.
+    pendingPatLogin ??= exchangePat().finally(() => {
+      pendingPatLogin = undefined;
+    });
+    return pendingPatLogin;
+  }
+
+  async function exchangePat(): Promise<void> {
     const res = await fetchImpl(`${config.apiUrl}/api/personal-access-tokens/session`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${config.pat}` },

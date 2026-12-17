@@ -8,6 +8,24 @@ import type {
   WorkspaceGroup,
 } from '../tooljetClient.js';
 import { exposeActions, fail, ok, type ActionTool, type ToolDef } from './types.js';
+import { ToolJetHttpError } from '../tooljetClient.js';
+
+const PLAN_REFUSAL =
+  "App permissions are not available on this workspace's plan. Nothing was changed. Do not retry; tell the user an upgrade is needed to restrict access.";
+
+/** Whether the licence says this plan has no app permissions at all. A flag that is missing or unreadable keeps the tools. */
+export function planLacksAppPermissions(features: Record<string, unknown> | undefined): boolean {
+  if (!features) return false;
+  return ['appPermissionPages', 'appPermissionQuery', 'appPermissionComponent'].every((key) => features[key] === false);
+}
+
+export function appPermissionPlanRefusal() {
+  return fail(new Error(PLAN_REFUSAL));
+}
+
+function failOrPlanRefusal(error: unknown) {
+  return error instanceof ToolJetHttpError && error.status === 451 ? appPermissionPlanRefusal() : fail(error);
+}
 
 type ManageAppPermissionsArgs = {
   action: 'list_subjects' | 'list_screens' | 'list_queries' | 'get' | 'set' | 'clear';
@@ -675,7 +693,7 @@ export function manageAppPermissionsTool(client: ToolJetClient): ToolDef {
         };
         return ok(body);
       } catch (error) {
-        return fail(error);
+        return failOrPlanRefusal(error);
       }
     },
   };
@@ -702,6 +720,12 @@ const appPermissions: ActionTool[] = [
     description: 'Remove a resource access restriction, broadening access to every user who can access the app. Requires confirm:true after explicit approval of this exact page, query, or component.',
     required: ['app_id', 'resource_type', 'resource_id', 'confirm'], annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false } },
 ];
+
+/** manage_app_permissions and each of its individually exposed operations. */
+export const APP_PERMISSION_TOOL_NAMES: ReadonlySet<string> = new Set([
+  'manage_app_permissions',
+  ...appPermissions.map((action) => action.name),
+]);
 
 export function appPermissionActionTools(source: ToolDef): ToolDef[] {
   return exposeActions(source, appPermissions);

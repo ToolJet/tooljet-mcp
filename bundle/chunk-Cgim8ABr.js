@@ -5,6 +5,7 @@ import { r as retiredUi2Name, z as suggestedHtmlHeight } from "./chunk-C8I9qecK.
 import { au as external_exports, av as fail, aw as resolveRef, ax as ok, aA as exposeActions } from "./chunk-Ciugq_uY.js";
 import { B as strictEntry, r as readVersionForWrite, h as hasNonEmptyDefinition, i as isFlexContainerType, C as resolveAuthoredChildOrder, d as childOrderProperty, e as appendedChildOrders, D as reparentAdditions } from "./chunk-DPW2lC48.js";
 import { g as getDatasourceQuerySchema, s as singleSpecRef, b as SPEC_DISCOVERY_METHODS, c as hubspotSpecs, e as extractSpec, l as loadKindSpec, d as listEndpoints, f as specHost, r as rankEndpoints, i as endpointTagCounts, j as endpointParameters } from "./chunk-D2_6kv8q.js";
+import { T as ToolJetHttpError } from "./chunk-Db12pni9.js";
 createRequire(import.meta.url);
 var require_constants = __commonJS({
   "node_modules/ws/lib/constants.js"(exports, module) {
@@ -4839,6 +4840,18 @@ function inspectDatasourceSchemaTool(client) {
   };
 }
 createRequire(import.meta.url);
+var PLAN_REFUSAL = "App permissions are not available on this workspace's plan. Nothing was changed. Do not retry; tell the user an upgrade is needed to restrict access.";
+function planLacksAppPermissions(features) {
+  if (!features)
+    return false;
+  return ["appPermissionPages", "appPermissionQuery", "appPermissionComponent"].every((key) => features[key] === false);
+}
+function appPermissionPlanRefusal() {
+  return fail(new Error(PLAN_REFUSAL));
+}
+function failOrPlanRefusal(error) {
+  return error instanceof ToolJetHttpError && error.status === 451 ? appPermissionPlanRefusal() : fail(error);
+}
 var CODE_PAGE_TRUE = /* @__PURE__ */ new Set([true, "true", "{{true}}"]);
 function codeScreens(summary) {
   const pageIds = new Set(summary.pages.map((page) => page.id));
@@ -5351,7 +5364,7 @@ A call that works: ${exampleCall(args, summary, codeApp)}`);
         };
         return ok(body);
       } catch (error) {
-        return fail(error);
+        return failOrPlanRefusal(error);
       }
     }
   };
@@ -5407,10 +5420,15 @@ var appPermissions = [
     annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false }
   }
 ];
+var APP_PERMISSION_TOOL_NAMES = /* @__PURE__ */ new Set([
+  "manage_app_permissions",
+  ...appPermissions.map((action) => action.name)
+]);
 function appPermissionActionTools(source) {
   return exposeActions(source, appPermissions);
 }
 export {
+  APP_PERMISSION_TOOL_NAMES as A,
   COMPONENT_FX_GUIDANCE as C,
   require_permessage_deflate as a,
   require_receiver as b,
@@ -5421,6 +5439,8 @@ export {
   datasourceMetadataTools as g,
   appPermissionActionTools as h,
   inspectDatasourceSchemaTool as i,
+  planLacksAppPermissions as j,
+  appPermissionPlanRefusal as k,
   manageAppPermissionsTool as m,
   normalizeComponentSpec as n,
   plannedCurrency as p,

@@ -3,10 +3,10 @@ import { aJ as __toESM, aH as __commonJS, aI as __require, a$ as inPackSet, b0 a
 import { au as external_exports, aB as listWorkspaceAppsTool, aC as listWorkspaceFoldersTool, aD as listWorkspaceUsersTool, aE as manageWorkspaceUsersTool, ax as ok, av as fail, aF as editContractSchema, aG as generateEditContract, aw as resolveRef, aH as workspaceUserActionTools } from "./chunk-Ciugq_uY.js";
 import { B as strictEntry, u as specSchema, K as nodeSchema, L as loadConfig, M as updateAppSettingsTool, N as getComponentCatalogTool, O as updateLayoutTool, q as nodeCatalog, t as validateGraph, r as readVersionForWrite, P as projectJavascriptRuntime, Q as projectAppSettings, R as compactTheme, J as literalCanvasColor, I as mapKeyRefusal, V as VersionMismatchError, s as sameVersionId, S as browserUserBindings, g as isCodeModeApp, T as browserUserMessage, b as branchIdFor, U as withBranchContext } from "./chunk-DPW2lC48.js";
 import { c as codeAppScaffoldTool, a as codeAppReadFilesTool, b as codeAppWriteFilesTool, d as codeAppBuildTool, e as codeAppInstallTool, f as codeAppAddDependencyTool, g as createAppTool, m as manageThemeTool, n as noCodeIdentity, h as capabilityRequestSchema, i as getWorkflowCapabilities, l as lint, j as apply, k as deleteNode, t as themeActionTools } from "./chunk-CPEF8IQt.js";
-import { r as require_extension, a as require_permessage_deflate, b as require_receiver, c as require_sender, d as require_subprotocol, e as require_websocket, f as require_websocket_server, m as manageAppPermissionsTool, i as inspectDatasourceSchemaTool, u as updateComponentsTool, g as datasourceMetadataTools, n as normalizeComponentSpec, C as COMPONENT_FX_GUIDANCE, h as appPermissionActionTools } from "./chunk-qKaNVVrP.js";
+import { r as require_extension, a as require_permessage_deflate, b as require_receiver, c as require_sender, d as require_subprotocol, e as require_websocket, f as require_websocket_server, m as manageAppPermissionsTool, i as inspectDatasourceSchemaTool, u as updateComponentsTool, g as datasourceMetadataTools, A as APP_PERMISSION_TOOL_NAMES, n as normalizeComponentSpec, C as COMPONENT_FX_GUIDANCE, h as appPermissionActionTools, j as planLacksAppPermissions, k as appPermissionPlanRefusal } from "./chunk-Cgim8ABr.js";
 import { O as require_ipaddr, s as ListResourcesRequestSchema, W as WebStandardStreamableHTTPServerTransport, Q as getRequestListener, U as listWorkspaceGroupsTool, V as manageWorkspaceGroupsTool, a as autoReadPreflight, X as workspaceGroupActionTools } from "./chunk-C2_VfYj2.js";
-import { g as verifyPageRenderTool, h as containsExactValue, a as prepareQueryOptionsForWrite, i as containsNamedBinding, c as normalizePlannedLayouts, d as materializeRequiredDefaultChildren, v as validateEvents, e as expandQueryLifecycles, b as persistedEventSpecs, j as persistedEventIds } from "./chunk-CnTHpMR0.js";
-import { d as dbColumnTypeSchema, c as componentInputSchema, l as lintAppSpecTool, a as applyAppPhaseTool, b as listQueryFoldersTool, e as createQueryFoldersTool, m as moveQueriesTool, r as renameQueryFolderTool, f as deleteQueryFolderTool, g as runQueryTool, h as renameAppTool, p as plannedTableSchema, v as validatePersistedAppSummary, i as libraryPinErrors, j as checkQueryScripts, k as inspectUpdateCompatibility, n as normalizePlanBindingAliases, o as resolveQueryFolderIds, q as queryPlacementWarnings, s as enablesTransformation, t as containsComponentBinding, u as runUnattended, w as queryResultBindingHint, x as failureRecovery, y as failureVerification, z as schemaNameHint, A as redactRunResult, B as capUnattendedOutput, C as redactQueryText, D as prepareComponentBatch } from "./chunk-BhnT0ozV.js";
+import { g as verifyPageRenderTool, h as containsExactValue, a as prepareQueryOptionsForWrite, i as containsNamedBinding, c as normalizePlannedLayouts, d as materializeRequiredDefaultChildren, v as validateEvents, e as expandQueryLifecycles, b as persistedEventSpecs, j as persistedEventIds } from "./chunk-D06zLfi1.js";
+import { d as dbColumnTypeSchema, c as componentInputSchema, l as lintAppSpecTool, a as applyAppPhaseTool, b as listQueryFoldersTool, e as createQueryFoldersTool, m as moveQueriesTool, r as renameQueryFolderTool, f as deleteQueryFolderTool, g as runQueryTool, h as renameAppTool, p as plannedTableSchema, v as validatePersistedAppSummary, i as libraryPinErrors, j as checkQueryScripts, k as inspectUpdateCompatibility, n as normalizePlanBindingAliases, o as resolveQueryFolderIds, q as queryPlacementWarnings, s as enablesTransformation, t as containsComponentBinding, u as runUnattended, w as queryResultBindingHint, x as failureRecovery, y as failureVerification, z as schemaNameHint, A as redactRunResult, B as capUnattendedOutput, C as redactQueryText, D as prepareComponentBatch } from "./chunk-Q6CIjbyw.js";
 import { M as McpServer } from "./chunk-B-JAhB9X.js";
 import { f as createClient, R as ReleaseScanTimeout, v as validateTableBatch, T as ToolJetHttpError, P as PartialWriteError, g as workflowOperations } from "./chunk-Db12pni9.js";
 import { F as pageIconSchema, t as componentNameSchema, A as lintComponents, r as resolveParentRef, a as applyResolvedParent, b as introducedLintFindings, l as lintComponentSlots, I as lintRenderedGeometryBlocking, J as lintRenderedGeometryAdvisory, d as decodeComponentParent, K as FORM_SCHEMA_FIELD_TYPE_SET, L as SAFE_GENERATED_FORM_FIELD_TYPE_SET } from "./chunk-D_q3mg1d.js";
@@ -505,6 +505,7 @@ async function withToolTelemetry(tool, handler) {
 function createAuth(config, fetchImpl = fetch) {
   let token;
   let suppliedSessionUsed = false;
+  let pendingPatLogin;
   let workspaceId;
   let workspaceSlug;
   let workspaceName;
@@ -523,6 +524,12 @@ function createAuth(config, fetchImpl = fetch) {
       workspaceSlug = config.workspaceSlug ?? config.workspaceId;
       return;
     }
+    pendingPatLogin ??= exchangePat().finally(() => {
+      pendingPatLogin = void 0;
+    });
+    return pendingPatLogin;
+  }
+  async function exchangePat() {
     const res = await fetchImpl(`${config.apiUrl}/api/personal-access-tokens/session`, {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${config.pat}` }
@@ -4291,11 +4298,13 @@ function registerTools(server, client, runtime = runtimeFreshness, code = noCode
   tools.push(...workflowMutationTools(client), ...workflowOperationTools(client));
   tools.push(renameAppTool(client));
   const exposedTools = includeLegacySingularCreateTools() ? tools : tools.filter((tool) => !LEGACY_SINGULAR_CREATE_TOOL_NAMES.has(tool.name));
+  const permissionTools = [];
+  const offPlan = appPermissionsOffPlan(client);
   for (const tool of exposedTools) {
     if (tool.name === "verify_page_render" && !canRender)
       continue;
     const { name, handler } = tool;
-    server.registerTool(name, {
+    const registered2 = server.registerTool(name, {
       title: tool.title,
       description: tool.description,
       inputSchema: sharedInputSchema(tool),
@@ -4305,10 +4314,24 @@ function registerTools(server, client, runtime = runtimeFreshness, code = noCode
       if (status.restart_required && name !== "get_runtime_info") {
         return staleRuntimeResult(status);
       }
+      if (APP_PERMISSION_TOOL_NAMES.has(name) && await offPlan)
+        return appPermissionPlanRefusal();
       const { branch_id, ...input } = args;
       return withRuntimeStatus(await withBranchContext(branch_id ?? client.branchId, () => handler(input)), status);
     }));
+    if (APP_PERMISSION_TOOL_NAMES.has(name))
+      permissionTools.push(registered2);
   }
+  void offPlan.then((off) => {
+    if (off)
+      for (const tool of permissionTools)
+        tool?.disable();
+  });
+}
+function appPermissionsOffPlan(client) {
+  if (typeof client.getLicenseFeatureAccess !== "function")
+    return Promise.resolve(false);
+  return Promise.resolve().then(() => client.getLicenseFeatureAccess()).then((features) => planLacksAppPermissions(features)).catch(() => false);
 }
 function managementActionTools(sources) {
   const factories = {
