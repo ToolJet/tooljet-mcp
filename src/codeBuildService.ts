@@ -3,7 +3,8 @@ import { lstatSync, mkdtempSync, readdirSync, renameSync, rmSync, writeFileSync 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
-import type { RunStatus, TestResult, TestRun, TestSelection, TestStatus } from './appTestRunner.js';
+import type { RunStatus, TestRun, TestSelection } from './appTestRunner.js';
+import { readTestRun } from './appTestResult.js';
 
 const run = promisify(execFile);
 
@@ -61,6 +62,38 @@ export async function packProject(dir: string): Promise<Buffer> {
 
 type JobOutcome = { job: Job } | { failure: string; late: boolean };
 
+/** The most bytes read from one reply of the service: a job carries a built bundle (base64) or a test run. */
+const maxResponseBytes = (): number => Number(process.env.MCP_CODE_BUILD_WORKER_MAX_RESPONSE_BYTES) || 64 * 1024 * 1024;
+
+export class ResponseTooLargeError extends Error {
+  constructor(maxBytes: number) {
+    super(`the build service's reply was larger than ${Math.round(maxBytes / 1024)} KB`);
+  }
+}
+
+/** A response body as text, read as a stream and given up on (and cancelled) once it passes maxBytes. */
+export async function readCappedText(res: Response, maxBytes: number): Promise<string> {
+  if (Number(res.headers.get('content-length')) > maxBytes) {
+    await res.body?.cancel().catch(() => undefined);
+    throw new ResponseTooLargeError(maxBytes);
+  }
+  if (!res.body) return '';
+  const reader = res.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > maxBytes) {
+      await reader.cancel().catch(() => undefined);
+      throw new ResponseTooLargeError(maxBytes);
+    }
+    chunks.push(value);
+  }
+  return Buffer.concat(chunks).toString('utf8');
+}
+
 /**
  * Sends the project as a job (POST /jobs?<query>), polls it until it is done or failed, and deletes it. Every request
  * carries the deadline, so a request the service never answers is cut off by it, not waited on.
@@ -81,8 +114,8 @@ async function runJob(dir: string, query: string, noun: 'build' | 'test run', li
   try {
     const body = await packProject(dir);
     const res = await fetchImpl(`${base}/jobs?${query}`, bounded({ method: 'POST', headers: { ...headers, 'content-type': 'application/gzip' }, body: new Uint8Array(body) }));
-    if (res.status !== 202) return { failure: `HTTP ${res.status} ${(await res.text()).trim().slice(0, 200)}`, late: false };
-    id = ((await res.json()) as { id: string }).id;
+    if (res.status !== 202) return { failure: `HTTP ${res.status} ${(await readCappedText(res, 4096).catch(() => '')).trim().slice(0, 200)}`, late: false };
+    id = (JSON.parse(await readCappedText(res, 4096)) as { id: string }).id;
   } catch (error) {
     return failed(error);
   }
@@ -91,7 +124,7 @@ async function runJob(dir: string, query: string, noun: 'build' | 'test run', li
     for (;;) {
       const res = await fetchImpl(`${base}/jobs/${id}`, bounded({ headers }));
       if (!res.ok) return { failure: `HTTP ${res.status} reading ${noun} ${id}`, late: false };
-      const job = (await res.json()) as Job;
+      const job = JSON.parse(await readCappedText(res, maxResponseBytes())) as Job;
       if (job.status === 'done' || job.status === 'failed') return { job };
       if (Date.now() + POLL_MS > deadline) return { failure: `${noun} ${id}: ${late}`, late: true };
       await new Promise((resolve) => setTimeout(resolve, POLL_MS));
@@ -156,46 +189,6 @@ export async function runTestsInService(dir: string, filter: TestSelection[] | u
     return empty('error', `The build service could not run the tests${output ? `: ${output.slice(-2000)}` : ''}`);
   }
   return readTestRun(job.testRun) ?? empty('error', 'The build service sent a test result that could not be read');
-}
-
-const RUN_STATUSES: RunStatus[] = ['passed', 'failed', 'no_tests', 'error', 'timeout', 'runner_unavailable'];
-const TEST_STATUSES: TestStatus[] = ['passed', 'failed', 'skipped'];
-const text = (value: unknown, max: number): string | undefined => (typeof value === 'string' ? value.slice(0, max) : undefined);
-
-/** A TestRun from the sandbox, checked and bounded: it was printed next to code the app's authors wrote. */
-function readTestRun(value: unknown): TestRun | undefined {
-  if (!value || typeof value !== 'object') return undefined;
-  const run = value as Record<string, unknown>;
-  if (!RUN_STATUSES.includes(run.status as RunStatus) || !Array.isArray(run.tests)) return undefined;
-  const tests: TestResult[] = [];
-  for (const item of run.tests.slice(0, 1000)) {
-    const t = (item ?? {}) as Record<string, unknown>;
-    const file = text(t.file, 500);
-    const name = text(t.name, 1000);
-    if (file === undefined || name === undefined || !TEST_STATUSES.includes(t.status as TestStatus)) return undefined;
-    const error = t.error && typeof t.error === 'object' ? (t.error as Record<string, unknown>) : undefined;
-    const message = text(error?.message, 4000);
-    const stack = text(error?.stack, 4000);
-    tests.push({
-      file,
-      name,
-      status: t.status as TestStatus,
-      durationMs: typeof t.durationMs === 'number' && Number.isFinite(t.durationMs) ? t.durationMs : 0,
-      ...(message !== undefined ? { error: { message, ...(stack !== undefined ? { stack } : {}) } } : {}),
-    });
-  }
-  const blockedRequests = (Array.isArray(run.blockedRequests) ? run.blockedRequests : [])
-    .slice(0, 200)
-    .map((url) => text(url, 500))
-    .filter((url): url is string => url !== undefined);
-  const error = text(run.error, 4000);
-  return {
-    status: run.status as RunStatus,
-    durationMs: typeof run.durationMs === 'number' && Number.isFinite(run.durationMs) ? run.durationMs : 0,
-    tests,
-    blockedRequests,
-    ...(error !== undefined ? { error } : {}),
-  };
 }
 
 /** What a bundle entry may be: a regular file or a folder, never a link or a device (`tar -tv` type letter). */

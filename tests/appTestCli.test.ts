@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { main, parseArgs } from '../src/appTestCli.js';
-import { runLocalTests } from '../src/tools/codeApp.js';
+import { runLocalTests, runServiceTests } from '../src/tools/codeApp.js';
 import type { TestRun } from '../src/appTestRunner.js';
 
 describe('app-test-cli', () => {
@@ -79,6 +79,57 @@ describe('local test runs', () => {
       other.kill('SIGKILL');
       if (saved === undefined) delete process.env.MCP_APP_TEST_MAX_LOCAL_RUNS;
       else process.env.MCP_APP_TEST_MAX_LOCAL_RUNS = saved;
+      rmSync(slots, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('build service test runs', () => {
+  it('turns runs away past the workspace limit, while another workspace still runs, and past the host limit', async () => {
+    const saved = { ws: process.env.MCP_APP_TEST_MAX_SERVICE_WORKSPACE, all: process.env.MCP_APP_TEST_MAX_SERVICE_GLOBAL };
+    process.env.MCP_APP_TEST_MAX_SERVICE_WORKSPACE = '1';
+    process.env.MCP_APP_TEST_MAX_SERVICE_GLOBAL = '2';
+    const slots = mkdtempSync(join(tmpdir(), 'tj-service-slots-'));
+    const passed: TestRun = { status: 'passed', durationMs: 1, tests: [], blockedRequests: [] };
+    const finishers: ((run: TestRun) => void)[] = [];
+    const slow = () => new Promise<TestRun>((resolveRun) => finishers.push(resolveRun));
+    try {
+      const a = runServiceTests(slots, 'd.ws-a', '/a', undefined, slow);
+      expect(await runServiceTests(slots, 'd.ws-a', '/a2', undefined, async () => passed)).toMatchObject({
+        status: 'runner_unavailable',
+        error: expect.stringMatching(/this workspace/),
+      });
+      const b = runServiceTests(slots, 'd.ws-b', '/b', undefined, slow);
+      await new Promise((r) => setTimeout(r, 10));
+      expect(await runServiceTests(slots, 'd.ws-c', '/c', undefined, async () => passed)).toMatchObject({ status: 'runner_unavailable' });
+      finishers.forEach((finish) => finish(passed));
+      expect(await a).toBe(passed);
+      expect(await b).toBe(passed);
+      expect(await runServiceTests(slots, 'd.ws-a', '/a3', undefined, async () => passed)).toBe(passed);
+    } finally {
+      for (const [name, value] of [['MCP_APP_TEST_MAX_SERVICE_WORKSPACE', saved.ws], ['MCP_APP_TEST_MAX_SERVICE_GLOBAL', saved.all]] as const) {
+        if (value === undefined) delete process.env[name];
+        else process.env[name] = value;
+      }
+      rmSync(slots, { recursive: true, force: true });
+    }
+  });
+
+  it('reclaims a slot a dead process left, so crashes never refuse runs for good', async () => {
+    const saved = process.env.MCP_APP_TEST_MAX_SERVICE_WORKSPACE;
+    process.env.MCP_APP_TEST_MAX_SERVICE_WORKSPACE = '1';
+    const slots = mkdtempSync(join(tmpdir(), 'tj-service-slots-'));
+    mkdirSync(join(slots, '.slots'));
+    const passed: TestRun = { status: 'passed', durationMs: 1, tests: [], blockedRequests: [] };
+    const dead = spawn(process.execPath, ['-e', '']);
+    await new Promise((resolveExit) => dead.once('exit', resolveExit));
+    try {
+      writeFileSync(join(slots, '.slots', 'service-test-ws-d.ws-a-0'), String(dead.pid));
+      writeFileSync(join(slots, '.slots', 'service-test-0'), String(dead.pid));
+      expect(await runServiceTests(slots, 'd.ws-a', '/a', undefined, async () => passed)).toBe(passed);
+    } finally {
+      if (saved === undefined) delete process.env.MCP_APP_TEST_MAX_SERVICE_WORKSPACE;
+      else process.env.MCP_APP_TEST_MAX_SERVICE_WORKSPACE = saved;
       rmSync(slots, { recursive: true, force: true });
     }
   });

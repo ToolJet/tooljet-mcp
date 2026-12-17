@@ -1,8 +1,9 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
-import { findTestFiles, runAppTests } from '../src/appTestRunner.js';
+import { join, relative, resolve } from 'node:path';
+import { findTestFiles, hostTestRefusal, runAppTests } from '../src/appTestRunner.js';
+import { MAX_RESULTS_PER_FILE, readFileRun } from '../src/appTestResult.js';
 
 const project = (files: Record<string, string>): string => {
   const dir = mkdtempSync(join(tmpdir(), 'tj-app-test-'));
@@ -137,5 +138,171 @@ test('spins', () => { for (;;) {} });`,
       expect(run.status).toBe('timeout');
       expect(run.error).toMatch(/did not finish in 2s/);
     }, 30_000);
+
+    it('stops a worker that prints past the output cap and fails its file', async () => {
+      const dir = app({
+        'flood.test.ts': `import { test, expect } from '@tooljet/app-test';
+test('x'.repeat(200000), () => { expect(1).toBe(1); });`,
+      });
+      process.env.MCP_APP_TEST_MAX_OUTPUT_BYTES = String(64 * 1024);
+      try {
+        const run = await runAppTests(dir, { unsandboxed: true });
+        expect(run.status).toBe('failed');
+        expect(run.tests).toEqual([expect.objectContaining({ name: '(file did not load)', status: 'failed' })]);
+        expect(run.tests[0]!.error!.message).toMatch(/printed more than 64 KB/);
+      } finally {
+        delete process.env.MCP_APP_TEST_MAX_OUTPUT_BYTES;
+      }
+    }, 30_000);
+
+    describe('reads only the project and its installed packages while bundling', () => {
+      const SECRET = 'HOST_SECRET_7f3a';
+      const outside = () => {
+        const root = mkdtempSync(join(tmpdir(), 'tj-outside-'));
+        writeFileSync(join(root, 'secret.ts'), `export default '${SECRET}';`);
+        writeFileSync(join(root, 'secret.json'), `{ "${SECRET}": 1 `);
+        return root;
+      };
+      const refused = async (dir: string) => {
+        const run = await runAppTests(dir, { unsandboxed: true });
+        expect(run.status).toBe('failed');
+        expect(run.tests[0]).toMatchObject({ name: '(file did not compile)', status: 'failed' });
+        expect(run.tests[0]!.error!.message).toMatch(/Refused/);
+        expect(JSON.stringify(run)).not.toContain(SECRET);
+      };
+      const body = `import { test, expect } from '@tooljet/app-test';\ntest('t', () => { expect(String(x)).toBe('?'); });`;
+
+      it('refuses an absolute import', async () => {
+        const root = outside();
+        await refused(app({ 'a.test.ts': `import x from '${join(root, 'secret.ts')}';\n${body}` }));
+      }, 30_000);
+
+      it('refuses a ../ import out of the project', async () => {
+        const root = outside();
+        const dir = app({ 'a.test.ts': '' });
+        writeFileSync(join(dir, 'frontend/src/a.test.ts'), `import x from '${relative(join(dir, 'frontend/src'), join(root, 'secret.ts'))}';\n${body}`);
+        await refused(dir);
+      }, 30_000);
+
+      it("refuses an import with { type: 'bytes' }", async () => {
+        const root = outside();
+        await refused(app({ 'a.test.ts': `import x from '${join(root, 'secret.ts')}' with { type: 'bytes' };\n${body}` }));
+      }, 30_000);
+
+      it('refuses a require', async () => {
+        const root = outside();
+        await refused(app({ 'a.test.ts': `const x = require('${join(root, 'secret.ts')}');\n${body}` }));
+      }, 30_000);
+
+      it('refuses a pattern import that reaches out of the project', async () => {
+        const root = outside();
+        const dir = app({ 'a.test.ts': '' });
+        const rel = relative(join(dir, 'frontend/src'), root);
+        writeFileSync(join(dir, 'frontend/src/a.test.ts'), `const name = 'secret';\nconst x = require('${rel}/' + name + '.ts');\n${body}`);
+        await refused(dir);
+      }, 30_000);
+
+      it('refuses a symlink inside the project that points out of it', async () => {
+        const root = outside();
+        const dir = app({ 'a.test.ts': `import x from './linked';\n${body}` });
+        symlinkSync(join(root, 'secret.ts'), join(dir, 'frontend/src/linked.ts'));
+        await refused(dir);
+      }, 30_000);
+
+      it('refuses a tsconfig that extends a file out of the project, without reading it', async () => {
+        const root = outside();
+        const dir = app({ 'a.test.ts': `import { test, expect } from '@tooljet/app-test';\ntest('t', () => { expect(1).toBe(1); });` });
+        writeFileSync(join(dir, 'frontend/tsconfig.json'), JSON.stringify({ extends: relative(join(dir, 'frontend'), join(root, 'secret.json')) }));
+        await refused(dir);
+      }, 30_000);
+
+      it('refuses tsconfig paths that point out of the project', async () => {
+        const root = outside();
+        const dir = app({ 'a.test.ts': `import x from '@host/secret';\n${body}` });
+        writeFileSync(join(dir, 'frontend/tsconfig.json'), `{ // comments are fine\n "compilerOptions": { "baseUrl": ".", "paths": { "@host/*": ["${root}/*"] }, } }`);
+        await refused(dir);
+      }, 30_000);
+
+      it('still resolves tsconfig paths inside the project', async () => {
+        const dir = app({
+          'a.test.ts': `import { test, expect } from '@tooljet/app-test';\nimport v from '@lib/value';\ntest('t', () => { expect(v).toBe(3); });`,
+          'lib/value.ts': 'export default 3;',
+        });
+        writeFileSync(join(dir, 'frontend/tsconfig.base.json'), JSON.stringify({ compilerOptions: { baseUrl: '.', paths: { '@lib/*': ['src/lib/*'] } } }));
+        writeFileSync(join(dir, 'frontend/tsconfig.json'), JSON.stringify({ extends: './tsconfig.base.json' }));
+        const run = await runAppTests(dir, { unsandboxed: true });
+        expect(run.status).toBe('passed');
+      }, 30_000);
+    });
+  });
+
+  describe('where tests may run', () => {
+    const saved = { ...process.env };
+    afterEach(() => {
+      for (const name of ['MCP_APP_TEST_REQUIRE_SERVICE', 'MCP_APP_TEST_ALLOW_UNSANDBOXED']) {
+        if (saved[name] === undefined) delete process.env[name];
+        else process.env[name] = saved[name];
+      }
+    });
+
+    it('runs nothing on this host when MCP_APP_TEST_REQUIRE_SERVICE=1, even with the unsandboxed switch', async () => {
+      process.env.MCP_APP_TEST_REQUIRE_SERVICE = '1';
+      process.env.MCP_APP_TEST_ALLOW_UNSANDBOXED = '1';
+      const dir = project({ 'frontend/src/a.test.tsx': '', 'frontend/node_modules/react/package.json': '{}' });
+      const run = await runAppTests(dir, { loadEsbuild: async () => ({}) });
+      expect(run).toMatchObject({ status: 'runner_unavailable', error: expect.stringMatching(/build service/) });
+    });
+
+    it('lets the build service sandbox run them (unsandboxed: the caller is the sandbox)', () => {
+      process.env.MCP_APP_TEST_REQUIRE_SERVICE = '1';
+      expect(hostTestRefusal()).toBeDefined();
+    });
+
+    it('leaves a local MCP as it is', () => {
+      delete process.env.MCP_APP_TEST_REQUIRE_SERVICE;
+      expect(hostTestRefusal()).toBeUndefined();
+    });
+  });
+
+  it('refuses to run tests on a self-hosted MCP with neither nsjail nor the unsandboxed switch', async () => {
+    const saved = { nsjail: process.env.MCP_APP_TEST_NSJAIL, allow: process.env.MCP_APP_TEST_ALLOW_UNSANDBOXED, req: process.env.MCP_APP_TEST_REQUIRE_SERVICE };
+    delete process.env.MCP_APP_TEST_NSJAIL;
+    delete process.env.MCP_APP_TEST_ALLOW_UNSANDBOXED;
+    delete process.env.MCP_APP_TEST_REQUIRE_SERVICE;
+    try {
+      const dir = project({ 'frontend/src/a.test.tsx': '', 'frontend/node_modules/react/package.json': '{}' });
+      const run = await runAppTests(dir, { loadEsbuild: async () => ({}) });
+      expect(run).toMatchObject({ status: 'runner_unavailable', error: expect.stringMatching(/MCP_APP_TEST_NSJAIL/) });
+    } finally {
+      for (const [name, value] of [['MCP_APP_TEST_NSJAIL', saved.nsjail], ['MCP_APP_TEST_ALLOW_UNSANDBOXED', saved.allow], ['MCP_APP_TEST_REQUIRE_SERVICE', saved.req]] as const) {
+        if (value !== undefined) process.env[name] = value;
+      }
+    }
+  });
+
+  describe('readFileRun | a worker result line', () => {
+    it('accepts a well-formed result', () => {
+      expect(readFileRun({ results: [{ name: 'a', status: 'passed', durationMs: 1 }], blockedRequests: [] })).toEqual({
+        results: [{ name: 'a', status: 'passed', durationMs: 1 }],
+        blockedRequests: [],
+      });
+    });
+
+    it.each([
+      ['null', null],
+      ['a number', 7],
+      ['an array', []],
+      ['no results', { blockedRequests: [] }],
+      ['a result with an unknown status', { results: [{ name: 'a', status: 'ok' }] }],
+      ['a result without a name', { results: [{ status: 'passed' }] }],
+    ])('refuses %s', (_label, value) => {
+      expect(readFileRun(value)).toBeUndefined();
+    });
+
+    it('refuses more results than a file can declare, rather than trimming them to a pass', () => {
+      const forged = Array.from({ length: 20_000 }, (_, i) => ({ name: `t${i}`, status: 'passed', durationMs: 0 }));
+      expect(readFileRun({ results: forged, blockedRequests: [] })).toBeUndefined();
+      expect(readFileRun({ results: forged.slice(0, MAX_RESULTS_PER_FILE), blockedRequests: [] })).toBeDefined();
+    });
   });
 });

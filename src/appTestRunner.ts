@@ -4,6 +4,8 @@ import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createRequire } from 'node:module';
 import { spawn } from 'node:child_process';
+import { confinedTsconfigRaw, confinementPlugin, testConfinement } from './appTestConfinement.js';
+import { MAX_RESULTS_PER_FILE, readFileRun, type FileRun } from './appTestResult.js';
 
 /*
   Runs a Code mode app's own tests (frontend/src/**\/*.test.ts(x)). Each test file is bundled with the app code it
@@ -116,6 +118,14 @@ const REACT = /^react(-dom)?(\/.*)?$/;
 /** Bundles one test file for a browser environment, or returns the bundler's error text. */
 async function bundle(esbuild: any, projectDir: string, testFile: string): Promise<{ code: string } | { error: string }> {
   const frontend = join(projectDir, 'frontend');
+  const packages = jsdomPackagesDir();
+  const confinement = testConfinement(projectDir, [RUNTIME_DIR, join(frontend, 'node_modules'), ...(packages ? [packages] : [])]);
+  let tsconfigRaw: { compilerOptions: Record<string, unknown> };
+  try {
+    tsconfigRaw = confinedTsconfigRaw(confinement, join(frontend, 'tsconfig.json'));
+  } catch (err) {
+    return { error: err instanceof Error ? err.message : String(err) };
+  }
   const plugin = {
     name: 'tooljet-app-test',
     setup(build: any) {
@@ -141,12 +151,12 @@ async function bundle(esbuild: any, projectDir: string, testFile: string): Promi
       sourcemap: false,
       logLevel: 'silent',
       absWorkingDir: frontend,
-      tsconfig: existsSync(join(frontend, 'tsconfig.json')) ? join(frontend, 'tsconfig.json') : undefined,
+      tsconfigRaw,
       nodePaths: [join(frontend, 'node_modules')],
       define: { 'process.env.NODE_ENV': '"development"' },
       banner: { js: 'globalThis.IS_REACT_ACT_ENVIRONMENT = true; globalThis.process = globalThis.process || { env: { NODE_ENV: "development" } };' },
       loader: { '.css': 'empty', '.svg': 'dataurl', '.png': 'dataurl', '.jpg': 'dataurl', '.jpeg': 'dataurl', '.gif': 'dataurl', '.webp': 'dataurl', '.woff': 'empty', '.woff2': 'empty' },
-      plugins: [plugin],
+      plugins: [confinementPlugin(confinement), plugin],
     });
     return { code: result.outputFiles[0].text };
   } catch (err: any) {
@@ -155,9 +165,31 @@ async function bundle(esbuild: any, projectDir: string, testFile: string): Promi
   }
 }
 
+let hostedServer = false;
+
+/** Called by the HTTP entry points: a hosted MCP serves many workspaces, so it runs no tests on its own host. */
+export function markHostedServer(): void {
+  hostedServer = true;
+}
+
+/**
+ * Why tests may not run on this host, or undefined when they may: MCP_APP_TEST_REQUIRE_SERVICE=1 (set by ToolJet
+ * cloud) always refuses; a hosted HTTP MCP refuses unless MCP_APP_TEST_ALLOW_UNSANDBOXED=1 says otherwise. Only the
+ * build service's sandbox runs them then. MCP_APP_TEST_NSJAIL does not lift the hosted refusal: cloud VMs rely on
+ * this check rather than REQUIRE_SERVICE, so setting nsjail there must not bring host runs back.
+ */
+export function hostTestRefusal(): string | undefined {
+  if (process.env.MCP_APP_TEST_REQUIRE_SERVICE === '1' || (hostedServer && process.env.MCP_APP_TEST_ALLOW_UNSANDBOXED !== '1')) {
+    return 'Tests run only in the build service sandbox here, and it is not configured (MCP_CODE_BUILD_WORKER_URL); nothing ran on this server.';
+  }
+  return undefined;
+}
+
 export async function runAppTests(projectDir: string, options: RunOptions = {}): Promise<TestRun> {
   const started = Date.now();
   const done = (run: Omit<TestRun, 'durationMs'>): TestRun => ({ ...run, durationMs: Date.now() - started });
+  const refusal = options.unsandboxed ? undefined : hostTestRefusal();
+  if (refusal) return done({ status: 'runner_unavailable', tests: [], blockedRequests: [], error: refusal });
   const files = findTestFiles(projectDir);
   if (!files.length) return done({ status: 'no_tests', tests: [], blockedRequests: [] });
   if (!existsSync(join(projectDir, 'frontend', 'node_modules', 'react'))) {
@@ -224,19 +256,9 @@ export async function runAppTests(projectDir: string, options: RunOptions = {}):
   }
 }
 
-interface FileRun {
-  results: Omit<TestResult, 'file'>[];
-  blockedRequests: string[];
-  loadError?: string;
-  /** The worker was killed at the per-file time limit. */
-  timedOut?: boolean;
-  /** The worker ran out of heap or address space. */
-  outOfMemory?: boolean;
-  /** The sandbox itself could not start: nothing about the app, so the whole run is runner_unavailable. */
-  unavailable?: string;
-}
-
 const WORKER_HEAP_MB = Number(process.env.MCP_APP_TEST_HEAP_MB ?? 256);
+/** The most a test worker may print; past it the worker is stopped and its file fails. */
+const maxWorkerOutputBytes = (): number => Number(process.env.MCP_APP_TEST_MAX_OUTPUT_BYTES) || 8 * 1024 * 1024;
 const crashed = (message: string): FileRun => ({ results: [], blockedRequests: [], loadError: message });
 
 /**
@@ -266,8 +288,8 @@ function workerCommand(names: string[] | undefined, fileTimeoutMs: number, unsan
     const mounts = [...new Set([RUNTIME_DIR, packages])].flatMap((dir) => ['--bindmount_ro', `${dir}:${dir}`]);
     return { command: nsjail, args: ['--config', join(RUNTIME_DIR, 'nsjail.cfg'), ...mounts, '--time_limit', seconds, '--', process.execPath, ...node] };
   }
-  if (unsandboxed || process.env.MCP_APP_TEST_ALLOW_UNSANDBOXED === '1') return { command: process.execPath, args: node };
-  return { unavailable: 'No test sandbox is configured on the MCP host (set MCP_APP_TEST_NSJAIL); the tests cannot run' };
+  if (unsandboxed || (process.env.MCP_APP_TEST_ALLOW_UNSANDBOXED === '1' && !hostTestRefusal())) return { command: process.execPath, args: node };
+  return { unavailable: 'The test sandbox (nsjail) is not installed on this server, so the tests cannot run. An admin must install nsjail and set MCP_APP_TEST_NSJAIL.' };
 }
 
 /** The node_modules folder jsdom (and its dependencies) load from: the only files the worker may read besides itself. */
@@ -295,11 +317,24 @@ function jsdomEngine(fileTimeoutMs: number, unsandboxed: boolean): { runFile(cod
         const env: NodeJS.ProcessEnv = { PATH: process.env.PATH, TZ: process.env.TZ, LANG: process.env.LANG };
         const child = spawn(cmd.command, cmd.args, { env, stdio: ['pipe', 'pipe', 'pipe'] });
         running.add(child);
+        const maxOutput = maxWorkerOutputBytes();
         let out = '';
+        let outBytes = 0;
+        let flooded = false;
         let err = '';
         let outOfMemory = false;
         let killed = false;
-        child.stdout.setEncoding('utf8').on('data', (chunk: string) => (out += chunk));
+        child.stdout.setEncoding('utf8').on('data', (chunk: string) => {
+          if (flooded) return;
+          outBytes += Buffer.byteLength(chunk);
+          if (outBytes > maxOutput) {
+            flooded = true;
+            out = '';
+            child.kill('SIGKILL');
+            return;
+          }
+          out += chunk;
+        });
         child.stderr.setEncoding('utf8').on('data', (chunk: string) => {
           if (/heap out of memory|Allocation failed|Fatal process out of memory|Cannot allocate memory/i.test(chunk)) outOfMemory = true;
           if (err.length < 2000) err += chunk;
@@ -317,19 +352,30 @@ function jsdomEngine(fileTimeoutMs: number, unsandboxed: boolean): { runFile(cod
         child.on('close', (code, signal) => {
           clearTimeout(killer);
           running.delete(child);
+          if (flooded) return resolveRun(crashed(`the test file printed more than ${Math.max(1, Math.round(maxOutput / 1024))} KB, so it was stopped`));
           const line = out.trim().split('\n').pop() ?? '';
+          let parsed: unknown;
           try {
-            return resolveRun(JSON.parse(line) as FileRun);
+            parsed = JSON.parse(line);
           } catch {
-            if (/Couldn't launch the child process|clone\(flags=.*failed/.test(err)) {
-              return resolveRun({ ...crashed(''), unavailable: 'The test sandbox (nsjail) could not start on the MCP host: like RunPy, it needs the container to run with an unconfined seccomp profile' });
-            }
-            // nsjail's own time limit ends the worker a moment before the runner's kill would.
-            if (killed || Date.now() - startedAt >= fileTimeoutMs - 1000) return resolveRun({ ...crashed(''), timedOut: true });
-            if (outOfMemory) return resolveRun({ ...crashed(''), outOfMemory: true });
-            const detail = err.split('\n').filter((l) => l.trim() && !/^\[[A-Z]\]\[/.test(l)).slice(0, 3).join(' ');
-            return resolveRun(crashed(detail || `the test worker exited (${code ?? signal})`));
+            parsed = undefined;
           }
+          if (parsed !== undefined) {
+            const results = (parsed as { results?: unknown } | null)?.results;
+            if (Array.isArray(results) && results.length > MAX_RESULTS_PER_FILE) {
+              return resolveRun(crashed(`the test worker reported more than ${MAX_RESULTS_PER_FILE} results in one file`));
+            }
+            const read = readFileRun(parsed);
+            return resolveRun(read ?? crashed('the test worker reported a result that could not be read'));
+          }
+          if (/Couldn't launch the child process|clone\(flags=.*failed/.test(err)) {
+            return resolveRun({ ...crashed(''), unavailable: 'The test sandbox (nsjail) could not start on the MCP host: like RunPy, it needs the container to run with an unconfined seccomp profile' });
+          }
+          // nsjail's own time limit ends the worker a moment before the runner's kill would.
+          if (killed || Date.now() - startedAt >= fileTimeoutMs - 1000) return resolveRun({ ...crashed(''), timedOut: true });
+          if (outOfMemory) return resolveRun({ ...crashed(''), outOfMemory: true });
+          const detail = err.split('\n').filter((l) => l.trim() && !/^\[[A-Z]\]\[/.test(l)).slice(0, 3).join(' ');
+          return resolveRun(crashed(detail || `the test worker exited (${code ?? signal})`));
         });
         child.stdin.on('error', () => {});
         child.stdin.end(code);

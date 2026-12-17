@@ -1,0 +1,13 @@
+{
+  "name": "tooljet-app-test-runtime",
+  "private": true,
+  "type": "module",
+  "description": "Packages the app test runner loads from app-test-runtime/node_modules. Installed with npm ci from package-lock.json.",
+  "dependencies": {
+    "@testing-library/dom": "10.4.1",
+    "@testing-library/react": "16.3.2",
+    "@testing-library/user-event": "14.6.1",
+    "esbuild": "0.28.2",
+    "jsdom": "26.1.0"
+  }
+}

@@ -8,7 +8,7 @@ import { homedir, tmpdir } from 'node:os';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import { ok, fail, type ToolDef } from './types.js';
 import type { ToolJetClient } from '../tooljetClient.js';
-import { CLI_HOME_PREFIX, cleanOldProjects, touchProject, withBuildSlot, withTestSlot } from '../codeBuildLimits.js';
+import { CLI_HOME_PREFIX, cleanOldProjects, touchProject, withBuildSlot, withServiceTestSlot, withTestSlot } from '../codeBuildLimits.js';
 import { browserUserQueryProblems, isCodeModeApp } from '../serverUserBindings.js';
 import { buildSummary, formatProblems, fromChecked, parseBuildProblems, type CheckedProblem } from '../codeTypeErrors.js';
 import { buildInService, buildServiceUrl, runTestsInService } from '../codeBuildService.js';
@@ -1085,6 +1085,18 @@ export async function runLocalTests(
   return result ?? { status: 'runner_unavailable', durationMs: 0, tests: [], blockedRequests: [], error: 'Too many test runs are in progress on this server. Try again in a minute.' };
 }
 
+/** Each service run holds a paid sandbox; past the workspace's or the host's limit a run is turned away, not queued. */
+export async function runServiceTests(
+  slotRoot: string,
+  workspaceId: string,
+  dir: string,
+  filter: TestSelection[] | undefined,
+  run: typeof runTestsInService = runTestsInService
+): Promise<TestRun> {
+  const result = await withServiceTestSlot(slotRoot, workspaceId, () => run(dir, filter));
+  return result ?? { status: 'runner_unavailable', durationMs: 0, tests: [], blockedRequests: [], error: 'Too many test runs are in progress for this workspace. Try again when one finishes.' };
+}
+
 export function runAppTestsTool(context: CodeContext): ToolDef {
   return {
     name: 'run_app_tests',
@@ -1109,7 +1121,9 @@ export function runAppTestsTool(context: CodeContext): ToolDef {
         const dir = await locateProject(args, 'read');
         const runIn = async (at: string) => {
           const codeHash = testedCodeHash(at);
-          const run = buildServiceUrl() ? await runTestsInService(at, args.filter) : await runLocalTests(baseRoot(), at, args.filter);
+          const run = buildServiceUrl()
+            ? await runServiceTests(baseRoot(), `${current().deployment}.${current().workspace}`, at, args.filter)
+            : await runLocalTests(baseRoot(), at, args.filter);
           return { ...run, codeHash };
         };
         if (testsStoredCode()) return await withStoredCodeCopy(dir, async (copy) => ok({ project_dir: dir, ...(await runIn(copy)) }));

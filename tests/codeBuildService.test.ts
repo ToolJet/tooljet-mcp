@@ -3,7 +3,7 @@ import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSyn
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { buildInService, buildServiceUrl, packProject, runTestsInService } from '../src/codeBuildService.js';
+import { buildInService, buildServiceUrl, packProject, readCappedText, runTestsInService } from '../src/codeBuildService.js';
 
 /*
   ToolJet cloud builds Code mode apps in the build service's sandbox: the project goes there as a job, this polls it and
@@ -234,5 +234,26 @@ describe('tests in the build service', () => {
     const run = await runTestsInService(dir, undefined, stalled);
     expect(run.status).toBe('timeout');
     expect(run.error).toContain('the test run did not finish in 1 minutes');
+  });
+});
+
+describe('replies from the build service', () => {
+  it('stops reading a reply that grows past the cap, with no Content-Length', async () => {
+    let pulled = 0;
+    const res = new Response(
+      new ReadableStream({
+        pull(controller) {
+          pulled += 1;
+          controller.enqueue(new Uint8Array(64 * 1024).fill(32));
+        },
+      })
+    );
+    await expect(readCappedText(res, 1024 * 1024)).rejects.toThrow(/larger than 1024 KB/);
+    expect(pulled).toBeLessThan(20);
+  });
+
+  it('refuses a reply whose Content-Length is over the cap without reading it', async () => {
+    const res = new Response('x'.repeat(10), { headers: { 'content-length': '999999' } });
+    await expect(readCappedText(res, 100)).rejects.toThrow(/larger than/);
   });
 });
