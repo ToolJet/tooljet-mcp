@@ -27,6 +27,8 @@ if (args[1] === 'source-pull') {
   const mine = walk(path.join(process.cwd(), 'frontend', 'src'));
   const theirs = walk(path.join(store, 'src'));
   const differ = [...new Set([...Object.keys(mine), ...Object.keys(theirs)])].filter((k) => mine[k] !== theirs[k]);
+  // As the real CLI: a copy whose last sync matches the stored hash has nothing newer to pull, whatever it changed.
+  if (stored.contentHash && read(local).contentHash === stored.contentHash) { console.log('Already at revision ' + stored.revision); process.exit(0); }
   if (read(local).revision === stored.revision && !args.includes('--force')) { console.log('Already at revision ' + stored.revision); process.exit(0); }
   if (differ.length && !args.includes('--force')) { console.log("Not pulled. These files differ from ToolJet's code (revision " + stored.revision + '):\n' + differ.join('\n')); process.exit(1); }
   let kept = '';

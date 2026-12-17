@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { createHttpMcpServer, standaloneHttpPolicy } from './httpServer.js';
+import { markHostedServer } from './appTestRunner.js';
 
 function readPort(): number {
   const rawPort = process.env.TOOLJET_MCP_HTTP_PORT ?? process.env.PORT ?? '3001';
@@ -13,6 +14,7 @@ function readPort(): number {
 }
 
 async function main(): Promise<void> {
+  markHostedServer();
   const host = process.env.TOOLJET_MCP_HTTP_HOST ?? '127.0.0.1';
   const port = readPort();
   const httpMcp = createHttpMcpServer({ ...standaloneHttpPolicy(host), bindHost: host });

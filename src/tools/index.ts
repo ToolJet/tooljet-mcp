@@ -23,7 +23,7 @@ import { createTablesTool } from './createTables.js';
 import { addTableColumnTool } from './addTableColumn.js';
 import { dropTableColumnTool } from './dropTableColumn.js';
 import { dropTableTool } from './dropTable.js';
-import { codeAppScaffoldTool, noCodeIdentity, type CodeContext, codeAppReadFilesTool, codeAppWriteFilesTool, codeAppBuildTool, codeAppInstallTool, codeAppAddDependencyTool } from './codeApp.js';
+import { codeAppScaffoldTool, noCodeIdentity, type CodeContext, codeAppReadFilesTool, codeAppWriteFilesTool, codeAppBuildTool, codeAppInstallTool, codeAppAddDependencyTool, runAppTestsTool } from './codeApp.js';
 import { codeAppDataTool } from './codeAppData.js';
 import { getTableSchemaTool } from './getTableSchema.js';
 import { insertRowsTool } from './insertRows.js';
@@ -150,7 +150,8 @@ export function registerTools(
     codeAppBuildTool(code),
     // verify: true renders each route through the same check verify_page_render runs.
     codeAppInstallTool(code, canRender ? { render: verifyPageRender.handler, renderConcurrency: client.renderAuditGrant ? 1 : 2 } : {}),
-    codeAppAddDependencyTool(code)]),
+    codeAppAddDependencyTool(code),
+    runAppTestsTool(code)]),
     codeAppDataTool(client),
     listWorkspacesTool(client),
     listWorkspaceBranchesTool(client),

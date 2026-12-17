@@ -7,6 +7,7 @@ import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { buildServer, buildUnconfiguredServer, packsReady } from './server.js';
 import { isLoopbackHost, readJsonBody } from './httpServer.js';
+import { markHostedServer } from './appTestRunner.js';
 import { refuseForeignRequest } from './requestOrigin.js';
 import { startPrivateConnector } from './privateOAuthConnector.js';
 import { createOAuthHttpServer, oauthHttpOptionsFromEnv } from './oauthHttp.js';
@@ -286,6 +287,7 @@ export function createGatewayHttpServer({ bindHost }: { bindHost?: string } = {}
 
 async function serveHttp(): Promise<void> {
   const port = Number(process.env.PORT ?? 8787);
+  markHostedServer();
 
   // Fail at startup, not on the first request that happens to hit a bad entry: a misconfigured
   // MCP_ALLOWED_API_ORIGINS should surface where an operator is looking, right after they set it.
@@ -310,6 +312,7 @@ async function serveHttp(): Promise<void> {
 
 async function main(): Promise<void> {
   if (process.argv[2] === '--private-oauth-connector') {
+    markHostedServer();
     const options = oauthHttpOptionsFromEnv();
     const credential = process.env.TOOLJET_MCP_INSTALLATION_KEY;
     if (!options || !credential) throw new Error('Private OAuth connector settings are missing');

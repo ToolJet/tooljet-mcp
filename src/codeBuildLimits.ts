@@ -77,6 +77,45 @@ export async function withBuildSlot<T>(root: string, workspaceId: string, work: 
   }
 }
 
+/**
+ * Runs `work` holding one of MCP_APP_TEST_MAX_LOCAL_RUNS (default 2) test slots shared by every MCP process on the host,
+ * or returns undefined at once when all are held.
+ */
+export async function withTestSlot<T>(root: string, work: () => Promise<T>): Promise<T | undefined> {
+  const dir = join(root, '.slots');
+  mkdirSync(dir, { recursive: true });
+  const slot = take(dir, 'test', positive('MCP_APP_TEST_MAX_LOCAL_RUNS', 2));
+  if (!slot) return undefined;
+  try {
+    return await work();
+  } finally {
+    rmSync(slot, { force: true });
+  }
+}
+
+/**
+ * Runs `work` holding one of the workspace's MCP_APP_TEST_MAX_SERVICE_WORKSPACE (default 3) and one of
+ * MCP_APP_TEST_MAX_SERVICE_GLOBAL (default 10) build service test slots on this host, or returns undefined at once when
+ * either is full. Each run holds a paid sandbox for up to its time limit.
+ */
+export async function withServiceTestSlot<T>(root: string, workspaceId: string, work: () => Promise<T>): Promise<T | undefined> {
+  const dir = join(root, '.slots');
+  mkdirSync(dir, { recursive: true });
+  const mine = take(dir, `service-test-ws-${workspaceId}`, positive('MCP_APP_TEST_MAX_SERVICE_WORKSPACE', 3));
+  if (!mine) return undefined;
+  const shared = take(dir, 'service-test', positive('MCP_APP_TEST_MAX_SERVICE_GLOBAL', 10));
+  if (!shared) {
+    rmSync(mine, { force: true });
+    return undefined;
+  }
+  try {
+    return await work();
+  } finally {
+    rmSync(mine, { force: true });
+    rmSync(shared, { force: true });
+  }
+}
+
 const LAST_USED = '.tooljet-last-used';
 const CLEAN_MARKER = '.last-cleanup';
 const HOME_PREFIX = 'tj-code-home-';

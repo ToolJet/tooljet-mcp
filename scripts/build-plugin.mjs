@@ -4,6 +4,7 @@
 //
 // Produces (all committed, so the runtime needs no build or installed dependencies):
 //   bundle/index.js                     — readable ESM entry and dependency chunks of the server (no node_modules)
+//   bundle/app-test-cli.mjs             — the app test CLI (build service microVM)
 //   skills/tooljet-app-builder/          — the generated skill (SKILL.md + references)
 //   data component/datasource schemas + compatibility metadata — read at runtime as ../data
 //
@@ -11,6 +12,7 @@
 // specifiers resolve to real files (esbuild can't map `./foo.js` → `foo.ts` on its own).
 import { execSync } from 'node:child_process';
 import { mkdirSync, existsSync, rmSync, writeFileSync } from 'node:fs';
+import { build } from 'esbuild';
 import { reviewableBundle } from './reviewable-bundle.mjs';
 import { packagePlugin } from './plugin-package.mjs';
 import { resolve, dirname } from 'node:path';
@@ -26,6 +28,11 @@ const modules = await reviewableBundle();
 rmSync(resolve(root, 'bundle'), { recursive: true, force: true });
 mkdirSync(resolve(root, 'bundle'), { recursive: true });
 for (const file of modules) writeFileSync(resolve(root, 'bundle', file.name), file.code);
+// The app test CLI the build service runs in its microVM: one file next to index.js, so it finds ../app-test-runtime.
+await build({
+  absWorkingDir: root, entryPoints: ['./dist/appTestCli.js'], outfile: 'bundle/app-test-cli.mjs', bundle: true,
+  platform: 'node', target: 'node20', format: 'esm', legalComments: 'none', logLevel: 'warning',
+});
 
 // 2. Runtime catalogs and compatibility metadata live at `../data/*.json`. Assert they ship.
 for (const f of ['component-schemas.json', 'component-compatibility.json', 'component-default-definitions.json', 'datasource-schemas.json', 'default-theme.json', 'page-icons.json']) {
