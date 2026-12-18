@@ -20,6 +20,20 @@ describe('workspace library selection', () => {
       expect(checkedLibrarySelection(value)).toBe(value);
       expect(() => checkedLibrarySelection('lib:draft')).toThrow(/unavailable/);
       expect(() => checkedLibrarySelection(value, 'ui1')).toThrow(/only one/);
+      // What names the same library is left to the selection: every selection is UI 2.0, and a pack ID that is its own.
+      expect(checkedLibrarySelection(value, 'ui2')).toBe(value);
+      expect(checkedLibrarySelection('pack:polar', 'ui2', 'polar')).toBe('pack:polar');
+      expect(checkedLibrarySelection('pack:polar', undefined, ' POLAR ')).toBe('pack:polar');
+      expect(checkedLibrarySelection(value, 'ui2', pack.prefix.slice(4, -1))).toBe(value);
+      expect(() => checkedLibrarySelection(value, 'ui2', 'polar')).toThrow(/only one/);
+      expect(() => checkedLibrarySelection('pack:polar', 'ui1', 'polar')).toThrow(/only one/);
+      // The refusal names the field that names another library, and only that one.
+      expect(() => checkedLibrarySelection('pack:polar', 'ui2', 'tundra')).toThrow(/\(component_pack names a different library\)/);
+      expect(() => checkedLibrarySelection('pack:polar', 'ui1', 'polar')).toThrow(/\(component_library names a different library\)/);
+      expect(() => checkedLibrarySelection('pack:polar', 'ui1', 'tundra')).toThrow(/\(component_library and component_pack name a different library\)/);
+      // An unavailable selection says so first: sending it alone would not help.
+      expect(() => checkedLibrarySelection('pack:missing', 'ui2')).toThrow(/unavailable/);
+      expect(() => checkedLibrarySelection('pack:missing')).toThrow(/unavailable/);
       const native = { id: 'old', type: 'Button' };
       const gauge = { id: 'new', type: pack.prefix + 'Gauge' };
       expect(verifyLibrarySelection(pick, [{ components: [native, gauge] }], value, ['old'])).toEqual([]);
@@ -29,6 +43,19 @@ describe('workspace library selection', () => {
       const stored = toLibraryComponent({ type: pack.prefix + 'Gauge', properties: {} });
       expect(stored).toMatchObject({ type: 'LibraryComponent', properties: { libraryId: { value: published.id }, componentName: { value: 'Gauge' } } });
       expect(missingLibraryPins([stored], {})).toEqual({ abcd1234: '1.7.0' });
+    });
+  });
+
+  it("refuses a pack ID that is another shipped pack's own, though it is also the selection's catalog ID", async () => {
+    await inPackSet(newPackSet(), async () => {
+      const manifest = { components: { Button: { props: [] } } };
+      await loadInstalledPacks(async () => [], async () => [
+        { info: { pack: 'polar-kit', displayName: 'Polar Kit', version: '2', hash: 'a' }, manifest },
+        { info: { pack: 'polarkit', displayName: 'Polarkit', version: '2', hash: 'b' }, manifest },
+      ]);
+      expect(componentLibraryChoices().map(c => [c.value, c.pack])).toEqual([['pack:polar-kit', 'polarkit'], ['pack:polarkit', 'polarkit']]);
+      expect(() => checkedLibrarySelection('pack:polar-kit', 'ui2', 'polarkit')).toThrow(/component_pack names a different library/);
+      expect(checkedLibrarySelection('pack:polarkit', 'ui2', 'polarkit')).toBe('pack:polarkit');
     });
   });
 

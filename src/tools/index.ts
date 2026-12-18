@@ -58,6 +58,13 @@ import { addEventsTool } from './addEvents.js';
 import { addQueryLifecyclesTool } from './addQueryLifecycles.js';
 import { updateQueryTool } from './updateQuery.js';
 import { deleteQueryTool } from './deleteQuery.js';
+import {
+  createQueryFoldersTool,
+  deleteQueryFolderTool,
+  listQueryFoldersTool,
+  moveQueriesTool,
+  renameQueryFolderTool,
+} from './queryFolders.js';
 import { runQueryTool } from './runQuery.js';
 import { runQueriesTool } from './runQueries.js';
 import { listEventsTool } from './listEvents.js';
@@ -72,7 +79,13 @@ import {
 } from '../runtimeFreshness.js';
 import { getRuntimeInfoTool } from './getRuntimeInfo.js';
 import { manageThemeTool, themeActionTools } from './manageTheme.js';
-import { manageAppPermissionsTool, appPermissionActionTools } from './manageAppPermissions.js';
+import {
+  manageAppPermissionsTool,
+  appPermissionActionTools,
+  APP_PERMISSION_TOOL_NAMES,
+  appPermissionPlanRefusal,
+  planLacksAppPermissions,
+} from './manageAppPermissions.js';
 import {
   listWorkspaceAppsTool,
   listWorkspaceFoldersTool,
@@ -202,6 +215,11 @@ export function registerTools(
     addQueriesTool(client),
     updateQueryTool(client),
     deleteQueryTool(client),
+    listQueryFoldersTool(client),
+    createQueryFoldersTool(client),
+    moveQueriesTool(client),
+    renameQueryFolderTool(client),
+    deleteQueryFolderTool(client),
     runQueryTool(client),
     runQueriesTool(client),
     addComponentTool(client),
@@ -227,11 +245,13 @@ export function registerTools(
     ? tools
     : tools.filter((tool) => !LEGACY_SINGULAR_CREATE_TOOL_NAMES.has(tool.name));
 
+  const permissionTools: Array<{ disable(): void } | undefined> = [];
+  const offPlan = appPermissionsOffPlan(client);
   for (const tool of exposedTools) {
     if (tool.name === 'verify_page_render' && !canRender) continue;
     // The callback takes the name and handler, not `tool`: holding the def would keep its own schema copy alive.
     const { name, handler } = tool;
-    server.registerTool(
+    const registered = server.registerTool(
       name,
       {
         title: tool.title,
@@ -244,11 +264,30 @@ export function registerTools(
         if (status.restart_required && name !== 'get_runtime_info') {
           return staleRuntimeResult(status);
         }
+        // A call can arrive before the licence read settles, or from a tool list read before the tools were disabled.
+        if (APP_PERMISSION_TOOL_NAMES.has(name) && (await offPlan)) return appPermissionPlanRefusal();
         const { branch_id, ...input } = args;
         return withRuntimeStatus(await withBranchContext(branch_id ?? client.branchId, () => handler(input)), status);
       }) as any
     );
+    if (APP_PERMISSION_TOOL_NAMES.has(name)) permissionTools.push(registered);
   }
+  void offPlan.then((off) => {
+    if (off) for (const tool of permissionTools) tool?.disable();
+  });
+}
+
+/**
+ * Whether the licence says this plan has no app permissions (ToolJet would answer each call with 451). Registration
+ * cannot wait for it, so the tools are registered, then disabled once it settles, and each call checks it first.
+ * A failed read keeps the tools.
+ */
+function appPermissionsOffPlan(client: ToolJetClient): Promise<boolean> {
+  if (typeof client.getLicenseFeatureAccess !== 'function') return Promise.resolve(false);
+  return Promise.resolve()
+    .then(() => client.getLicenseFeatureAccess())
+    .then((features) => planLacksAppPermissions(features))
+    .catch(() => false);
 }
 
 /** Compatibility tools stay callable while each fixed operation is also exposed upfront. */

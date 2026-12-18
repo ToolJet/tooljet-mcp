@@ -40,6 +40,30 @@ describe('validateTableBatch', () => {
     expect(errors.join(' ')).not.toMatch(/nome_cliente/);
   });
 
+  it('refuses an id that is not serial on a table with no primary key, and names both fixes', async () => {
+    for (const type of ['string', 'uuid', 'integer', 'bigint']) {
+      const errors = validateTableBatch([{ tableName: 'tasks', columns: [{ name: 'id', type }, { name: 'title', type: 'string' }] }]);
+      expect(errors.join(' ')).toMatch(/Table "tasks" declares column "id" as ".*" but marks no column primaryKey/);
+      expect(errors.join(' ')).toMatch(/Drop the "id" column \(a serial id primary key is added automatically\), or mark it primaryKey: true/);
+    }
+    const client = { listTables: vi.fn(), createTables: vi.fn() };
+    const result = await createTablesTool(client as unknown as ToolJetClient).handler({
+      tables: [{ table_name: 'tasks', columns: [{ name: 'id', type: 'string' }, { name: 'title', type: 'string' }] }],
+    });
+    expect(result.isError).toBe(true);
+    expect(result.content[0]!.text).toMatch(/declares column "id".*Nothing was saved/);
+    expect(client.listTables).not.toHaveBeenCalled();
+    expect(client.createTables).not.toHaveBeenCalled();
+  });
+
+  it('accepts a serial id with no primary key, and any id once a primary key is declared', () => {
+    expect(validateTableBatch([{ tableName: 'tasks', columns: [{ name: 'id', type: 'serial', unique: true }, { name: 'title', type: 'string' }] }])).toEqual([]);
+    expect(validateTableBatch([{ tableName: 'tasks', columns: [{ name: 'id', type: 'string', primaryKey: true }] }])).toEqual([]);
+    expect(validateTableBatch([{ tableName: 'tasks', columns: [{ name: 'code', type: 'string', primaryKey: true }, { name: 'id', type: 'string' }] }])).toEqual([]);
+    // ToolJet DB quotes column names, so ID sits beside the added id without colliding.
+    expect(validateTableBatch([{ tableName: 'tasks', columns: [{ name: 'ID', type: 'string' }] }])).toEqual([]);
+  });
+
   it('rejects column types ToolJet DB does not accept and allows every alias the client normalises', () => {
     const errors = validateTableBatch([{
       tableName: 'crews',

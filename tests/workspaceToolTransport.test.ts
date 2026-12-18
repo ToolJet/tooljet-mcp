@@ -22,10 +22,17 @@ const requests = [
     permissions: { appCreate: true }, confirm: true }, unsupported: { remove_member_ids: [memberId] } },
 ];
 
+// Registration reads the licence once to hide app permission tools off plan; these tests count calls made by tools.
+async function ignoreLicenceRead() {
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  vi.clearAllMocks();
+}
+
 async function withServer(run: (client: Client, backend: ReturnType<typeof mockBackend>) => Promise<void>) {
   const server = new McpServer({ name: 'workspace-safety-test', version: '1.0.0' });
   const backend = mockBackend();
   registerTools(server, backend as unknown as ToolJetClient);
+  await ignoreLicenceRead();
   const client = new Client({ name: 'workspace-safety-client', version: '1.0.0' });
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
   try {
@@ -84,6 +91,7 @@ async function withFolderServer(run: (client: Client, fetch: ReturnType<typeof v
   const backend = createClient({ authedFetch } as unknown as Auth, {} as Config);
   const server = new McpServer({ name: 'folder-discovery-test', version: '1.0.0' });
   registerTools(server, backend);
+  await ignoreLicenceRead();
   const client = new Client({ name: 'folder-discovery-client', version: '1.0.0' });
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
   try {
@@ -230,6 +238,7 @@ describe('management action contracts', () => {
     const mock = backend();
     const server = new McpServer({ name: 'management-contracts', version: '1' });
     registerTools(server, mock as unknown as ToolJetClient);
+    await ignoreLicenceRead();
     const client = new Client({ name: 'contract-client', version: '1' });
     const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
     try {

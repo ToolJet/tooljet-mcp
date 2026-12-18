@@ -1,5 +1,6 @@
 import { issueMessages, normalizeQueryOptions, validateQueryOptions, type QueryValidationResult } from './queryValidation.js';
 import { normalizeQueryToggles, queryToggleIssues, toggleRewriteWarning } from './queryToggles.js';
+import { normalizeToolJetDbSqlMode } from './toolJetDbSqlMode.js';
 
 export interface PreparedQueryOptions {
   /** The options to hand to the persistence client (or to keep in a plan). */
@@ -17,12 +18,17 @@ export interface PreparedQueryOptions {
  * resolve the datasource kind still gets them:
  *  - the four query toggles: static "true"/"false"/"{{true}}"/"{{false}}" become booleans; any other supplied value
  *    (an expression, array, object, number, null) is refused.
- * With a kind, the options are then normalized for that kind (write column maps, MongoDB documents) and contract-validated.
+ * With a kind, the options are then normalized for that kind (ToolJet DB SQL mode and write column maps, MongoDB
+ * documents) and contract-validated.
  */
 export function prepareQueryOptionsForWrite(
   kind: string | undefined,
   raw: Record<string, unknown>,
-  subject?: string
+  subject?: string,
+  /** false when the kind is the caller's word, not the datasource's or the saved query's (update_query with kind only):
+   * ToolJet DB SQL mode is then not touched here, since the query may be another kind's (a PostgreSQL { mode, query }
+   * is one of the SQL shapes). The client sets the mode once it learns the saved kind. */
+  { kindVerified = true }: { kindVerified?: boolean } = {},
 ): PreparedQueryOptions {
   const prefix = subject ? `${subject}: ` : '';
   const line = (text: string) => subject ? `${prefix}${text}` : text.charAt(0).toUpperCase() + text.slice(1);
@@ -36,15 +42,23 @@ export function prepareQueryOptionsForWrite(
   if (!kind) {
     return { options: toggled, errors: issueMessages(queryToggleIssues(toggled), subject), warnings };
   }
-  const options = normalizeQueryOptions(kind, toggled);
-  if (options !== toggled) {
+  // ToolJet DB SQL mode is set here first so its own note replaces the column-map one below (normalizeQueryOptions
+  // repeats it, a no-op by then, for the routes that call it directly). Setting activeTab alone is not worth a warning.
+  const sqlMode = kind === 'tooljetdb' && kindVerified
+    ? normalizeToolJetDbSqlMode(toggled)
+    : { options: toggled, notes: [] as string[] };
+  if (sqlMode.notes.length) warnings.push(line(`ToolJet DB query: ${sqlMode.notes.join('; ')}.`));
+  const options = normalizeQueryOptions(kind, sqlMode.options, { kindVerified });
+  if (options !== sqlMode.options) {
     warnings.push(line(kind === 'workflows' ? 'normalized legacy workflow selectors to workflowId/workflowVersionId.' : kind === 'mongodb'
       ? 'serialized MongoDB document fields to the JSON text expected by the plugin.'
       : `rewrote the ${String(options.operation)} column map to ToolJet's {index: {column, value}} shape; ` +
         'the flat {column: value} form sends an empty body and fails at runtime.'));
   }
   // validateQueryOptions includes the toggle issues, so they are not added twice.
-  const validation = validateQueryOptions(kind, options);
-  warnings.push(...issueMessages(validation.warnings, subject));
+  const validation = validateQueryOptions(kind, options, 'app', { kindVerified });
+  // With an unverified kind the client sets the tab once the saved query proves to be ToolJet DB.
+  warnings.push(...issueMessages(kindVerified ? validation.warnings
+    : validation.warnings.filter((issue) => issue.code !== 'tooljetdb_sql_mode_tab'), subject));
   return { options, errors: issueMessages(validation.errors, subject), warnings, validation };
 }

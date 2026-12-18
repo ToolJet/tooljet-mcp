@@ -64,7 +64,7 @@ export function addQueryTool(client: ToolJetClient): ToolDef {
         });
         return ok({
           ...result,
-          warnings,
+          warnings: [...warnings, ...(result?.warnings ?? [])],
           validation: { kind: datasource.kind, operation: validation.operation, schema_found: validation.schemaFound },
         });
       } catch (err) {
