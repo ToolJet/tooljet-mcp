@@ -1,6 +1,6 @@
 import { createRequire } from "node:module";
-import { ax as getComponentSchema, ay as isLibraryPackType, az as serverLibraryPacks, aA as libraryPacksAll } from "./chunk-Cd9iyktb.mjs";
-import { p as parseExpression, a as parse } from "./chunk-DdyAhmbE.mjs";
+import { ax as getComponentSchema, ay as isLibraryPackType, az as serverLibraryPacks, aA as libraryPacksAll } from "./chunk-BLigLBCb.mjs";
+import { p as parseExpression, a as parse } from "./chunk-CU2TCnPw.mjs";
 createRequire(import.meta.url);
 var UI2_COMMON_RENAMES = {
   actions: { visibility: "setVisibility", disable: "setDisable", loading: "setLoading" }
@@ -1600,10 +1600,20 @@ function componentLibraryChoices() {
   }));
 }
 function checkedLibrarySelection(value, library, pack) {
-  if (library !== void 0 || pack !== void 0)
-    throw new Error("Provide only one library selection.");
-  if (!componentLibraryChoices().some((choice) => choice.value === value)) {
+  const choices = componentLibraryChoices();
+  const choice = choices.find((item) => item.value === value);
+  if (!choice) {
     throw new Error(`Component library "${value}" is unavailable in this workspace. Read get_app_summary for the available choices.`);
+  }
+  const id2 = pack?.trim().toLowerCase();
+  const namesOther = id2 !== void 0 && choices.some((item) => item.value !== value && item.value.toLowerCase() === `pack:${id2}`);
+  const samePack = id2 === void 0 || value.toLowerCase() === `pack:${id2}` || id2 === choice.pack.toLowerCase() && !namesOther;
+  const conflicting = [
+    ...library !== void 0 && library !== "ui2" ? ["component_library"] : [],
+    ...samePack ? [] : ["component_pack"]
+  ];
+  if (conflicting.length) {
+    throw new Error(`Provide only one library selection: library_selection on its own (${conflicting.join(" and ")} ${conflicting.length > 1 ? "name" : "names"} a different library).`);
   }
   return value;
 }

@@ -1,10 +1,10 @@
 import { createRequire } from "node:module";
-import { s as surfaceAroundResolver, l as lintSelectedRowProjections, a as lintOversizedWidths, b as lintHtmlContentHeight, c as lintHtmlRootSurface, d as lintUnguardedComponentRefs, e as lintEmbeddedBindingSyntax, f as lintChartDataShape, g as lintUnguardedSelectionText, h as defaultPack, r as retiredUi2Name, i as lintTextFormat, j as lintTableColumnsShape, B as BARE_QUERY_DATA_BINDING, k as lintComponentStateBindings, m as lintEmptyDateWrites, n as lintUntriggeredDataQueries, o as lintAutomaticWrites, p as parseHtml, q as stripHtmlBindings } from "./chunk-BnOoNdan.mjs";
-import { aC as external_exports, aD as packSlotOnOwnId, aE as internalComponentTypeNote, aF as emptyLibraryHostError, ay as isLibraryPackType, ax as getComponentSchema, aG as getCatalog, az as serverLibraryPacks, aH as getLegacyComponentReplacement, aI as packRowSlotNames, aJ as packSlotNames } from "./chunk-Cd9iyktb.mjs";
-import { l as lintBindingNames, b as bindingSpans } from "./chunk-CKmFvmZ4.mjs";
-import { r as require_lib } from "./chunk-C9X9Iy8K.mjs";
-import { p as parseExpression, a as parse } from "./chunk-DdyAhmbE.mjs";
-import { e8 as __toESM } from "./chunk-BPm0h8HP.mjs";
+import { s as surfaceAroundResolver, l as lintSelectedRowProjections, a as lintOversizedWidths, b as lintHtmlContentHeight, c as lintHtmlRootSurface, d as lintUnguardedComponentRefs, e as lintEmbeddedBindingSyntax, f as lintChartDataShape, g as lintUnguardedSelectionText, h as defaultPack, r as retiredUi2Name, i as lintTextFormat, j as lintTableColumnsShape, B as BARE_QUERY_DATA_BINDING, k as lintComponentStateBindings, m as lintEmptyDateWrites, n as lintUntriggeredDataQueries, o as lintAutomaticWrites, p as parseHtml, q as stripHtmlBindings } from "./chunk-Co2WQ-nY.mjs";
+import { aC as external_exports, aD as packSlotOnOwnId, aE as internalComponentTypeNote, aF as emptyLibraryHostError, ay as isLibraryPackType, ax as getComponentSchema, aG as getCatalog, az as serverLibraryPacks, aH as getLegacyComponentReplacement, aI as packRowSlotNames, aJ as packSlotNames } from "./chunk-BLigLBCb.mjs";
+import { l as lintBindingNames, b as bindingSpans } from "./chunk-hW_PQaaU.mjs";
+import { r as require_lib } from "./chunk-DGf_eKEa.mjs";
+import { p as parseExpression, a as parse } from "./chunk-CU2TCnPw.mjs";
+import { e8 as __toESM } from "./chunk-BHp3zvrI.mjs";
 import { readFileSync } from "node:fs";
 createRequire(import.meta.url);
 var MAX_SLOT_ITEMS = 50;
@@ -4385,19 +4385,21 @@ function lintInnerPageBands(summary) {
   return warnings;
 }
 export {
-  validateAppStructure as A,
-  isModalV2Type as B,
-  minimumTextHeight as C,
-  unifyChartAccents as D,
-  pageIconSchema as E,
-  lintPackItemSlots as F,
-  namespaceReads as G,
-  lintRenderedGeometryBlocking as H,
-  lintRenderedGeometryAdvisory as I,
-  FORM_SCHEMA_FIELD_TYPE_SET as J,
-  SAFE_GENERATED_FORM_FIELD_TYPE_SET as K,
-  packSlotsFromManifest as L,
-  describePackSlots as M,
+  pageIconError as A,
+  lintComponents as B,
+  validateAppStructure as C,
+  isModalV2Type as D,
+  minimumTextHeight as E,
+  unifyChartAccents as F,
+  pageIconSchema as G,
+  lintPackItemSlots as H,
+  namespaceReads as I,
+  lintRenderedGeometryBlocking as J,
+  lintRenderedGeometryAdvisory as K,
+  FORM_SCHEMA_FIELD_TYPE_SET as L,
+  SAFE_GENERATED_FORM_FIELD_TYPE_SET as M,
+  packSlotsFromManifest as N,
+  describePackSlots as O,
   PROPERTY_KEY_ALIASES as P,
   STYLE_KEYS_IN_PROPERTIES as S,
   applyResolvedParent as a,
@@ -4416,14 +4418,14 @@ export {
   lintRenderedGeometry as n,
   isMisplacedStyleKey as o,
   nearestCatalogKey as p,
-  componentNameSchema as q,
+  hasUnclosedBinding as q,
   resolveParentRef as r,
-  componentNameError as s,
-  slotFindingKey as t,
-  lintKanbanInteractions as u,
-  lintShadKanbanCards as v,
-  lintShadScheduleScale as w,
-  assertPageIcon as x,
-  pageIconError as y,
-  lintComponents as z
+  hasNestedBinding as s,
+  componentNameSchema as t,
+  componentNameError as u,
+  slotFindingKey as v,
+  lintKanbanInteractions as w,
+  lintShadKanbanCards as x,
+  lintShadScheduleScale as y,
+  assertPageIcon as z
 };

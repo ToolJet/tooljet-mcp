@@ -1,8 +1,8 @@
 import { createRequire } from "node:module";
-import { N as NodeProp, E as ExternalTokenizer, L as LRParser, C as ContextTracker } from "./chunk-BnOoNdan.mjs";
-import { a as assessQueryRead, L as LARGE_READ_ROW_THRESHOLD } from "./chunk-C9X9Iy8K.mjs";
-import { p as parseExpression, a as parse } from "./chunk-DdyAhmbE.mjs";
-import { h as hubspotQueryIssues, a as apiEndpointQueryIssues, g as getDatasourceQuerySchema, s as singleSpecRef, C as COMMON_QUERY_OPTION_FIELDS, S as SPEC_DISCOVERY_NOTE } from "./chunk-vVHapysk.mjs";
+import { N as NodeProp, E as ExternalTokenizer, L as LRParser, C as ContextTracker } from "./chunk-Co2WQ-nY.mjs";
+import { a as assessQueryRead, L as LARGE_READ_ROW_THRESHOLD } from "./chunk-DGf_eKEa.mjs";
+import { p as parseExpression, a as parse } from "./chunk-CU2TCnPw.mjs";
+import { h as hubspotQueryIssues, a as apiEndpointQueryIssues, g as getDatasourceQuerySchema, s as singleSpecRef, C as COMMON_QUERY_OPTION_FIELDS, S as SPEC_DISCOVERY_NOTE } from "./chunk-Dva4xSAZ.mjs";
 createRequire(import.meta.url);
 var nextTagID = 0;
 var Tag = class _Tag {
@@ -1379,6 +1379,111 @@ function workflowMappingMatches(expected, actual) {
   const saved = normalizeWorkflowQueryOptions(actual);
   return saved.workflowId === expected.workflowId && (saved.workflowVersionId ?? null) === (expected.workflowVersionId ?? null);
 }
+var TOOLJETDB_SQL_OPERATION = "sql_execution";
+var TOOLJETDB_SQL_TAB = "SQL mode";
+var TOOLJETDB_GUI_TAB = "GUI mode";
+var TOOLJETDB_EDITOR_STATE_KEYS = ["activeTab", "prev_operation_selected", "organization_id"];
+var OPERATION_ALIASES = /* @__PURE__ */ new Set(["sql", "sql_query", "sqlquery", "raw_sql", "execute_sql", "run_sql", "sql_mode", "sql mode"]);
+var STATEMENT_KEYS = ["sqlQuery", "query", "sql"];
+function isRecord(value) {
+  return !!value && typeof value === "object" && !Array.isArray(value);
+}
+function namesSqlMode(value) {
+  return typeof value === "string" && /^sql([ _-]?mode)?$/i.test(value.trim());
+}
+function namesGuiMode(value) {
+  return typeof value === "string" && /^gui([ _-]?mode)?$/i.test(value.trim());
+}
+function hasStatement(value) {
+  return typeof value === "string" && value.trim() !== "";
+}
+function isWholeBinding(value) {
+  const trimmed = value.trim();
+  return /^\{\{\{[\s\S]*\}\}\}$/.test(trimmed) || trimmed.startsWith("{{") && trimmed.endsWith("}}") && (trimmed.match(/\{\{/g) ?? []).length === 1;
+}
+function topLevelStatement(raw) {
+  const key = STATEMENT_KEYS.find((candidate) => hasStatement(raw[candidate]));
+  return key ? raw[key] : void 0;
+}
+function agreesWithNative(raw) {
+  const outside = topLevelStatement(raw);
+  if (outside === void 0)
+    return false;
+  const execution = raw.sql_execution;
+  const native = isRecord(execution) ? execution.sqlQuery : execution;
+  return !hasStatement(native) || native.trim() === outside.trim();
+}
+function normalizeToolJetDbSqlMode(raw, { aliases = true, tidy = aliases } = {}) {
+  if (!isRecord(raw))
+    return { options: raw, notes: [] };
+  const notes = [];
+  let options = raw;
+  const edit = () => options === raw ? options = { ...raw } : options;
+  const operation = typeof raw.operation === "string" ? raw.operation.trim() : void 0;
+  const noOperation = raw.operation === void 0 || raw.operation === null || operation === "";
+  let sql = raw.operation === TOOLJETDB_SQL_OPERATION;
+  if (!sql && aliases && operation !== void 0 && (operation.toLowerCase() === TOOLJETDB_SQL_OPERATION || OPERATION_ALIASES.has(operation.toLowerCase()))) {
+    edit().operation = TOOLJETDB_SQL_OPERATION;
+    notes.push(`operation "${String(raw.operation)}" saved as "${TOOLJETDB_SQL_OPERATION}"`);
+    sql = true;
+  } else if (!sql && aliases && noOperation && !namesGuiMode(raw.activeTab) && (namesSqlMode(raw.activeTab) || namesSqlMode(raw.mode) && agreesWithNative(raw))) {
+    edit().operation = TOOLJETDB_SQL_OPERATION;
+    notes.push(`no operation was set; saved as operation "${TOOLJETDB_SQL_OPERATION}"`);
+    sql = true;
+  }
+  if (sql && aliases) {
+    const execution = raw.sql_execution;
+    if (!(isRecord(execution) && hasStatement(execution.sqlQuery))) {
+      let statement;
+      let from;
+      let nested = isRecord(execution) ? { ...execution } : {};
+      if (hasStatement(execution) && !isWholeBinding(execution)) {
+        statement = execution;
+        from = "sql_execution";
+        nested = {};
+      } else if (isRecord(execution)) {
+        const key = STATEMENT_KEYS.find((candidate) => candidate !== "sqlQuery" && hasStatement(execution[candidate]));
+        if (key) {
+          statement = execution[key];
+          from = `sql_execution.${key}`;
+          delete nested[key];
+        }
+      }
+      const keepsNative = raw.operation === TOOLJETDB_SQL_OPERATION && isRecord(execution) && typeof execution.sqlQuery === "string";
+      if (statement === void 0 && !hasStatement(execution) && !keepsNative) {
+        const key = STATEMENT_KEYS.find((candidate) => hasStatement(raw[candidate]));
+        if (key) {
+          statement = raw[key];
+          from = key;
+          delete edit()[key];
+        }
+      }
+      if (statement !== void 0) {
+        edit().sql_execution = { ...nested, sqlQuery: statement };
+        notes.push(`moved the statement from "${from}" to "sql_execution.sqlQuery"`);
+      }
+    }
+  }
+  if (sql) {
+    if (tidy && namesSqlMode(raw.mode)) {
+      delete edit().mode;
+      notes.push(`dropped mode ${JSON.stringify(raw.mode)}, which ToolJet DB does not read`);
+    }
+    if (options.activeTab !== TOOLJETDB_SQL_TAB) {
+      if (options.activeTab !== void 0) {
+        notes.push(`activeTab ${JSON.stringify(options.activeTab)} saved as "${TOOLJETDB_SQL_TAB}", the mode that runs`);
+      }
+      edit().activeTab = TOOLJETDB_SQL_TAB;
+    }
+  } else if (tidy && operation && !operation.includes("{{") && namesSqlMode(options.activeTab)) {
+    notes.push(`activeTab "${String(options.activeTab)}" saved as "${TOOLJETDB_GUI_TAB}": operation "${operation}" is a GUI operation. For SQL, set operation "${TOOLJETDB_SQL_OPERATION}"`);
+    edit().activeTab = TOOLJETDB_GUI_TAB;
+  }
+  return { options, notes };
+}
+function isToolJetDbSqlQuery(options) {
+  return isRecord(options) && normalizeToolJetDbSqlMode(options).options.operation === TOOLJETDB_SQL_OPERATION;
+}
 var KNOWN_IGNORED_KEYS = {
   run_on_page_load: "runOnPageLoad"
 };
@@ -1942,7 +2047,7 @@ function influxTransformWarnings(kind, options) {
   }];
 }
 var TARGET_FIELD = /(^|_)(table|table_name|table_id|collection|collection_name|spreadsheet_id|base_id|bucket|bucket_name|index|index_name|container|url|endpoint|list_id|database_id|page_id|object_type|resource_name)$/i;
-function validateQueryOptions(kind, options, executionContext = "app") {
+function validateQueryOptions(kind, options, executionContext = "app", { kindVerified = true } = {}) {
   const errors = [];
   errors.push(...queryToggleIssues(options));
   if (kind === "workflows")
@@ -1991,7 +2096,7 @@ function validateQueryOptions(kind, options, executionContext = "app") {
   }
   warnings.push(...transformationWarnings(options));
   warnings.push(...influxTransformWarnings(kind, options));
-  if (typeof options.query === "string") {
+  if (typeof options.query === "string" && !(kind === "tooljetdb" && kindVerified && options.operation === TOOLJETDB_SQL_OPERATION)) {
     errors.push(...unquotedSqlBindingIssues(options.query));
     warnings.push(...interpolatedSqlBindingIssues(options.query));
   }
@@ -2088,6 +2193,19 @@ function validateQueryOptions(kind, options, executionContext = "app") {
     for (const key of ["operation", "path", "params", "selectedOperation"])
       allowedTopLevel.add(key);
   const own = [...allowedTopLevel].filter((k) => !(k in COMMON_QUERY_OPTION_FIELDS));
+  if (kind === "tooljetdb")
+    for (const key of TOOLJETDB_EDITOR_STATE_KEYS)
+      allowedTopLevel.add(key);
+  if (kind === "tooljetdb" && operation === TOOLJETDB_SQL_OPERATION && options.activeTab !== TOOLJETDB_SQL_TAB) {
+    const tab2 = options.activeTab;
+    const runs = isObject(options.sql_execution) && typeof options.sql_execution.sqlQuery === "string" ? "it runs its SQL" : "it runs as SQL";
+    const shown = !tab2 ? `has no activeTab: ${runs}, but ToolJet editors that read the mode only from activeTab open it in GUI mode with its SQL hidden` : tab2 === TOOLJETDB_GUI_TAB ? `has activeTab "${TOOLJETDB_GUI_TAB}": ${runs}, but the editor opens it in GUI mode with its SQL hidden` : `has activeTab ${JSON.stringify(tab2)}, which the editor does not recognize: ${runs}, but the editor shows neither the GUI nor the SQL controls`;
+    warnings.push({
+      code: "tooljetdb_sql_mode_tab",
+      path: "activeTab",
+      message: `ToolJet DB SQL query that ${shown}. Save it again with update_query and the same options; MCP sets activeTab "${TOOLJETDB_SQL_TAB}".`
+    });
+  }
   for (const key of Object.keys(options)) {
     if (allowedTopLevel.has(key))
       continue;
@@ -2345,7 +2463,7 @@ function normalizeWriteColumnMap(columns) {
   });
   return normalized;
 }
-function normalizeQueryOptions(kind, rawOptions) {
+function normalizeQueryOptions(kind, rawOptions, { kindVerified = true } = {}) {
   const options = normalizeQueryToggles(rawOptions);
   if (kind === "workflows")
     return normalizeWorkflowQueryOptions(options);
@@ -2363,6 +2481,9 @@ function normalizeQueryOptions(kind, rawOptions) {
   }
   if (kind !== "tooljetdb" || !isObject(options))
     return options;
+  return normalizeToolJetDbWriteMaps(kindVerified ? normalizeToolJetDbSqlMode(options).options : options);
+}
+function normalizeToolJetDbWriteMaps(options) {
   const operation = typeof options.operation === "string" ? options.operation : "";
   if (operation === "create_row") {
     const createRow = options.create_row;
@@ -2383,12 +2504,14 @@ function normalizeQueryOptions(kind, rawOptions) {
   return options;
 }
 export {
-  assertPersistableQueryToggles as a,
+  normalizeToolJetDbSqlMode as a,
   bindingSpans as b,
-  normalizeWorkflowQueryOptions as c,
-  assertWorkflowQueryOptions as d,
-  normalizeQueryToggles as e,
-  arithmeticWriteWarning as f,
+  normalizeQueryToggles as c,
+  assertPersistableQueryToggles as d,
+  normalizeWorkflowQueryOptions as e,
+  assertWorkflowQueryOptions as f,
+  isToolJetDbSqlQuery as g,
+  arithmeticWriteWarning as h,
   issueMessages as i,
   lintBindingNames as l,
   normalizeQueryOptions as n,

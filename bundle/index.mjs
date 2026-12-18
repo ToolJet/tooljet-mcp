@@ -1,27 +1,27 @@
 #!/usr/bin/env node
 import { createRequire } from "node:module";
-import { s as strictEntry, o as specSchema, q as nodeSchema, r as listWorkspaceAppsTool, t as listWorkspaceFoldersTool, u as listWorkspaceUsersTool, v as manageWorkspaceUsersTool, w as inspectDatasourceSchemaTool, x as getComponentCatalogTool, y as updateComponentsTool, z as updateLayoutTool, A as datasourceMetadataTools, B as nodeCatalog, D as capabilityRequestSchema, E as getWorkflowCapabilities, G as lint, H as apply, I as deleteNode, J as validateGraph, K as editContractSchema, L as generateEditContract, n as normalizeComponentSpec, m as mapKeyRefusal, C as COMPONENT_FX_GUIDANCE, M as workspaceUserActionTools, N as browserUserBindings, i as isCodeModeApp, O as browserUserMessage } from "./chunk-BbhypI2z.mjs";
-import { f as createClient, g as createAppTool, m as manageThemeTool, R as ReleaseScanTimeout, h as projectJavascriptRuntime, j as projectAppSettings, k as compactTheme, o as pageSettingProperties, v as validateTableBatch, q as ToolJetHttpError, l as literalCanvasColor, P as PartialWriteError, t as themeActionTools, r as workflowOperations, s as withBranchContext, u as registerPackDefinitions, x as branchIdFor } from "./chunk-C-mjzCH6.mjs";
-import { M as McpServer, m as manageAppPermissionsTool, l as listWorkspaceGroupsTool, a as manageWorkspaceGroupsTool, w as workspaceGroupActionTools, b as appPermissionActionTools } from "./chunk-MKsOy1MF.mjs";
-import "./chunk-tVBz_nCS.mjs";
-import { a as codeAppScaffoldTool, b as codeAppReadFilesTool, d as codeAppWriteFilesTool, e as codeAppBuildTool, f as codeAppInstallTool, g as codeAppAddDependencyTool, n as noCodeIdentity } from "./chunk-DDpRbOuH.mjs";
-import { d as dbColumnTypeSchema, c as componentInputSchema, v as verifyPageRenderTool, l as lintAppSpecTool, a as applyAppPhaseTool, r as runQueryTool, b as renameAppTool, p as plannedTableSchema, e as validatePersistedAppSummary, f as libraryPinErrors, g as checkQueryScripts, i as inspectUpdateCompatibility, n as normalizePlanBindingAliases, h as enablesTransformation, j as containsComponentBinding, k as runUnattended, q as queryResultBindingHint, m as failureRecovery, o as failureVerification, s as schemaNameHint, t as redactRunResult, u as capUnattendedOutput, w as redactQueryText, x as prepareComponentBatch } from "./chunk-pQfD3pm2.mjs";
-import { h as containsExactValue, a as prepareQueryOptionsForWrite, i as containsNamedBinding, g as autoReadPreflight, c as normalizePlannedLayouts, d as materializeRequiredDefaultChildren, v as validateEvents, e as expandQueryLifecycles, b as persistedEventSpecs, j as persistedEventIds } from "./chunk-FpiyzWCY.mjs";
-import { e9 as resolveRef } from "./chunk-BPm0h8HP.mjs";
-import { aC as external_exports, aT as inPackSet, aL as ok, aK as fail, aU as registerComponentSchemas, aV as registerLibraryPacks, aR as activePackSet, aW as newPackSet, aX as readCatalogBytes, aY as allComponentSchemas } from "./chunk-Cd9iyktb.mjs";
-import "./chunk-BeggNSyT.mjs";
-import { N as JSONRPCMessageSchema } from "./chunk-PuQ-Yfgv.mjs";
-import { E as pageIconSchema, q as componentNameSchema, z as lintComponents, r as resolveParentRef, a as applyResolvedParent, f as introducedLintFindings, l as lintComponentSlots, H as lintRenderedGeometryBlocking, I as lintRenderedGeometryAdvisory, d as decodeComponentParent, J as FORM_SCHEMA_FIELD_TYPE_SET, K as SAFE_GENERATED_FORM_FIELD_TYPE_SET, L as packSlotsFromManifest, M as describePackSlots } from "./chunk-BaIomYAg.mjs";
-import { x as checkedLibrarySelection, w as savedComponentLibrary, y as COMPONENT_PACK_DESCRIPTION, A as verifyLibrarySelection } from "./chunk-BnOoNdan.mjs";
-import "./chunk-CKmFvmZ4.mjs";
-import { c as resolveStaticBindings, h as emptyViewerOnlyParams, i as emptyParamsNote, u as unresolvedNote } from "./chunk-C9X9Iy8K.mjs";
-import "./chunk-DdyAhmbE.mjs";
-import { k as connectableDatasourceNames, m as getDatasourceCatalog, n as selectDatasourceQuerySchema, g as getDatasourceQuerySchema } from "./chunk-vVHapysk.mjs";
-import "./chunk-CaQYvw_C.mjs";
-import "./chunk-CqxvRAo0.mjs";
-import "./chunk-De9PKQf4.mjs";
-import "./chunk-CWdd2Ug0.mjs";
-import "./chunk-C-pixZIo.mjs";
+import { s as strictEntry, o as specSchema, q as nodeSchema, r as listWorkspaceAppsTool, t as listWorkspaceFoldersTool, u as listWorkspaceUsersTool, v as manageWorkspaceUsersTool, w as inspectDatasourceSchemaTool, x as getComponentCatalogTool, y as updateComponentsTool, z as updateLayoutTool, A as datasourceMetadataTools, B as nodeCatalog, D as capabilityRequestSchema, E as getWorkflowCapabilities, G as lint, H as apply, I as deleteNode, J as validateGraph, K as editContractSchema, L as generateEditContract, n as normalizeComponentSpec, m as mapKeyRefusal, C as COMPONENT_FX_GUIDANCE, M as workspaceUserActionTools, N as browserUserBindings, i as isCodeModeApp, O as browserUserMessage } from "./chunk-Cwzy5ly2.mjs";
+import { f as createClient, g as createAppTool, m as manageThemeTool, R as ReleaseScanTimeout, h as projectJavascriptRuntime, j as projectAppSettings, k as compactTheme, o as pageSettingProperties, v as validateTableBatch, T as ToolJetHttpError, l as literalCanvasColor, P as PartialWriteError, t as themeActionTools, q as workflowOperations, r as registerPackDefinitions } from "./chunk-Bq6nJBv1.mjs";
+import { v as verifyPageRenderTool, m as manageAppPermissionsTool, l as listWorkspaceGroupsTool, b as manageWorkspaceGroupsTool, A as APP_PERMISSION_TOOL_NAMES, a as autoReadPreflight, w as workspaceGroupActionTools, c as appPermissionActionTools, p as planLacksAppPermissions, d as appPermissionPlanRefusal } from "./chunk-ChrWFIKs.mjs";
+import { a as codeAppScaffoldTool, b as codeAppReadFilesTool, d as codeAppWriteFilesTool, e as codeAppBuildTool, f as codeAppInstallTool, g as codeAppAddDependencyTool, n as noCodeIdentity } from "./chunk-C9tMMd6C.mjs";
+import { d as dbColumnTypeSchema, c as componentInputSchema, l as lintAppSpecTool, a as applyAppPhaseTool, b as listQueryFoldersTool, e as createQueryFoldersTool, m as moveQueriesTool, r as renameQueryFolderTool, f as deleteQueryFolderTool, g as runQueryTool, h as renameAppTool, p as plannedTableSchema, v as validatePersistedAppSummary, i as libraryPinErrors, j as checkQueryScripts, k as inspectUpdateCompatibility, n as normalizePlanBindingAliases, o as resolveQueryFolderIds, q as queryPlacementWarnings, s as enablesTransformation, t as containsComponentBinding, u as runUnattended, w as queryResultBindingHint, x as failureRecovery, y as failureVerification, z as schemaNameHint, A as redactRunResult, B as capUnattendedOutput, C as redactQueryText, D as prepareComponentBatch } from "./chunk-CsW6UaLL.mjs";
+import { g as containsExactValue, a as prepareQueryOptionsForWrite, h as containsNamedBinding, c as normalizePlannedLayouts, d as materializeRequiredDefaultChildren, v as validateEvents, e as expandQueryLifecycles, b as persistedEventSpecs, i as persistedEventIds } from "./chunk-BgBUXimD.mjs";
+import { e9 as readVersionForWrite, ea as resolveRef, eh as VersionMismatchError, ec as sameVersionId, el as withBranchContext, ed as branchIdFor } from "./chunk-BHp3zvrI.mjs";
+import { aC as external_exports, aT as inPackSet, aL as ok, aK as fail, aU as registerComponentSchemas, aV as registerLibraryPacks, aR as activePackSet, aW as newPackSet, aX as readCatalogBytes, aY as allComponentSchemas } from "./chunk-BLigLBCb.mjs";
+import { M as McpServer } from "./chunk-CWvepWqx.mjs";
+import { D as ListResourcesRequestSchema, $ as JSONRPCMessageSchema } from "./chunk-DxKqHGPL.mjs";
+import "./chunk-B_bv_75y.mjs";
+import { G as pageIconSchema, t as componentNameSchema, B as lintComponents, r as resolveParentRef, a as applyResolvedParent, f as introducedLintFindings, l as lintComponentSlots, J as lintRenderedGeometryBlocking, K as lintRenderedGeometryAdvisory, d as decodeComponentParent, L as FORM_SCHEMA_FIELD_TYPE_SET, M as SAFE_GENERATED_FORM_FIELD_TYPE_SET, N as packSlotsFromManifest, O as describePackSlots } from "./chunk-DCHiD99d.mjs";
+import { x as checkedLibrarySelection, w as savedComponentLibrary, y as COMPONENT_PACK_DESCRIPTION, A as verifyLibrarySelection } from "./chunk-Co2WQ-nY.mjs";
+import "./chunk-hW_PQaaU.mjs";
+import { c as resolveStaticBindings, h as emptyViewerOnlyParams, i as emptyParamsNote, u as unresolvedNote } from "./chunk-DGf_eKEa.mjs";
+import "./chunk-CU2TCnPw.mjs";
+import { k as connectableDatasourceNames, m as getDatasourceCatalog, n as selectDatasourceQuerySchema, g as getDatasourceQuerySchema } from "./chunk-Dva4xSAZ.mjs";
+import "./chunk-DpOVYEA_.mjs";
+import "./chunk-VMyVSA4r.mjs";
+import "./chunk-CSkXPxIx.mjs";
+import "./chunk-DqrmikCG.mjs";
+import "./chunk-CU3u0DWl.mjs";
 import process2 from "node:process";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { mkdir, appendFile } from "node:fs/promises";
@@ -31,11 +31,11 @@ import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import "node:vm";
 import "node:util";
-import "node:child_process";
 import "node:os";
 import "node:http";
 import "node:dns/promises";
 import "node:net";
+import "node:child_process";
 createRequire(import.meta.url);
 var STDIO_DEFAULT_MAX_BUFFER_SIZE = 10 * 1024 * 1024;
 var ReadBuffer = class {
@@ -391,6 +391,7 @@ async function withToolTelemetry(tool, handler) {
 function createAuth(config, fetchImpl = fetch) {
   let token;
   let suppliedSessionUsed = false;
+  let pendingPatLogin;
   let workspaceId;
   let workspaceSlug;
   let workspaceName;
@@ -409,6 +410,12 @@ function createAuth(config, fetchImpl = fetch) {
       workspaceSlug = config.workspaceSlug ?? config.workspaceId;
       return;
     }
+    pendingPatLogin ??= exchangePat().finally(() => {
+      pendingPatLogin = void 0;
+    });
+    return pendingPatLogin;
+  }
+  async function exchangePat() {
     const res = await fetchImpl(`${config.apiUrl}/api/personal-access-tokens/session`, {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${config.pat}` }
@@ -1035,17 +1042,19 @@ function updateAppSettingsTool(client) {
       navigation_position: external_exports.enum(["side", "top"]).optional(),
       navigation_style: external_exports.enum(["texticon", "text", "icon"]).optional(),
       navigation_collapsible: external_exports.boolean().optional(),
-      component_library: external_exports.enum(["ui1", "ui2"]).optional().describe('The component library the app is built in: "ui1" ToolJet UI 1.0 (native widgets) or "ui2" ToolJet UI 2.0 (Shad* types). Change it only when the user asks to move the app to the other library.'),
-      library_selection: external_exports.string().optional().describe("Exact value from the app summary's component_libraries. Selects a shipped pack or a published workspace library."),
+      component_library: external_exports.enum(["ui1", "ui2"]).optional().describe(`The component library the app is built in: "ui1" ToolJet UI 1.0 (native widgets) or "ui2" ToolJet UI 2.0 (the app pack's Lib_<pack>_* types on a ToolJet that ships component packs, elsewhere Shad* types). Change it only when the user asks to move the app to the other library.`),
+      library_selection: external_exports.string().optional().describe("Exact value from the app summary's component_libraries. Selects a shipped pack or a published workspace library on its own: a component_library or component_pack sent with it must name the same library."),
       component_pack: external_exports.string().regex(/^[a-z0-9]+$/i).optional().describe(COMPONENT_PACK_DESCRIPTION)
     },
     async handler(requested) {
       try {
         const headerFollowsMenu = requested.navigation_hidden === true && (requested.hide_header === void 0 || requested.hide_logo === void 0);
-        const args = requested.navigation_hidden === true ? { ...requested, hide_header: requested.hide_header ?? true, hide_logo: requested.hide_logo ?? true } : requested;
-        if (args.library_selection !== void 0) {
-          checkedLibrarySelection(args.library_selection, args.component_library, args.component_pack);
+        const withHeader = requested.navigation_hidden === true ? { ...requested, hide_header: requested.hide_header ?? true, hide_logo: requested.hide_logo ?? true } : requested;
+        if (withHeader.library_selection !== void 0) {
+          checkedLibrarySelection(withHeader.library_selection, withHeader.component_library, withHeader.component_pack);
         }
+        const { component_library: _library, component_pack: _pack, ...selected } = withHeader;
+        const args = withHeader.library_selection !== void 0 ? selected : withHeader;
         const changed = SETTING_KEYS.filter((key) => args[key] !== void 0);
         if (!changed.length)
           throw new Error("update_app_settings requires at least one setting field.");
@@ -1062,12 +1071,12 @@ function updateAppSettingsTool(client) {
         let theme;
         if (args.theme_id) {
           const themes = await client.listAppThemes();
-          const selected = themes.find((candidate) => candidate.id === args.theme_id);
-          if (!selected)
+          const selected2 = themes.find((candidate) => candidate.id === args.theme_id);
+          if (!selected2)
             throw new Error(`Theme "${args.theme_id}" is not available in the active workspace.`);
-          if (selected.isDisabled)
-            throw new Error(`Theme "${selected.name}" is disabled and cannot be selected.`);
-          theme = selected;
+          if (selected2.isDisabled)
+            throw new Error(`Theme "${selected2.name}" is disabled and cannot be selected.`);
+          theme = selected2;
         }
         const globalSettings = {
           ...args.canvas_background_color !== void 0 ? { canvasBackgroundColor: args.canvas_background_color } : {},
@@ -1378,13 +1387,15 @@ function dropTableTool(client) {
     }
   };
 }
-var querySchema = external_exports.object({
+var queryShape = {
   client_ref: external_exports.string().optional(),
   datasource_id: external_exports.string(),
   name: external_exports.string(),
   options: external_exports.record(external_exports.string(), external_exports.any()),
-  kind: external_exports.string().optional()
-});
+  kind: external_exports.string().optional(),
+  folder_id: external_exports.string().optional().describe("An existing query folder (id or exact name, from list_query_folders or create_query_folders) to save the query in, at its top. Needs ToolJet 3.20.146-lts or 3.21.23-beta or later and a draft version that is not released (checked with one read); omit to save it at the top level.")
+};
+var querySchema = external_exports.object(queryShape);
 function addQueriesTool(client) {
   return {
     name: "add_queries",
@@ -1394,10 +1405,11 @@ function addQueriesTool(client) {
       destructiveHint: false,
       openWorldHint: false
     },
-    description: "Save query definitions in the ToolJet app editor; this is an authoring operation. It never executes the SQL, code, API requests, or datasource operations described by options. Options are stored configuration for later app use, not commands invoked during this call. Create MANY queries in a single call (all share version_id). Prefer this over repeated add_query when building an app. Each query names its own datasource_id and options. Call get_datasource_query_schema for the operations you use before constructing those options. The batch resolves datasource kinds once, contract-validates every query before any writes, and returns {queries,warnings,validation}. ToolJet has no query bulk transaction: a rare partial failure names every persisted query; do not retry the whole batch. Creates are serialized per version within this MCP client. Optional client_ref aliases declared in this batch are resolved in its query bindings/RunJS when unambiguous; existing runtime names take precedence. Pass app_id for a Code mode app: its queries must read the signed-in user as {{globals.server.currentUser.*}} (resolved on the server), and {{globals.currentUser.*}} (resolved in the browser) is refused.",
+    description: "Save query definitions in the ToolJet app editor; this is an authoring operation. It never executes the SQL, code, API requests, or datasource operations described by options. Options are stored configuration for later app use, not commands invoked during this call. Create MANY queries in a single call (all share version_id). Prefer this over repeated add_query when building an app. Each query names its own datasource_id and options. Call get_datasource_query_schema for the operations you use before constructing those options. The batch resolves datasource kinds once, contract-validates every query before any writes, and returns {queries,warnings,validation}. ToolJet has no query bulk transaction: a rare partial failure names every persisted query; do not retry the whole batch. Creates are serialized per version within this MCP client. Optional client_ref aliases declared in this batch are resolved in its query bindings/RunJS when unambiguous; existing runtime names take precedence. Pass app_id for a Code mode app: its queries must read the signed-in user as {{globals.server.currentUser.*}} (resolved on the server), and {{globals.currentUser.*}} (resolved in the browser) is refused. Optional folder_id per query (or one folder_id for the whole batch) saves it inside an existing query folder; an unknown folder fails before any write, and the placement is read back (a miss is a warning).",
     inputSchema: {
       version_id: external_exports.string(),
       app_id: external_exports.string().optional().describe("the owning app; use with script queries or transformations on a pinned version"),
+      folder_id: external_exports.string().optional().describe("A query folder for every query that does not name its own folder_id."),
       queries: external_exports.array(querySchema).min(1)
     },
     async handler(args) {
@@ -1446,15 +1458,37 @@ function addQueriesTool(client) {
           kind,
           options: query.options
         }))));
-        const result = await client.createQueries({
-          versionId: args.version_id,
-          queries: resolved.map(({ query, kind }) => ({
-            dataSourceId: query.datasource_id,
-            name: query.name,
-            options: query.options,
-            kind
-          }))
-        });
+        const folderIds = await resolveQueryFolderIds(client, { versionId: args.version_id, appId: args.app_id }, resolved.map(({ query }) => query.folder_id), args.folder_id);
+        const placing = folderIds.some(Boolean);
+        const placed = [];
+        let result;
+        try {
+          result = await client.createQueries({
+            versionId: args.version_id,
+            queries: resolved.map(({ query, kind }, index) => ({
+              dataSourceId: query.datasource_id,
+              name: query.name,
+              options: query.options,
+              kind,
+              ...folderIds[index] ? { folderId: folderIds[index] } : {}
+            })),
+            ...placing ? {
+              onCreated: (index, query) => {
+                if (folderIds[index])
+                  placed.push({ query_id: query.query_id, name: query.name, folder_id: folderIds[index] });
+              }
+            } : {}
+          });
+        } catch (error) {
+          if (placed.length && error instanceof Error) {
+            const unplaced = await queryPlacementWarnings(client, args.version_id, placed);
+            if (unplaced.length)
+              error.message += ` Placement: ${unplaced.join(" ")}`;
+          }
+          throw error;
+        }
+        if (placing)
+          warnings.push(...await queryPlacementWarnings(client, args.version_id, placed));
         return ok({ queries: result, warnings, validation: validations });
       } catch (err) {
         return fail(err);
@@ -1527,7 +1561,7 @@ function codeAppDataTool(client) {
         if (![args.tables, args.seed_data, args.queries].some((items) => items?.length)) {
           return fail(new Error("code_app_data needs at least one table, seed_data entry or query."));
         }
-        const summary = await client.getAppSummary(args.app_id);
+        const summary = await readVersionForWrite(client, args.app_id, args.version_id);
         const versionId = args.version_id ?? summary.version_id;
         if (!versionId)
           return fail(new Error(`App ${args.app_id} has no editing version to add queries to.`));
@@ -2371,7 +2405,7 @@ function getAppTool(client) {
     }
   };
 }
-var APP_FIELDS = ["app_id", "name", "version_id", "editor_frozen", "environment", "component_library", "component_libraries"];
+var APP_FIELDS = ["app_id", "name", "version_id", "home_page_id", "editor_frozen", "environment", "component_library", "component_libraries"];
 var PAGE_FIELDS = ["id", "name", "handle", "icon", "hidden", "index", "is_page_group", "page_group_id"];
 var COMPONENT_FIELDS = [
   "id",
@@ -2805,7 +2839,7 @@ function deletePageTool(client) {
     },
     async handler(args) {
       try {
-        const before = await client.getAppSummary(args.app_id);
+        const before = await readVersionForWrite(client, args.app_id, args.version_id);
         const page = before.pages.find((candidate) => candidate.id === args.page_id);
         if (!page)
           throw new Error(`delete_page: page ${args.page_id} was not found in app ${args.app_id}.`);
@@ -2814,6 +2848,9 @@ function deletePageTool(client) {
         }
         if (page.handle === "home" || page.name === "Home") {
           throw new Error("delete_page: the native Home page cannot be deleted; rename, restyle, or reorder it with update_pages.");
+        }
+        if (before.home_page_id && page.id === before.home_page_id) {
+          throw new Error(`delete_page: page "${page.name ?? page.id}" is this version's home page and cannot be deleted; rename, restyle, or reorder it with update_pages.`);
         }
         const ownedSourceIds = /* @__PURE__ */ new Set([page.id, ...page.components.map((component) => component.id)]);
         const incomingEvents = before.events.filter((event) => !ownedSourceIds.has(event.sourceId ?? "") && [...ownedSourceIds].some((targetId) => containsExactValue(event.event, targetId)));
@@ -2826,7 +2863,7 @@ function deletePageTool(client) {
           pageId: args.page_id,
           deleteAssociatedPages: args.delete_associated_pages
         });
-        const after = await client.getAppSummary(args.app_id);
+        const after = await client.getAppSummary(args.app_id, args.version_id);
         if (after.pages.some((candidate) => candidate.id === args.page_id)) {
           throw new Error(`delete_page: ToolJet returned success but page ${args.page_id} still exists.`);
         }
@@ -2894,7 +2931,7 @@ function addQueryTool(client) {
         });
         return ok({
           ...result,
-          warnings,
+          warnings: [...warnings, ...result?.warnings ?? []],
           validation: { kind: datasource.kind, operation: validation.operation, schema_found: validation.schemaFound }
         });
       } catch (err) {
@@ -3014,11 +3051,13 @@ function addComponentsTool(client) {
       const pageWarnings = [];
       let summary;
       try {
-        summary = await client.getAppSummary(args.app_id);
-      } catch {
+        summary = await readVersionForWrite(client, args.app_id, args.version_id);
+      } catch (error) {
+        if (error instanceof VersionMismatchError)
+          return fail(error);
         pageWarnings.push("Existing-page geometry and binding aliases were not checked because the app summary was unavailable; use exact runtime names and verify the target page.");
       }
-      if (summary?.version_id && summary.version_id !== args.version_id) {
+      if (summary?.version_id && !sameVersionId(summary.version_id, args.version_id)) {
         return fail(new Error("Cannot validate this write: the app summary is for a different editing version. Refresh the app version before adding components."));
       }
       if (summary)
@@ -3113,13 +3152,15 @@ function addComponentBatchesTool(client) {
       let summary;
       if (needsAliases || targetsExistingParent) {
         try {
-          summary = await client.getAppSummary(args.app_id);
-          if (summary.version_id && summary.version_id !== args.version_id) {
+          summary = await readVersionForWrite(client, args.app_id, args.version_id);
+          if (summary.version_id && !sameVersionId(summary.version_id, args.version_id)) {
             return fail(new Error("Cannot normalize this write against a different editing version. Refresh the app version."));
           }
           if (needsAliases)
             aliasWarnings.push(...normalizePlanBindingAliases({ pages }, summary));
-        } catch {
+        } catch (error) {
+          if (error instanceof VersionMismatchError)
+            return fail(error);
           if (needsAliases)
             aliasWarnings.push("Batch component aliases were not normalized because existing names could not be read. Use exact runtime names.");
         }
@@ -3205,7 +3246,7 @@ function deleteComponentsTool(client) {
     },
     async handler(args) {
       try {
-        const before = await client.getAppSummary(args.app_id);
+        const before = await readVersionForWrite(client, args.app_id, args.version_id);
         const page = before.pages.find((candidate) => candidate.id === args.page_id);
         if (!page)
           throw new Error(`delete_components: page ${args.page_id} was not found.`);
@@ -3258,7 +3299,7 @@ function deleteComponentsTool(client) {
           pageId: args.page_id,
           componentIds: args.component_ids
         });
-        const after = await client.getAppSummary(args.app_id);
+        const after = await client.getAppSummary(args.app_id, args.version_id);
         const remaining = after.pages.flatMap((candidate) => candidate.components).filter((component) => requested.has(component.id));
         if (remaining.length) {
           throw new Error(`delete_components: ToolJet returned success but these components still exist: ` + remaining.map((component) => component.id).join(", "));
@@ -3317,7 +3358,7 @@ function addEventsTool(client) {
     },
     async handler(args) {
       try {
-        const summary = await client.getAppSummary(args.app_id);
+        const summary = await readVersionForWrite(client, args.app_id, args.version_id);
         const events = args.events.map((event) => ({
           sourceId: event.source_id ?? event.component_id,
           sourceType: event.source_type ?? "component",
@@ -3374,7 +3415,7 @@ function addQueryLifecyclesTool(client) {
     },
     async handler(args) {
       try {
-        const summary = await client.getAppSummary(args.app_id);
+        const summary = await readVersionForWrite(client, args.app_id, args.version_id);
         const queryId = idByName(summary.queries);
         const componentId = idByName(summary.pages.flatMap((page) => page.components));
         const expanded = expandQueryLifecycles(summary, args.lifecycles.map((lifecycle) => ({
@@ -3449,9 +3490,10 @@ function updateQueryTool(client) {
         let currentDatasourceId;
         let originalDatasourceAvailable = false;
         let kind = args.kind;
+        let kindVerified = false;
         if (args.app_id || !input.query_id) {
           if (args.app_id)
-            summary = await client.getAppSummary(args.app_id, args.version_id);
+            summary = await readVersionForWrite(client, args.app_id, args.version_id);
           const queries = summary?.queries ?? await client.getQueries(args.version_id);
           const scope = args.app_id ? `in app "${args.app_id}"` : `in version "${args.version_id}"`;
           const resolution = resolveRef(queries, args.query_id, "Query", scope);
@@ -3463,6 +3505,7 @@ function updateQueryTool(client) {
           stored = query;
           args = { ...args, query_id: query.id };
           currentDatasourceId = query.data_source_id;
+          kindVerified = !!query.kind;
           kind = query.kind ?? kind;
         }
         if (args.datasource_id) {
@@ -3476,9 +3519,10 @@ function updateQueryTool(client) {
             return fail(new Error(`Datasource "${args.datasource_id}" is not available on version "${args.version_id}".`));
           }
           kind = datasource.kind;
+          kindVerified = true;
         }
         await refuseBrowserUser(client, args.app_id, [{ name: args.name ?? input.query_id ?? args.query_id, options: args.options }]);
-        const prepared = prepareQueryOptionsForWrite(kind, args.options);
+        const prepared = prepareQueryOptionsForWrite(kind, args.options, void 0, { kindVerified });
         if (prepared.errors.length)
           return fail(new Error(prepared.errors.join(" ")));
         const warnings = [...resolutionWarnings, ...prepared.warnings];
@@ -3538,6 +3582,7 @@ function updateQueryTool(client) {
           }
           throw error;
         }
+        warnings.push(...result?.warnings ?? []);
         return ok({
           ...result,
           ...args.datasource_id ? { datasource_id: args.datasource_id } : {},
@@ -3582,7 +3627,7 @@ function deleteQueryTool(client) {
     },
     async handler(args) {
       try {
-        const before = await client.getAppSummary(args.app_id);
+        const before = await readVersionForWrite(client, args.app_id, args.version_id);
         const queryResolution = resolveRef(before.queries, args.query_id, "Query", `in app "${args.app_id}"`);
         if (!queryResolution.ok)
           throw new Error(`delete_query: ${queryResolution.error}`);
@@ -3624,7 +3669,7 @@ function deleteQueryTool(client) {
           throw new Error(`delete_query: refusing dangling references: ${[...new Set(references)].join("; ")}. Update or delete those references first.`);
         }
         const result = await client.deleteQuery({ queryId: args.query_id, versionId: args.version_id });
-        const after = await client.getAppSummary(args.app_id);
+        const after = await client.getAppSummary(args.app_id, args.version_id);
         if (after.queries.some((candidate) => candidate.id === query.id)) {
           throw new Error(`delete_query: ToolJet returned success but query ${query.id} still exists.`);
         }
@@ -3799,7 +3844,7 @@ function updateEventsTool(client) {
     async handler(args) {
       try {
         const updateType = args.update_type ?? "update";
-        const summary = await client.getAppSummary(args.app_id);
+        const summary = await readVersionForWrite(client, args.app_id, args.version_id);
         const updatesById = new Map(args.events.map((event) => [event.event_id, event]));
         const missingIds = args.events.filter((event) => !summary.events.some((persisted) => persisted.id === event.event_id)).map((event) => event.event_id);
         if (missingIds.length)
@@ -4417,6 +4462,11 @@ function registerTools(server2, client, runtime = runtimeFreshness, code = noCod
     addQueriesTool(client),
     updateQueryTool(client),
     deleteQueryTool(client),
+    listQueryFoldersTool(client),
+    createQueryFoldersTool(client),
+    moveQueriesTool(client),
+    renameQueryFolderTool(client),
+    deleteQueryFolderTool(client),
     runQueryTool(client),
     runQueriesTool(client),
     addComponentTool(client),
@@ -4437,11 +4487,13 @@ function registerTools(server2, client, runtime = runtimeFreshness, code = noCod
   tools.push(...workflowMutationTools(client), ...workflowOperationTools(client));
   tools.push(renameAppTool(client));
   const exposedTools = includeLegacySingularCreateTools() ? tools : tools.filter((tool) => !LEGACY_SINGULAR_CREATE_TOOL_NAMES.has(tool.name));
+  const permissionTools = [];
+  const offPlan = appPermissionsOffPlan(client);
   for (const tool of exposedTools) {
     if (tool.name === "verify_page_render" && !canRender)
       continue;
     const { name, handler } = tool;
-    server2.registerTool(name, {
+    const registered2 = server2.registerTool(name, {
       title: tool.title,
       description: tool.description,
       inputSchema: sharedInputSchema(tool),
@@ -4451,10 +4503,24 @@ function registerTools(server2, client, runtime = runtimeFreshness, code = noCod
       if (status.restart_required && name !== "get_runtime_info") {
         return staleRuntimeResult(status);
       }
+      if (APP_PERMISSION_TOOL_NAMES.has(name) && await offPlan)
+        return appPermissionPlanRefusal();
       const { branch_id, ...input } = args;
       return withRuntimeStatus(await withBranchContext(branch_id ?? client.branchId, () => handler(input)), status);
     }));
+    if (APP_PERMISSION_TOOL_NAMES.has(name))
+      permissionTools.push(registered2);
   }
+  void offPlan.then((off) => {
+    if (off)
+      for (const tool of permissionTools)
+        tool?.disable();
+  });
+}
+function appPermissionsOffPlan(client) {
+  if (typeof client.getLicenseFeatureAccess !== "function")
+    return Promise.resolve(false);
+  return Promise.resolve().then(() => client.getLicenseFeatureAccess()).then((features) => planLacksAppPermissions(features)).catch(() => false);
 }
 function managementActionTools(sources) {
   const factories = {
@@ -4573,6 +4639,26 @@ var metadataOf = (resource, catalog) => {
     ...dataVersion ? { _meta: { data_version: dataVersion, ...catalog ? { catalog_version: catalog } : {} } } : {}
   };
 };
+var PACK_PART = "component-schemas.json";
+var catalogUris = new Map(CATALOG_RESOURCES.map((resource) => [resource.uri, resource]));
+function withoutPackVersions(result) {
+  const resources = result?.resources;
+  if (!Array.isArray(resources))
+    return result;
+  return {
+    ...result,
+    resources: resources.map((entry) => {
+      const resource = typeof entry?.uri === "string" ? catalogUris.get(entry.uri) : void 0;
+      if (!resource || !entry._meta)
+        return entry;
+      const { catalog_version: _catalog, data_version: dataVersion, ...meta } = entry._meta;
+      if (resource.file !== PACK_PART && dataVersion !== void 0)
+        meta.data_version = dataVersion;
+      const { _meta: _dropped, ...rest } = entry;
+      return Object.keys(meta).length ? { ...rest, _meta: meta } : rest;
+    })
+  };
+}
 var registered = /* @__PURE__ */ new WeakMap();
 function refreshCatalogResources() {
   const set = activePackSet();
@@ -4600,10 +4686,14 @@ function scopeHandlers(server2, packs, ready) {
   void ready.finally(() => done = true);
   const settled = async () => {
     if (done)
-      return;
+      return true;
     let timer;
-    await Promise.race([ready, new Promise((resolve3) => timer = setTimeout(resolve3, PACKS_WAIT_MS))]);
+    const inTime = await Promise.race([
+      ready.then(() => true),
+      new Promise((resolve3) => timer = setTimeout(() => resolve3(false), PACKS_WAIT_MS))
+    ]);
     clearTimeout(timer);
+    return inTime;
   };
   const registerTool = server2.registerTool.bind(server2);
   server2.registerTool = (name, config, callback) => registerTool(name, config, async (...args) => {
@@ -4618,7 +4708,16 @@ function scopeHandlers(server2, packs, ready) {
       return inPackSet(packs, () => callback(...a));
     });
   };
+  const protocol = server2.server;
+  const setRequestHandler = protocol.setRequestHandler.bind(protocol);
+  protocol.setRequestHandler = (schema, handler) => setRequestHandler(schema, methodOf(schema) !== LIST_RESOURCES ? handler : async (...a) => {
+    const inTime = await settled();
+    const listed = await inPackSet(packs, () => handler(...a));
+    return inTime ? listed : withoutPackVersions(listed);
+  });
 }
+var LIST_RESOURCES = ListResourcesRequestSchema.shape.method.value;
+var methodOf = (schema) => schema?.shape?.method?.value;
 function buildConfiguredServer(config) {
   return createConfiguredServer(config, { sessionToken: config.sessionToken, pat: config.pat });
 }
