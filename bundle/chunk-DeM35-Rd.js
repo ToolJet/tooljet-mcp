@@ -1,15 +1,15 @@
 import { createRequire } from "node:module";
-import { h as hasNonEmptyDefinition, b as bodyParentId, i as isFlexContainerType, a as batchChildOrders, c as childOrderProperty, d as appendedChildOrders, e as isCodeModeApp, f as definition, g as codeCliProblem, n as nodeCatalog, v as validateGraph, s as specSchema, j as compileGraph, k as assertWorkflowJavaScript, l as controlFlowEdges, m as humanConfigurationErrors } from "./chunk-DxVVwtsp.js";
-import { ax as downgradeFlexForLibrary, as as resolvePackSlot, ac as tableQuotaError, ay as staticBooleanBinding, az as TableQuotaError, aA as packDefaultDefinition, aB as toLibraryComponent, aC as missingLibraryPins, aD as booleanBindingValue, aE as isCanonicalStaticBooleanBinding, aF as libraryTypeOf, aG as paintsDarkCanvasInLightMode } from "./chunk-CH7trMQ7.js";
-import { b0 as external_exports, b5 as resolveComponentLibrary, b6 as componentLibraryChoices, b2 as fail, b4 as ok, b7 as savedComponentLibrary, b8 as checkedLibrarySelection, b1 as defaultPack, b9 as COMPONENT_PACK_DESCRIPTION, ba as exposeActions } from "./chunk-BrAuMUJC.js";
-import { e as encodeComponentParent, d as decodeComponentParent, i as isPackContainerType, n as assertPageIcon, o as isMisplacedStyleKey } from "./chunk-AFZuiu-N.js";
-import { a as assertPersistableQueryToggles, r as runpyReturnError, n as normalizeWorkflowQueryOptions, c as assertWorkflowQueryOptions, w as workflowMappingMatches, d as normalizeQueryOptions, v as validateQueryOptions, i as issueMessages } from "./chunk-CoM2nfYL.js";
+import { c as codeCliProblem } from "./chunk-Bd-LWBrJ.js";
+import { ai as tableQuotaError, ao as staticBooleanBinding, ap as TableQuotaError, aq as booleanBindingValue, ar as isCanonicalStaticBooleanBinding, as as paintsDarkCanvasInLightMode, al as __commonJS } from "./chunk-DZXxYcdm.js";
+import { e as external_exports, v as downgradeFlexForLibrary, f as resolvePackSlot, w as resolveComponentLibrary, u as componentLibraryChoices, x as packDefaultDefinition, y as toLibraryComponent, z as missingLibraryPins, A as libraryTypeOf, n as fail, q as ok, B as savedComponentLibrary, C as checkedLibrarySelection, j as defaultPack, D as COMPONENT_PACK_DESCRIPTION, t as exposeActions } from "./chunk-BGvpTPFR.js";
+import { h as hasNonEmptyDefinition, a as bodyParentId, c as isFlexContainerType, d as batchChildOrders, e as childOrderProperty, f as appendedChildOrders, i as isCodeModeApp, g as definition } from "./chunk-BV333oHt.js";
+import { aA as branchIdFor, az as sameVersionId, aB as versionIdentityOf, aC as APP_UUID, aD as VersionMismatchError, aE as versionBranchMismatch } from "./chunk-8rCEVd_k.js";
+import { e as encodeComponentParent, d as decodeComponentParent, i as isPackContainerType, y as assertPageIcon, n as isMisplacedStyleKey } from "./chunk-COTXqrMO.js";
+import { d as assertPersistableQueryToggles, a as normalizeToolJetDbSqlMode, r as runpyReturnError, e as normalizeWorkflowQueryOptions, f as assertWorkflowQueryOptions, w as workflowMappingMatches } from "./chunk-B3XvD02u.js";
 import { randomUUID, createHash } from "node:crypto";
-import { AsyncLocalStorage } from "node:async_hooks";
-import { readFileSync, existsSync } from "node:fs";
-import { homedir } from "node:os";
-import { join, dirname, resolve } from "node:path";
 import { isDeepStrictEqual } from "node:util";
+import { existsSync, readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 createRequire(import.meta.url);
 var record = (value) => value && typeof value === "object" && !Array.isArray(value) ? value : {};
@@ -243,11 +243,11 @@ function createAppVersionLifecycle(auth, getApp) {
       ...environmentId ? { current_environment_id: environmentId } : {}
     };
   }
-  async function available(appId, v, env2) {
-    const data2 = await (await request(`/api/app-environments/${enc(env2.id)}/versions?app_id=${enc(appId)}`)).json();
+  async function available(appId, v, env) {
+    const data2 = await (await request(`/api/app-environments/${enc(env.id)}/versions?app_id=${enc(appId)}`)).json();
     const rows = data2.appVersions ?? data2.app_versions;
     if (!Array.isArray(rows) || !rows.some((row) => row.id === v.id)) {
-      throw new Error(`Version ${v.name} is not available in ${env2.name}. No promotion or release was performed.`);
+      throw new Error(`Version ${v.name} is not available in ${env.name}. No promotion or release was performed.`);
     }
   }
   async function list(appId) {
@@ -257,9 +257,9 @@ function createAppVersionLifecycle(auth, getApp) {
   }
   async function switchEnvironment(appId, versionId, environmentName) {
     const v = await version(appId, versionId);
-    const env2 = environment(await environments(appId), environmentName);
-    await available(appId, v, env2);
-    return { ...selection(appId, v, env2.id), environment_name: env2.name };
+    const env = environment(await environments(appId), environmentName);
+    await available(appId, v, env);
+    return { ...selection(appId, v, env.id), environment_name: env.name };
   }
   async function promote(appId, versionId, environmentName) {
     let v = await version(appId, versionId);
@@ -588,257 +588,6 @@ var workflowOperations = {
     execution: true
   }
 };
-var branchContext = new AsyncLocalStorage();
-var withBranchContext = (branchId2, fn) => branchContext.run(branchId2, fn);
-var currentBranchId = () => branchContext.getStore();
-function branchIdFor(config) {
-  const requested = branchContext.getStore();
-  if (config.branchId && requested && config.branchId !== requested) {
-    throw new Error("This build is pinned to another branch. Start a build from the intended branch.");
-  }
-  return config.branchId ?? requested;
-}
-var SESSION_TOKEN_HEADER = "x-tooljet-session";
-var WORKSPACE_ID_HEADER = "x-tooljet-workspace-id";
-var WORKSPACE_SLUG_HEADER = "x-tooljet-workspace-slug";
-var BRANCH_ID_HEADER = "x-tooljet-branch-id";
-var PAT_HEADER = "x-tooljet-pat";
-var BASE_URL_HEADER = "x-tooljet-url";
-var CUSTOMER_ID_HEADER = "x-tooljet-customer-id";
-var ALLOWED_API_ORIGINS_VAR = "MCP_ALLOWED_API_ORIGINS";
-var GATEWAY_URL_VAR = "MCP_GATEWAY_URL";
-var GATEWAY_TOKEN_VAR = "MCP_GATEWAY_TOKEN";
-function storedCliLogin(explicitApiUrl) {
-  const file = env("TOOLJET_CREDENTIALS_FILE") ?? join(homedir(), ".tooljet", "credentials.json");
-  let store;
-  try {
-    store = JSON.parse(readFileSync(file, "utf8"));
-  } catch {
-    return void 0;
-  }
-  const entry = store?.default ? store.workspaces?.[store.default] : void 0;
-  if (!entry?.url || !entry.apiToken)
-    return void 0;
-  let origin;
-  try {
-    origin = new URL(entry.url).origin;
-  } catch {
-    return void 0;
-  }
-  if (explicitApiUrl) {
-    try {
-      if (new URL(explicitApiUrl).origin !== origin)
-        return void 0;
-    } catch {
-      return void 0;
-    }
-  }
-  return { apiUrl: origin, pat: entry.apiToken };
-}
-function env(name) {
-  const value = process.env[name]?.trim();
-  return value ? value : void 0;
-}
-function allowedApiOrigins() {
-  const raw = env(ALLOWED_API_ORIGINS_VAR);
-  if (!raw)
-    return [];
-  return raw.split(",").map((entry) => entry.trim()).filter(Boolean).map((entry) => {
-    let parsed;
-    try {
-      parsed = new URL(entry);
-    } catch {
-      throw new Error(`${ALLOWED_API_ORIGINS_VAR} contains an entry that is not a valid URL: "${entry}".`);
-    }
-    if (parsed.protocol !== "https:") {
-      throw new Error(`${ALLOWED_API_ORIGINS_VAR} entry "${entry}" must use https \u2014 it could never match a request.`);
-    }
-    return parsed.origin;
-  });
-}
-function readHeader(headers, name) {
-  const raw = headers[name] ?? headers[name.toLowerCase()];
-  const value = Array.isArray(raw) ? raw[0] : raw;
-  const trimmed = value?.trim();
-  return trimmed ? trimmed : void 0;
-}
-var gatewayOriginCache = /* @__PURE__ */ new Map();
-var GATEWAY_CACHE_TTL_MS = 6e4;
-async function checkOriginWithGateway(customerId, origin) {
-  const cacheKey = `${customerId} ${origin}`;
-  const cached = gatewayOriginCache.get(cacheKey);
-  if (cached && cached.expiresAt > Date.now())
-    return cached.allowed;
-  const gatewayUrl = env(GATEWAY_URL_VAR);
-  const gatewayToken = env(GATEWAY_TOKEN_VAR);
-  if (!gatewayUrl || !gatewayToken)
-    return false;
-  let allowed = false;
-  try {
-    const res = await fetch(new URL("/internal/mcp/verify-origin", gatewayUrl), {
-      method: "POST",
-      headers: { authorization: gatewayToken, "content-type": "application/json" },
-      body: JSON.stringify({ customer_id: customerId, origin }),
-      signal: AbortSignal.timeout(5e3)
-    });
-    if (res.ok) {
-      const body = await res.json();
-      allowed = body.allowed === true;
-    }
-  } catch {
-    allowed = false;
-  }
-  gatewayOriginCache.set(cacheKey, { allowed, expiresAt: Date.now() + GATEWAY_CACHE_TTL_MS });
-  return allowed;
-}
-var gatewayResolveCache = /* @__PURE__ */ new Map();
-async function resolveApiUrlFromGateway(customerId) {
-  const cached = gatewayResolveCache.get(customerId);
-  if (cached && cached.expiresAt > Date.now())
-    return cached.result;
-  const gatewayUrl = env(GATEWAY_URL_VAR);
-  const gatewayToken = env(GATEWAY_TOKEN_VAR);
-  let result = { url: void 0, verified: false };
-  if (gatewayUrl && gatewayToken) {
-    try {
-      const res = await fetch(new URL("/internal/mcp/verify-origin", gatewayUrl), {
-        method: "POST",
-        headers: { authorization: gatewayToken, "content-type": "application/json" },
-        body: JSON.stringify({ customer_id: customerId }),
-        signal: AbortSignal.timeout(5e3)
-      });
-      if (res.ok) {
-        const body = await res.json();
-        if ("host_name" in body) {
-          const path = body.subpath ? `/${body.subpath.replace(/^\/+|\/+$/g, "")}` : "";
-          result = { url: body.host_name ? `https://${body.host_name}${path}` : void 0, verified: true };
-        }
-      }
-    } catch {
-      result = { url: void 0, verified: false };
-    }
-  }
-  gatewayResolveCache.set(customerId, { result, expiresAt: Date.now() + GATEWAY_CACHE_TTL_MS });
-  return result;
-}
-async function validateApiUrl(raw, customerId) {
-  let parsed;
-  try {
-    parsed = new URL(raw);
-  } catch {
-    throw new Error(`${BASE_URL_HEADER} must be a valid absolute URL.`);
-  }
-  if (parsed.protocol !== "https:") {
-    throw new Error(`${BASE_URL_HEADER} must use https.`);
-  }
-  if (parsed.search || parsed.hash || parsed.username || parsed.password) {
-    throw new Error(`${BASE_URL_HEADER} must carry no query, hash, or credentials.`);
-  }
-  const inStaticList = allowedApiOrigins().includes(parsed.origin);
-  const verifiedViaGateway = !inStaticList && customerId ? await checkOriginWithGateway(customerId, parsed.origin) : false;
-  if (!inStaticList && !verifiedViaGateway) {
-    throw new Error(`${BASE_URL_HEADER} origin "${parsed.origin}" is not in ${ALLOWED_API_ORIGINS_VAR} and did not verify against the Gateway. Add it to that comma-separated list, or confirm ${CUSTOMER_ID_HEADER} is being sent.`);
-  }
-  const path = parsed.pathname === "/" ? "" : parsed.pathname.replace(/\/$/, "");
-  return { apiUrl: parsed.origin + path, customerVerified: verifiedViaGateway ? true : void 0 };
-}
-async function identityFromHeaders(headers, { allowPat = true } = {}) {
-  const sessionToken = readHeader(headers, SESSION_TOKEN_HEADER);
-  const workspaceId = readHeader(headers, WORKSPACE_ID_HEADER);
-  const branchId2 = readHeader(headers, BRANCH_ID_HEADER);
-  const pat = readHeader(headers, PAT_HEADER);
-  const rawApiUrl = readHeader(headers, BASE_URL_HEADER);
-  const customerId = readHeader(headers, CUSTOMER_ID_HEADER);
-  let apiUrl;
-  let customerVerified;
-  if (rawApiUrl) {
-    const validated = await validateApiUrl(rawApiUrl, customerId);
-    apiUrl = validated.apiUrl;
-    customerVerified = validated.customerVerified;
-  } else if (customerId) {
-    const resolved = await resolveApiUrlFromGateway(customerId);
-    apiUrl = resolved.url;
-    customerVerified = resolved.verified ? true : void 0;
-  }
-  if (pat) {
-    if (!allowPat) {
-      throw new Error(`${PAT_HEADER} is not accepted by this server. It acts only on behalf of a signed-in user: send ${SESSION_TOKEN_HEADER} with ${WORKSPACE_ID_HEADER}.`);
-    }
-    if (sessionToken)
-      throw new Error(`Send either ${PAT_HEADER} or ${SESSION_TOKEN_HEADER}, not both.`);
-    return { pat, apiUrl, customerVerified, ...branchId2 ? { branchId: branchId2 } : {} };
-  }
-  if (!sessionToken && !workspaceId) {
-    return apiUrl || customerVerified ? { apiUrl, customerVerified } : void 0;
-  }
-  if (!sessionToken) {
-    throw new Error(`${WORKSPACE_ID_HEADER} was sent without ${SESSION_TOKEN_HEADER}.`);
-  }
-  if (!workspaceId) {
-    throw new Error(`${SESSION_TOKEN_HEADER} was sent without ${WORKSPACE_ID_HEADER}.`);
-  }
-  return {
-    sessionToken,
-    workspaceId,
-    ...branchId2 ? { branchId: branchId2 } : {},
-    workspaceSlug: readHeader(headers, WORKSPACE_SLUG_HEADER),
-    apiUrl,
-    customerVerified
-  };
-}
-function loadConfig(identity) {
-  const explicitApiUrl = env("TOOLJET_URL");
-  const explicitAppUrl = env("TOOLJET_DEPLOYMENT_URL") ?? env("TOOLJET_APP_URL");
-  const staticApiUrl = explicitApiUrl ?? explicitAppUrl ?? "http://localhost:3000";
-  if (identity) {
-    const apiUrl2 = identity.apiUrl ?? staticApiUrl;
-    const appUrl2 = identity.appUrl ?? explicitAppUrl ?? identity.apiUrl ?? explicitApiUrl ?? "http://localhost:8082";
-    const viewerUrl = identity.viewerUrl ?? appUrl2;
-    if (identity.pat)
-      return { apiUrl: apiUrl2, appUrl: appUrl2, viewerUrl, pat: identity.pat, ...identity.branchId ? { branchId: identity.branchId } : {} };
-    return {
-      apiUrl: apiUrl2,
-      appUrl: appUrl2,
-      viewerUrl,
-      sessionToken: identity.sessionToken,
-      isOAuthDelegation: identity.isOAuthDelegation,
-      oauthGrantId: identity.oauthGrantId,
-      workspaceId: identity.workspaceId,
-      workspaceSlug: identity.workspaceSlug,
-      ...identity.branchId ? { branchId: identity.branchId } : {}
-    };
-  }
-  const apiUrl = staticApiUrl;
-  const appUrl = explicitAppUrl ?? explicitApiUrl ?? "http://localhost:8082";
-  const sessionToken = env("TOOLJET_SESSION_TOKEN");
-  const stored = !env("TOOLJET_PAT") && !sessionToken ? storedCliLogin(explicitApiUrl ?? explicitAppUrl) : void 0;
-  const pat = env("TOOLJET_PAT") ?? stored?.pat;
-  const workspaceId = env("TOOLJET_WORKSPACE_ID");
-  if (stored) {
-    return {
-      apiUrl: stored.apiUrl,
-      appUrl: explicitAppUrl ?? stored.apiUrl,
-      pat: stored.pat,
-      ...env("TOOLJET_BRANCH_ID") ? { branchId: env("TOOLJET_BRANCH_ID") } : {}
-    };
-  }
-  if (!pat && !sessionToken) {
-    throw new Error(`TOOLJET_SESSION_TOKEN or TOOLJET_PAT is required. For a standalone server, create a personal access token in ToolJet under Settings \u2192 Access tokens, in the workspace you want this server to act on, and set TOOLJET_PAT. A shared HTTP server instead receives the acting user per request via the ${SESSION_TOKEN_HEADER} header. Or sign in once with \`tooljet auth login\`.`);
-  }
-  if (sessionToken && !workspaceId) {
-    throw new Error("TOOLJET_WORKSPACE_ID is required alongside TOOLJET_SESSION_TOKEN.");
-  }
-  return {
-    apiUrl,
-    appUrl,
-    viewerUrl: appUrl,
-    pat,
-    sessionToken,
-    workspaceId,
-    workspaceSlug: env("TOOLJET_WORKSPACE_SLUG"),
-    ...env("TOOLJET_BRANCH_ID") ? { branchId: env("TOOLJET_BRANCH_ID") } : {}
-  };
-}
 var record2 = (x) => x && typeof x === "object" && !Array.isArray(x) ? x : {};
 var required = (x, label) => {
   if (typeof x !== "string" || !x)
@@ -980,6 +729,16 @@ function createWorkflowClient(auth, config, queries) {
     async createWorkflowQuery(params) {
       if (params.dataSourceId)
         await queries.assertDatasourceAllowed(params.dataSourceId, params.versionId);
+      let warnings;
+      if (params.kind === "tooljetdb" && params.dataSourceId) {
+        const sources = await queries.listDatasources(params.versionId).catch(() => []);
+        if (sources.find((source) => source.id === params.dataSourceId)?.kind === "tooljetdb") {
+          const { options, notes } = normalizeToolJetDbSqlMode(params.options, { aliases: false });
+          params = { ...params, options };
+          if (notes.length)
+            warnings = [`ToolJet DB query: ${notes.join("; ")}.`];
+        }
+      }
       const body = record2(await request("/api/data-queries/workflow-node", {
         app_id: params.workflowId,
         app_version_id: params.versionId,
@@ -988,7 +747,11 @@ function createWorkflowClient(auth, config, queries) {
         options: params.options,
         ...params.dataSourceId ? { data_source_id: params.dataSourceId } : {}
       }));
-      return { query_id: required(body.id, "created workflow query ID"), name: required(body.name, "created workflow query name") };
+      return {
+        query_id: required(body.id, "created workflow query ID"),
+        name: required(body.name, "created workflow query name"),
+        ...warnings ? { warnings } : {}
+      };
     },
     async run(workflowId, versionId, environmentId, params, step) {
       const snapshot = await get(workflowId, versionId);
@@ -1345,6 +1108,17 @@ var RESERVED_SUGGESTIONS = {
 function normalized(value) {
   return value.trim().toLowerCase();
 }
+function ownIdColumnWithoutPrimaryKey(columns) {
+  if (columns.some((column) => column.primaryKey))
+    return void 0;
+  return columns.find((column) => column.name === "id");
+}
+function ownIdColumnError(tableName, columns) {
+  const own = ownIdColumnWithoutPrimaryKey(columns);
+  if (!own || normalizeType(own.type) === "serial")
+    return void 0;
+  return `Table "${tableName}" declares column "id" as "${own.type}" but marks no column primaryKey, so ToolJet DB would add its own serial "id" primary key beside it and refuse the table. Drop the "id" column (a serial id primary key is added automatically), or mark it primaryKey: true to key the table on it.`;
+}
 function validateTableBatch(tables) {
   const errors = [];
   const tablesByName = /* @__PURE__ */ new Map();
@@ -1371,6 +1145,9 @@ function validateTableBatch(tables) {
         errors.push(`Table "${table.tableName}" column "${column.name}" has type "${column.type}", which ToolJet DB does not accept. Use one of: string, integer, bigint, serial, number (double precision), boolean, timestamp, jsonb.` + (/^(numeric|money|dec)/i.test(column.type.trim()) ? " numeric is not supported. For money choose on purpose: integer cents where sums must be exact, or number shown with a currency format for prices; never swap one in silently." : ""));
       }
     }
+    const ownIdError = ownIdColumnError(table.tableName, table.columns);
+    if (ownIdError)
+      errors.push(ownIdError);
     for (const foreignKey of table.foreignKeys ?? []) {
       if (foreignKey.columns.length !== foreignKey.referencedColumns.length) {
         errors.push(`Table "${table.tableName}" foreign key to "${foreignKey.referencedTable}" must have the same number of local and referenced columns.`);
@@ -1478,6 +1255,15 @@ var workspaceFoldersResponse = external_exports.object({
     folder_apps: external_exports.array(external_exports.object({ app_id: external_exports.string().min(1) }))
   }))
 });
+var queryFoldersResponse = external_exports.object({
+  folders: external_exports.array(external_exports.object({ id: external_exports.string().min(1), name: external_exports.string() }).loose()),
+  folderMappings: external_exports.array(external_exports.object({
+    parentId: external_exports.string().nullable().optional(),
+    childId: external_exports.string().min(1),
+    childType: external_exports.string(),
+    index: external_exports.number()
+  }).loose())
+}).loose();
 var workspaceAppsResponse = external_exports.object({
   apps: external_exports.array(external_exports.object({ id: external_exports.string().min(1) }).loose()),
   meta: external_exports.object({ folder_count: external_exports.number().int().nonnegative() }).loose()
@@ -1517,6 +1303,7 @@ function workspaceAccessKeys(type) {
     return ["canEdit", "canView"];
   return WORKSPACE_ACCESS_KEYS.filter((key) => !["canConfigure", "canUse"].includes(key));
 }
+var APP_LOOKUP_PAGE_LIMIT = 50;
 var PartialWriteError = class extends Error {
   completed;
   failures;
@@ -1629,16 +1416,20 @@ var TOOLJET_DB_DATA_TYPES = /* @__PURE__ */ new Set([
   "timestamp with time zone",
   "jsonb"
 ]);
+function columnDefaultDto(dataType, defaultValue) {
+  return dataType === "boolean" && typeof defaultValue === "boolean" ? String(defaultValue) : defaultValue;
+}
 function tableColumnDto(column) {
+  const dataType = normalizeType(column.type);
   return {
     column_name: column.name,
-    data_type: normalizeType(column.type),
+    data_type: dataType,
     constraints_type: {
       is_not_null: !!column.notNull || !!column.primaryKey,
       is_primary_key: !!column.primaryKey,
       is_unique: !!column.unique || !!column.primaryKey
     },
-    ...column.defaultValue !== void 0 ? { column_default: column.defaultValue } : {},
+    ...column.defaultValue !== void 0 ? { column_default: columnDefaultDto(dataType, column.defaultValue) } : {},
     ...column.configurations ? { configurations: column.configurations } : {}
   };
 }
@@ -1970,31 +1761,85 @@ function createClient(auth, config) {
   async function getQueryAppSummary(versionId, appId) {
     if (!appId && lastAppVersion?.versionId === versionId)
       appId = lastAppVersion.appId;
-    if (appId)
-      return getAppSummary(appId, versionId);
+    return getAppSummary(appId || await findAppForVersion(versionId), versionId);
+  }
+  async function findAppForVersion(versionId) {
+    const owns = (app) => app.editing_version?.id === versionId || app.current_version_id === versionId || Boolean(app.app_versions?.some((version) => version.id === versionId));
+    const inVersions = async (ids, tolerant) => {
+      for (const id2 of ids) {
+        const res = await auth.authedFetch(`/api/apps/${encodeURIComponent(id2)}/versions?includeDefaultBranchVersions=true`);
+        if (res.status === 403 || res.status === 404 || tolerant && !res.ok)
+          continue;
+        await assertOk(res, "find target app version");
+        const { versions } = await res.json();
+        if (versions.some((version) => version.id === versionId))
+          return id2;
+      }
+      return void 0;
+    };
     const candidates = /* @__PURE__ */ new Set();
+    const morePages = /* @__PURE__ */ new Map();
     for (const type of ["front-end", "module", "workflow"]) {
       const res = await auth.authedFetch(`/api/apps?all=true&type=${type}`);
       if (res.status === 403)
         continue;
       await assertOk(res, "find app for script query");
-      const { apps } = await res.json();
+      const { apps, meta } = await res.json();
       for (const app of apps) {
-        if (app.editing_version?.id === versionId || app.current_version_id === versionId || app.app_versions?.some((version) => version.id === versionId))
-          return getAppSummary(app.id, versionId);
+        if (owns(app))
+          return app.id;
         candidates.add(app.id);
       }
+      if (typeof meta?.total_pages === "number" && meta.total_pages > 1)
+        morePages.set(type, meta.total_pages);
     }
-    for (const id2 of candidates) {
-      const res = await auth.authedFetch(`/api/apps/${encodeURIComponent(id2)}/versions?includeDefaultBranchVersions=true`);
-      if (res.status === 403 || res.status === 404)
-        continue;
-      await assertOk(res, "find target app version");
-      const { versions } = await res.json();
-      if (versions.some((version) => version.id === versionId))
-        return getAppSummary(id2, versionId);
+    const found = await inVersions(candidates, false);
+    if (found)
+      return found;
+    const later = /* @__PURE__ */ new Set();
+    for (const [type, pages] of morePages) {
+      for (let page2 = 2; page2 <= Math.min(pages, APP_LOOKUP_PAGE_LIMIT); page2++) {
+        const res = await auth.authedFetch(`/api/apps?all=true&type=${type}&page=${page2}`).catch(() => void 0);
+        if (!res?.ok)
+          break;
+        const { apps } = await res.json().catch(() => ({ apps: [] }));
+        for (const app of apps ?? []) {
+          if (owns(app))
+            return app.id;
+          if (!candidates.has(app.id))
+            later.add(app.id);
+        }
+      }
     }
+    const paged = await inVersions(later, true);
+    if (paged)
+      return paged;
     throw new Error("Cannot find the target version in your accessible apps. Pass its app_id to check it directly.");
+  }
+  async function getVersionEditState(versionId, appId) {
+    if (!appId && lastAppVersion?.versionId === versionId)
+      appId = lastAppVersion.appId;
+    const owner = appId || await findAppForVersion(versionId);
+    const full = await getAppVersion(owner, versionId, "getVersionEditState", { write: true });
+    const editing = full.editing_version ?? full.editingVersion;
+    const releasePointer = "current_version_id" in full ? full.current_version_id : "currentVersionId" in full ? full.currentVersionId : void 0;
+    const missing = [
+      !("status" in editing) || editing.status !== null && typeof editing.status !== "string" ? "draft status" : "",
+      releasePointer === void 0 ? "release pointer" : "",
+      typeof full.should_freeze_editor !== "boolean" ? "editor freeze flag" : ""
+    ].filter(Boolean);
+    if (missing.length) {
+      throw new Error(`ToolJet's version read for ${versionId} has no ${missing.join(", ")}`);
+    }
+    if (full.id)
+      lastAppVersion = { appId: full.id, versionId };
+    return {
+      appId: full.id ?? owner,
+      status: editing.status,
+      released: String(releasePointer ?? "").toLowerCase() === versionId.toLowerCase(),
+      frozen: full.should_freeze_editor === true,
+      ...typeof full.editorEnvironment?.name === "string" ? { environment: full.editorEnvironment.name } : {}
+    };
   }
   async function codeAppsRefuseScripts() {
     const res = await auth.authedFetch("/api/config");
@@ -2047,20 +1892,37 @@ function createClient(auth, config) {
       ...decodedParent && decodedParent.slotName !== "body" ? { slot_name: decodedParent.slotName } : {}
     };
   }
-  async function getAppSummary(appId, versionId) {
-    let full;
-    if (versionId) {
-      const res = await auth.authedFetch(`/api/v2/apps/${encodeURIComponent(appId)}/versions/${encodeURIComponent(versionId)}?mode=edit`);
-      await assertOk(res, "getAppSummary.version");
-      full = await res.json();
-      const returnedVersionId = full.editing_version?.id ?? full.editingVersion?.id;
-      if (returnedVersionId !== versionId) {
-        throw new Error(`ToolJet getAppSummary.version failed: requested version ${versionId}, but the response identified ${String(returnedVersionId)}.`);
-      }
-    } else {
-      full = await getApp(appId);
+  async function getAppVersion(appId, versionId, action, options = {}) {
+    const read = async (id2) => {
+      const res = await auth.authedFetch(`/api/v2/apps/${encodeURIComponent(id2)}/versions/${encodeURIComponent(versionId)}?mode=edit`);
+      if (!res.ok)
+        return { res };
+      const full = await res.json();
+      return { full, served: full.editing_version?.id ?? full.editingVersion?.id, res };
+    };
+    let result = await read(appId);
+    if (!APP_UUID.test(appId) && (!result.full || !sameVersionId(result.served, versionId))) {
+      const resolved = (await getApp(appId).catch(() => void 0))?.id;
+      if (typeof resolved === "string" && resolved !== appId)
+        result = await read(resolved);
     }
+    await assertOk(result.res, action);
+    if (!sameVersionId(result.served, versionId)) {
+      throw new VersionMismatchError(`ToolJet ${action} failed: requested version ${versionId}, but the response identified ${String(result.served)}.`);
+    }
+    if (options.write) {
+      const mismatch = versionBranchMismatch(versionIdentityOf(result.full), versionId);
+      if (mismatch)
+        throw new VersionMismatchError(`ToolJet ${action} refused: ${mismatch}`);
+    }
+    return result.full;
+  }
+  async function getAppSummary(appId, versionId) {
+    const full = versionId ? await getAppVersion(appId, versionId, "getAppSummary.version") : await getApp(appId);
     const editingId = full.editing_version?.id ?? full.editingVersion?.id;
+    const homePageId = full.editing_version?.home_page_id ?? full.editing_version?.homePageId ?? full.editingVersion?.homePageId;
+    const released = full.current_version_id ?? full.currentVersionId;
+    const frozen = full.should_freeze_editor === true || typeof editingId === "string" && sameVersionId(released, editingId);
     if (editingId && full.id)
       lastAppVersion = { appId: full.id, versionId: editingId };
     const pages = (full.pages ?? []).map((p) => ({
@@ -2098,7 +1960,9 @@ function createClient(auth, config) {
       build_mode: full.build_mode ?? full.buildMode ?? (isCodeModeApp(full) ? "code" : "visual"),
       component_library: componentLibrary,
       component_libraries: componentLibraryChoices(),
-      ...full.should_freeze_editor === true ? { editor_frozen: true } : {},
+      ...frozen ? { editor_frozen: true } : {},
+      ...typeof homePageId === "string" && homePageId ? { home_page_id: homePageId } : {},
+      ...versionIdentityOf(full),
       ...typeof full.editorEnvironment?.name === "string" ? { environment: full.editorEnvironment.name } : {},
       pages,
       queries,
@@ -2425,7 +2289,7 @@ function createClient(auth, config) {
         throw new Error("ToolJet could not confirm release permissions. Use the version menu or update the ToolJet server to a version with release preflight support.");
       }
       const path2 = plan.data.environment_path;
-      if (path2[0].id !== version.environmentId || new Set(path2.map((env2) => env2.id)).size !== path2.length) {
+      if (path2[0].id !== version.environmentId || new Set(path2.map((env) => env.id)).size !== path2.length) {
         throw new Error("Cannot verify the release path from the selected environment.");
       }
       return { ...version, path: path2 };
@@ -2484,7 +2348,7 @@ function createClient(auth, config) {
       if (publish) {
         await put(versionPath, { status: "PUBLISHED" }, "releaseApp.save");
         const saved = await readPlanAfterSave();
-        if (saved.path.length !== path.length || saved.path.some((env2, i) => env2.id !== path[i].id)) {
+        if (saved.path.length !== path.length || saved.path.some((env, i) => env.id !== path[i].id)) {
           throw new Error("The release path changed after saving. Check the version menu before retrying.");
         }
         if (saved.status !== "PUBLISHED" || saved.environmentId !== initial.environmentId) {
@@ -2512,20 +2376,20 @@ function createClient(auth, config) {
         }
       }
       const observed = await readVersion(false, AbortSignal.timeout(1e4)).catch(() => void 0);
-      const env2 = path.find((env3) => env3.id === observed?.environmentId);
-      if (!observed || !env2) {
+      const env = path.find((env2) => env2.id === observed?.environmentId);
+      if (!observed || !env) {
         throw new Error(`${String(error)}. Could not verify the version's current state. Check the version menu before retrying.`);
       }
       if (error instanceof SavedBuildScanRequired && observed.status === "PUBLISHED") {
-        throw new ReleaseScanTimeout(env2.name);
+        throw new ReleaseScanTimeout(env.name);
       }
-      const nextAction = env2.id === destination.id ? "release" : "promote";
+      const nextAction = env.id === destination.id ? "release" : "promote";
       let guidance = "You can continue editing this draft.";
       if (observed.status === "PUBLISHED") {
         const retry = lostResponse ? "Retry release_app" : "Resolve the reported issue, then retry release_app";
-        guidance = `${retry} from ${env2.name}, or use the version menu to ${nextAction} it manually. Create a new draft to chat or edit.`;
+        guidance = `${retry} from ${env.name}, or use the version menu to ${nextAction} it manually. Create a new draft to chat or edit.`;
       }
-      throw new Error(`${String(error)}. The version is ${observed.status === "DRAFT" ? "a draft" : "saved"} in ${env2.name}. ${guidance}`);
+      throw new Error(`${String(error)}. The version is ${observed.status === "DRAFT" ? "a draft" : "saved"} in ${env.name}. ${guidance}`);
     }
     const app = await getApp(appId).catch(() => void 0);
     if ((app?.current_version_id ?? app?.currentVersionId) !== versionId) {
@@ -2557,7 +2421,7 @@ function createClient(auth, config) {
       if (page2.icon !== void 0)
         assertPageIcon(page2.icon, `Page "${page2.name}"`);
     }
-    const app = await getApp(params.appId);
+    const app = await getAppVersion(params.appId, params.versionId, "createPages.read", { write: true });
     const existingPages = app.pages ?? [];
     const highestPersistedIndex = existingPages.reduce((highest, page2) => {
       const index = pageOrderIndex(page2);
@@ -2610,7 +2474,7 @@ function createClient(auth, config) {
     let persistedById = /* @__PURE__ */ new Map();
     if (createdEntries.some((page2) => page2.icon || page2.hidden)) {
       try {
-        const refreshed = await getApp(params.appId);
+        const refreshed = await getAppVersion(params.appId, params.versionId, "createPages.readback");
         persistedById = new Map((refreshed.pages ?? []).map((page2) => [page2.id, page2]));
         for (const entry of createdEntries) {
           const page2 = persistedById.get(entry.id);
@@ -2662,7 +2526,7 @@ function createClient(auth, config) {
     if (!updates.length && !order) {
       throw new Error("ToolJet updatePages failed: provide at least one page update or a complete page order.");
     }
-    const app = await getApp(params.appId);
+    const app = await getAppVersion(params.appId, params.versionId, "updatePages.read", { write: true });
     const pages = app.pages ?? [];
     const pagesById = new Map(pages.map((page2) => [String(page2.id), page2]));
     const editingVersion = app.editing_version ?? app.editingVersion ?? {};
@@ -2739,7 +2603,7 @@ function createClient(auth, config) {
       });
       await assertOk(response, "updatePages reorder");
     }
-    const refreshed = await getApp(params.appId);
+    const refreshed = await getAppVersion(params.appId, params.versionId, "updatePages.readback");
     const refreshedPages = refreshed.pages ?? [];
     const refreshedById = new Map(refreshedPages.map((page2) => [String(page2.id), page2]));
     for (const update of updates) {
@@ -2888,12 +2752,16 @@ function createClient(auth, config) {
         throw new Error(`ToolJet createTable failed: foreign key references missing local columns: ${missing.join(", ")}`);
       }
     }
+    const ownIdError = ownIdColumnError(params.tableName, params.columns);
+    if (ownIdError)
+      throw new Error(`ToolJet createTable failed: ${ownIdError}`);
+    const ownId = ownIdColumnWithoutPrimaryKey(params.columns);
     const orgId = await auth.getOrganizationId();
-    let cols = params.columns.map(tableColumnDto);
+    let cols = params.columns.map((column) => tableColumnDto(column === ownId ? { ...column, primaryKey: true } : column));
     if (params.columns.some((column) => column.primaryKey) && !params.columns.some((column) => column.name.toLowerCase() === "id")) {
       cols = [...cols, { column_name: "id", data_type: "serial", constraints_type: { is_not_null: true, is_primary_key: false, is_unique: true } }];
     }
-    if (!params.columns.some((column) => column.primaryKey)) {
+    if (!params.columns.some((column) => column.primaryKey) && !ownId) {
       cols = [
         {
           column_name: "id",
@@ -3156,10 +3024,19 @@ function createClient(auth, config) {
       params = { ...params, options: (await resolveWorkflowReference(auth, params.options, params.versionId)).options };
     }
     await assertDatasourceAllowed(params.dataSourceId, params.versionId);
+    let warnings;
+    const sourceKind = datasourceIdentities.get(`${await auth.getOrganizationId()}:${params.dataSourceId}`)?.kind;
+    if (kind === "tooljetdb" && sourceKind === "tooljetdb") {
+      const { options, notes } = normalizeToolJetDbSqlMode(params.options, { aliases: false });
+      params = { ...params, options };
+      if (notes.length)
+        warnings = [`ToolJet DB query: ${notes.join("; ")}.`];
+    }
     const res = await auth.authedFetch(`/api/data-queries/data-sources/${params.dataSourceId}/versions/${params.versionId}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ kind, name: params.name, options: params.options })
+      // folder_id only when asked: a server older than query folders may refuse a property it does not know.
+      body: JSON.stringify({ kind, name: params.name, options: params.options, ...params.folderId ? { folder_id: params.folderId } : {} })
     });
     await assertOk(res, "createQuery");
     const body = await res.json();
@@ -3170,7 +3047,7 @@ function createClient(auth, config) {
         throw new PartialWriteError("createQuery", [{ query_id: body.id, name: body.name }], [String(error)]);
       }
     }
-    return { query_id: body.id, name: body.name };
+    return { query_id: body.id, name: body.name, ...warnings ? { warnings } : {} };
   }
   async function createQueries(params) {
     const batchCheck = (async () => {
@@ -3187,9 +3064,13 @@ function createClient(auth, config) {
       dataSourceId: q.dataSourceId,
       name: q.name,
       options: q.options,
-      kind: q.kind
+      kind: q.kind,
+      ...q.folderId ? { folderId: q.folderId } : {}
     }, batchCheck)));
-    const completed = settled.flatMap((result) => result.status === "fulfilled" ? [result.value] : result.reason instanceof PartialWriteError ? result.reason.completed : []);
+    const saved = settled.map((result) => result.status === "fulfilled" ? [result.value] : result.reason instanceof PartialWriteError ? result.reason.completed : []);
+    if (params.onCreated)
+      saved.forEach((queries, index) => queries.forEach((query2) => params.onCreated(index, query2)));
+    const completed = saved.flat();
     const failures = settled.flatMap((result, index) => result.status === "rejected" ? [`${params.queries[index].name}: ${result.reason instanceof Error ? result.reason.message : String(result.reason)}`] : []);
     if (failures.length)
       throw new PartialWriteError("createQueries", completed, failures);
@@ -3515,6 +3396,12 @@ function createClient(auth, config) {
   async function updateQuery(params) {
     assertPersistableQueryToggles(params.options, `ToolJet updateQuery refused query "${params.queryId}"`);
     const query2 = await assertQueryDatasourceAllowed(params.queryId, params.versionId);
+    const modeNotes = [];
+    if (query2.kind === "tooljetdb") {
+      const sqlMode = normalizeToolJetDbSqlMode(params.options, { aliases: false });
+      params = { ...params, options: sqlMode.options };
+      modeNotes.push(...sqlMode.notes);
+    }
     if (query2.kind === "runpy") {
       const message = runpyReturnError(params.options.code);
       if (message)
@@ -3540,7 +3427,7 @@ function createClient(auth, config) {
         throw new PartialWriteError("updateQuery", [{ query_id: params.queryId, datasource_id: query2.data_source_id }], [String(error)]);
       }
     }
-    return { query_id: params.queryId };
+    return { query_id: params.queryId, ...modeNotes.length ? { warnings: [`ToolJet DB query: ${modeNotes.join("; ")}.`] } : {} };
   }
   async function verifyWorkflowMapping(queryId, versionId, options) {
     try {
@@ -3590,6 +3477,51 @@ function createClient(auth, config) {
       ...query2,
       ...query2.data_source_id ? { datasource_settings_url: datasourceManagementUrl(orgSlug, query2.data_source_id) } : {}
     }));
+  }
+  async function listQueryFolders(versionId) {
+    const res = await auth.authedFetch(`/api/data-query-folders?appVersionId=${encodeURIComponent(versionId)}`);
+    await assertOk(res, "listQueryFolders");
+    const parsed = queryFoldersResponse.safeParse(await res.json());
+    if (!parsed.success)
+      throw new Error("Unexpected query folders response from ToolJet.");
+    return parsed.data;
+  }
+  async function createQueryFolder(versionId, name) {
+    const res = await auth.authedFetch("/api/data-query-folders", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name, appVersionId: versionId })
+    });
+    await assertOk(res, "createQueryFolder");
+    const body = await res.json();
+    if (typeof body.folder?.id !== "string")
+      throw new Error("Unexpected create query folder response from ToolJet.");
+    return { id: body.folder.id, name: typeof body.folder.name === "string" ? body.folder.name : name };
+  }
+  async function renameQueryFolder(folderId, name) {
+    const res = await auth.authedFetch(`/api/data-query-folders/${encodeURIComponent(folderId)}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name })
+    });
+    await assertOk(res, "renameQueryFolder");
+  }
+  async function deleteQueryFolder(folderId) {
+    const res = await auth.authedFetch(`/api/data-query-folders/${encodeURIComponent(folderId)}`, {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      // folder_and_queries would delete the queries without delete_query's reference checks: never sent.
+      body: JSON.stringify({ mode: "folder_only" })
+    });
+    await assertOk(res, "deleteQueryFolder");
+  }
+  async function reorderQueryFolderItems(items) {
+    const res = await auth.authedFetch("/api/data-query-folders/batch-reorder", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ items })
+    });
+    await assertOk(res, "reorderQueryFolderItems");
   }
   async function getQuery(queryId, versionId) {
     const query2 = (await getQueries(versionId)).find((candidate) => candidate.id === queryId);
@@ -3722,6 +3654,10 @@ function createClient(auth, config) {
     return { updated: params.events.length };
   }
   async function deleteEvent(params) {
+    const app = await getAppVersion(params.appId, params.versionId, "deleteEvent.read", { write: true });
+    if (Array.isArray(app.events) && !app.events.some((event) => sameVersionId(event.id, params.eventId))) {
+      throw new Error(`No event "${params.eventId}" in version "${params.versionId}". Nothing was deleted.`);
+    }
     const res = await auth.authedFetch(`/api/v2/apps/${params.appId}/versions/${params.versionId}/events/${params.eventId}`, { method: "DELETE" });
     await assertOk(res, "deleteEvent");
     return { deleted: true };
@@ -3822,6 +3758,12 @@ function createClient(auth, config) {
     updateQueryDatasource,
     deleteQuery,
     getQueries,
+    listQueryFolders,
+    getVersionEditState,
+    createQueryFolder,
+    renameQueryFolder,
+    deleteQueryFolder,
+    reorderQueryFolderItems,
     getQuery,
     hasRows,
     runQuery,
@@ -3982,13 +3924,13 @@ function createAppTool(client) {
       destructiveHint: false,
       openWorldHint: false
     },
-    description: 'Create a new ToolJet app with a first version and home page. Returns app_id, version_id, home_page_id, editor_url, viewer_url, datasources_url, app_url (a backward-compatible alias for editor_url), and the theme that was applied. Honor explicit or selected themes first. Otherwise derive a theme from a brand, industry or customer type (see references/themes.md) and pass theme:{name, definition}; include complete brand, text, border, systemStatus and surface tokens with light/dark values, not a font-only or partial definition. It is created once per workspace by name and applied. Otherwise the app gets the standard theme ("ToolJet Modern": neutral greys, hairline borders, 8/6/12 radii, blue primary). Pass theme:"workspace_default" to leave the app on the workspace default, or an existing theme name/id to reuse one. No theme is ever set as the workspace default. If a theme cannot be created (for example a licence gate) the app is still created and the result carries a theme warning. New apps are built in ToolJet UI 2.0 (component_library "ui2": types starting with Shad, laid out in FlexContainers); pass component_library "ui1" only when the user asks for the classic ToolJet widgets. For a Code mode app (React code, built with the code_app_* tools) pass build_mode "code": the build mode is fixed when the app is created, so an app created without it stays visual. A Code mode app takes no theme, component_library or component_pack (its look lives in its code); call code_app_scaffold with its app_id next.',
+    description: `Create a new ToolJet app with a first version and home page. Returns app_id, version_id, home_page_id, editor_url, viewer_url, datasources_url, app_url (a backward-compatible alias for editor_url), and the theme that was applied. Honor explicit or selected themes first. Otherwise derive a theme from a brand, industry or customer type (see references/themes.md) and pass theme:{name, definition}; include complete brand, text, border, systemStatus and surface tokens with light/dark values, not a font-only or partial definition. It is created once per workspace by name and applied. Otherwise the app gets the standard theme ("ToolJet Modern": neutral greys, hairline borders, 8/6/12 radii, blue primary). Pass theme:"workspace_default" to leave the app on the workspace default, or an existing theme name/id to reuse one. No theme is ever set as the workspace default. If a theme cannot be created (for example a licence gate) the app is still created and the result carries a theme warning. New apps are built in ToolJet UI 2.0 (component_library "ui2", laid out in FlexContainers; on a ToolJet that ships component packs its widgets are the app pack's Lib_<pack>_* types from get_component_catalog, elsewhere the types starting with Shad); pass component_library "ui1" only when the user asks for the classic ToolJet widgets. For a Code mode app (React code, built with the code_app_* tools) pass build_mode "code": the build mode is fixed when the app is created, so an app created without it stays visual. A Code mode app takes no theme, component_library or component_pack (its look lives in its code); call code_app_scaffold with its app_id next.`,
     inputSchema: {
       name: external_exports.string().min(1),
       theme: external_exports.union([external_exports.string().min(1), derivedThemeSchema]).optional(),
       app_mode: external_exports.enum(["light", "dark"]).optional().describe("Open the app in this mode. Pass 'dark' when the request asks for a dark app, so the theme's dark values paint every surface; never paint dark backgrounds by hand on a light-mode app."),
       component_library: external_exports.enum(["ui1", "ui2"]).optional().describe('The component library the app is built in, saved on the app (the components panel lists it). Default "ui2", ToolJet UI 2.0; "ui1" (ToolJet UI 1.0, the native widgets) only when the user asks for it.'),
-      library_selection: external_exports.string().optional().describe("Exact picker value published in the workspace catalog; use for a named pack or custom library."),
+      library_selection: external_exports.string().optional().describe("Exact picker value published in the workspace catalog; use for a named pack or custom library. It selects the library on its own: a component_library or component_pack sent with it must name the same library."),
       component_pack: external_exports.string().regex(/^[a-z0-9]+$/i).optional().describe(COMPONENT_PACK_DESCRIPTION),
       build_mode: external_exports.enum(["visual", "code"]).optional().describe('How the app is built, fixed at creation. Default "visual" (ToolJet components on the canvas). "code" makes a Code mode app: React code written with the code_app_* tools. Ask the user which they want when the request does not say.')
     },
@@ -4293,318 +4235,636 @@ function themeActionTools(source) {
   return exposeActions(source, themes);
 }
 createRequire(import.meta.url);
-var capabilityRequestSchema = external_exports.object({
-  version_id: external_exports.string().uuid()
-}).strict();
-var datasourceCapabilitySchema = external_exports.enum(["query", "ai-model", "email"]);
-var workflowCapabilityReportSchema = external_exports.object({
-  version_id: external_exports.string().uuid(),
-  authorable_node_types: external_exports.array(external_exports.string()),
-  datasources: external_exports.array(external_exports.object({
-    id: external_exports.string(),
-    name: external_exports.string(),
-    kind: external_exports.string(),
-    capabilities: external_exports.array(datasourceCapabilitySchema)
-  }).strict())
-}).strict();
-var AI_DATASOURCE_KINDS = /* @__PURE__ */ new Set(["openai", "anthropic", "gemini", "mistral_ai"]);
-var EMAIL_DATASOURCE_KINDS = /* @__PURE__ */ new Set(["smtp", "sendgrid", "mailgun"]);
-function datasourceCapabilities(kind) {
-  const capabilities = ["query"];
-  if (AI_DATASOURCE_KINDS.has(kind))
-    capabilities.push("ai-model");
-  if (EMAIL_DATASOURCE_KINDS.has(kind))
-    capabilities.push("email");
-  return capabilities;
-}
-async function getWorkflowCapabilities(client, input) {
-  const { version_id } = capabilityRequestSchema.parse(input);
-  const datasources = await client.workflows.listDatasources(version_id);
-  return workflowCapabilityReportSchema.parse({
-    version_id,
-    authorable_node_types: nodeCatalog.nodes.map((node) => node.type),
-    datasources: datasources.map((datasource) => ({
-      id: datasource.id,
-      name: datasource.name,
-      kind: datasource.kind,
-      capabilities: datasourceCapabilities(datasource.kind)
-    }))
-  });
-}
-function workflowReadiness(graph, structuralErrors) {
-  if (structuralErrors.length)
-    return { runtime_readiness: "blocked", blockers: structuralErrors };
-  const adjacency = new Map(graph.nodes.map((node) => [node.id, []]));
-  for (const edge of controlFlowEdges(graph))
-    adjacency.get(edge.source)?.push(edge.target);
-  const reachable = /* @__PURE__ */ new Set();
-  const visit = (id2) => {
-    if (reachable.has(id2))
-      return;
-    reachable.add(id2);
-    for (const target of adjacency.get(id2) ?? [])
-      visit(target);
-  };
-  for (const start of graph.nodes.filter((node) => node.type === "input" && node.data.nodeType === "start"))
-    visit(start.id);
-  const blockers = [];
-  for (const node of graph.nodes.filter((node2) => reachable.has(node2.id))) {
-    const issues = [];
-    if (node.type === "query" && node.data.looped === true && (typeof node.data.iterationValuesCode !== "string" || !node.data.iterationValuesCode.trim()))
-      issues.push("Loop requires an array expression.");
-    if (node.type === "human")
-      issues.push(...humanConfigurationErrors(node.data));
-    if (node.type === "wait") {
-      const duration = node.data.durationSeconds;
-      if (typeof duration !== "number" || !Number.isFinite(duration) || duration < 1 || duration > 2592e3)
-        issues.push("Wait duration must be between 1 second and 30 days.");
-    }
-    if (node.type === "filter" && [node.data.inputExpression, node.data.predicateExpression].some((value) => typeof value !== "string" || !value.trim()))
-      issues.push("Filter requires input and predicate expressions.");
-    if (node.type === "if-condition") {
-      const conditions = Array.isArray(node.data.conditions) ? node.data.conditions : [{ code: node.data.code }];
-      if (!conditions.length || conditions.some((branch) => !branch || typeof branch.code !== "string" || !branch.code.trim()))
-        issues.push("Every condition branch requires an expression.");
-    }
-    for (const message of issues)
-      blockers.push({ code: "node_configuration", path: `nodes.${node.id}`, message });
+var require_ipaddr = __commonJS({
+  "node_modules/ipaddr.js/lib/ipaddr.js"(exports, module) {
+    (function() {
+      var expandIPv6, ipaddr, ipv4Part, ipv4Regexes, ipv6Part, ipv6Regexes, matchCIDR, root, zoneIndex;
+      ipaddr = {};
+      root = this;
+      if (typeof module !== "undefined" && module !== null && module.exports) {
+        module.exports = ipaddr;
+      } else {
+        root["ipaddr"] = ipaddr;
+      }
+      matchCIDR = function(first, second, partSize, cidrBits) {
+        var part, shift;
+        if (first.length !== second.length) {
+          throw new Error("ipaddr: cannot match CIDR for objects with different lengths");
+        }
+        part = 0;
+        while (cidrBits > 0) {
+          shift = partSize - cidrBits;
+          if (shift < 0) {
+            shift = 0;
+          }
+          if (first[part] >> shift !== second[part] >> shift) {
+            return false;
+          }
+          cidrBits -= partSize;
+          part += 1;
+        }
+        return true;
+      };
+      ipaddr.subnetMatch = function(address, rangeList, defaultName) {
+        var k, len, rangeName, rangeSubnets, subnet;
+        if (defaultName == null) {
+          defaultName = "unicast";
+        }
+        for (rangeName in rangeList) {
+          rangeSubnets = rangeList[rangeName];
+          if (rangeSubnets[0] && !(rangeSubnets[0] instanceof Array)) {
+            rangeSubnets = [rangeSubnets];
+          }
+          for (k = 0, len = rangeSubnets.length; k < len; k++) {
+            subnet = rangeSubnets[k];
+            if (address.kind() === subnet[0].kind()) {
+              if (address.match.apply(address, subnet)) {
+                return rangeName;
+              }
+            }
+          }
+        }
+        return defaultName;
+      };
+      ipaddr.IPv4 = (function() {
+        function IPv4(octets) {
+          var k, len, octet;
+          if (octets.length !== 4) {
+            throw new Error("ipaddr: ipv4 octet count should be 4");
+          }
+          for (k = 0, len = octets.length; k < len; k++) {
+            octet = octets[k];
+            if (!(0 <= octet && octet <= 255)) {
+              throw new Error("ipaddr: ipv4 octet should fit in 8 bits");
+            }
+          }
+          this.octets = octets;
+        }
+        IPv4.prototype.kind = function() {
+          return "ipv4";
+        };
+        IPv4.prototype.toString = function() {
+          return this.octets.join(".");
+        };
+        IPv4.prototype.toNormalizedString = function() {
+          return this.toString();
+        };
+        IPv4.prototype.toByteArray = function() {
+          return this.octets.slice(0);
+        };
+        IPv4.prototype.match = function(other, cidrRange) {
+          var ref;
+          if (cidrRange === void 0) {
+            ref = other, other = ref[0], cidrRange = ref[1];
+          }
+          if (other.kind() !== "ipv4") {
+            throw new Error("ipaddr: cannot match ipv4 address with non-ipv4 one");
+          }
+          return matchCIDR(this.octets, other.octets, 8, cidrRange);
+        };
+        IPv4.prototype.SpecialRanges = {
+          unspecified: [[new IPv4([0, 0, 0, 0]), 8]],
+          broadcast: [[new IPv4([255, 255, 255, 255]), 32]],
+          multicast: [[new IPv4([224, 0, 0, 0]), 4]],
+          linkLocal: [[new IPv4([169, 254, 0, 0]), 16]],
+          loopback: [[new IPv4([127, 0, 0, 0]), 8]],
+          carrierGradeNat: [[new IPv4([100, 64, 0, 0]), 10]],
+          "private": [[new IPv4([10, 0, 0, 0]), 8], [new IPv4([172, 16, 0, 0]), 12], [new IPv4([192, 168, 0, 0]), 16]],
+          reserved: [[new IPv4([192, 0, 0, 0]), 24], [new IPv4([192, 0, 2, 0]), 24], [new IPv4([192, 88, 99, 0]), 24], [new IPv4([198, 51, 100, 0]), 24], [new IPv4([203, 0, 113, 0]), 24], [new IPv4([240, 0, 0, 0]), 4]]
+        };
+        IPv4.prototype.range = function() {
+          return ipaddr.subnetMatch(this, this.SpecialRanges);
+        };
+        IPv4.prototype.toIPv4MappedAddress = function() {
+          return ipaddr.IPv6.parse("::ffff:" + this.toString());
+        };
+        IPv4.prototype.prefixLengthFromSubnetMask = function() {
+          var cidr, i, k, octet, stop, zeros, zerotable;
+          zerotable = {
+            0: 8,
+            128: 7,
+            192: 6,
+            224: 5,
+            240: 4,
+            248: 3,
+            252: 2,
+            254: 1,
+            255: 0
+          };
+          cidr = 0;
+          stop = false;
+          for (i = k = 3; k >= 0; i = k += -1) {
+            octet = this.octets[i];
+            if (octet in zerotable) {
+              zeros = zerotable[octet];
+              if (stop && zeros !== 0) {
+                return null;
+              }
+              if (zeros !== 8) {
+                stop = true;
+              }
+              cidr += zeros;
+            } else {
+              return null;
+            }
+          }
+          return 32 - cidr;
+        };
+        return IPv4;
+      })();
+      ipv4Part = "(0?\\d+|0x[a-f0-9]+)";
+      ipv4Regexes = {
+        fourOctet: new RegExp("^" + ipv4Part + "\\." + ipv4Part + "\\." + ipv4Part + "\\." + ipv4Part + "$", "i"),
+        longValue: new RegExp("^" + ipv4Part + "$", "i")
+      };
+      ipaddr.IPv4.parser = function(string) {
+        var match, parseIntAuto, part, shift, value;
+        parseIntAuto = function(string2) {
+          if (string2[0] === "0" && string2[1] !== "x") {
+            return parseInt(string2, 8);
+          } else {
+            return parseInt(string2);
+          }
+        };
+        if (match = string.match(ipv4Regexes.fourOctet)) {
+          return (function() {
+            var k, len, ref, results;
+            ref = match.slice(1, 6);
+            results = [];
+            for (k = 0, len = ref.length; k < len; k++) {
+              part = ref[k];
+              results.push(parseIntAuto(part));
+            }
+            return results;
+          })();
+        } else if (match = string.match(ipv4Regexes.longValue)) {
+          value = parseIntAuto(match[1]);
+          if (value > 4294967295 || value < 0) {
+            throw new Error("ipaddr: address outside defined range");
+          }
+          return (function() {
+            var k, results;
+            results = [];
+            for (shift = k = 0; k <= 24; shift = k += 8) {
+              results.push(value >> shift & 255);
+            }
+            return results;
+          })().reverse();
+        } else {
+          return null;
+        }
+      };
+      ipaddr.IPv6 = (function() {
+        function IPv6(parts, zoneId) {
+          var i, k, l, len, part, ref;
+          if (parts.length === 16) {
+            this.parts = [];
+            for (i = k = 0; k <= 14; i = k += 2) {
+              this.parts.push(parts[i] << 8 | parts[i + 1]);
+            }
+          } else if (parts.length === 8) {
+            this.parts = parts;
+          } else {
+            throw new Error("ipaddr: ipv6 part count should be 8 or 16");
+          }
+          ref = this.parts;
+          for (l = 0, len = ref.length; l < len; l++) {
+            part = ref[l];
+            if (!(0 <= part && part <= 65535)) {
+              throw new Error("ipaddr: ipv6 part should fit in 16 bits");
+            }
+          }
+          if (zoneId) {
+            this.zoneId = zoneId;
+          }
+        }
+        IPv6.prototype.kind = function() {
+          return "ipv6";
+        };
+        IPv6.prototype.toString = function() {
+          return this.toNormalizedString().replace(/((^|:)(0(:|$))+)/, "::");
+        };
+        IPv6.prototype.toRFC5952String = function() {
+          var bestMatchIndex, bestMatchLength, match, regex, string;
+          regex = /((^|:)(0(:|$)){2,})/g;
+          string = this.toNormalizedString();
+          bestMatchIndex = 0;
+          bestMatchLength = -1;
+          while (match = regex.exec(string)) {
+            if (match[0].length > bestMatchLength) {
+              bestMatchIndex = match.index;
+              bestMatchLength = match[0].length;
+            }
+          }
+          if (bestMatchLength < 0) {
+            return string;
+          }
+          return string.substring(0, bestMatchIndex) + "::" + string.substring(bestMatchIndex + bestMatchLength);
+        };
+        IPv6.prototype.toByteArray = function() {
+          var bytes, k, len, part, ref;
+          bytes = [];
+          ref = this.parts;
+          for (k = 0, len = ref.length; k < len; k++) {
+            part = ref[k];
+            bytes.push(part >> 8);
+            bytes.push(part & 255);
+          }
+          return bytes;
+        };
+        IPv6.prototype.toNormalizedString = function() {
+          var addr, part, suffix;
+          addr = (function() {
+            var k, len, ref, results;
+            ref = this.parts;
+            results = [];
+            for (k = 0, len = ref.length; k < len; k++) {
+              part = ref[k];
+              results.push(part.toString(16));
+            }
+            return results;
+          }).call(this).join(":");
+          suffix = "";
+          if (this.zoneId) {
+            suffix = "%" + this.zoneId;
+          }
+          return addr + suffix;
+        };
+        IPv6.prototype.toFixedLengthString = function() {
+          var addr, part, suffix;
+          addr = (function() {
+            var k, len, ref, results;
+            ref = this.parts;
+            results = [];
+            for (k = 0, len = ref.length; k < len; k++) {
+              part = ref[k];
+              results.push(part.toString(16).padStart(4, "0"));
+            }
+            return results;
+          }).call(this).join(":");
+          suffix = "";
+          if (this.zoneId) {
+            suffix = "%" + this.zoneId;
+          }
+          return addr + suffix;
+        };
+        IPv6.prototype.match = function(other, cidrRange) {
+          var ref;
+          if (cidrRange === void 0) {
+            ref = other, other = ref[0], cidrRange = ref[1];
+          }
+          if (other.kind() !== "ipv6") {
+            throw new Error("ipaddr: cannot match ipv6 address with non-ipv6 one");
+          }
+          return matchCIDR(this.parts, other.parts, 16, cidrRange);
+        };
+        IPv6.prototype.SpecialRanges = {
+          unspecified: [new IPv6([0, 0, 0, 0, 0, 0, 0, 0]), 128],
+          linkLocal: [new IPv6([65152, 0, 0, 0, 0, 0, 0, 0]), 10],
+          multicast: [new IPv6([65280, 0, 0, 0, 0, 0, 0, 0]), 8],
+          loopback: [new IPv6([0, 0, 0, 0, 0, 0, 0, 1]), 128],
+          uniqueLocal: [new IPv6([64512, 0, 0, 0, 0, 0, 0, 0]), 7],
+          ipv4Mapped: [new IPv6([0, 0, 0, 0, 0, 65535, 0, 0]), 96],
+          rfc6145: [new IPv6([0, 0, 0, 0, 65535, 0, 0, 0]), 96],
+          rfc6052: [new IPv6([100, 65435, 0, 0, 0, 0, 0, 0]), 96],
+          "6to4": [new IPv6([8194, 0, 0, 0, 0, 0, 0, 0]), 16],
+          teredo: [new IPv6([8193, 0, 0, 0, 0, 0, 0, 0]), 32],
+          reserved: [[new IPv6([8193, 3512, 0, 0, 0, 0, 0, 0]), 32]]
+        };
+        IPv6.prototype.range = function() {
+          return ipaddr.subnetMatch(this, this.SpecialRanges);
+        };
+        IPv6.prototype.isIPv4MappedAddress = function() {
+          return this.range() === "ipv4Mapped";
+        };
+        IPv6.prototype.toIPv4Address = function() {
+          var high, low, ref;
+          if (!this.isIPv4MappedAddress()) {
+            throw new Error("ipaddr: trying to convert a generic ipv6 address to ipv4");
+          }
+          ref = this.parts.slice(-2), high = ref[0], low = ref[1];
+          return new ipaddr.IPv4([high >> 8, high & 255, low >> 8, low & 255]);
+        };
+        IPv6.prototype.prefixLengthFromSubnetMask = function() {
+          var cidr, i, k, part, stop, zeros, zerotable;
+          zerotable = {
+            0: 16,
+            32768: 15,
+            49152: 14,
+            57344: 13,
+            61440: 12,
+            63488: 11,
+            64512: 10,
+            65024: 9,
+            65280: 8,
+            65408: 7,
+            65472: 6,
+            65504: 5,
+            65520: 4,
+            65528: 3,
+            65532: 2,
+            65534: 1,
+            65535: 0
+          };
+          cidr = 0;
+          stop = false;
+          for (i = k = 7; k >= 0; i = k += -1) {
+            part = this.parts[i];
+            if (part in zerotable) {
+              zeros = zerotable[part];
+              if (stop && zeros !== 0) {
+                return null;
+              }
+              if (zeros !== 16) {
+                stop = true;
+              }
+              cidr += zeros;
+            } else {
+              return null;
+            }
+          }
+          return 128 - cidr;
+        };
+        return IPv6;
+      })();
+      ipv6Part = "(?:[0-9a-f]+::?)+";
+      zoneIndex = "%[0-9a-z]{1,}";
+      ipv6Regexes = {
+        zoneIndex: new RegExp(zoneIndex, "i"),
+        "native": new RegExp("^(::)?(" + ipv6Part + ")?([0-9a-f]+)?(::)?(" + zoneIndex + ")?$", "i"),
+        transitional: new RegExp("^((?:" + ipv6Part + ")|(?:::)(?:" + ipv6Part + ")?)" + (ipv4Part + "\\." + ipv4Part + "\\." + ipv4Part + "\\." + ipv4Part) + ("(" + zoneIndex + ")?$"), "i")
+      };
+      expandIPv6 = function(string, parts) {
+        var colonCount, lastColon, part, replacement, replacementCount, zoneId;
+        if (string.indexOf("::") !== string.lastIndexOf("::")) {
+          return null;
+        }
+        zoneId = (string.match(ipv6Regexes["zoneIndex"]) || [])[0];
+        if (zoneId) {
+          zoneId = zoneId.substring(1);
+          string = string.replace(/%.+$/, "");
+        }
+        colonCount = 0;
+        lastColon = -1;
+        while ((lastColon = string.indexOf(":", lastColon + 1)) >= 0) {
+          colonCount++;
+        }
+        if (string.substr(0, 2) === "::") {
+          colonCount--;
+        }
+        if (string.substr(-2, 2) === "::") {
+          colonCount--;
+        }
+        if (colonCount > parts) {
+          return null;
+        }
+        replacementCount = parts - colonCount;
+        replacement = ":";
+        while (replacementCount--) {
+          replacement += "0:";
+        }
+        string = string.replace("::", replacement);
+        if (string[0] === ":") {
+          string = string.slice(1);
+        }
+        if (string[string.length - 1] === ":") {
+          string = string.slice(0, -1);
+        }
+        parts = (function() {
+          var k, len, ref, results;
+          ref = string.split(":");
+          results = [];
+          for (k = 0, len = ref.length; k < len; k++) {
+            part = ref[k];
+            results.push(parseInt(part, 16));
+          }
+          return results;
+        })();
+        return {
+          parts,
+          zoneId
+        };
+      };
+      ipaddr.IPv6.parser = function(string) {
+        var addr, k, len, match, octet, octets, zoneId;
+        if (ipv6Regexes["native"].test(string)) {
+          return expandIPv6(string, 8);
+        } else if (match = string.match(ipv6Regexes["transitional"])) {
+          zoneId = match[6] || "";
+          addr = expandIPv6(match[1].slice(0, -1) + zoneId, 6);
+          if (addr.parts) {
+            octets = [parseInt(match[2]), parseInt(match[3]), parseInt(match[4]), parseInt(match[5])];
+            for (k = 0, len = octets.length; k < len; k++) {
+              octet = octets[k];
+              if (!(0 <= octet && octet <= 255)) {
+                return null;
+              }
+            }
+            addr.parts.push(octets[0] << 8 | octets[1]);
+            addr.parts.push(octets[2] << 8 | octets[3]);
+            return {
+              parts: addr.parts,
+              zoneId: addr.zoneId
+            };
+          }
+        }
+        return null;
+      };
+      ipaddr.IPv4.isIPv4 = ipaddr.IPv6.isIPv6 = function(string) {
+        return this.parser(string) !== null;
+      };
+      ipaddr.IPv4.isValid = function(string) {
+        try {
+          new this(this.parser(string));
+          return true;
+        } catch (error1) {
+          return false;
+        }
+      };
+      ipaddr.IPv4.isValidFourPartDecimal = function(string) {
+        if (ipaddr.IPv4.isValid(string) && string.match(/^(0|[1-9]\d*)(\.(0|[1-9]\d*)){3}$/)) {
+          return true;
+        } else {
+          return false;
+        }
+      };
+      ipaddr.IPv6.isValid = function(string) {
+        var addr;
+        if (typeof string === "string" && string.indexOf(":") === -1) {
+          return false;
+        }
+        try {
+          addr = this.parser(string);
+          new this(addr.parts, addr.zoneId);
+          return true;
+        } catch (error1) {
+          return false;
+        }
+      };
+      ipaddr.IPv4.parse = function(string) {
+        var parts;
+        parts = this.parser(string);
+        if (parts === null) {
+          throw new Error("ipaddr: string is not formatted like ip address");
+        }
+        return new this(parts);
+      };
+      ipaddr.IPv6.parse = function(string) {
+        var addr;
+        addr = this.parser(string);
+        if (addr.parts === null) {
+          throw new Error("ipaddr: string is not formatted like ip address");
+        }
+        return new this(addr.parts, addr.zoneId);
+      };
+      ipaddr.IPv4.parseCIDR = function(string) {
+        var maskLength, match, parsed;
+        if (match = string.match(/^(.+)\/(\d+)$/)) {
+          maskLength = parseInt(match[2]);
+          if (maskLength >= 0 && maskLength <= 32) {
+            parsed = [this.parse(match[1]), maskLength];
+            Object.defineProperty(parsed, "toString", {
+              value: function() {
+                return this.join("/");
+              }
+            });
+            return parsed;
+          }
+        }
+        throw new Error("ipaddr: string is not formatted like an IPv4 CIDR range");
+      };
+      ipaddr.IPv4.subnetMaskFromPrefixLength = function(prefix) {
+        var filledOctetCount, j, octets;
+        prefix = parseInt(prefix);
+        if (prefix < 0 || prefix > 32) {
+          throw new Error("ipaddr: invalid IPv4 prefix length");
+        }
+        octets = [0, 0, 0, 0];
+        j = 0;
+        filledOctetCount = Math.floor(prefix / 8);
+        while (j < filledOctetCount) {
+          octets[j] = 255;
+          j++;
+        }
+        if (filledOctetCount < 4) {
+          octets[filledOctetCount] = Math.pow(2, prefix % 8) - 1 << 8 - prefix % 8;
+        }
+        return new this(octets);
+      };
+      ipaddr.IPv4.broadcastAddressFromCIDR = function(string) {
+        var cidr, i, ipInterfaceOctets, octets, subnetMaskOctets;
+        try {
+          cidr = this.parseCIDR(string);
+          ipInterfaceOctets = cidr[0].toByteArray();
+          subnetMaskOctets = this.subnetMaskFromPrefixLength(cidr[1]).toByteArray();
+          octets = [];
+          i = 0;
+          while (i < 4) {
+            octets.push(parseInt(ipInterfaceOctets[i], 10) | parseInt(subnetMaskOctets[i], 10) ^ 255);
+            i++;
+          }
+          return new this(octets);
+        } catch (error1) {
+          throw new Error("ipaddr: the address does not have IPv4 CIDR format");
+        }
+      };
+      ipaddr.IPv4.networkAddressFromCIDR = function(string) {
+        var cidr, i, ipInterfaceOctets, octets, subnetMaskOctets;
+        try {
+          cidr = this.parseCIDR(string);
+          ipInterfaceOctets = cidr[0].toByteArray();
+          subnetMaskOctets = this.subnetMaskFromPrefixLength(cidr[1]).toByteArray();
+          octets = [];
+          i = 0;
+          while (i < 4) {
+            octets.push(parseInt(ipInterfaceOctets[i], 10) & parseInt(subnetMaskOctets[i], 10));
+            i++;
+          }
+          return new this(octets);
+        } catch (error1) {
+          throw new Error("ipaddr: the address does not have IPv4 CIDR format");
+        }
+      };
+      ipaddr.IPv6.parseCIDR = function(string) {
+        var maskLength, match, parsed;
+        if (match = string.match(/^(.+)\/(\d+)$/)) {
+          maskLength = parseInt(match[2]);
+          if (maskLength >= 0 && maskLength <= 128) {
+            parsed = [this.parse(match[1]), maskLength];
+            Object.defineProperty(parsed, "toString", {
+              value: function() {
+                return this.join("/");
+              }
+            });
+            return parsed;
+          }
+        }
+        throw new Error("ipaddr: string is not formatted like an IPv6 CIDR range");
+      };
+      ipaddr.isValid = function(string) {
+        return ipaddr.IPv6.isValid(string) || ipaddr.IPv4.isValid(string);
+      };
+      ipaddr.parse = function(string) {
+        if (ipaddr.IPv6.isValid(string)) {
+          return ipaddr.IPv6.parse(string);
+        } else if (ipaddr.IPv4.isValid(string)) {
+          return ipaddr.IPv4.parse(string);
+        } else {
+          throw new Error("ipaddr: the address has neither IPv6 nor IPv4 format");
+        }
+      };
+      ipaddr.parseCIDR = function(string) {
+        try {
+          return ipaddr.IPv6.parseCIDR(string);
+        } catch (error1) {
+          try {
+            return ipaddr.IPv4.parseCIDR(string);
+          } catch (error12) {
+            throw new Error("ipaddr: the address has neither IPv6 nor IPv4 CIDR format");
+          }
+        }
+      };
+      ipaddr.fromByteArray = function(bytes) {
+        var length;
+        length = bytes.length;
+        if (length === 4) {
+          return new ipaddr.IPv4(bytes);
+        } else if (length === 16) {
+          return new ipaddr.IPv6(bytes);
+        } else {
+          throw new Error("ipaddr: the binary input is neither an IPv6 nor IPv4 address");
+        }
+      };
+      ipaddr.process = function(string) {
+        var addr;
+        addr = this.parse(string);
+        if (addr.kind() === "ipv6" && addr.isIPv4MappedAddress()) {
+          return addr.toIPv4Address();
+        } else {
+          return addr;
+        }
+      };
+    }).call(exports);
   }
-  for (const filter of graph.nodes.filter((node) => node.type === "filter")) {
-    if (!controlFlowEdges(graph).some((edge) => edge.target === filter.id))
-      blockers.push({
-        code: "filter_missing_input",
-        path: `nodes.${filter.id}`,
-        message: "Filter requires one upstream connection before it can run."
-      });
-  }
-  for (const agent of graph.nodes.filter((node) => node.type === "agent" && reachable.has(node.id))) {
-    const attachment = graph.edges.find((edge) => edge.target === agent.id && edge.targetHandle === "ai-model");
-    const child = attachment && graph.nodes.find((node) => node.id === attachment.source);
-    const definitionId = child?.data.idOnDefinition;
-    const mapping = typeof definitionId === "string" && graph.queries.find((query2) => query2.idOnDefinition === definitionId);
-    if (!attachment || !child || !mapping)
-      blockers.push({
-        code: "agent_missing_model",
-        path: `nodes.${agent.id}.model`,
-        message: "Reachable Agent requires one configured AI model attachment."
-      });
-  }
-  return { runtime_readiness: blockers.length ? "draft_only" : "runnable", blockers };
-}
-var plans = /* @__PURE__ */ new Map();
-var TTL = 30 * 6e4;
-function prune() {
-  for (const [key, plan] of plans)
-    if (plan.expires <= Date.now())
-      plans.delete(key);
-}
-async function prepare(client, workflowId, versionId, spec, ids) {
-  const snapshot = await client.get(workflowId, versionId);
-  if (!snapshot.editable)
-    throw new Error("Only editable draft workflow versions can be changed.");
-  const [queries, datasources] = await Promise.all([client.getQueries(versionId), client.listDatasources(versionId)]);
-  const compiled = compileGraph(snapshot.definition, spec, ids, new Map(datasources.map((datasource) => [datasource.id, datasource.kind])));
-  const warnings = [];
-  const writes = [];
-  const finalDefinitionIds = new Set(compiled.graph.nodes.map((node) => node.data.idOnDefinition).filter((value) => typeof value === "string"));
-  const removedDefinitionIds = new Set(snapshot.definition.nodes.map((node) => node.data.idOnDefinition).filter((value) => typeof value === "string" && !finalDefinitionIds.has(value)));
-  const deletions = [];
-  for (const mapping of snapshot.definition.queries) {
-    if (!removedDefinitionIds.has(mapping.idOnDefinition))
-      continue;
-    if (compiled.graph.queries.some((retained) => retained.id === mapping.id))
-      continue;
-    if (deletions.some((deletion) => deletion.query_id === mapping.id))
-      continue;
-    const node = snapshot.definition.nodes.find((candidate) => candidate.data.idOnDefinition === mapping.idOnDefinition);
-    if (!node)
-      continue;
-    if (!queries.some((query2) => query2.id === mapping.id))
-      throw new Error(`Query ${mapping.id} is missing from the target version.`);
-    deletions.push({ node_id: node.id, definition_id: mapping.idOnDefinition, query_id: mapping.id });
-  }
-  const claimedNames = /* @__PURE__ */ new Set();
-  for (const item of compiled.query_nodes) {
-    const existingMapping = snapshot.definition.queries.find((q) => q.idOnDefinition === item.definition_id);
-    const oldQuery = queries.find((q) => q.id === existingMapping?.id);
-    if (existingMapping && !oldQuery)
-      throw new Error(`Query ${existingMapping.id} is missing from the target version.`);
-    if (oldQuery && snapshot.definition.nodes.filter((n) => snapshot.definition.queries.some((q) => q.id === oldQuery.id && q.idOnDefinition === n.data.idOnDefinition)).length > 1)
-      throw new Error(`Query ${oldQuery.id} is shared by multiple nodes. Shared query editing is unsupported.`);
-    const input = item.role === "workflow-node" ? item.spec : void 0;
-    const datasource = item.role === "agent-model" ? datasources.find((d) => d.id === item.datasource_id) : input.type === "javascript" || input.type === "loop" ? datasources.find((d) => d.kind === "runjs") : datasources.find((d) => d.id === input.datasource_id);
-    const label = item.role === "agent-model" ? "Agent model" : `node ${input.ref}`;
-    if (!datasource)
-      throw new Error(`Datasource unavailable for ${label}.`);
-    if (item.role === "agent-model" && !AI_DATASOURCE_KINDS.has(datasource.kind))
-      throw new Error(`Datasource ${datasource.id} is not an AI model datasource.`);
-    const kind = datasource.kind;
-    const dataSourceId = datasource.id;
-    const name = item.role === "agent-model" ? item.name : input.name;
-    if (oldQuery && (oldQuery.kind !== kind || oldQuery.data_source_id !== dataSourceId))
-      throw new Error(item.role === "agent-model" ? "Changing an Agent model datasource is unsupported; remove the model first, then add its replacement in a second phase." : "Changing an existing query datasource is unsupported; add a new node.");
-    if (oldQuery?.name !== void 0 && oldQuery.name !== name)
-      throw new Error(item.role === "agent-model" ? "Renaming an Agent model query is unsupported; remove the model first, then add its replacement in a second phase." : "Renaming existing queries is unsupported because code references cannot be rewritten safely.");
-    if (claimedNames.has(name) || queries.some((q) => q.name === name && q.id !== oldQuery?.id))
-      throw new Error(`Duplicate query name: ${name}`);
-    claimedNames.add(name);
-    const requestedOptions = item.role === "agent-model" ? item.options : input.type === "javascript" || input.type === "loop" ? { ...oldQuery?.options ?? {}, code: input.code } : input.options;
-    let options = item.role === "agent-model" ? structuredClone(requestedOptions) : normalizeQueryOptions(kind, requestedOptions);
-    if (kind === "workflows")
-      options = (await client.resolveReference(options, snapshot)).options;
-    if (item.role === "workflow-node" && kind === "runjs")
-      assertWorkflowJavaScript(options.code, label);
-    if (item.role === "workflow-node") {
-      const validation2 = validateQueryOptions(kind, options, "workflow");
-      if (validation2.errors.length)
-        throw new Error(issueMessages(validation2.errors).join(" "));
-      warnings.push(...issueMessages(validation2.warnings));
-    }
-    writes.push({ node_id: item.node_id, definition_id: item.definition_id, existing_id: oldQuery?.id, name, dataSourceId: dataSourceId ?? "", kind, options });
-    if (!existingMapping && !compiled.graph.queries.some((mapping) => mapping.idOnDefinition === item.definition_id))
-      compiled.graph.queries.push({ idOnDefinition: item.definition_id, id: `pending:${item.node_id}` });
-  }
-  const stateNames = /* @__PURE__ */ new Set();
-  for (const node of compiled.graph.nodes) {
-    const mapping = compiled.graph.queries.find((mapping2) => mapping2.idOnDefinition === node.data.idOnDefinition);
-    const write = writes.find((write2) => write2.node_id === node.id);
-    const name = node.type === "query" ? write?.name ?? queries.find((query2) => query2.id === mapping?.id)?.name : node.data.nodeName;
-    if (typeof name !== "string" || !name.trim())
-      continue;
-    if (stateNames.has(name))
-      throw new Error(`Duplicate workflow node name: ${name}`);
-    stateNames.add(name);
-  }
-  const queryIds = /* @__PURE__ */ new Set([...queries.map((q) => q.id), ...writes.filter((q) => !q.existing_id).map((q) => `pending:${q.node_id}`)]);
-  const validation = validateGraph(compiled.graph, queryIds);
-  const readiness = workflowReadiness(compiled.graph, validation.errors);
-  return { snapshot, compiled, writes, deletions, validation, readiness, warnings };
-}
-async function lint(client, workflowId, versionId, spec, allowDraft = false) {
-  const prepared = await prepare(client, workflowId, versionId, spec);
-  if (prepared.validation.errors.length || prepared.readiness.runtime_readiness === "draft_only" && !allowDraft)
-    return { ...prepared.validation, ...prepared.readiness, query_warnings: prepared.warnings };
-  prune();
-  while (plans.size >= 200)
-    plans.delete(plans.keys().next().value);
-  const token = randomUUID();
-  plans.set(token, { scope: await client.planScope(), workflowId, versionId, spec: structuredClone(spec), ids: prepared.compiled, allowDraft, expires: Date.now() + TTL });
-  return {
-    plan_token: token,
-    expires_in_seconds: TTL / 1e3,
-    node_ids: prepared.compiled.node_ids,
-    edge_ids: prepared.compiled.edge_ids,
-    ...prepared.validation,
-    ...prepared.readiness,
-    query_warnings: prepared.warnings,
-    changes: { node_upserts: spec.nodes.length, edge_upserts: spec.edges.length, node_removals: spec.remove_node_ids, edge_removals: spec.remove_edge_ids, queries: [...prepared.writes.map((q) => ({ name: q.name, operation: q.existing_id ? "update" : "create" })), ...prepared.deletions.map((q) => ({ query_id: q.query_id, operation: "delete" }))] }
-  };
-}
-async function apply(client, token) {
-  prune();
-  const scope2 = await client.planScope();
-  const plan = plans.get(token);
-  if (!plan || plan.scope !== scope2)
-    throw new Error("Unknown, expired, consumed, or differently scoped plan. Run lint_workflow_spec again.");
-  plans.delete(token);
-  const { compiled, snapshot, writes, deletions, validation, readiness } = await prepare(client, plan.workflowId, plan.versionId, plan.spec, plan.ids);
-  if (validation.errors.length)
-    throw new Error(JSON.stringify(validation.errors));
-  if (readiness.runtime_readiness === "draft_only" && !plan.allowDraft)
-    throw new Error(JSON.stringify(readiness.blockers));
-  const completed = [];
-  let phase = "queries";
-  let attemptedQuery;
-  try {
-    for (const write of writes) {
-      attemptedQuery = { name: write.name, node_id: write.node_id, existing_id: write.existing_id };
-      const result = write.existing_id ? await client.updateQuery({ queryId: write.existing_id, versionId: plan.versionId, name: write.name, options: write.options }) : await client.createWorkflowQuery({ workflowId: plan.workflowId, versionId: plan.versionId, name: write.name, dataSourceId: write.dataSourceId || void 0, kind: write.kind, options: write.options });
-      completed.push({ operation: write.existing_id ? "update" : "create", query_id: result.query_id, node_id: write.node_id });
-      compiled.graph.queries = compiled.graph.queries.filter((q) => q.idOnDefinition !== write.definition_id);
-      compiled.graph.queries.push({ idOnDefinition: write.definition_id, id: result.query_id });
-      attemptedQuery = void 0;
-    }
-    phase = "save";
-    await client.save(snapshot, compiled.graph);
-    phase = "readback";
-    const [saved, queries] = await Promise.all([client.get(plan.workflowId, plan.versionId), client.getQueries(plan.versionId)]);
-    const validation2 = validateGraph(saved.definition, new Set(queries.map((q) => q.id)));
-    if (!isDeepStrictEqual(saved.definition, compiled.graph))
-      throw new Error("Saved definition differs from the intended graph. Inspect get_workflow before retrying.");
-    for (const write of writes) {
-      const id2 = completed.find((q) => q.node_id === write.node_id).query_id;
-      const persisted = queries.find((q) => q.id === id2);
-      if (!persisted || persisted.name !== write.name || persisted.kind !== write.kind || persisted.data_source_id !== write.dataSourceId || !isDeepStrictEqual(persisted.options, write.options))
-        throw new Error(`Query ${id2} readback differs from intended datasource, kind, name, or options.`);
-    }
-    if (validation2.errors.length)
-      throw new Error(JSON.stringify(validation2.errors));
-    phase = "query_deletions";
-    for (const deletion of deletions) {
-      attemptedQuery = { name: deletion.query_id, node_id: deletion.node_id, existing_id: deletion.query_id };
-      await client.deleteQuery({ queryId: deletion.query_id, versionId: plan.versionId });
-      completed.push({ operation: "delete", query_id: deletion.query_id, node_id: deletion.node_id });
-      attemptedQuery = void 0;
-    }
-    return { workflow_id: plan.workflowId, version_id: plan.versionId, editor_url: saved.editor_url, node_ids: compiled.node_ids, edge_ids: compiled.edge_ids, completed, validation: validation2, ...readiness };
-  } catch (error) {
-    return {
-      failed: true,
-      workflow_id: plan.workflowId,
-      version_id: plan.versionId,
-      phase,
-      completed,
-      attempted_query: attemptedQuery,
-      node_ids: compiled.node_ids,
-      edge_ids: compiled.edge_ids,
-      graph_persistence: phase === "queries" ? "not_attempted" : phase === "save" ? "unknown" : "saved",
-      error: error instanceof Error ? error.message : String(error),
-      recovery: "Inspect get_workflow and its queries; reuse persisted IDs when replanning. Do not repeat creation blindly. No resources were automatically deleted."
-    };
-  }
-}
-async function deleteNode(client, workflowId, versionId, nodeId) {
-  const snapshot = await client.get(workflowId, versionId);
-  if (!snapshot.definition.nodes.some((node) => node.id === nodeId))
-    throw new Error(`Unknown workflow node: ${nodeId}`);
-  const spec = specSchema.parse({ remove_node_ids: [nodeId], remove_edge_ids: snapshot.definition.edges.filter((edge) => edge.source === nodeId || edge.target === nodeId).map((edge) => edge.id) });
-  const result = await lint(client, workflowId, versionId, spec, true);
-  if (!("plan_token" in result))
-    throw new Error(JSON.stringify({ errors: result.errors, blockers: result.blockers }));
-  return apply(client, result.plan_token);
-}
+});
 export {
-  ALLOWED_API_ORIGINS_VAR as A,
-  BASE_URL_HEADER as B,
   PartialWriteError as P,
   ReleaseScanTimeout as R,
-  SESSION_TOKEN_HEADER as S,
-  TOOLJET_DB_DATA_TYPES as T,
+  ToolJetHttpError as T,
   WORKSPACE_ACCESS_KEYS as W,
   WORKSPACE_PERMISSION_KEYS as a,
-  invalidSeedTimestamps as b,
+  TOOLJET_DB_DATA_TYPES as b,
   componentRef as c,
-  completedPartialWrites as d,
-  currentBranchId as e,
+  invalidSeedTimestamps as d,
+  completedPartialWrites as e,
   createClient as f,
   createAppTool as g,
-  capabilityRequestSchema as h,
+  workflowOperations as h,
   indexComponentReferences as i,
-  getWorkflowCapabilities as j,
-  lint as k,
-  loadConfig as l,
   manageThemeTool as m,
   normalizeType as n,
-  apply as o,
-  deleteNode as p,
-  ToolJetHttpError as q,
-  workflowOperations as r,
-  branchIdFor as s,
+  require_ipaddr as r,
   themeActionTools as t,
-  withBranchContext as u,
   validateTableBatch as v,
-  workspaceAccessKeys as w,
-  allowedApiOrigins as x,
-  identityFromHeaders as y,
-  PAT_HEADER as z
+  workspaceAccessKeys as w
 };

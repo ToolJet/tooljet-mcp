@@ -1,15 +1,19 @@
 import { createRequire } from "node:module";
-import { al as __toESM, aj as __commonJS, ak as __require, aK as inPackSet, aL as loadInstalledPacks, aM as activePackSet, aN as newPackSet, aO as projectJavascriptRuntime, ag as projectAppSettings, aP as compactTheme, aI as literalCanvasColor, aQ as readCatalogBytes, aR as allComponentSchemas } from "./chunk-CH7trMQ7.js";
-import { b0 as external_exports, bv as listWorkspaceAppsTool, bw as listWorkspaceFoldersTool, bx as listWorkspaceUsersTool, by as manageWorkspaceUsersTool, bz as updateAppSettingsTool, b4 as ok, b2 as fail, bA as editContractSchema, bB as generateEditContract, bC as verifyLibrarySelection, b3 as resolveRef, bD as workspaceUserActionTools } from "./chunk-BrAuMUJC.js";
-import { o as strictEntry, s as specSchema, w as nodeSchema, x as codeAppScaffoldTool, y as codeAppReadFilesTool, z as codeAppWriteFilesTool, A as codeAppBuildTool, B as codeAppInstallTool, C as codeAppAddDependencyTool, D as updateLayoutTool, E as noCodeIdentity, n as nodeCatalog, v as validateGraph, G as browserUserBindings, e as isCodeModeApp, H as browserUserMessage } from "./chunk-DxVVwtsp.js";
-import { l as loadConfig, f as createClient, g as createAppTool, m as manageThemeTool, h as capabilityRequestSchema, j as getWorkflowCapabilities, k as lint, o as apply, p as deleteNode, R as ReleaseScanTimeout, v as validateTableBatch, q as ToolJetHttpError, P as PartialWriteError, t as themeActionTools, r as workflowOperations, s as branchIdFor, u as withBranchContext } from "./chunk-Dfyhq6PR.js";
-import { r as require_extension, a as require_permessage_deflate, b as require_receiver, c as require_sender, d as require_subprotocol, e as require_websocket, f as require_websocket_server, l as listWorkspaceGroupsTool, g as manageWorkspaceGroupsTool, i as inspectDatasourceSchemaTool, h as getComponentCatalogTool, u as updateComponentsTool, j as datasourceMetadataTools, n as normalizeComponentSpec, m as mapKeyRefusal, C as COMPONENT_FX_GUIDANCE, w as workspaceGroupActionTools } from "./chunk-Cogf6zM3.js";
-import { M as McpServer, W as WebStandardStreamableHTTPServerTransport, m as manageAppPermissionsTool, a as appPermissionActionTools } from "./chunk-DJtfmren.js";
-import { r as require_ipaddr, g as getRequestListener, h as containsExactValue, a as prepareQueryOptionsForWrite, i as containsNamedBinding, c as normalizePlannedLayouts, d as materializeRequiredDefaultChildren, v as validateEvents, e as expandQueryLifecycles, b as persistedEventSpecs, j as persistedEventIds } from "./chunk-CNOjLefq.js";
-import { d as dbColumnTypeSchema, c as componentInputSchema, v as verifyPageRenderTool, l as lintAppSpecTool, a as applyAppPhaseTool, r as runQueryTool, b as renameAppTool, p as plannedTableSchema, e as validatePersistedAppSummary, f as libraryPinErrors, g as checkQueryScripts, i as inspectUpdateCompatibility, n as normalizePlanBindingAliases, h as enablesTransformation, j as autoReadPreflight, k as containsComponentBinding, m as runUnattended, q as queryResultBindingHint, o as failureRecovery, s as failureVerification, t as schemaNameHint, u as redactRunResult, w as capUnattendedOutput, x as redactQueryText, y as prepareComponentBatch } from "./chunk-CA4upuqX.js";
-import { D as pageIconSchema, q as componentNameSchema, y as lintComponents, r as resolveParentRef, a as applyResolvedParent, b as introducedLintFindings, l as lintComponentSlots, G as lintRenderedGeometryBlocking, H as lintRenderedGeometryAdvisory, d as decodeComponentParent, I as FORM_SCHEMA_FIELD_TYPE_SET, J as SAFE_GENERATED_FORM_FIELD_TYPE_SET } from "./chunk-AFZuiu-N.js";
-import { b as resolveStaticBindings, g as emptyViewerOnlyParams, h as emptyParamsNote, u as unresolvedNote } from "./chunk-CGzvaAwE.js";
-import { k as connectableDatasourceNames, m as getDatasourceCatalog, n as selectDatasourceQuerySchema, g as getDatasourceQuerySchema } from "./chunk-DKsmT38b.js";
+import { e as external_exports, X as inPackSet, Y as loadInstalledPacks, $ as listWorkspaceAppsTool, a0 as listWorkspaceFoldersTool, a1 as listWorkspaceUsersTool, a2 as manageWorkspaceUsersTool, a3 as updateAppSettingsTool, a4 as activePackSet, a5 as newPackSet, q as ok, n as fail, a6 as prepareSqlDiscoveryQueries, a7 as editContractSchema, a8 as generateEditContract, a9 as verifyLibrarySelection, o as resolveRef, aa as workspaceUserActionTools, ab as readCatalogBytes, ac as allComponentSchemas } from "./chunk-BGvpTPFR.js";
+import { s as strictEntry, o as specSchema, q as nodeSchema, r as inspectDatasourceSchemaTool, t as getComponentCatalogTool, u as updateComponentsTool, v as updateLayoutTool, w as datasourceMetadataTools, x as nodeCatalog, y as capabilityRequestSchema, z as getWorkflowCapabilities, A as lint, B as apply, D as deleteNode, E as validateGraph, n as normalizeComponentSpec, m as mapKeyRefusal, C as COMPONENT_FX_GUIDANCE, G as browserUserBindings, i as isCodeModeApp, H as browserUserMessage } from "./chunk-BV333oHt.js";
+import { r as require_ipaddr, f as createClient, g as createAppTool, m as manageThemeTool, R as ReleaseScanTimeout, v as validateTableBatch, T as ToolJetHttpError, P as PartialWriteError, t as themeActionTools, h as workflowOperations } from "./chunk-DeM35-Rd.js";
+import { r as require_extension, a as require_permessage_deflate, b as require_receiver, c as require_sender, d as require_subprotocol, e as require_websocket, f as require_websocket_server, l as listWorkspaceGroupsTool, m as manageWorkspaceGroupsTool, w as workspaceGroupActionTools } from "./chunk-DiHWvgI9.js";
+import { M as McpServer, l as listQueryFoldersTool, c as createQueryFoldersTool, m as moveQueriesTool, r as renameQueryFolderTool, d as deleteQueryFolderTool, a as resolveQueryFolderIds, q as queryPlacementWarnings } from "./chunk-Dj2SbPJ0.js";
+import { W as WebStandardStreamableHTTPServerTransport, g as getRequestListener, v as verifyPageRenderTool, m as manageAppPermissionsTool, A as APP_PERMISSION_TOOL_NAMES, a as autoReadPreflight, b as appPermissionActionTools, p as planLacksAppPermissions, c as appPermissionPlanRefusal } from "./chunk-BlWiB6B8.js";
+import { a as codeAppScaffoldTool, b as codeAppReadFilesTool, d as codeAppWriteFilesTool, e as codeAppBuildTool, f as codeAppInstallTool, g as codeAppAddDependencyTool, n as noCodeIdentity } from "./chunk-Bd-LWBrJ.js";
+import { d as dbColumnTypeSchema, c as componentInputSchema, l as lintAppSpecTool, a as applyAppPhaseTool, r as runQueryTool, b as renameAppTool, p as plannedTableSchema, v as validatePersistedAppSummary, e as libraryPinErrors, f as checkQueryScripts, i as inspectUpdateCompatibility, n as normalizePlanBindingAliases, g as enablesTransformation, h as containsComponentBinding, j as runUnattended, q as queryResultBindingHint, k as failureRecovery, m as failureVerification, s as schemaNameHint, o as redactRunResult, t as capUnattendedOutput, u as redactQueryText, w as prepareComponentBatch } from "./chunk-DnTcFYuM.js";
+import { g as containsExactValue, a as prepareQueryOptionsForWrite, h as containsNamedBinding, c as normalizePlannedLayouts, d as materializeRequiredDefaultChildren, v as validateEvents, e as expandQueryLifecycles, b as persistedEventSpecs, i as persistedEventIds } from "./chunk-l6qQydOH.js";
+import { am as __toESM, al as __commonJS, an as __require, av as projectJavascriptRuntime, ak as projectAppSettings, aw as compactTheme, au as literalCanvasColor } from "./chunk-DZXxYcdm.js";
+import { aF as loadConfig, ax as readVersionForWrite, aD as VersionMismatchError, az as sameVersionId, aA as branchIdFor, aG as withBranchContext } from "./chunk-8rCEVd_k.js";
+import { s as ListResourcesRequestSchema } from "./chunk-e40LbO1J.js";
+import { F as pageIconSchema, s as componentNameSchema, A as lintComponents, r as resolveParentRef, a as applyResolvedParent, b as introducedLintFindings, l as lintComponentSlots, I as lintRenderedGeometryBlocking, J as lintRenderedGeometryAdvisory, d as decodeComponentParent, K as FORM_SCHEMA_FIELD_TYPE_SET, L as SAFE_GENERATED_FORM_FIELD_TYPE_SET } from "./chunk-COTXqrMO.js";
+import { b as resolveStaticBindings, g as emptyViewerOnlyParams, h as emptyParamsNote, u as unresolvedNote } from "./chunk-CGUyJTzY.js";
+import { k as connectableDatasourceNames, m as getDatasourceCatalog, n as selectDatasourceQuerySchema, g as getDatasourceQuerySchema } from "./chunk-BBKMaI1n.js";
 import { createHash, randomUUID } from "node:crypto";
 import { isIP } from "node:net";
 import { createServer } from "node:http";
@@ -38,10 +42,10 @@ var require_stream = __commonJS({
         this.emit("error", err);
       }
     }
-    function createWebSocketStream2(ws, options2) {
+    function createWebSocketStream2(ws, options) {
       let terminateOnDestroy = true;
       const duplex = new Duplex({
-        ...options2,
+        ...options,
         autoDestroy: false,
         emitClose: false,
         objectMode: false,
@@ -354,9 +358,9 @@ function createPrivateOAuthRelay(resource, trustedProxyHops = 0) {
   return { attach, reserve, issuer: (id) => peers.get(id)?.[0]?.issuer };
 }
 var StreamableHTTPServerTransport = class {
-  constructor(options2 = {}) {
+  constructor(options = {}) {
     this._requestContext = /* @__PURE__ */ new WeakMap();
-    this._webStandardTransport = new WebStandardStreamableHTTPServerTransport(options2);
+    this._webStandardTransport = new WebStandardStreamableHTTPServerTransport(options);
     this._requestListener = getRequestListener(async (webRequest) => {
       const context = this._requestContext.get(webRequest);
       return this._webStandardTransport.handleRequest(webRequest, {
@@ -414,8 +418,8 @@ var StreamableHTTPServerTransport = class {
   /**
    * Sends a JSON-RPC message through the transport.
    */
-  async send(message, options2) {
-    return this._webStandardTransport.send(message, options2);
+  async send(message, options) {
+    return this._webStandardTransport.send(message, options);
   }
   /**
    * Handles an incoming HTTP request, whether GET or POST.
@@ -502,6 +506,7 @@ async function withToolTelemetry(tool, handler) {
 function createAuth(config, fetchImpl = fetch) {
   let token;
   let suppliedSessionUsed = false;
+  let pendingPatLogin;
   let workspaceId;
   let workspaceSlug;
   let workspaceName;
@@ -520,6 +525,12 @@ function createAuth(config, fetchImpl = fetch) {
       workspaceSlug = config.workspaceSlug ?? config.workspaceId;
       return;
     }
+    pendingPatLogin ??= exchangePat().finally(() => {
+      pendingPatLogin = void 0;
+    });
+    return pendingPatLogin;
+  }
+  async function exchangePat() {
     const res = await fetchImpl(`${config.apiUrl}/api/personal-access-tokens/session`, {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${config.pat}` }
@@ -1329,13 +1340,15 @@ function dropTableTool(client) {
     }
   };
 }
-var querySchema = external_exports.object({
+var queryShape = {
   client_ref: external_exports.string().optional(),
   datasource_id: external_exports.string(),
   name: external_exports.string(),
   options: external_exports.record(external_exports.string(), external_exports.any()),
-  kind: external_exports.string().optional()
-});
+  kind: external_exports.string().optional(),
+  folder_id: external_exports.string().optional().describe("An existing query folder (id or exact name, from list_query_folders or create_query_folders) to save the query in, at its top. Needs ToolJet 3.20.146-lts or 3.21.23-beta or later and a draft version that is not released (checked with one read); omit to save it at the top level.")
+};
+var querySchema = external_exports.object(queryShape);
 function addQueriesTool(client) {
   return {
     name: "add_queries",
@@ -1345,10 +1358,11 @@ function addQueriesTool(client) {
       destructiveHint: false,
       openWorldHint: false
     },
-    description: "Save query definitions in the ToolJet app editor; this is an authoring operation. It never executes the SQL, code, API requests, or datasource operations described by options. Options are stored configuration for later app use, not commands invoked during this call. Create MANY queries in a single call (all share version_id). Prefer this over repeated add_query when building an app. Each query names its own datasource_id and options. Call get_datasource_query_schema for the operations you use before constructing those options. The batch resolves datasource kinds once, contract-validates every query before any writes, and returns {queries,warnings,validation}. ToolJet has no query bulk transaction: a rare partial failure names every persisted query; do not retry the whole batch. Creates are serialized per version within this MCP client. Optional client_ref aliases declared in this batch are resolved in its query bindings/RunJS when unambiguous; existing runtime names take precedence. Pass app_id for a Code mode app: its queries must read the signed-in user as {{globals.server.currentUser.*}} (resolved on the server), and {{globals.currentUser.*}} (resolved in the browser) is refused.",
+    description: "Save query definitions in the ToolJet app editor; this is an authoring operation. It never executes the SQL, code, API requests, or datasource operations described by options. Options are stored configuration for later app use, not commands invoked during this call. Create MANY queries in a single call (all share version_id). Prefer this over repeated add_query when building an app. Each query names its own datasource_id and options. Call get_datasource_query_schema for the operations you use before constructing those options. The batch resolves datasource kinds once, contract-validates every query before any writes, and returns {queries,warnings,validation}. ToolJet has no query bulk transaction: a rare partial failure names every persisted query; do not retry the whole batch. Creates are serialized per version within this MCP client. Optional client_ref aliases declared in this batch are resolved in its query bindings/RunJS when unambiguous; existing runtime names take precedence. Pass app_id for a Code mode app: its queries must read the signed-in user as {{globals.server.currentUser.*}} (resolved on the server), and {{globals.currentUser.*}} (resolved in the browser) is refused. Optional folder_id per query (or one folder_id for the whole batch) saves it inside an existing query folder; an unknown folder fails before any write, and the placement is read back (a miss is a warning).",
     inputSchema: {
       version_id: external_exports.string(),
       app_id: external_exports.string().optional().describe("the owning app; use with script queries or transformations on a pinned version"),
+      folder_id: external_exports.string().optional().describe("A query folder for every query that does not name its own folder_id."),
       queries: external_exports.array(querySchema).min(1)
     },
     async handler(args) {
@@ -1376,7 +1390,7 @@ function addQueriesTool(client) {
           if (prepared.errors.length)
             throw new Error(prepared.errors.join(" "));
           warnings.push(...prepared.warnings);
-          const { options: options2 } = prepared;
+          const { options } = prepared;
           const validation = prepared.validation;
           if (query.kind && query.kind !== datasource.kind) {
             warnings.push(`Query "${query.name}": caller kind "${query.kind}" was ignored; datasource kind is "${datasource.kind}".`);
@@ -1387,7 +1401,7 @@ function addQueriesTool(client) {
             operation: validation.operation,
             schema_found: validation.schemaFound
           });
-          return { query: { ...query, options: options2 }, kind: datasource.kind };
+          return { query: { ...query, options }, kind: datasource.kind };
         });
         const errors = await checkQueryScripts(client, args.version_id, args.app_id, resolved.map(({ query, kind }) => ({ name: query.name, options: query.options, kind })));
         if (errors.length)
@@ -1397,15 +1411,37 @@ function addQueriesTool(client) {
           kind,
           options: query.options
         }))));
-        const result = await client.createQueries({
-          versionId: args.version_id,
-          queries: resolved.map(({ query, kind }) => ({
-            dataSourceId: query.datasource_id,
-            name: query.name,
-            options: query.options,
-            kind
-          }))
-        });
+        const folderIds = await resolveQueryFolderIds(client, { versionId: args.version_id, appId: args.app_id }, resolved.map(({ query }) => query.folder_id), args.folder_id);
+        const placing = folderIds.some(Boolean);
+        const placed = [];
+        let result;
+        try {
+          result = await client.createQueries({
+            versionId: args.version_id,
+            queries: resolved.map(({ query, kind }, index) => ({
+              dataSourceId: query.datasource_id,
+              name: query.name,
+              options: query.options,
+              kind,
+              ...folderIds[index] ? { folderId: folderIds[index] } : {}
+            })),
+            ...placing ? {
+              onCreated: (index, query) => {
+                if (folderIds[index])
+                  placed.push({ query_id: query.query_id, name: query.name, folder_id: folderIds[index] });
+              }
+            } : {}
+          });
+        } catch (error) {
+          if (placed.length && error instanceof Error) {
+            const unplaced = await queryPlacementWarnings(client, args.version_id, placed);
+            if (unplaced.length)
+              error.message += ` Placement: ${unplaced.join(" ")}`;
+          }
+          throw error;
+        }
+        if (placing)
+          warnings.push(...await queryPlacementWarnings(client, args.version_id, placed));
         return ok({ queries: result, warnings, validation: validations });
       } catch (err) {
         return fail(err);
@@ -1478,7 +1514,7 @@ function codeAppDataTool(client) {
         if (![args.tables, args.seed_data, args.queries].some((items) => items?.length)) {
           return fail(new Error("code_app_data needs at least one table, seed_data entry or query."));
         }
-        const summary = await client.getAppSummary(args.app_id);
+        const summary = await readVersionForWrite(client, args.app_id, args.version_id);
         const versionId = args.version_id ?? summary.version_id;
         if (!versionId)
           return fail(new Error(`App ${args.app_id} has no editing version to add queries to.`));
@@ -1486,7 +1522,7 @@ function codeAppDataTool(client) {
         if (queries?.length) {
           await refuseBrowserUser(client, args.app_id, queries);
           const datasources = await client.listDatasources(versionId);
-          const tooljetDb = datasources.find((source2) => source2.kind === "tooljetdb");
+          const tooljetDb = datasources.find((source) => source.kind === "tooljetdb");
           queries = queries.map(({ datasource_name, datasource_id, ...query }) => {
             if (datasource_id || datasource_name)
               return { ...query, ...datasource_id ? { datasource_id } : { datasource_name } };
@@ -1878,147 +1914,6 @@ function testDatasourceConnectionTool(client) {
     }
   };
 }
-var DIALECTS = {
-  postgresql: { quote: "double", limit: "limit", metadata: "postgresql" },
-  mysql: { quote: "backtick", limit: "limit", metadata: "mysql" },
-  mssql: { quote: "bracket", limit: "top", metadata: "mssql" },
-  snowflake: { quote: "double", limit: "limit" },
-  bigquery: { quote: "backtick", limit: "limit" },
-  oracledb: { quote: "double", limit: "fetch" }
-};
-function assertIdentifier(identifier, label) {
-  if (!identifier.trim() || identifier.length > 256 || /[\0-\x1f\x7f;`"\[\]\\]/.test(identifier)) {
-    throw new Error(`${label} contains unsupported or unsafe identifier characters.`);
-  }
-}
-function quote(kind, identifier) {
-  assertIdentifier(identifier, "SQL identifier");
-  const style = DIALECTS[kind].quote;
-  if (style === "backtick")
-    return `\`${identifier}\``;
-  if (style === "bracket")
-    return `[${identifier}]`;
-  return `"${identifier}"`;
-}
-function literal(value) {
-  return `'${value.replaceAll("'", "''")}'`;
-}
-function source(kind, schema, table) {
-  return schema ? `${quote(kind, schema)}.${quote(kind, table)}` : quote(kind, table);
-}
-function boundedSelect(kind, projection, from, limit, distinct = false) {
-  const prefix = `SELECT ${distinct ? "DISTINCT " : ""}`;
-  if (DIALECTS[kind].limit === "top")
-    return `${prefix}TOP (${limit}) ${projection} FROM ${from}`;
-  if (DIALECTS[kind].limit === "fetch")
-    return `${prefix}${projection} FROM ${from} FETCH FIRST ${limit} ROWS ONLY`;
-  return `${prefix}${projection} FROM ${from} LIMIT ${limit}`;
-}
-function options(kind, query) {
-  return {
-    mode: "sql",
-    query,
-    ...!["snowflake"].includes(kind) ? { query_params: [] } : {},
-    runOnPageLoad: false
-  };
-}
-function metadataSql(kind, purpose, schema, table) {
-  const metadata = "metadata" in DIALECTS[kind] ? DIALECTS[kind].metadata : void 0;
-  if (!metadata)
-    return void 0;
-  if (purpose !== "views" && !table)
-    throw new Error(`${purpose} discovery requires table.`);
-  if (metadata !== "mysql" && !schema)
-    throw new Error(`${purpose} discovery for ${kind} requires schema.`);
-  const schemaFilter = metadata === "mysql" && !schema ? "DATABASE()" : literal(schema);
-  const tableFilter = table ? literal(table) : void 0;
-  if (metadata === "postgresql") {
-    if (purpose === "primary_keys")
-      return `SELECT kcu.column_name, kcu.ordinal_position, tc.constraint_name FROM information_schema.table_constraints tc JOIN information_schema.key_column_usage kcu ON tc.constraint_catalog = kcu.constraint_catalog AND tc.constraint_schema = kcu.constraint_schema AND tc.constraint_name = kcu.constraint_name WHERE tc.constraint_type = 'PRIMARY KEY' AND tc.table_schema = ${schemaFilter} AND tc.table_name = ${tableFilter} ORDER BY kcu.ordinal_position`;
-    if (purpose === "foreign_keys")
-      return `SELECT kcu.constraint_name, kcu.column_name, ccu.table_schema AS referenced_schema, ccu.table_name AS referenced_table, ccu.column_name AS referenced_column FROM information_schema.table_constraints tc JOIN information_schema.key_column_usage kcu ON tc.constraint_catalog = kcu.constraint_catalog AND tc.constraint_schema = kcu.constraint_schema AND tc.constraint_name = kcu.constraint_name JOIN information_schema.constraint_column_usage ccu ON ccu.constraint_catalog = tc.constraint_catalog AND ccu.constraint_schema = tc.constraint_schema AND ccu.constraint_name = tc.constraint_name WHERE tc.constraint_type = 'FOREIGN KEY' AND tc.table_schema = ${schemaFilter} AND tc.table_name = ${tableFilter} ORDER BY kcu.constraint_name, kcu.ordinal_position`;
-    if (purpose === "indexes")
-      return `SELECT indexname AS index_name, indexdef AS definition FROM pg_indexes WHERE schemaname = ${schemaFilter} AND tablename = ${tableFilter} ORDER BY indexname`;
-    return `SELECT table_schema, table_name AS view_name FROM information_schema.views WHERE table_schema = ${schemaFilter} ORDER BY table_name`;
-  }
-  if (metadata === "mysql") {
-    if (purpose === "primary_keys")
-      return `SELECT column_name, ordinal_position, constraint_name FROM information_schema.key_column_usage WHERE table_schema = ${schemaFilter} AND table_name = ${tableFilter} AND constraint_name = 'PRIMARY' ORDER BY ordinal_position`;
-    if (purpose === "foreign_keys")
-      return `SELECT constraint_name, column_name, referenced_table_schema AS referenced_schema, referenced_table_name AS referenced_table, referenced_column_name AS referenced_column FROM information_schema.key_column_usage WHERE table_schema = ${schemaFilter} AND table_name = ${tableFilter} AND referenced_table_name IS NOT NULL ORDER BY constraint_name, ordinal_position`;
-    if (purpose === "indexes")
-      return `SELECT index_name, column_name, non_unique, seq_in_index FROM information_schema.statistics WHERE table_schema = ${schemaFilter} AND table_name = ${tableFilter} ORDER BY index_name, seq_in_index`;
-    return `SELECT table_schema, table_name AS view_name FROM information_schema.views WHERE table_schema = ${schemaFilter} ORDER BY table_name`;
-  }
-  if (purpose === "primary_keys")
-    return `SELECT kcu.COLUMN_NAME AS column_name, kcu.ORDINAL_POSITION AS ordinal_position, tc.CONSTRAINT_NAME AS constraint_name FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS tc JOIN INFORMATION_SCHEMA.KEY_COLUMN_USAGE kcu ON tc.CONSTRAINT_NAME = kcu.CONSTRAINT_NAME AND tc.TABLE_SCHEMA = kcu.TABLE_SCHEMA AND tc.TABLE_NAME = kcu.TABLE_NAME WHERE tc.CONSTRAINT_TYPE = 'PRIMARY KEY' AND tc.TABLE_SCHEMA = ${schemaFilter} AND tc.TABLE_NAME = ${tableFilter} ORDER BY kcu.ORDINAL_POSITION`;
-  if (purpose === "foreign_keys")
-    return `SELECT fk.name AS constraint_name, pc.name AS column_name, rs.name AS referenced_schema, rt.name AS referenced_table, rc.name AS referenced_column FROM sys.foreign_key_columns fkc JOIN sys.foreign_keys fk ON fk.object_id = fkc.constraint_object_id JOIN sys.tables pt ON pt.object_id = fkc.parent_object_id JOIN sys.schemas ps ON ps.schema_id = pt.schema_id JOIN sys.columns pc ON pc.object_id = pt.object_id AND pc.column_id = fkc.parent_column_id JOIN sys.tables rt ON rt.object_id = fkc.referenced_object_id JOIN sys.schemas rs ON rs.schema_id = rt.schema_id JOIN sys.columns rc ON rc.object_id = rt.object_id AND rc.column_id = fkc.referenced_column_id WHERE ps.name = ${schemaFilter} AND pt.name = ${tableFilter} ORDER BY fk.name, fkc.constraint_column_id`;
-  if (purpose === "indexes")
-    return `SELECT i.name AS index_name, c.name AS column_name, i.is_unique, ic.key_ordinal FROM sys.indexes i JOIN sys.tables t ON t.object_id = i.object_id JOIN sys.schemas s ON s.schema_id = t.schema_id JOIN sys.index_columns ic ON ic.object_id = i.object_id AND ic.index_id = i.index_id JOIN sys.columns c ON c.object_id = ic.object_id AND c.column_id = ic.column_id WHERE s.name = ${schemaFilter} AND t.name = ${tableFilter} AND i.is_hypothetical = 0 ORDER BY i.name, ic.key_ordinal`;
-  return `SELECT TABLE_SCHEMA AS table_schema, TABLE_NAME AS view_name FROM INFORMATION_SCHEMA.VIEWS WHERE TABLE_SCHEMA = ${schemaFilter} ORDER BY TABLE_NAME`;
-}
-function boundMetadata(kind, sql) {
-  if (DIALECTS[kind].limit === "top")
-    return sql.replace(/^SELECT\s+/i, "SELECT TOP (100) ");
-  if (DIALECTS[kind].limit === "fetch")
-    return `${sql} FETCH FIRST 100 ROWS ONLY`;
-  return `${sql} LIMIT 100`;
-}
-function safeName(value) {
-  return value.replace(/[^A-Za-z0-9_]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 40) || "table";
-}
-function prepareSqlDiscoveryQueries(args) {
-  if (!(args.kind in DIALECTS))
-    throw new Error(`Datasource kind "${args.kind}" is not supported by SQL discovery.`);
-  const kind = args.kind;
-  if (args.schema)
-    assertIdentifier(args.schema, "schema");
-  if (args.table)
-    assertIdentifier(args.table, "table");
-  for (const column of [...args.columns ?? [], ...args.distinctColumns ?? []])
-    assertIdentifier(column, "column");
-  const tablePurposes = args.purposes.filter((purpose) => purpose !== "views");
-  if (tablePurposes.length && !args.table)
-    throw new Error("Table-scoped SQL discovery requires table.");
-  if (args.purposes.includes("preview") && !args.columns?.length) {
-    throw new Error("Preview discovery requires one or more explicit columns; SELECT * is never generated.");
-  }
-  if (args.purposes.includes("distinct") && !args.distinctColumns?.length) {
-    throw new Error("Distinct discovery requires one or more explicit distinct_columns.");
-  }
-  const from = args.table ? source(kind, args.schema, args.table) : void 0;
-  const prefix = safeName(args.namePrefix ?? args.table ?? args.schema ?? "schema");
-  const queries = [];
-  const unsupported = [];
-  for (const purpose of [...new Set(args.purposes)]) {
-    let sql;
-    if (purpose === "count")
-      sql = `SELECT COUNT(*) AS row_count FROM ${from}`;
-    else if (purpose === "preview") {
-      sql = boundedSelect(kind, args.columns.map((column) => quote(kind, column)).join(", "), from, args.limit);
-    } else if (purpose === "distinct") {
-      sql = boundedSelect(kind, args.distinctColumns.map((column) => quote(kind, column)).join(", "), from, args.limit, true);
-    } else {
-      sql = metadataSql(kind, purpose, args.schema, args.table);
-      if (!sql) {
-        unsupported.push({
-          purpose,
-          reason: `${args.kind} does not expose a verified ${purpose} selector and MCP has no curated read-only SQL contract for it yet.`
-        });
-        continue;
-      }
-      sql = boundMetadata(kind, sql);
-    }
-    queries.push({
-      purpose,
-      name: `${prefix}_${purpose}`,
-      datasource_id: args.datasourceId,
-      options: options(kind, sql)
-    });
-  }
-  return { queries, unsupported };
-}
 var purposes = ["count", "preview", "distinct", "primary_keys", "foreign_keys", "indexes", "views"];
 function prepareSqlDiscoveryQueriesTool(client) {
   return {
@@ -2131,12 +2026,12 @@ function bindingValue(prefix, column) {
   const access = `${prefix}[${JSON.stringify(column.name)}]`;
   return column.type.toLowerCase().includes("json") ? `{{JSON.stringify(${access})}}` : `{{${access}}}`;
 }
-function generateFormSchema(columns, options2) {
-  const exclude = new Set(options2.exclude ?? []);
+function generateFormSchema(columns, options) {
+  const exclude = new Set(options.exclude ?? []);
   const omitted = [];
   const byName = new Map(columns.map((column) => [column.name, column]));
   const seen = /* @__PURE__ */ new Set();
-  const ordered = options2.include ? options2.include.flatMap((name) => {
+  const ordered = options.include ? options.include.flatMap((name) => {
     if (seen.has(name))
       return [];
     seen.add(name);
@@ -2148,7 +2043,7 @@ function generateFormSchema(columns, options2) {
   const selected = ordered.filter((column) => {
     if (exclude.has(column.name))
       return false;
-    if (options2.mode === "create" && column.type.toLowerCase() === "serial") {
+    if (options.mode === "create" && column.type.toLowerCase() === "serial") {
       omitted.push({ name: column.name, reason: "generated serial column omitted from create form" });
       return false;
     }
@@ -2162,11 +2057,11 @@ function generateFormSchema(columns, options2) {
       Object.assign(field, { values: choices, displayValues: choices.map(String) });
     if (type === "datepicker")
       Object.assign(field, { enableDate: true, enableTime: true });
-    if (options2.mode === "edit" && column.isPrimaryKey)
+    if (options.mode === "edit" && column.isPrimaryKey)
       field.styles = { disabled: true };
-    if (options2.initialValuesBinding) {
-      field.value = bindingValue(options2.initialValuesBinding, column);
-    } else if (options2.mode === "create" && column.defaultValue !== void 0) {
+    if (options.initialValuesBinding) {
+      field.value = bindingValue(options.initialValuesBinding, column);
+    } else if (options.mode === "create" && column.defaultValue !== void 0) {
       if (column.type.toLowerCase().includes("json"))
         field.value = JSON.stringify(column.defaultValue);
       else if (type === "checkbox" && booleanDefault(column.defaultValue) !== void 0) {
@@ -2175,10 +2070,10 @@ function generateFormSchema(columns, options2) {
         field.value = "{{0}}";
       else
         field.value = column.defaultValue;
-    } else if (options2.mode === "create" && type === "datepicker") {
+    } else if (options.mode === "create" && type === "datepicker") {
       field.value = "{{null}}";
     }
-    field = mergeField(field, options2.fieldOverrides?.[column.name]);
+    field = mergeField(field, options.fieldOverrides?.[column.name]);
     const finalType = field.type;
     if (typeof finalType !== "string" || !FORM_SCHEMA_FIELD_TYPE_SET.has(finalType)) {
       throw new Error(`Form field "${column.name}" has unsupported type "${String(finalType)}".`);
@@ -2196,9 +2091,9 @@ function generateFormSchema(columns, options2) {
     throw new Error(`Generated ToolJet Form is not layout-safe for ${standaloneFields.join(", ")}. FormUtils does not pass label alignment through to generated fields; Dropdown/Multiselect labels do not align with inputs, and TextArea retains a literal "Label" and can render as a single-line control. Build the entire form from standalone components in one add_components call, set styles.alignment.value="top" on every labelled input, use a consistent two-column grid for compact fields, and make TextArea fields full-width. Generated Form is approved only for textinput, number, emailinput, password, datepicker, and checkbox fields.`);
   }
   const schema = {
-    title: options2.title ?? `${options2.mode === "create" ? "Create" : "Edit"} ${humanize(options2.tableName)}`,
+    title: options.title ?? `${options.mode === "create" ? "Create" : "Edit"} ${humanize(options.tableName)}`,
     properties: fields,
-    submitButton: { value: options2.submitLabel ?? (options2.mode === "create" ? "Create" : "Save changes") }
+    submitButton: { value: options.submitLabel ?? (options.mode === "create" ? "Create" : "Save changes") }
   };
   const recommendedCanvasHeight = Math.max(300, selected.length * 70);
   const recommendedFormHeight = recommendedCanvasHeight + 130;
@@ -2222,7 +2117,7 @@ function generateFormSchema(columns, options2) {
       default_value: column.defaultValue,
       foreign_keys: column.foreignKeys,
       generated_type: fields[column.name].type,
-      overridden: !!options2.fieldOverrides?.[column.name]
+      overridden: !!options.fieldOverrides?.[column.name]
     })),
     omitted_fields: omitted,
     layout_guidance: {
@@ -2322,7 +2217,7 @@ function getAppTool(client) {
     }
   };
 }
-var APP_FIELDS = ["app_id", "name", "version_id", "editor_frozen", "environment", "component_library", "component_libraries"];
+var APP_FIELDS = ["app_id", "name", "version_id", "home_page_id", "editor_frozen", "environment", "component_library", "component_libraries"];
 var PAGE_FIELDS = ["id", "name", "handle", "icon", "hidden", "index", "is_page_group", "page_group_id"];
 var COMPONENT_FIELDS = [
   "id",
@@ -2353,8 +2248,8 @@ function validatePaths(paths, roots, label) {
     }
   }
 }
-function readPath(source2, segments) {
-  let cursor = source2;
+function readPath(source, segments) {
+  let cursor = source;
   for (const segment of segments) {
     if (cursor === null || typeof cursor !== "object" || !Object.prototype.hasOwnProperty.call(cursor, segment)) {
       return { found: false };
@@ -2375,11 +2270,11 @@ function writePath(target2, segments, value) {
   }
   cursor[segments.at(-1)] = value;
 }
-function pickPaths(source2, paths) {
+function pickPaths(source, paths) {
   const result = {};
   for (const path of paths) {
     const segments = path.split(".");
-    const selected = readPath(source2, segments);
+    const selected = readPath(source, segments);
     if (selected.found)
       writePath(result, segments, selected.value);
   }
@@ -2756,7 +2651,7 @@ function deletePageTool(client) {
     },
     async handler(args) {
       try {
-        const before = await client.getAppSummary(args.app_id);
+        const before = await readVersionForWrite(client, args.app_id, args.version_id);
         const page = before.pages.find((candidate) => candidate.id === args.page_id);
         if (!page)
           throw new Error(`delete_page: page ${args.page_id} was not found in app ${args.app_id}.`);
@@ -2765,6 +2660,9 @@ function deletePageTool(client) {
         }
         if (page.handle === "home" || page.name === "Home") {
           throw new Error("delete_page: the native Home page cannot be deleted; rename, restyle, or reorder it with update_pages.");
+        }
+        if (before.home_page_id && page.id === before.home_page_id) {
+          throw new Error(`delete_page: page "${page.name ?? page.id}" is this version's home page and cannot be deleted; rename, restyle, or reorder it with update_pages.`);
         }
         const ownedSourceIds = /* @__PURE__ */ new Set([page.id, ...page.components.map((component) => component.id)]);
         const incomingEvents = before.events.filter((event) => !ownedSourceIds.has(event.sourceId ?? "") && [...ownedSourceIds].some((targetId) => containsExactValue(event.event, targetId)));
@@ -2777,7 +2675,7 @@ function deletePageTool(client) {
           pageId: args.page_id,
           deleteAssociatedPages: args.delete_associated_pages
         });
-        const after = await client.getAppSummary(args.app_id);
+        const after = await client.getAppSummary(args.app_id, args.version_id);
         if (after.pages.some((candidate) => candidate.id === args.page_id)) {
           throw new Error(`delete_page: ToolJet returned success but page ${args.page_id} still exists.`);
         }
@@ -2827,25 +2725,25 @@ function addQueryTool(client) {
         const prepared = prepareQueryOptionsForWrite(datasource.kind, args.options);
         if (prepared.errors.length)
           return fail(new Error(prepared.errors.join(" ")));
-        const { options: options2, warnings } = prepared;
+        const { options, warnings } = prepared;
         const validation = prepared.validation;
         if (args.kind && args.kind !== datasource.kind) {
           warnings.push(`Caller kind "${args.kind}" was ignored; datasource "${args.datasource_id}" is kind "${datasource.kind}".`);
         }
-        const errors = await checkQueryScripts(client, args.version_id, args.app_id, [{ name: args.name, kind: datasource.kind, options: options2 }]);
+        const errors = await checkQueryScripts(client, args.version_id, args.app_id, [{ name: args.name, kind: datasource.kind, options }]);
         if (errors.length)
           return fail(new Error(errors.join(" ")));
-        warnings.push(...await inspectUpdateCompatibility(client, [{ name: args.name, kind: datasource.kind, options: options2 }]));
+        warnings.push(...await inspectUpdateCompatibility(client, [{ name: args.name, kind: datasource.kind, options }]));
         const result = await client.createQuery({
           versionId: args.version_id,
           dataSourceId: args.datasource_id,
           name: args.name,
-          options: options2,
+          options,
           kind: datasource.kind
         });
         return ok({
           ...result,
-          warnings,
+          warnings: [...warnings, ...result?.warnings ?? []],
           validation: { kind: datasource.kind, operation: validation.operation, schema_found: validation.schemaFound }
         });
       } catch (err) {
@@ -2965,11 +2863,13 @@ function addComponentsTool(client) {
       const pageWarnings = [];
       let summary;
       try {
-        summary = await client.getAppSummary(args.app_id);
-      } catch {
+        summary = await readVersionForWrite(client, args.app_id, args.version_id);
+      } catch (error) {
+        if (error instanceof VersionMismatchError)
+          return fail(error);
         pageWarnings.push("Existing-page geometry and binding aliases were not checked because the app summary was unavailable; use exact runtime names and verify the target page.");
       }
-      if (summary?.version_id && summary.version_id !== args.version_id) {
+      if (summary?.version_id && !sameVersionId(summary.version_id, args.version_id)) {
         return fail(new Error("Cannot validate this write: the app summary is for a different editing version. Refresh the app version before adding components."));
       }
       if (summary)
@@ -3064,13 +2964,15 @@ function addComponentBatchesTool(client) {
       let summary;
       if (needsAliases || targetsExistingParent) {
         try {
-          summary = await client.getAppSummary(args.app_id);
-          if (summary.version_id && summary.version_id !== args.version_id) {
+          summary = await readVersionForWrite(client, args.app_id, args.version_id);
+          if (summary.version_id && !sameVersionId(summary.version_id, args.version_id)) {
             return fail(new Error("Cannot normalize this write against a different editing version. Refresh the app version."));
           }
           if (needsAliases)
             aliasWarnings.push(...normalizePlanBindingAliases({ pages }, summary));
-        } catch {
+        } catch (error) {
+          if (error instanceof VersionMismatchError)
+            return fail(error);
           if (needsAliases)
             aliasWarnings.push("Batch component aliases were not normalized because existing names could not be read. Use exact runtime names.");
         }
@@ -3156,7 +3058,7 @@ function deleteComponentsTool(client) {
     },
     async handler(args) {
       try {
-        const before = await client.getAppSummary(args.app_id);
+        const before = await readVersionForWrite(client, args.app_id, args.version_id);
         const page = before.pages.find((candidate) => candidate.id === args.page_id);
         if (!page)
           throw new Error(`delete_components: page ${args.page_id} was not found.`);
@@ -3209,7 +3111,7 @@ function deleteComponentsTool(client) {
           pageId: args.page_id,
           componentIds: args.component_ids
         });
-        const after = await client.getAppSummary(args.app_id);
+        const after = await client.getAppSummary(args.app_id, args.version_id);
         const remaining = after.pages.flatMap((candidate) => candidate.components).filter((component) => requested.has(component.id));
         if (remaining.length) {
           throw new Error(`delete_components: ToolJet returned success but these components still exist: ` + remaining.map((component) => component.id).join(", "));
@@ -3268,7 +3170,7 @@ function addEventsTool(client) {
     },
     async handler(args) {
       try {
-        const summary = await client.getAppSummary(args.app_id);
+        const summary = await readVersionForWrite(client, args.app_id, args.version_id);
         const events = args.events.map((event) => ({
           sourceId: event.source_id ?? event.component_id,
           sourceType: event.source_type ?? "component",
@@ -3325,7 +3227,7 @@ function addQueryLifecyclesTool(client) {
     },
     async handler(args) {
       try {
-        const summary = await client.getAppSummary(args.app_id);
+        const summary = await readVersionForWrite(client, args.app_id, args.version_id);
         const queryId = idByName(summary.queries);
         const componentId = idByName(summary.pages.flatMap((page) => page.components));
         const expanded = expandQueryLifecycles(summary, args.lifecycles.map((lifecycle) => ({
@@ -3400,9 +3302,10 @@ function updateQueryTool(client) {
         let currentDatasourceId;
         let originalDatasourceAvailable = false;
         let kind = args.kind;
+        let kindVerified = false;
         if (args.app_id || !input.query_id) {
           if (args.app_id)
-            summary = await client.getAppSummary(args.app_id, args.version_id);
+            summary = await readVersionForWrite(client, args.app_id, args.version_id);
           const queries = summary?.queries ?? await client.getQueries(args.version_id);
           const scope = args.app_id ? `in app "${args.app_id}"` : `in version "${args.version_id}"`;
           const resolution = resolveRef(queries, args.query_id, "Query", scope);
@@ -3414,6 +3317,7 @@ function updateQueryTool(client) {
           stored = query;
           args = { ...args, query_id: query.id };
           currentDatasourceId = query.data_source_id;
+          kindVerified = !!query.kind;
           kind = query.kind ?? kind;
         }
         if (args.datasource_id) {
@@ -3427,27 +3331,28 @@ function updateQueryTool(client) {
             return fail(new Error(`Datasource "${args.datasource_id}" is not available on version "${args.version_id}".`));
           }
           kind = datasource.kind;
+          kindVerified = true;
         }
         await refuseBrowserUser(client, args.app_id, [{ name: args.name ?? input.query_id ?? args.query_id, options: args.options }]);
-        const prepared = prepareQueryOptionsForWrite(kind, args.options);
+        const prepared = prepareQueryOptionsForWrite(kind, args.options, void 0, { kindVerified });
         if (prepared.errors.length)
           return fail(new Error(prepared.errors.join(" ")));
         const warnings = [...resolutionWarnings, ...prepared.warnings];
-        const { options: options2, validation } = prepared;
+        const { options, validation } = prepared;
         if (!kind)
           warnings.push("Query options were not contract-validated; pass app_id or kind on update_query.");
-        if (!stored && enablesTransformation(options2))
+        if (!stored && enablesTransformation(options))
           stored = await client.getQuery(args.query_id, args.version_id);
         const errors = await checkQueryScripts(client, args.version_id, args.app_id, [{
           name: args.name ?? stored?.name ?? args.query_id,
           kind: args.datasource_id ? kind : void 0,
           dataSourceId: args.datasource_id,
-          options: options2,
+          options,
           stored
         }], summary);
         if (errors.length)
           return fail(new Error(errors.join(" ")));
-        warnings.push(...await inspectUpdateCompatibility(client, [{ name: args.name ?? args.query_id, kind, options: options2 }]));
+        warnings.push(...await inspectUpdateCompatibility(client, [{ name: args.name ?? args.query_id, kind, options }]));
         if (args.datasource_id && args.datasource_id !== currentDatasourceId) {
           await client.updateQueryDatasource({
             queryId: args.query_id,
@@ -3460,7 +3365,7 @@ function updateQueryTool(client) {
           result = await client.updateQuery({
             queryId: args.query_id,
             versionId: args.version_id,
-            options: options2,
+            options,
             name: args.name
           });
         } catch (error) {
@@ -3489,6 +3394,7 @@ function updateQueryTool(client) {
           }
           throw error;
         }
+        warnings.push(...result?.warnings ?? []);
         return ok({
           ...result,
           ...args.datasource_id ? { datasource_id: args.datasource_id } : {},
@@ -3503,13 +3409,13 @@ function updateQueryTool(client) {
 }
 var escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 function codeReferences(files, name) {
-  const literal2 = new RegExp(`(['"\`])${escapeRegExp(name)}\\1`);
+  const literal = new RegExp(`(['"\`])${escapeRegExp(name)}\\1`);
   const found = [];
   for (const file of files) {
     if (/(^|\/)tooljet\.gen\.ts$/.test(file.path) || !/\.(tsx?|jsx?|mjs|cjs)$/.test(file.path))
       continue;
     file.content.split("\n").forEach((line, index) => {
-      if (literal2.test(line))
+      if (literal.test(line))
         found.push(`${file.path}:${index + 1}`);
     });
   }
@@ -3533,7 +3439,7 @@ function deleteQueryTool(client) {
     },
     async handler(args) {
       try {
-        const before = await client.getAppSummary(args.app_id);
+        const before = await readVersionForWrite(client, args.app_id, args.version_id);
         const queryResolution = resolveRef(before.queries, args.query_id, "Query", `in app "${args.app_id}"`);
         if (!queryResolution.ok)
           throw new Error(`delete_query: ${queryResolution.error}`);
@@ -3575,7 +3481,7 @@ function deleteQueryTool(client) {
           throw new Error(`delete_query: refusing dangling references: ${[...new Set(references)].join("; ")}. Update or delete those references first.`);
         }
         const result = await client.deleteQuery({ queryId: args.query_id, versionId: args.version_id });
-        const after = await client.getAppSummary(args.app_id);
+        const after = await client.getAppSummary(args.app_id, args.version_id);
         if (after.queries.some((candidate) => candidate.id === query.id)) {
           throw new Error(`delete_query: ToolJet returned success but query ${query.id} still exists.`);
         }
@@ -3750,7 +3656,7 @@ function updateEventsTool(client) {
     async handler(args) {
       try {
         const updateType = args.update_type ?? "update";
-        const summary = await client.getAppSummary(args.app_id);
+        const summary = await readVersionForWrite(client, args.app_id, args.version_id);
         const updatesById = new Map(args.events.map((event) => [event.event_id, event]));
         const missingIds = args.events.filter((event) => !summary.events.some((persisted) => persisted.id === event.event_id)).map((event) => event.event_id);
         if (missingIds.length)
@@ -3830,13 +3736,13 @@ function deleteEventTool(client) {
     }
   };
 }
-var TOOLJET_MCP_VERSION = "1.2.0";
+var TOOLJET_MCP_VERSION = "1.3.0";
 function snapshot(path) {
   try {
     const stat = statSync(path);
-    const source2 = `${Math.round(stat.mtimeMs * 1e3)}:${stat.size}`;
+    const source = `${Math.round(stat.mtimeMs * 1e3)}:${stat.size}`;
     return {
-      buildId: createHash("sha256").update(source2).digest("hex").slice(0, 12),
+      buildId: createHash("sha256").update(source).digest("hex").slice(0, 12),
       modifiedMs: stat.mtimeMs,
       size: stat.size
     };
@@ -4368,6 +4274,11 @@ function registerTools(server, client, runtime = runtimeFreshness, code = noCode
     addQueriesTool(client),
     updateQueryTool(client),
     deleteQueryTool(client),
+    listQueryFoldersTool(client),
+    createQueryFoldersTool(client),
+    moveQueriesTool(client),
+    renameQueryFolderTool(client),
+    deleteQueryFolderTool(client),
     runQueryTool(client),
     runQueriesTool(client),
     addComponentTool(client),
@@ -4388,11 +4299,13 @@ function registerTools(server, client, runtime = runtimeFreshness, code = noCode
   tools.push(...workflowMutationTools(client), ...workflowOperationTools(client));
   tools.push(renameAppTool(client));
   const exposedTools = includeLegacySingularCreateTools() ? tools : tools.filter((tool) => !LEGACY_SINGULAR_CREATE_TOOL_NAMES.has(tool.name));
+  const permissionTools = [];
+  const offPlan = appPermissionsOffPlan(client);
   for (const tool of exposedTools) {
     if (tool.name === "verify_page_render" && !canRender)
       continue;
     const { name, handler } = tool;
-    server.registerTool(name, {
+    const registered2 = server.registerTool(name, {
       title: tool.title,
       description: tool.description,
       inputSchema: sharedInputSchema(tool),
@@ -4402,10 +4315,24 @@ function registerTools(server, client, runtime = runtimeFreshness, code = noCode
       if (status.restart_required && name !== "get_runtime_info") {
         return staleRuntimeResult(status);
       }
+      if (APP_PERMISSION_TOOL_NAMES.has(name) && await offPlan)
+        return appPermissionPlanRefusal();
       const { branch_id, ...input } = args;
       return withRuntimeStatus(await withBranchContext(branch_id ?? client.branchId, () => handler(input)), status);
     }));
+    if (APP_PERMISSION_TOOL_NAMES.has(name))
+      permissionTools.push(registered2);
   }
+  void offPlan.then((off) => {
+    if (off)
+      for (const tool of permissionTools)
+        tool?.disable();
+  });
+}
+function appPermissionsOffPlan(client) {
+  if (typeof client.getLicenseFeatureAccess !== "function")
+    return Promise.resolve(false);
+  return Promise.resolve().then(() => client.getLicenseFeatureAccess()).then((features) => planLacksAppPermissions(features)).catch(() => false);
 }
 function managementActionTools(sources) {
   const factories = {
@@ -4414,7 +4341,7 @@ function managementActionTools(sources) {
     manage_workspace_groups: workspaceGroupActionTools,
     manage_theme: themeActionTools
   };
-  return sources.flatMap((source2) => factories[source2.name]?.(source2) ?? []);
+  return sources.flatMap((source) => factories[source.name]?.(source) ?? []);
 }
 var PREFACE = "Read-only catalog data, for clients that validate or build plans locally. ";
 var CATALOG_RESOURCES = [
@@ -4524,6 +4451,26 @@ var metadataOf = (resource, catalog) => {
     ...dataVersion ? { _meta: { data_version: dataVersion, ...catalog ? { catalog_version: catalog } : {} } } : {}
   };
 };
+var PACK_PART = "component-schemas.json";
+var catalogUris = new Map(CATALOG_RESOURCES.map((resource) => [resource.uri, resource]));
+function withoutPackVersions(result) {
+  const resources = result?.resources;
+  if (!Array.isArray(resources))
+    return result;
+  return {
+    ...result,
+    resources: resources.map((entry) => {
+      const resource = typeof entry?.uri === "string" ? catalogUris.get(entry.uri) : void 0;
+      if (!resource || !entry._meta)
+        return entry;
+      const { catalog_version: _catalog, data_version: dataVersion, ...meta } = entry._meta;
+      if (resource.file !== PACK_PART && dataVersion !== void 0)
+        meta.data_version = dataVersion;
+      const { _meta: _dropped, ...rest } = entry;
+      return Object.keys(meta).length ? { ...rest, _meta: meta } : rest;
+    })
+  };
+}
 var registered = /* @__PURE__ */ new WeakMap();
 function refreshCatalogResources() {
   const set = activePackSet();
@@ -4551,10 +4498,14 @@ function scopeHandlers(server, packs, ready) {
   void ready.finally(() => done = true);
   const settled = async () => {
     if (done)
-      return;
+      return true;
     let timer;
-    await Promise.race([ready, new Promise((resolve3) => timer = setTimeout(resolve3, PACKS_WAIT_MS))]);
+    const inTime = await Promise.race([
+      ready.then(() => true),
+      new Promise((resolve3) => timer = setTimeout(() => resolve3(false), PACKS_WAIT_MS))
+    ]);
     clearTimeout(timer);
+    return inTime;
   };
   const registerTool = server.registerTool.bind(server);
   server.registerTool = (name, config, callback) => registerTool(name, config, async (...args) => {
@@ -4569,7 +4520,16 @@ function scopeHandlers(server, packs, ready) {
       return inPackSet(packs, () => callback(...a));
     });
   };
+  const protocol = server.server;
+  const setRequestHandler = protocol.setRequestHandler.bind(protocol);
+  protocol.setRequestHandler = (schema, handler) => setRequestHandler(schema, methodOf(schema) !== LIST_RESOURCES ? handler : async (...a) => {
+    const inTime = await settled();
+    const listed = await inPackSet(packs, () => handler(...a));
+    return inTime ? listed : withoutPackVersions(listed);
+  });
 }
+var LIST_RESOURCES = ListResourcesRequestSchema.shape.method.value;
+var methodOf = (schema) => schema?.shape?.method?.value;
 function buildServer(identity, { hosted = false, requireIdentity = false, apiToolsOnly = false } = {}) {
   if (requireIdentity && !identity)
     throw new Error("This request names no user, and this server never acts with its own credential.");
@@ -4671,25 +4631,25 @@ async function readOAuthBody(req, maxBytes) {
   }
   return JSON.parse(Buffer.concat(chunks).toString("utf8"));
 }
-function createOAuthHttpServer(options2) {
-  const issuer = checkedUrl(options2.issuer, "issuer");
-  const resourceBase = checkedUrl(options2.resourceUrl, "resourceUrl");
-  const apiUrl = checkedUrl(options2.apiUrl, "apiUrl");
-  const appUrl = checkedUrl(options2.appUrl, "appUrl");
-  if (options2.exchangeSecret.length < 32)
+function createOAuthHttpServer(options) {
+  const issuer = checkedUrl(options.issuer, "issuer");
+  const resourceBase = checkedUrl(options.resourceUrl, "resourceUrl");
+  const apiUrl = checkedUrl(options.apiUrl, "apiUrl");
+  const appUrl = checkedUrl(options.appUrl, "appUrl");
+  if (options.exchangeSecret.length < 32)
     throw new Error("OAuth exchange secret must contain at least 32 characters");
-  const openaiAppsChallenge = options2.openaiAppsChallenge?.trim();
+  const openaiAppsChallenge = options.openaiAppsChallenge?.trim();
   const resource = new URL(resourceBase);
-  const factory = options2.serverFactory ?? ((identity) => buildServer(identity, {
+  const factory = options.serverFactory ?? ((identity) => buildServer(identity, {
     hosted: true,
     requireIdentity: true,
-    apiToolsOnly: options2.privateWorker
+    apiToolsOnly: options.privateWorker
   }));
-  const fetchImpl = options2.fetchImpl ?? fetch;
-  const maxBodyBytes = options2.maxBodyBytes ?? OAUTH_MAX_BODY_BYTES;
+  const fetchImpl = options.fetchImpl ?? fetch;
+  const maxBodyBytes = options.maxBodyBytes ?? OAUTH_MAX_BODY_BYTES;
   if (!Number.isSafeInteger(maxBodyBytes) || maxBodyBytes <= 0)
     throw new Error("Invalid OAuth request body limit");
-  const allowedOrigins = new Set((options2.allowedOrigins || []).map((origin) => {
+  const allowedOrigins = new Set((options.allowedOrigins || []).map((origin) => {
     const checked = checkedUrl(origin, "allowedOrigin");
     if (new URL(checked).origin !== checked)
       throw new Error("OAuth allowed origins must not include a path");
@@ -4704,7 +4664,7 @@ function createOAuthHttpServer(options2) {
   const verifiedPrivateExchanges = createVerifiedExchangeCache();
   const privateFailures = createExchangeLimiter(Number(process.env.MCP_OAUTH_EXCHANGE_RATE_LIMIT ?? 300), trustedProxyHops);
   let exchangesInFlight = 0;
-  const relay = options2.privateWorker ? void 0 : createPrivateOAuthRelay(resource, trustedProxyHops);
+  const relay = options.privateWorker ? void 0 : createPrivateOAuthRelay(resource, trustedProxyHops);
   const httpServer = createServer((req, res) => {
     let exchangeFailure;
     void (async () => {
@@ -4778,7 +4738,7 @@ function createOAuthHttpServer(options2) {
         return;
       }
       const bearer = /^Bearer ([A-Za-z0-9_-]+)$/i.exec(req.headers.authorization || "")?.[1];
-      const token = bearer && (team || options2.privateWorker ? privateAccessTokenFor(bearer, canonicalResource) : /^tj_oauth_at_[A-Za-z0-9_-]+$/.test(bearer)) ? bearer : void 0;
+      const token = bearer && (team || options.privateWorker ? privateAccessTokenFor(bearer, canonicalResource) : /^tj_oauth_at_[A-Za-z0-9_-]+$/.test(bearer)) ? bearer : void 0;
       const challenge = (error) => res.setHeader("www-authenticate", `Bearer resource_metadata="${metadataUrl}", scope="${INITIAL_SCOPES.join(" ")}"` + (error ? `, error="${error}"` : ""));
       if (!token || token.length > 4096 || url.searchParams.has("access_token")) {
         challenge(token ? "invalid_token" : void 0);
@@ -4787,7 +4747,7 @@ function createOAuthHttpServer(options2) {
       }
       const limiter = team ? privateFailures : exchangeLimit;
       const recentlyVerified = (team ? verifiedPrivateExchanges : verifiedExchanges).has(token, canonicalResource);
-      const retryAfter = options2.privateWorker || recentlyVerified ? 0 : limiter.retryAfter(req, Date.now(), team?.id);
+      const retryAfter = options.privateWorker || recentlyVerified ? 0 : limiter.retryAfter(req, Date.now(), team?.id);
       if (retryAfter) {
         res.setHeader("retry-after", String(retryAfter));
         sendOAuthJson(res, 429, { error: "temporarily_unavailable" });
@@ -4852,11 +4812,11 @@ function createOAuthHttpServer(options2) {
       let exchange;
       let exchangeBody;
       try {
-        exchange = await fetchImpl(options2.privateWorker ? `${apiUrl}/api/mcp-oauth/exchange` : `${issuer}/exchange`, {
+        exchange = await fetchImpl(options.privateWorker ? `${apiUrl}/api/mcp-oauth/exchange` : `${issuer}/exchange`, {
           method: "POST",
           redirect: "error",
           signal: AbortSignal.timeout(1e4),
-          headers: { authorization: `Bearer ${options2.exchangeSecret}`, "content-type": "application/json" },
+          headers: { authorization: `Bearer ${options.exchangeSecret}`, "content-type": "application/json" },
           body: JSON.stringify({
             grant_type: "urn:ietf:params:oauth:grant-type:token-exchange",
             subject_token_type: "urn:ietf:params:oauth:token-type:access_token",

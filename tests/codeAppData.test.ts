@@ -85,6 +85,35 @@ describe('code_app_data', () => {
     expect(client.createQueries).not.toHaveBeenCalled();
   });
 
+  it('refuses a non-serial id on a table with no primary key before the plan is issued', async () => {
+    const client = fakeClient();
+    const result = await codeAppDataTool(client).handler({
+      app_id: APP,
+      tables: [{ table_name: 'tasks', columns: [{ name: 'id', type: 'string', unique: true }, { name: 'title', type: 'string' }] }],
+      seed_data: [{ table_name: 'tasks', rows: [{ id: 'a', title: 'A' }] }],
+    });
+    const out = text(result);
+    expect(out.ok).toBe(false);
+    expect(out.written).toBe('nothing');
+    expect(out.errors.join(' ')).toMatch(/Table "tasks" declares column "id" as "string" but marks no column primaryKey/);
+    expect(client.createTables).not.toHaveBeenCalled();
+    expect(client.insertRowsBatch).not.toHaveBeenCalled();
+  });
+
+  it('creates a table whose own serial id has no primary key, and keeps seeds from supplying that generated id', async () => {
+    const tasks = { table_name: 'tasks', columns: [{ name: 'id', type: 'serial', unique: true }, { name: 'title', type: 'string' }] };
+    const refused = fakeClient();
+    const bad = text(await codeAppDataTool(refused).handler({ app_id: APP, tables: [tasks], seed_data: [{ table_name: 'tasks', rows: [{ id: 1, title: 'A' }] }] }));
+    expect(bad.errors.join(' ')).toMatch(/Omit generated primary key "id"/);
+    expect(refused.createTables).not.toHaveBeenCalled();
+
+    const client = fakeClient();
+    const result = await codeAppDataTool(client).handler({ app_id: APP, tables: [tasks], seed_data: [{ table_name: 'tasks', rows: [{ title: 'A' }] }] });
+    expect(result.isError).toBeFalsy();
+    expect(text(result).applied).toEqual({ tables: 1, seed_rows: 1 });
+    expect(client.createTables.mock.calls[0][0].tables[0].columns).toEqual(tasks.columns);
+  });
+
   it('refuses a query that reads the signed-in user in the browser, before anything is written', async () => {
     const client = fakeClient();
     const result = await codeAppDataTool(client).handler({

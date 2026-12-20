@@ -2,6 +2,7 @@ import { z } from 'zod';
 import type { ToolJetClient } from '../tooljetClient.js';
 import { validateEvents } from '../eventValidation.js';
 import { ok, fail, type ToolDef } from './types.js';
+import { readVersionForWrite } from '../versionBranch.js';
 
 const eventSchema = z
   .object({
@@ -84,7 +85,7 @@ export function addEventsTool(client: ToolJetClient): ToolDef {
       events: EventInput[];
     }) {
       try {
-        const summary = await client.getAppSummary(args.app_id);
+        const summary = await readVersionForWrite(client, args.app_id, args.version_id);
         const events = args.events.map((event) => ({
           sourceId: event.source_id ?? event.component_id!,
           sourceType: (event.source_type ?? 'component') as NonNullable<EventInput['source_type']>,
