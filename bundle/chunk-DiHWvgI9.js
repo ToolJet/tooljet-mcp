@@ -1,11 +1,313 @@
 import { createRequire } from "node:module";
-import { aH as __commonJS, aI as __require, aD as getComponentSchema, aQ as resolvePackSlot } from "./chunk-B_QbqBWV.js";
-import { o as isMisplacedStyleKey, S as STYLE_KEYS_IN_PROPERTIES, P as PROPERTY_KEY_ALIASES, p as nearestCatalogKey, q as hasUnclosedBinding, s as hasNestedBinding, c as componentSlotSchema, t as componentNameSchema, u as componentNameError, r as resolveParentRef, a as applyResolvedParent, d as decodeComponentParent, i as isPackContainerType, e as encodeComponentParent, b as introducedLintFindings, f as lintComponentSpec, l as lintComponentSlots, v as slotFindingKey, g as lintUnusableTextGeometry, j as lintStandardSingleLineInputHeight, k as lintTextGeometry, m as lintRenderedGeometry, w as lintKanbanInteractions, x as lintShadKanbanCards, y as lintShadScheduleScale } from "./chunk-D_q3mg1d.js";
-import { r as retiredUi2Name, z as suggestedHtmlHeight } from "./chunk-C8I9qecK.js";
-import { au as external_exports, av as fail, aw as resolveRef, ax as ok, aA as exposeActions } from "./chunk-Ciugq_uY.js";
-import { B as strictEntry, r as readVersionForWrite, h as hasNonEmptyDefinition, i as isFlexContainerType, C as resolveAuthoredChildOrder, d as childOrderProperty, e as appendedChildOrders, D as reparentAdditions } from "./chunk-DPW2lC48.js";
-import { g as getDatasourceQuerySchema, s as singleSpecRef, b as SPEC_DISCOVERY_METHODS, c as hubspotSpecs, e as extractSpec, l as loadKindSpec, d as listEndpoints, f as specHost, r as rankEndpoints, i as endpointTagCounts, j as endpointParameters } from "./chunk-D2_6kv8q.js";
-import { T as ToolJetHttpError } from "./chunk-Db12pni9.js";
+import { e as external_exports, q as ok, n as fail, t as exposeActions } from "./chunk-BGvpTPFR.js";
+import { W as WORKSPACE_ACCESS_KEYS, a as WORKSPACE_PERMISSION_KEYS, w as workspaceAccessKeys } from "./chunk-DeM35-Rd.js";
+import { al as __commonJS, an as __require } from "./chunk-DZXxYcdm.js";
+createRequire(import.meta.url);
+var listWorkspaceGroupsInput = external_exports.object({
+  group_id: external_exports.string().uuid().optional(),
+  include_permissions: external_exports.boolean().optional(),
+  resource_type: external_exports.enum(["app", "module", "workflow", "data_source"]).optional()
+}).strict();
+function listWorkspaceGroupsTool(client) {
+  return {
+    name: "list_workspace_groups",
+    title: "List Workspace Groups",
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
+    description: "List groups in the workspace pinned to the current connection. OAuth connections require the workspace_users scope. Supply group_id to list its non-archived members with group_user_id (membership id, distinct from user_id and organization_user_id). Use include_permissions:true with group_id to read permission switches and granular access rules. Use resource_type (app/module/workflow/data_source) to discover selectable resources and their names/IDs. Use exact returned ids for group changes. Requires ToolJet admin permissions.",
+    inputSchema: listWorkspaceGroupsInput.shape,
+    async handler(input) {
+      try {
+        const args = listWorkspaceGroupsInput.parse(input);
+        if (args.include_permissions && !args.group_id)
+          throw new Error("group_id is required with include_permissions.");
+        const resources = args.resource_type ? { resources: await client.listWorkspaceGroupResources(args.resource_type) } : {};
+        if (!args.group_id)
+          return ok({ ...args.resource_type ? {} : { groups: await client.listWorkspaceGroups() }, ...resources });
+        const group = await client.getWorkspaceGroup(args.group_id);
+        return ok({
+          group,
+          members: await client.listWorkspaceGroupMembers(args.group_id),
+          ...resources,
+          ...args.include_permissions ? { access_rules: await client.listWorkspaceGroupAccess(args.group_id) } : {}
+        });
+      } catch (error) {
+        return fail(error);
+      }
+    }
+  };
+}
+var manageWorkspaceGroupsInput = external_exports.object({
+  action: external_exports.enum(["create", "rename", "delete", "remove_member", "duplicate", "update_permissions", "create_access", "update_access", "delete_access"]),
+  group_id: external_exports.string().uuid().optional(),
+  name: external_exports.string().trim().min(1).max(50).optional(),
+  group_user_id: external_exports.string().uuid().optional(),
+  confirm: external_exports.boolean().optional(),
+  permissions: external_exports.object(Object.fromEntries(WORKSPACE_PERMISSION_KEYS.map((key) => [key, external_exports.boolean().optional()]))).strict().optional(),
+  copy: external_exports.object({
+    permissions: external_exports.boolean().optional(),
+    members: external_exports.boolean().optional(),
+    apps: external_exports.boolean().optional(),
+    modules: external_exports.boolean().optional(),
+    workflows: external_exports.boolean().optional(),
+    data_sources: external_exports.boolean().optional()
+  }).strict().optional(),
+  rule_id: external_exports.string().uuid().optional(),
+  resource_type: external_exports.enum(["app", "module", "workflow", "data_source"]).optional(),
+  access: external_exports.object({
+    name: external_exports.string().trim().min(1).max(255).optional(),
+    is_all: external_exports.boolean().optional(),
+    actions: external_exports.object(Object.fromEntries(WORKSPACE_ACCESS_KEYS.map((key) => [key, external_exports.boolean().optional()]))).strict().optional(),
+    resource_ids: external_exports.array(external_exports.string().uuid()).max(1e3).optional(),
+    add_resource_ids: external_exports.array(external_exports.string().uuid()).min(1).max(1e3).optional(),
+    remove_resource_ids: external_exports.array(external_exports.string().uuid()).min(1).max(1e3).optional()
+  }).strict().optional(),
+  allow_role_change: external_exports.boolean().optional()
+}).strict();
+function manageWorkspaceGroupsTool(client) {
+  return {
+    name: "manage_workspace_groups",
+    title: "Manage Workspace Groups",
+    strictInput: true,
+    annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
+    description: "Create, rename, delete custom groups or remove a member in the workspace pinned to the current connection. OAuth connections require the workspace_users scope. All actions require confirm:true after reviewing the exact change. create needs name; rename needs group_id and name; delete needs group_id; remove_member needs group_id and group_user_id from list_workspace_groups. Removing membership does not delete the workspace user. Deleting a group removes its memberships and permissions. duplicate needs group_id and at least one true copy flag (permissions/members/apps/modules/workflows/data_sources; omitted flags false); ToolJet assigns the copy name. update_permissions needs group_id and permissions (only supplied switches change). create_access needs group_id, resource_type and access {name,is_all,actions,resource_ids}; update_access needs group_id, rule_id and access (only supplied fields change); delete_access needs group_id and rule_id. For update/delete access, optional resource_type must match the existing rule. Read include_permissions:true first to resolve rule IDs; resource_type discovers selectable resource IDs. On update_access, use access.add_resource_ids/remove_resource_ids to change only those resources and preserve the rest. access.resource_ids is only for an explicitly requested replacement of the entire rule selection; do not combine it with add/remove_resource_ids. Resource additions/removals require a selected-resource rule; is_all:true applies to ALL current and future resources of its type. On create_access, omitted action switches are disabled. App actions: canEdit/canView/hideFromDashboard/canAccessDevelopment/canAccessStaging/canAccessProduction/canAccessReleased. Module actions: canEdit/canView/hideFromDashboard. Workflow actions: canEdit/canView. Data source actions: canConfigure/canUse. canEdit/canView and canConfigure/canUse are exclusive pairs: enabling one disables the other, including on partial updates. Disabled groups and read_only rules are not editable under the current license/plan. allow_role_change is only for permission updates and access updates, and only with explicit consent to change affected member roles. Admin permissions cannot be changed; default group names/memberships cannot be changed here. To add members use manage_workspace_users with group_ids. ToolJet admin and license checks apply.",
+    inputSchema: manageWorkspaceGroupsInput.shape,
+    async handler(input) {
+      try {
+        const args = manageWorkspaceGroupsInput.parse(input);
+        if (args.confirm !== true)
+          throw new Error(`${args.action} requires confirm:true after reviewing the exact change.`);
+        const needsName = args.action === "create" || args.action === "rename";
+        if (needsName !== (args.name !== void 0))
+          throw new Error(needsName ? "name is required." : "name must be omitted.");
+        if (args.action !== "create" !== (args.group_id !== void 0)) {
+          throw new Error(args.action === "create" ? "group_id must be omitted for create." : "group_id is required.");
+        }
+        if (args.action === "remove_member" !== (args.group_user_id !== void 0)) {
+          throw new Error(args.action === "remove_member" ? "group_user_id is required." : "group_user_id must be omitted.");
+        }
+        const expected = {
+          duplicate: ["copy"],
+          update_permissions: ["permissions", "allow_role_change"],
+          create_access: ["resource_type", "access"],
+          update_access: ["rule_id", "access", "allow_role_change", "resource_type"],
+          delete_access: ["rule_id", "resource_type"]
+        };
+        for (const key of ["copy", "permissions", "resource_type", "access", "rule_id", "allow_role_change"]) {
+          if (args[key] !== void 0 && !expected[args.action]?.includes(key))
+            throw new Error(`${key} must be omitted for ${args.action}.`);
+        }
+        for (const key of expected[args.action] ?? []) {
+          if (key !== "allow_role_change" && !(key === "resource_type" && args.action !== "create_access") && args[key] === void 0)
+            throw new Error(`${key} is required.`);
+        }
+        if (args.permissions && !Object.keys(args.permissions).length)
+          throw new Error("permissions must contain at least one switch.");
+        if (args.access && !Object.keys(args.access).length)
+          throw new Error("access must contain at least one change.");
+        if (args.action === "create")
+          return ok({ group: await client.createWorkspaceGroup(args.name) });
+        const group = await client.getWorkspaceGroup(args.group_id);
+        if (group.disabled === true)
+          throw new Error(`Group "${group.name}" is read-only under the current license/plan.`);
+        const permissionAction = ["update_permissions", "create_access", "update_access", "delete_access"].includes(args.action);
+        if (group.type !== "custom" && args.action !== "duplicate" && !(permissionAction && group.name !== "admin")) {
+          throw new Error("Only custom groups can be changed with this tool.");
+        }
+        if (args.action === "duplicate") {
+          const copy = args.copy;
+          if (!Object.values(copy).some((value) => value === true))
+            throw new Error("Select at least one category to duplicate.");
+          return ok({ group: await client.duplicateWorkspaceGroup(group.id, {
+            addPermission: copy.permissions ?? false,
+            addUsers: copy.members ?? false,
+            addApps: copy.apps ?? false,
+            addModules: copy.modules ?? false,
+            addWorkflows: copy.workflows ?? false,
+            addDataSource: copy.data_sources ?? false
+          }) });
+        }
+        if (args.action === "update_permissions") {
+          await client.updateWorkspaceGroupPermissions(group.id, args.permissions, args.allow_role_change);
+          return ok({ group: await client.getWorkspaceGroup(group.id), updated: true });
+        }
+        if (["create_access", "update_access", "delete_access"].includes(args.action)) {
+          const rules = await client.listWorkspaceGroupAccess(group.id);
+          const rule = args.rule_id ? rules.find((item) => item.id === args.rule_id) : void 0;
+          if (args.rule_id && !rule)
+            throw new Error("Access rule not found in this group. Read include_permissions:true again.");
+          if (rule?.read_only)
+            throw new Error(rule.read_only_reason || "This access rule is read-only under the current license/plan.");
+          if (rule && args.resource_type && args.resource_type !== rule.type)
+            throw new Error("resource_type does not match this access rule.");
+          const type = rule?.type ?? args.resource_type;
+          if (args.action === "delete_access") {
+            await client.writeWorkspaceGroupAccess("DELETE", group.id, type, rule.id);
+            return ok({ group_id: group.id, name: group.name, rule_id: rule.id, rule_name: rule.name, deleted: true });
+          }
+          const access = args.access;
+          const creating = args.action === "create_access";
+          const delta = access.add_resource_ids !== void 0 || access.remove_resource_ids !== void 0;
+          if (delta && (creating || access.resource_ids !== void 0 || access.is_all !== void 0)) {
+            throw new Error("Resource additions/removals only update an existing selected-resource rule; do not combine them with resource_ids or is_all.");
+          }
+          if (creating && (!access.name || access.is_all === void 0 || !access.actions)) {
+            throw new Error("create_access requires access.name, is_all and actions.");
+          }
+          const actionKeys = workspaceAccessKeys(type);
+          if (access.actions && (!Object.keys(access.actions).length || Object.keys(access.actions).some((key) => !actionKeys.includes(key)))) {
+            throw new Error(`Invalid actions for ${type}. Use ${actionKeys.join(", ")}.`);
+          }
+          const all = access.is_all ?? rule.is_all;
+          const currentIds = rule?.resources.map((item) => item.id) ?? [];
+          if (delta && all)
+            throw new Error("An all-resource rule cannot add/remove individual resources. Explicitly choose a replacement selected-resource scope instead.");
+          if (delta && (new Set(access.add_resource_ids).size !== (access.add_resource_ids?.length ?? 0) || new Set(access.remove_resource_ids).size !== (access.remove_resource_ids?.length ?? 0) || access.add_resource_ids?.some((id) => access.remove_resource_ids?.includes(id)) || access.remove_resource_ids?.some((id) => !currentIds.includes(id)))) {
+            throw new Error("Use unique, non-overlapping resource additions/removals; removed resources must belong to this rule.");
+          }
+          const selected = delta ? [.../* @__PURE__ */ new Set([...currentIds.filter((id) => !access.remove_resource_ids?.includes(id)), ...access.add_resource_ids ?? []])] : access.resource_ids ?? (all ? [] : currentIds);
+          if (new Set(selected).size !== selected.length || all && selected.length || !all && !selected.length) {
+            throw new Error("Use unique resource_ids for a selected-resource rule; omit them or use [] for is_all:true.");
+          }
+          if (access.resource_ids || access.add_resource_ids || creating || rule?.is_all && !all) {
+            const available = await client.listWorkspaceGroupResources(type);
+            if (selected.some((id) => !available.some((item) => item.id === id)))
+              throw new Error("Resource not found in this workspace/resource type.");
+          }
+          const resourceKey = type === "data_source" ? "dataSourceId" : "appId";
+          const actions = { ...creating ? Object.fromEntries(actionKeys.map((key) => [key, false])) : rule.actions, ...access.actions };
+          const [primary, secondary] = type === "data_source" ? ["canConfigure", "canUse"] : ["canEdit", "canView"];
+          if (access.actions?.[primary] === true && access.actions?.[secondary] === void 0)
+            actions[secondary] = false;
+          if (access.actions?.[secondary] === true && access.actions?.[primary] === void 0)
+            actions[primary] = false;
+          if (actions[primary] && actions[secondary])
+            throw new Error(`${primary} and ${secondary} cannot both be enabled.`);
+          if (creating) {
+            await client.writeWorkspaceGroupAccess("POST", group.id, type, void 0, {
+              name: access.name,
+              type,
+              groupId: group.id,
+              isAll: all,
+              createResourcePermissionObject: {
+                ...type === "data_source" ? { action: actions } : actions,
+                resourcesToAdd: selected.map((id) => ({ [resourceKey]: id }))
+              }
+            });
+          } else {
+            const current = rule.resources;
+            await client.writeWorkspaceGroupAccess("PUT", group.id, type, rule.id, {
+              ...access.name !== void 0 ? { name: access.name } : {},
+              isAll: all,
+              actions,
+              resourcesToAdd: selected.filter((id) => !current.some((item) => item.id === id)).map((id) => ({ [resourceKey]: id })),
+              resourcesToDelete: current.filter((item) => !selected.includes(item.id)).map((item) => ({ id: item.membership_id })),
+              allowRoleChange: args.allow_role_change ?? false
+            });
+          }
+          return ok({ group_id: group.id, name: group.name, access_rules: await client.listWorkspaceGroupAccess(group.id) });
+        }
+        if (args.action === "rename") {
+          await client.renameWorkspaceGroup(group.id, args.name);
+          return ok({ group_id: group.id, name: args.name, renamed: true });
+        }
+        if (args.action === "delete") {
+          await client.deleteWorkspaceGroup(group.id);
+          return ok({ group_id: group.id, name: group.name, deleted: true });
+        }
+        const members = await client.listWorkspaceGroupMembers(group.id);
+        if (!members.some((member) => member.group_user_id === args.group_user_id)) {
+          throw new Error("Membership not found in this group. Use list_workspace_groups with group_id for current member ids.");
+        }
+        await client.removeWorkspaceGroupMember(args.group_user_id);
+        return ok({ group_id: group.id, group_user_id: args.group_user_id, removed: true });
+      } catch (error) {
+        return fail(error);
+      }
+    }
+  };
+}
+var groupBoundary = " Requires confirm:true for the exact change, workspace_users OAuth scope, and ToolJet admin permissions. License restrictions apply.";
+var accessBehavior = " App actions: canEdit/canView/hideFromDashboard/canAccessDevelopment/canAccessStaging/canAccessProduction/canAccessReleased; module: canEdit/canView/hideFromDashboard; workflow: canEdit/canView; data_source: canConfigure/canUse. canEdit/canView and canConfigure/canUse are exclusive pairs; enabling one disables the other. is_all:true includes current and future resources.";
+var workspaceGroups = [
+  {
+    action: "create",
+    name: "create_workspace_group",
+    title: "Create Workspace Group",
+    description: "Create an empty custom group in the pinned workspace." + groupBoundary,
+    required: ["name", "confirm"],
+    annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false }
+  },
+  {
+    action: "rename",
+    name: "rename_workspace_group",
+    title: "Rename Workspace Group",
+    description: "Rename an existing custom group. Default group names cannot be changed." + groupBoundary,
+    required: ["group_id", "name", "confirm"],
+    annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false }
+  },
+  {
+    action: "delete",
+    name: "delete_workspace_group",
+    title: "Delete Workspace Group",
+    description: "Delete an existing custom group, including its memberships and permissions. Cannot delete default groups." + groupBoundary,
+    required: ["group_id", "confirm"],
+    annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false }
+  },
+  {
+    action: "remove_member",
+    name: "remove_workspace_group_member",
+    title: "Remove Workspace Group Member",
+    description: "Remove one membership from a custom group without deleting the workspace user. group_user_id is the membership ID returned by list_workspace_groups, not a user ID; membership must belong to this group." + groupBoundary,
+    required: ["group_id", "group_user_id", "confirm"],
+    annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false }
+  },
+  {
+    action: "duplicate",
+    name: "duplicate_workspace_group",
+    title: "Duplicate Workspace Group",
+    description: "Duplicate a group with selected categories: permissions, members, apps, modules, workflows, or data_sources. At least one copy flag must be true; omitted flags are false. ToolJet assigns the copy name. Copying members and permissions can grant access through the new group." + groupBoundary,
+    required: ["group_id", "copy", "confirm"],
+    annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false }
+  },
+  {
+    action: "update_permissions",
+    name: "update_workspace_group_permissions",
+    title: "Update Workspace Group Permissions",
+    description: "Update only supplied permission switches on a group. Admin permissions cannot be changed. allow_role_change requires explicit consent to change affected member roles." + groupBoundary,
+    required: ["group_id", "permissions", "confirm"],
+    optional: ["allow_role_change"],
+    annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false }
+  },
+  {
+    action: "create_access",
+    name: "create_workspace_group_access",
+    title: "Create Workspace Group Access Rule",
+    description: "Create a granular group access rule for the selected resource type. access requires name, is_all, and actions; selected-resource rules also need resource_ids from list_workspace_groups. Omitted action switches are disabled." + accessBehavior + groupBoundary,
+    required: ["group_id", "resource_type", "access", "confirm"],
+    annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false }
+  },
+  {
+    action: "update_access",
+    name: "update_workspace_group_access",
+    title: "Update Workspace Group Access Rule",
+    description: "Update an existing rule belonging to this group; read IDs with list_workspace_groups include_permissions:true. Only supplied fields change. add_resource_ids/remove_resource_ids preserve other selections and require a selected-resource rule; do not combine with resource_ids or is_all. resource_ids replaces the entire selection. Optional resource_type must match the rule. allow_role_change needs explicit role-change consent." + accessBehavior + groupBoundary,
+    required: ["group_id", "rule_id", "access", "confirm"],
+    optional: ["resource_type", "allow_role_change"],
+    annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false }
+  },
+  {
+    action: "delete_access",
+    name: "delete_workspace_group_access",
+    title: "Delete Workspace Group Access Rule",
+    description: "Delete a granular access rule belonging to this group. Read rule IDs with list_workspace_groups include_permissions:true. Optional resource_type must match. Read-only rules cannot be deleted." + groupBoundary,
+    required: ["group_id", "rule_id", "confirm"],
+    optional: ["resource_type"],
+    annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false }
+  }
+];
+function workspaceGroupActionTools(source) {
+  return exposeActions(source, workspaceGroups);
+}
 createRequire(import.meta.url);
 var require_constants = __commonJS({
   "node_modules/ws/lib/constants.js"(exports, module) {
@@ -3619,1831 +3921,15 @@ var require_websocket_server = __commonJS({
     }
   }
 });
-createRequire(import.meta.url);
-var COMPONENT_FX_GUIDANCE = "For properties/styles/validation with an FX toggle, use `{ value: <expression>, fxActive: true }` only for bindings/conditions/calculations the normal control cannot express. Keep defaults and panel-editable constants (including `{{true}}`/`{{false}}`, numbers, selections, colors) out of FX. For nested Table columns/buttons/options and KeyValuePair fields, add the property key (e.g. `columnVisibility`, `disableButton`, `fieldVisibility`, `isEditable`) to that object's `fxActiveFields`, preserving other entries. ";
-var COMPONENT_FX_UPDATE_GUIDANCE = COMPONENT_FX_GUIDANCE + "Updates must include both `value` and `fxActive`; revert with `{ value: <constant>, fxActive: false }`. For nested Table fields, remove only reverted property keys from `fxActiveFields`. KeyValuePair arrays merge by index; verify flag removals and report retained flags. ";
-createRequire(import.meta.url);
-function separateAdjacentClosingBraces(text) {
-  let out = "";
-  let i = 0;
-  const n = text.length;
-  while (i < n) {
-    if (!text.startsWith("{{", i)) {
-      out += text[i];
-      i += 1;
-      continue;
-    }
-    let j = i + 2;
-    let depth = 0;
-    let quote = null;
-    let expr = "";
-    let terminated = false;
-    while (j < n) {
-      const c = text[j];
-      if (quote) {
-        expr += c;
-        if (c === "\\" && j + 1 < n) {
-          expr += text[j + 1];
-          j += 2;
-          continue;
-        }
-        if (c === quote)
-          quote = null;
-        j += 1;
-        continue;
-      }
-      if (c === "'" || c === '"' || c === "`") {
-        quote = c;
-        expr += c;
-        j += 1;
-        continue;
-      }
-      if (c === "{") {
-        depth += 1;
-        expr += c;
-        j += 1;
-        continue;
-      }
-      if (c === "}") {
-        if (depth === 0 && text[j + 1] === "}") {
-          terminated = true;
-          break;
-        }
-        depth = Math.max(depth - 1, 0);
-        expr += c;
-        if (text[j + 1] === "}")
-          expr += " ";
-        j += 1;
-        continue;
-      }
-      expr += c;
-      j += 1;
-    }
-    if (!terminated) {
-      out += text.slice(i);
-      break;
-    }
-    out += `{{${expr}}}`;
-    i = j + 2;
-  }
-  return out;
-}
-function separateAdjacentClosingBracesDeep(value) {
-  if (typeof value === "string") {
-    if (!value.includes("{{"))
-      return { value, changed: false };
-    const fixed = separateAdjacentClosingBraces(value);
-    return { value: fixed, changed: fixed !== value };
-  }
-  if (Array.isArray(value)) {
-    let changed = false;
-    const next = value.map((item) => {
-      const result = separateAdjacentClosingBracesDeep(item);
-      changed ||= result.changed;
-      return result.value;
-    });
-    return { value: changed ? next : value, changed };
-  }
-  if (value && typeof value === "object") {
-    let changed = false;
-    const next = {};
-    for (const [key, item] of Object.entries(value)) {
-      const result = separateAdjacentClosingBracesDeep(item);
-      changed ||= result.changed;
-      next[key] = result.value;
-    }
-    return { value: changed ? next : value, changed };
-  }
-  return { value, changed: false };
-}
-function normalizeSection(section) {
-  if (!section)
-    return { value: void 0, patch: void 0 };
-  const value = {};
-  const patch = {};
-  for (const [key, entry] of Object.entries(section)) {
-    const canonical = entry !== null && typeof entry === "object" && !Array.isArray(entry) && "value" in entry ? entry : { value: entry };
-    value[key] = canonical;
-    if (canonical !== entry)
-      patch[key] = canonical;
-  }
-  return {
-    value,
-    patch: Object.keys(patch).length ? patch : void 0
-  };
-}
-function propValue(properties, key) {
-  const entry = properties[key];
-  return entry && typeof entry === "object" && "value" in entry ? entry.value : entry;
-}
-function isTruthy(value) {
-  if (value === true || value === 1)
-    return true;
-  if (typeof value !== "string")
-    return false;
-  const compact = value.replace(/\s+/g, "").toLowerCase();
-  return compact === "true" || compact === "{{true}}" || compact === "1" || compact === "{{1}}";
-}
-function catalogDefault(type, key, fallback) {
-  return getComponentSchema(type)?.properties.find((property) => property.key === key)?.default ?? fallback;
-}
-var MONEY_WORDS = /\b(price|amount|cost|total|revenue|balance|fee|fees|spend|spent|salary|budget|paid|payment|invoice|subtotal|tax|refund|value|mrr|arr)\b/i;
-var PERSON_WORDS = /\b(customer|client|requester|requestor|owner|assignee|assigned to|contact|lead|member|patient|guest|organi[sz]er|employee|technician|tech|agent|rep|student|author|reporter|host|driver|candidate|applicant|tenant|buyer|seller|manager|person|attendee|trainer|coach|instructor|doctor|vet|veterinarian|nurse|resident|full name|customer name|contact name)\b/i;
-var UNIT_WORDS = /\b(min|mins|minutes?|hours?|hrs?|days?|weeks?|time|count|qty|quantity|servings?|units?|items?|points?|score|percent|pct|kg|lbs?|reps?|sets?|seats?|guests?|nights?|orders?|tickets?|visits?)\b/i;
-var COUNT_WORDS = /\b(min|mins|minutes?|hours?|hrs?|count|qty|quantity|servings?|units?|items?|points?|score|percent|pct|kg|lbs?|reps?|sets?|seats?|guests?|nights?|orders?|tickets?|visits?|jobs?|rate)\b/i;
-var STATE_WORDS = /\b(status|stage|state|priority|severity|availability|health|risk|condition)\b/i;
-var AMBIGUOUS_MONEY_WORDS = /\b(total|totals|value)\b/gi;
-var COUNTED_NOUNS = /\b(clients?|clientes?|customers?|users?|usu[aá]rios?|members?|membros?|miembros?|patients?|pacientes?|leads?|accounts?|contas?|cuentas?|vendors?|suppliers?|fornecedor(es)?|proveedor(es)?|employees?|funcion[aá]rios?|empleados?|staff|people|pessoas|personas|students?|alunos?|estudiantes?|contacts?|contatos?|contactos?|compan(y|ies)|empresas?|projects?|projetos?|proyectos?|tasks?|tarefas?|tareas?|bugs?|issues?|requests?|pedidos?|solicita[cç](ão|ões|ión|iones)|records?|registros?|rooms?|salas?|bookings?|reservations?|reservas?|appointments?|agendamentos?|consultas?|citas?|recipes?|receitas?|recetas?|ingredients?|ingredientes?|products?|produtos?|productos?|assets?|ativos?|devices?|dispositivos?|vehicles?|ve[ií]culos?|audits?|auditorias?|findings?|cases?|casos?|deals?|negócios?|events?|eventos?)\b/i;
-var countLabel = (label) => {
-  if (COUNT_WORDS.test(label))
-    return true;
-  return !MONEY_WORDS.test(label.replace(AMBIGUOUS_MONEY_WORDS, " ")) && COUNTED_NOUNS.test(label);
-};
-function plannedCurrency(components) {
-  for (const component of components) {
-    if (component.type !== "ShadStat")
-      continue;
-    const currency = propValue(component.properties ?? {}, "currency");
-    if (typeof currency === "string" && /^[A-Za-z]{3}$/.test(currency.trim()))
-      return currency.trim().toUpperCase();
-  }
-  return void 0;
-}
-var CLIENT_SERVER_BOOLEAN_KEYS = /* @__PURE__ */ new Set([
-  "serverSidePagination",
-  "serverSideSearch",
-  "serverSideSort",
-  "serverSideFilter"
-]);
-var STATISTICS_ICON_VALUE_MIN_SAFE_WIDTH_COLS = 24;
-function isStrippableUnknownKey(type, section, key, knownKeys) {
-  if (knownKeys.includes(key))
-    return false;
-  if (section === "properties" && retiredUi2Name(type, "properties", key))
-    return false;
-  if (type === "DropdownV2" && section === "properties" && ["value", "defaultValue"].includes(key))
-    return false;
-  if (section === "properties" && STYLE_KEYS_IN_PROPERTIES.has(key))
-    return false;
-  const aliasTarget = PROPERTY_KEY_ALIASES[key.toLowerCase()];
-  if (aliasTarget && (knownKeys.includes(aliasTarget) || STYLE_KEYS_IN_PROPERTIES.has(aliasTarget)))
-    return false;
-  if (nearestCatalogKey(key, knownKeys))
-    return false;
-  return true;
-}
-function packValueAsDefault(type, name, properties) {
-  if (!properties || properties.value === void 0)
-    return { properties };
-  const schema = type ? getComponentSchema(type) : void 0;
-  const keys = new Set((schema?.properties ?? []).map((entry) => entry.key));
-  if (!schema?.pack || !keys.has("defaultValue") || keys.has("value"))
-    return { properties };
-  const { value, ...rest } = properties;
-  if (rest.defaultValue !== void 0) {
-    return { properties: rest, warning: `${type} "${name}": dropped properties.value, the input's runtime value; it starts from defaultValue.` };
-  }
-  return {
-    properties: { ...rest, defaultValue: value },
-    warning: `${type} "${name}": moved properties.value to defaultValue, where the input takes its starting value from.`
-  };
-}
-function placePropertyKeys(type, name, properties, styles, options = {}) {
-  const warnings = [];
-  let stylesChanged = false;
-  const strict = !!options.unambiguousOnly;
-  const schema = type ? getComponentSchema(type) : null;
-  if (strict && (!schema || /^Lib_/.test(type ?? "")))
-    return { warnings, stylesChanged };
-  const knownPropertyKeys = schema ? new Set(schema.properties.map((entry) => entry.key)) : void 0;
-  const knownStyleKeys = schema ? new Set(schema.styles.map((entry) => entry.key)) : void 0;
-  const aliasTargetFor = (key) => {
-    if (knownPropertyKeys?.has(key))
-      return void 0;
-    if (strict && knownStyleKeys.has(key))
-      return void 0;
-    const target = PROPERTY_KEY_ALIASES[key.toLowerCase()];
-    if (!target)
-      return void 0;
-    if (!schema)
-      return target;
-    return knownStyleKeys.has(target) || knownPropertyKeys.has(target) ? target : void 0;
-  };
-  const malformedBinding = (entry) => {
-    const value = entry && typeof entry === "object" && !Array.isArray(entry) && "value" in entry ? entry.value : entry;
-    return typeof value === "string" && (hasUnclosedBinding(value) || hasNestedBinding(value));
-  };
-  for (const key of Object.keys(properties)) {
-    if (strict && (knownPropertyKeys.has(key) || malformedBinding(properties[key])))
-      continue;
-    const aliasTarget = aliasTargetFor(key);
-    const canonical = aliasTarget ?? key;
-    const belongsInStyles = canonical !== "styles" && (isMisplacedStyleKey(type, canonical) || !!aliasTarget && !!knownStyleKeys?.has(canonical) && !knownPropertyKeys?.has(canonical));
-    if (!aliasTarget && !belongsInStyles)
-      continue;
-    if (strict && belongsInStyles && !knownStyleKeys.has(canonical))
-      continue;
-    const what = aliasTarget ? `alias "${key}"` : `style key "${key}"`;
-    if (belongsInStyles) {
-      const kept = styles[canonical] !== void 0;
-      if (!kept)
-        styles[canonical] = properties[key];
-      delete properties[key];
-      stylesChanged = true;
-      warnings.push(kept ? `${type} "${name}": dropped ${what} from properties; styles.${canonical} is also set and was kept.` : `${type} "${name}": moved ${what} to styles.${canonical} (ToolJet reads it from styles, not properties).`);
-    } else if (canonical !== key) {
-      const kept = properties[canonical] !== void 0;
-      if (!kept)
-        properties[canonical] = properties[key];
-      delete properties[key];
-      warnings.push(kept ? `${type} "${name}": dropped ${what}; properties.${canonical} is also set and was kept.` : `${type} "${name}": renamed alias "${key}" to "${canonical}".`);
-    }
-  }
-  return { warnings, stylesChanged };
-}
-function placeUpdateDefinitionKeys(type, name, definition) {
-  if (!definition?.properties)
-    return void 0;
-  const properties = { ...definition.properties };
-  const styles = { ...definition.styles ?? {} };
-  const placed = placePropertyKeys(type, name, properties, styles, { unambiguousOnly: true });
-  if (!placed.warnings.length)
-    return void 0;
-  const { properties: _authored, ...rest } = definition;
-  return {
-    definition: {
-      ...rest,
-      ...Object.keys(properties).length ? { properties } : {},
-      ...placed.stylesChanged ? { styles } : {}
-    },
-    warnings: placed.warnings
-  };
-}
-function normalizeComponentSpec(component, options = {}) {
-  const normalizedSections = Object.fromEntries(["properties", "styles", "validation", "others"].map((section) => [
-    section,
-    normalizeSection(component[section])
-  ]));
-  const warnings = [];
-  const packValue = packValueAsDefault(component.type, component.name, normalizedSections.properties.value);
-  if (packValue.warning)
-    warnings.push(packValue.warning);
-  const properties = { ...packValue.properties ?? {} };
-  const propertyPatch = {};
-  const stylePatch = {};
-  const setProperty = (key, value) => {
-    const current = properties[key];
-    const wrapped = current && typeof current === "object" && !Array.isArray(current) ? { ...current, value } : { value };
-    properties[key] = wrapped;
-    propertyPatch[key] = wrapped;
-  };
-  const stylesValue = normalizedSections.styles.value ?? {};
-  const placement = placePropertyKeys(component.type, component.name, properties, stylesValue);
-  warnings.push(...placement.warnings);
-  let stylesChanged = placement.stylesChanged;
-  const setStyle = (key, value) => {
-    const current = stylesValue[key];
-    stylesValue[key] = current && typeof current === "object" && !Array.isArray(current) ? { ...current, value } : { value };
-    stylePatch[key] = stylesValue[key];
-    normalizedSections.styles.value = stylesValue;
-  };
-  const schema = getComponentSchema(component.type);
-  const knownPropertyKeys = schema ? new Set(schema.properties.map((entry) => entry.key)) : void 0;
-  const knownStyleKeys = schema ? new Set(schema.styles.map((entry) => entry.key)) : void 0;
-  if (schema && options.stripUnknownKeys) {
-    for (const key of Object.keys(stylesValue)) {
-      if (knownStyleKeys.has(key) || !knownPropertyKeys.has(key))
-        continue;
-      if (properties[key] === void 0) {
-        properties[key] = stylesValue[key];
-        propertyPatch[key] = stylesValue[key];
-      }
-      delete stylesValue[key];
-      stylesChanged = true;
-      warnings.push(`${component.type} "${component.name}": moved styles.${key} to properties.${key} (ToolJet reads it from properties for ${component.type}).`);
-    }
-  }
-  if (stylesChanged)
-    normalizedSections.styles.value = stylesValue;
-  if (options.stripUnknownKeys && component.type === "NumberInput") {
-    for (const key of ["minValue", "maxValue"]) {
-      const value = propValue(properties, key);
-      if (value == null || typeof value === "string" && !value.trim())
-        continue;
-      const validation = normalizedSections.validation.value ?? {};
-      const current = propValue(validation, key);
-      if (validation[key] !== void 0 && current !== value)
-        continue;
-      validation[key] = properties[key];
-      normalizedSections.validation.value = validation;
-      normalizedSections.validation.patch = { ...normalizedSections.validation.patch, [key]: validation[key] };
-      delete properties[key];
-      warnings.push(`NumberInput "${component.name}": moved properties.${key} to validation.${key}, where the renderer reads the bound.`);
-    }
-  }
-  for (const key of CLIENT_SERVER_BOOLEAN_KEYS) {
-    const current = propValue(properties, key);
-    if (current !== "clientSide" && current !== "serverSide")
-      continue;
-    setProperty(key, current === "serverSide");
-    warnings.push(`${component.name} "${key}": normalized ${JSON.stringify(current)} to a boolean ToolJet binding.`);
-  }
-  if (component.type === "FlexContainer") {
-    const card = propValue(properties, "cardStyle");
-    if (card === "shadcnCard" && !isTruthy(propValue(properties, "dynamicHeight"))) {
-      setProperty("dynamicHeight", "{{true}}");
-    }
-  }
-  if (component.type === "Table") {
-    const lookEntry0 = stylesValue.tableLook;
-    const look0 = lookEntry0 && typeof lookEntry0 === "object" ? lookEntry0.value : lookEntry0;
-    const height = (component.layouts?.desktop ?? component.layout)?.height;
-    const staticNumber = (v) => {
-      const m = typeof v === "number" ? String(v) : typeof v === "string" ? /^\s*(?:\{\{\s*)?(\d+)\s*(?:\}\})?\s*$/.exec(v)?.[1] : void 0;
-      return m !== void 0 ? Number(m) : void 0;
-    };
-    const isFalse = (v) => v === false || typeof v === "string" && /^\s*(\{\{\s*)?false(\s*\}\})?\s*$/.test(v);
-    if (look0 === "shadcn" && properties.dynamicHeight === void 0) {
-      setProperty("dynamicHeight", "{{true}}");
-    }
-    if (look0 === "shadcn" && typeof height === "number" && !isTruthy(propValue(properties, "dynamicHeight")) && !isTruthy(propValue(properties, "serverSidePagination")) && !isFalse(propValue(properties, "enablePagination"))) {
-      const rowsPerPage = staticNumber(propValue(properties, "rowsPerPage")) ?? 10;
-      const toolbar = isFalse(propValue(properties, "displaySearchBox")) ? 0 : 64;
-      const cellEntry = stylesValue.cellSize;
-      const cellSize = cellEntry && typeof cellEntry === "object" ? cellEntry.value : cellEntry;
-      const rowPx = cellSize === "condensed" ? 40 : 46;
-      const fit = Math.floor((height - toolbar - 41 - 47) / rowPx);
-      if (fit < rowsPerPage) {
-        if (fit >= 3) {
-          setProperty("rowsPerPage", `{{${fit}}}`);
-          warnings.push(`Table "${component.name}": height ${height}px fits ${fit} rows; rowsPerPage is now ${fit} so no row is cut off.`);
-        } else {
-          setProperty("dynamicHeight", "{{true}}");
-          warnings.push(`Table "${component.name}": height ${height}px fits fewer than 3 rows; dynamicHeight is on so the table fits its rows.`);
-        }
-      }
-    }
-    if (look0 === "shadcn" && properties.highlightSelectedRow === void 0 && !isTruthy(propValue(properties, "showBulkSelector")) && !isFalse(propValue(properties, "allowSelection"))) {
-      setProperty("highlightSelectedRow", "{{true}}");
-    }
-    if (properties.useDynamicColumn === void 0) {
-      setProperty("useDynamicColumn", catalogDefault("Table", "useDynamicColumn", "{{false}}"));
-    }
-    if (properties.columnData === void 0) {
-      setProperty("columnData", catalogDefault("Table", "columnData", "{{[{name: 'email', key: 'email', id: '1'}, {name: 'Full name', key: 'name', id: '2', isEditable: true}]}}"));
-    }
-    const columns = propValue(properties, "columns");
-    const dynamicColumns = isTruthy(propValue(properties, "useDynamicColumn"));
-    const autogenerateColumns = propValue(properties, "autogenerateColumns");
-    if (options.stripUnknownKeys && columns === void 0 && !dynamicColumns && isTruthy(autogenerateColumns) && typeof propValue(properties, "data") === "string" && /\bqueries(?:\.|\[)/.test(String(propValue(properties, "data")))) {
-      setProperty("columns", []);
-    }
-    if (Array.isArray(columns) && !dynamicColumns && !isTruthy(autogenerateColumns)) {
-      setProperty("autogenerateColumns", true);
-      if (autogenerateColumns !== void 0) {
-        warnings.push(`Table "${component.name}": normalized autogenerateColumns from false to true for runtime compatibility. Some ToolJet Table versions crash while generating transformations for explicit static columns when it is false. Project the data binding to intended keys and declare behavior-only keys with columnVisibility:false.`);
-      }
-    }
-    if (Array.isArray(columns)) {
-      const lookEntry = stylesValue.tableLook;
-      const shadcnLook = (lookEntry && typeof lookEntry === "object" ? lookEntry.value : lookEntry) === "shadcn";
-      const wrapNow = stylesValue.contentWrap?.value ?? stylesValue.contentWrap;
-      const multiLine = columns.some((c) => c && typeof c === "object" && !Array.isArray(c) && c.columnVisibility !== false && ["html", "text", "json", "image", "markdown"].includes(String(c.columnType)));
-      if (shadcnLook && multiLine && wrapNow === false)
-        setStyle("contentWrap", true);
-      else if (shadcnLook && !multiLine && wrapNow !== false)
-        setStyle("contentWrap", false);
-      let changedColumns = false;
-      const repairedColumns = columns.map((column) => {
-        if (options.stripUnknownKeys && column && typeof column === "object" && !Array.isArray(column) && column.columnType === "button" && Array.isArray(column.buttons)) {
-          const buttons = column.buttons.map((button) => {
-            if (!button || typeof button !== "object" || Array.isArray(button))
-              return button;
-            const b = button;
-            if (typeof b.label !== "string" || b.buttonLabel !== void 0)
-              return button;
-            const { label, ...rest } = b;
-            changedColumns = true;
-            warnings.push(`Table "${component.name}" action "${b.id}": moved label to buttonLabel, where the renderer reads the caption.`);
-            return { ...rest, buttonLabel: label };
-          });
-          column = { ...column, buttons };
-        }
-        if (column && typeof column === "object" && !Array.isArray(column) && column.columnType === "datepicker" && column.isDateSelectionEnabled === false && column.isTimeChecked !== true) {
-          changedColumns = true;
-          const entry = column;
-          warnings.push(`Table "${component.name}" date column "${entry.name ?? entry.key}": enabled date selection \u2014 a datepicker column with both date selection and time disabled renders blank regardless of the data.`);
-          return { ...entry, isDateSelectionEnabled: true };
-        }
-        if (shadcnLook && column && typeof column === "object" && !Array.isArray(column) && column.columnType === "datepicker" && !isTruthy(column.isEditable) && /^Y{4}[-/]MM[-/]DD$/.test(String(column.dateFormat ?? "").trim())) {
-          changedColumns = true;
-          const entry = column;
-          column = { ...entry, parseDateFormat: entry.parseDateFormat ?? entry.dateFormat, dateFormat: "MMM D, YYYY" };
-        }
-        if (column && typeof column === "object" && !Array.isArray(column) && column.columnType === "newMultiSelect" && !isTruthy(column.isEditable) && /^(status|severity|priority|stage|state|level|risk)$/i.test(String(column.key ?? column.name ?? "").replace(/[_\s-]+/g, ""))) {
-          changedColumns = true;
-          const entry = column;
-          warnings.push(`Table "${component.name}" column "${entry.name ?? entry.key}": a single state per row; columnType is now "select" (a multi-select shows "Select.." for a single value).`);
-          column = { ...entry, columnType: "select" };
-        }
-        if (shadcnLook && column && typeof column === "object" && !Array.isArray(column) && column.columnType === "number" && (column.horizontalAlignment === void 0 || column.thousandSeparator === void 0)) {
-          changedColumns = true;
-          const entry = column;
-          column = {
-            ...entry,
-            horizontalAlignment: entry.horizontalAlignment ?? "right",
-            thousandSeparator: entry.thousandSeparator ?? true
-          };
-        }
-        if (shadcnLook && column && typeof column === "object" && !Array.isArray(column)) {
-          const entry = column;
-          const words = `${String(entry.key ?? "")} ${String(entry.name ?? "")}`.replace(/[_-]+/g, " ");
-          const next = { ...entry };
-          if (entry.columnType === "number" && entry.decimalPlaces === void 0 && MONEY_WORDS.test(words) && !UNIT_WORDS.test(words)) {
-            next.decimalPlaces = 2;
-          }
-          if (["string", void 0].includes(entry.columnType) && entry.displayAsChip === void 0 && !isTruthy(entry.isEditable) && STATE_WORDS.test(words)) {
-            next.displayAsChip = true;
-          }
-          const size = Number(entry.columnSize);
-          const label = String(entry.name ?? entry.key ?? "");
-          if (Number.isFinite(size) && size > 0 && label) {
-            const email = /\be ?mail\b/i.test(words) ? 240 : 0;
-            const chip = next.displayAsChip === true || entry.displayAsChip === true ? 140 : 0;
-            const needed = Math.max(email, chip, Math.ceil(label.length * 7.5) + 32 + (isTruthy(entry.isEditable) ? 18 : 0));
-            if (size < needed)
-              next.columnSize = needed;
-          }
-          if (entry.columnType === "button" && Array.isArray(entry.buttons)) {
-            const buttons = entry.buttons.map((button) => {
-              if (!button || typeof button !== "object" || Array.isArray(button))
-                return button;
-              const b = button;
-              const bg = b.buttonBackgroundColor;
-              const defaultBg = bg === void 0 || ["#4368E3", "#4368e3", "var(--cc-primary-brand)"].includes(String(bg));
-              return (b.buttonType === void 0 || b.buttonType === "solid") && defaultBg ? { ...b, buttonType: "outline" } : button;
-            });
-            if (buttons.some((b, i) => b !== entry.buttons[i]))
-              next.buttons = buttons;
-          }
-          if (Object.keys(next).some((k) => next[k] !== entry[k])) {
-            changedColumns = true;
-            column = next;
-          }
-        }
-        return column;
-      });
-      if (shadcnLook) {
-        const visible = repairedColumns.filter((c) => !!c && typeof c === "object" && !Array.isArray(c) && c.columnVisibility !== false);
-        const width = (c) => Number(c.columnSize) > 0 ? Number(c.columnSize) : 120;
-        const total = visible.reduce((sum, c) => sum + width(c), 0);
-        if (visible.length > 1 && total > 1240) {
-          const factor = 1240 / total;
-          const floor = (c) => c.columnType === "button" ? 110 : Math.max(/\be ?mail\b/i.test(`${String(c.key ?? "")} ${String(c.name ?? "")}`.replace(/[_-]+/g, " ")) ? 240 : 64, Math.ceil(String(c.name ?? c.key ?? "").length * 7.5) + 32);
-          for (let i = 0; i < repairedColumns.length; i++) {
-            const c = repairedColumns[i];
-            if (!visible.includes(c))
-              continue;
-            repairedColumns[i] = { ...c, columnSize: Math.max(floor(c), Math.floor(width(c) * factor)) };
-          }
-          changedColumns = true;
-          warnings.push(`Table "${component.name}": its visible columns (${total}px) were wider than a page; they now scale to fit about 1240px.`);
-        }
-      }
-      if (shadcnLook) {
-        const index = repairedColumns.findIndex((c) => {
-          if (!c || typeof c !== "object" || Array.isArray(c))
-            return false;
-          const entry2 = c;
-          const words = `${String(entry2.key ?? "")} ${String(entry2.name ?? "")}`.replace(/[_-]+/g, " ");
-          return entry2.columnVisibility !== false && ["string", void 0].includes(entry2.columnType) && PERSON_WORDS.test(words) && !/\b(e ?mail|id|phone|count|type|notes?)\b/i.test(words);
-        });
-        const entry = index >= 0 ? repairedColumns[index] : void 0;
-        if (entry && entry.displayAvatar === void 0 && entry.displayAsChip === void 0 && !isTruthy(entry.isEditable)) {
-          repairedColumns[index] = { ...entry, displayAvatar: true };
-          changedColumns = true;
-        }
-      }
-      if (changedColumns)
-        setProperty("columns", repairedColumns);
-    }
-  }
-  const statFormat = propValue(properties, "valueFormat");
-  if (component.type === "ShadStat" && (statFormat === void 0 || statFormat === "auto")) {
-    const label = String(propValue(properties, "label") ?? "");
-    let value = propValue(properties, "value");
-    const moneyLabel = MONEY_WORDS.test(label.replace(/[_-]+/g, " ")) && !countLabel(label.replace(/[_-]+/g, " "));
-    const trailingFormat = /\.(?:toLocaleString\((?:[^()]|\([^()]*\))*\)|toFixed\(\s*\d*\s*\))\s*\}\}\s*$/;
-    if (moneyLabel && typeof value === "string" && trailingFormat.test(value) && !/[$€£₹¥]|Intl\.|currency/i.test(value)) {
-      value = value.replace(trailingFormat, "}}");
-      setProperty("value", value);
-    }
-    if (typeof value === "string" && /^\s*\{\{[\s\S]*\}\}\s*$/.test(value) && !/[$€£₹¥]|toLocaleString|toFixed|Intl\.|currency/i.test(value) && moneyLabel) {
-      setProperty("valueFormat", "currency");
-      if (options.currency && propValue(properties, "currency") === void 0)
-        setProperty("currency", options.currency);
-    }
-  }
-  if (component.type === "KeyValuePair") {
-    const fields = propValue(properties, "fields");
-    if (Array.isArray(fields) && fields.length > 0) {
-      const explicitIds = new Set(fields.flatMap((field) => {
-        const id = field && typeof field === "object" ? field.id : void 0;
-        return typeof id === "string" && id.length > 0 ? [id] : [];
-      }));
-      const demoFields = catalogDefault("KeyValuePair", "fields", []);
-      const currentHistory = propValue(properties, "fieldDeletionHistory");
-      const deletionHistory = new Set(Array.isArray(currentHistory) ? currentHistory.filter((key) => typeof key === "string" && key.length > 0) : []);
-      const before = deletionHistory.size;
-      if (Array.isArray(demoFields)) {
-        for (const field of demoFields) {
-          if (!field || typeof field !== "object")
-            continue;
-          const { id, key } = field;
-          if (typeof key === "string" && !explicitIds.has(String(id ?? "")))
-            deletionHistory.add(key);
-        }
-      }
-      if (deletionHistory.size > before || properties.fieldDeletionHistory === void 0) {
-        setProperty("fieldDeletionHistory", [...deletionHistory]);
-        warnings.push(`KeyValuePair "${component.name}": normalized fieldDeletionHistory so ToolJet does not append or positionally merge catalog demo fields into the explicit fields array.`);
-      }
-    }
-  }
-  if (component.type === "Statistics") {
-    const width = (component.layouts?.desktop ?? component.layout)?.width;
-    const iconName = propValue(properties, "icon");
-    const iconVisible = typeof iconName === "string" && iconName.trim() !== "" && propValue(properties, "iconVisibility") !== false && propValue(properties, "iconVisibility") !== "{{false}}";
-    const rawSize = propValue(stylesValue, "primaryValueSize") ?? propValue(properties, "primaryValueSize");
-    const sizeText = typeof rawSize === "string" ? rawSize.replace(/[{}]/g, "").trim() : rawSize;
-    const numericSize = typeof sizeText === "number" ? sizeText : typeof sizeText === "string" && /^\d+$/.test(sizeText) ? Number(sizeText) : void 0;
-    const rawValue = propValue(properties, "primaryValue");
-    const currencyValue = typeof rawValue === "string" && /minimumFractionDigits|style\s*:\s*['"]currency['"]|[$£€¥]/.test(rawValue);
-    const widthKnown = typeof width === "number";
-    const narrowTile = widthKnown && width < STATISTICS_ICON_VALUE_MIN_SAFE_WIDTH_COLS;
-    const clipProne = iconVisible && narrowTile || currencyValue && (narrowTile || !widthKnown);
-    if (isTruthy(propValue(properties, "hideSecondary")) && (numericSize === void 0 || numericSize > 22) && clipProne) {
-      setStyle("primaryValueSize", "{{22}}");
-      warnings.push(`Statistics "${component.name}": set styles.primaryValueSize to 22 so the ${currencyValue ? "currency " : ""}value fits a value-only tile${widthKnown ? ` (${width} columns wide)` : ""} (larger sizes clip or wrap the value).`);
-    }
-  }
-  if (options.stripUnknownKeys) {
-    const schema2 = getComponentSchema(component.type);
-    if (schema2) {
-      const sections = [
-        ["properties", properties],
-        ["styles", normalizedSections.styles.value]
-      ];
-      for (const [section, sectionValue] of sections) {
-        if (!sectionValue)
-          continue;
-        const knownKeys = (schema2[section] ?? []).map((entry) => entry.key);
-        for (const key of Object.keys(sectionValue)) {
-          if (!isStrippableUnknownKey(component.type, section, key, knownKeys))
-            continue;
-          delete sectionValue[key];
-          warnings.push(`${component.type} "${component.name}": removed unknown ${section} key "${key}" \u2014 ToolJet ignores it, so it is kept out of the saved definition rather than persisted as an unusable key.`);
-        }
-      }
-    }
-  }
-  const braceFixedKeys = [];
-  for (const key of Object.keys(properties)) {
-    const result = separateAdjacentClosingBracesDeep(propValue(properties, key));
-    if (!result.changed)
-      continue;
-    setProperty(key, result.value);
-    braceFixedKeys.push(`properties.${key}`);
-  }
-  for (const key of Object.keys(stylesValue)) {
-    const result = separateAdjacentClosingBracesDeep(propValue(stylesValue, key));
-    if (!result.changed)
-      continue;
-    setStyle(key, result.value);
-    braceFixedKeys.push(`styles.${key}`);
-  }
-  if (braceFixedKeys.length) {
-    warnings.push(`${component.type} "${component.name}": separated adjacent closing braces inside ${braceFixedKeys.join(", ")} (ToolJet ends a {{ }} expression at the first "}}", which would have left the component blank). Write nested closes as "} }" inside bindings.`);
-  }
-  const booleanKeys = /* @__PURE__ */ new Set(["loadingState", "visibility", "disabledState"]);
-  for (const entry of schema?.properties ?? [])
-    if (entry.valueType === "boolean")
-      booleanKeys.add(entry.key);
-  const BARE_EXPRESSION = /^\s*!?\s*\(?\s*(queries|components|variables|globals|page|constants|parameters)\.[\w$]/;
-  const wrappedKeys = [];
-  for (const key of booleanKeys) {
-    const current = propValue(properties, key);
-    if (typeof current !== "string" || current.includes("{{") || !BARE_EXPRESSION.test(current))
-      continue;
-    const entry = properties[key];
-    const wrapped = { ...entry && typeof entry === "object" && !Array.isArray(entry) ? entry : {}, value: `{{${current.trim()}}}`, fxActive: true };
-    properties[key] = wrapped;
-    propertyPatch[key] = wrapped;
-    wrappedKeys.push(key);
-  }
-  if (wrappedKeys.length) {
-    warnings.push(`${component.type} "${component.name}": wrapped the bare expression in ${wrappedKeys.map((k) => `properties.${k}`).join(", ")} in {{ }}; without the braces ToolJet reads it as text, which counts as true (a table stays on its loading spinner).`);
-  }
-  const CODE_START = /^\s*(?:String|Number|Math|moment|Intl|JSON|Object|Array)\s*[.(]|^\s*[([!]|^\s*(?:queries|components|variables|globals|page|constants|parameters)\.[\w$]/;
-  const CODE_ROOT = /\b(?:queries|components|variables|globals|constants|parameters)\.[\w$]/;
-  const CODE_OPERATOR = /=>|\|\||&&|===|!==|\.length\b|\.(?:filter|map|reduce|toFixed|toLocaleString|find|some)\s*\(/;
-  const codeKeys = [];
-  const showsCode = /CodeEditor|Html|Markdown|RichText|Json/i.test(component.type ?? "");
-  for (const [key, entry] of Object.entries(showsCode ? {} : properties)) {
-    if (booleanKeys.has(key))
-      continue;
-    const current = propValue(properties, key);
-    if (typeof current !== "string" || current.includes("{{") || current.length > 2e3)
-      continue;
-    if (!CODE_START.test(current) || !CODE_ROOT.test(current) || !CODE_OPERATOR.test(current))
-      continue;
-    const wrapped = { ...entry && typeof entry === "object" && !Array.isArray(entry) ? entry : {}, value: `{{${current.trim()}}}` };
-    properties[key] = wrapped;
-    propertyPatch[key] = wrapped;
-    codeKeys.push(key);
-  }
-  if (codeKeys.length) {
-    warnings.push(`${component.type} "${component.name}": ${codeKeys.map((k) => `properties.${k}`).join(", ")} held a JavaScript expression without {{ }}, which shows the code on screen; it is now wrapped in {{ }}.`);
-  }
-  const patch = Object.fromEntries(["properties", "styles", "validation", "others"].flatMap((section) => {
-    const envelopePatch = normalizedSections[section].patch ?? {};
-    const semanticPatch = section === "properties" ? propertyPatch : section === "styles" ? stylePatch : {};
-    const merged = { ...envelopePatch, ...semanticPatch };
-    return Object.keys(merged).length ? [[section, merged]] : [];
-  }));
-  return {
-    component: {
-      ...component,
-      properties,
-      ...normalizedSections.styles.value ? { styles: normalizedSections.styles.value } : {},
-      ...normalizedSections.validation.value ? { validation: normalizedSections.validation.value } : {},
-      ...normalizedSections.others.value ? { others: normalizedSections.others.value } : {}
-    },
-    patch,
-    warnings
-  };
-}
-createRequire(import.meta.url);
-var DEFINITION_SECTIONS = ["properties", "styles", "validation", "general", "general_styles", "others"];
-var definitionSchema = strictEntry({
-  properties: external_exports.record(external_exports.string(), external_exports.any()).optional(),
-  styles: external_exports.record(external_exports.string(), external_exports.any()).optional(),
-  validation: external_exports.record(external_exports.string(), external_exports.any()).optional(),
-  general: external_exports.record(external_exports.string(), external_exports.any()).optional(),
-  general_styles: external_exports.record(external_exports.string(), external_exports.any()).optional(),
-  others: external_exports.record(external_exports.string(), external_exports.any()).optional()
-}, (key) => key === "layout" || key === "layouts" ? `definition."${key}" is not a component definition section; move/resize with update_layout instead.` : `definition."${key}" is not a component definition section; use one of ${DEFINITION_SECTIONS.join("/")}.`);
-var updateSchema = strictEntry({
-  component_id: external_exports.string(),
-  definition: definitionSchema.optional(),
-  name: componentNameSchema.optional(),
-  parent: external_exports.string().optional(),
-  slot_name: componentSlotSchema.optional()
-}, (key) => {
-  if (DEFINITION_SECTIONS.includes(key)) {
-    return `Update entry key "${key}" must be nested under \`definition\` (e.g. { component_id, definition: { ${key}: {...} } }); top-level ${key} would write nothing.`;
-  }
-  if (key === "layout" || key === "layouts") {
-    return `Update entry key "${key}" is not accepted by update_components; move/resize with update_layout instead.`;
-  }
-  return `Unknown update entry key "${key}"; accepted keys are component_id, definition, name, parent, slot_name.`;
-});
-function updateComponentsTool(client) {
-  return {
-    name: "update_components",
-    title: "Update Components",
-    annotations: {
-      readOnlyHint: false,
-      destructiveHint: true,
-      openWorldHint: false
-    },
-    description: "Edit existing components IN PLACE instead of deleting + re-adding. Send only the CHANGED leaves under `definition` (properties/styles/validation/others) \u2014 ToolJet deep-merges, so untouched values are preserved. Leaves may be raw values or `{ value: ... }` envelopes; MCP canonicalizes them. " + COMPONENT_FX_UPDATE_GUIDANCE + "NOTE: array values (Table `columns`, DropdownV2 `options`/`schema`) are REPLACED wholesale, so send the full array. Set EITHER `definition` OR name/parent/slot_name per entry, not both. `slot_name` accepts header/body/footer and can move a child between native ModalV2/Form/Container regions, or modal for Kanban card-click content; omit parent to keep the current parent. Unknown entry keys are rejected (a top-level properties/styles patch is an error, not a silent no-op), and an entry that changes nothing fails. Get component ids + current values from get_app_summary / get_component. To reorder a FlexContainer, set its properties.childOrder to the child names or ids in the wanted order; unlisted children follow in their current order.",
-    inputSchema: {
-      app_id: external_exports.string(),
-      version_id: external_exports.string(),
-      page_id: external_exports.string(),
-      updates: external_exports.array(updateSchema).min(1)
-    },
-    async handler(args) {
-      try {
-        const summary = await readVersionForWrite(client, args.app_id, args.version_id);
-        const page = summary.pages.find((candidate) => candidate.id === args.page_id);
-        if (!page)
-          return fail(new Error(`Page "${args.page_id}" does not exist in app "${args.app_id}".`));
-        const projected = new Map(page.components.map((component) => [component.id, component]));
-        const warnings = [];
-        const errors = [];
-        const changedComponents = [];
-        let placementChanged = false;
-        const layoutFixes = [];
-        const batchProperties = /* @__PURE__ */ new Map();
-        for (const update of args.updates) {
-          const properties = update.definition?.properties;
-          if (!properties)
-            continue;
-          const target = resolveRef(page.components, update.component_id, "Component", "");
-          if (!target.ok)
-            continue;
-          const id = target.target.id;
-          batchProperties.set(id, { ...batchProperties.get(id) ?? target.target.properties ?? {}, ...properties });
-        }
-        const resolvedUpdates = [];
-        for (const update of args.updates) {
-          if (update.name !== void 0) {
-            const nameError = componentNameError(update.name);
-            if (nameError) {
-              errors.push(`Component "${update.component_id}": ${nameError}`);
-              continue;
-            }
-          }
-          const resolution = resolveRef(page.components, update.component_id, "Component", `on page "${args.page_id}"`);
-          if (!resolution.ok) {
-            errors.push(resolution.error);
-            continue;
-          }
-          if (resolution.warning)
-            warnings.push(resolution.warning);
-          const current = resolution.target;
-          const componentId = current.id;
-          if (update.definition && (update.name !== void 0 || update.parent !== void 0 || update.slot_name !== void 0)) {
-            errors.push(`Component "${update.component_id}": set EITHER definition OR name/parent/slot_name in one entry.`);
-            continue;
-          }
-          if (!hasNonEmptyDefinition(update.definition) && update.name === void 0 && update.parent === void 0 && update.slot_name === void 0) {
-            errors.push(`Component "${update.component_id}": nothing to update. Send the changed leaves under definition (properties/styles/validation/others) or a name/parent/slot_name change.`);
-            continue;
-          }
-          let parent = update.parent;
-          if (typeof parent === "string" && parent) {
-            const resolvedParent = resolveParentRef(page.components, parent);
-            const entry = { parent, slot_name: update.slot_name };
-            const parentError = resolvedParent.ok ? applyResolvedParent(entry, resolvedParent) : resolvedParent.error;
-            if (parentError) {
-              errors.push(`Component "${update.component_id}": ${parentError}`);
-              continue;
-            }
-            parent = entry.parent;
-            update.slot_name = entry.slot_name;
-          }
-          let slotName = update.slot_name;
-          if (slotName !== void 0) {
-            parent ??= current.parent ? decodeComponentParent(current.parent).parentId : void 0;
-            if (!parent) {
-              if (slotName === "body") {
-                warnings.push(`Component "${update.component_id}": slot_name:"body" ignored on a root component (it has no parent slots).`);
-                slotName = void 0;
-              } else {
-                errors.push(`Component "${update.component_id}": slot_name:"${slotName}" requires an existing or explicit parent.`);
-                continue;
-              }
-            }
-          }
-          let parentType;
-          if (parent) {
-            const decoded = decodeComponentParent(parent);
-            const parentComponent = page.components.find((component) => component.id === decoded.parentId);
-            if (parentComponent && isPackContainerType(parentComponent.type)) {
-              const named = slotName ?? (parent !== decoded.parentId ? decoded.slotName : void 0);
-              const slot = resolvePackSlot({ ...parentComponent, properties: batchProperties.get(parentComponent.id) ?? parentComponent.properties }, named, current.name ?? current.id);
-              if (!slot.ok) {
-                errors.push(slot.error);
-                continue;
-              }
-              parent = decoded.parentId;
-              slotName = slot.slotName;
-              parentType = parentComponent.type;
-            }
-          }
-          const authoredOrder = update.definition?.properties?.childOrder;
-          if (authoredOrder !== void 0 && isFlexContainerType(current.type)) {
-            const raw = authoredOrder;
-            const value = Array.isArray(raw) ? raw : raw?.value;
-            if (!Array.isArray(value)) {
-              errors.push(`FlexContainer "${current.name ?? current.id}": properties.childOrder must be an array of child component ids or names.`);
-              continue;
-            }
-            const resolved = resolveAuthoredChildOrder(current, page.components, value);
-            if (resolved.unknown.length) {
-              errors.push(`FlexContainer "${current.name ?? current.id}": childOrder names ${resolved.unknown.map((ref) => `"${ref}"`).join(", ")}, which are not children of this container. List its child component ids or names.`);
-              continue;
-            }
-            update.definition = {
-              ...update.definition,
-              properties: { ...update.definition.properties, childOrder: childOrderProperty(resolved.order) }
-            };
-          }
-          const packValue = packValueAsDefault(current.type, current.name ?? current.id, update.definition?.properties);
-          if (packValue.warning) {
-            warnings.push(packValue.warning);
-            update.definition = { ...update.definition, properties: packValue.properties };
-          }
-          const placed = placeUpdateDefinitionKeys(current.type, current.name ?? current.id, update.definition);
-          if (placed) {
-            warnings.push(...placed.warnings);
-            update.definition = placed.definition;
-          }
-          const definition = update.definition;
-          const next = {
-            id: current.id,
-            name: update.name ?? current.name ?? current.id,
-            type: current.type,
-            properties: { ...current.properties ?? {}, ...definition?.properties ?? {} },
-            styles: { ...current.styles ?? {}, ...definition?.styles ?? {} },
-            layouts: current.layouts,
-            parent: parent !== void 0 ? encodeComponentParent(parent, slotName, parentType) : current.parent,
-            slotName
-          };
-          const normalized = normalizeComponentSpec({
-            name: next.name ?? current.id,
-            type: next.type ?? current.type ?? "",
-            properties: next.properties ?? {},
-            styles: next.styles,
-            validation: definition?.validation,
-            others: { ...current.others ?? {}, ...definition?.others ?? {} },
-            layouts: next.layouts,
-            parent: next.parent
-          });
-          const normalizedNext = { ...normalized.component, id: current.id };
-          const heightFix = update.definition ? suggestedHtmlHeight(normalizedNext) : null;
-          const desktopRect = current.layouts?.desktop;
-          if (heightFix && desktopRect && typeof desktopRect.top === "number") {
-            normalizedNext.layouts = { ...normalizedNext.layouts ?? {}, desktop: { ...desktopRect, height: heightFix.to } };
-            layoutFixes.push({ componentId: current.id, desktop: { ...desktopRect, height: heightFix.to } });
-            warnings.push(`Html "${normalizedNext.name ?? current.id}" needed about ${heightFix.needed}px for its new markup but was ${heightFix.from}px; its height is now ${heightFix.to}px. Anything within ${heightFix.to - heightFix.from}px below it now overlaps; move it down.`);
-          }
-          projected.set(current.id, normalizedNext);
-          if (update.definition)
-            changedComponents.push({ before: current, after: normalizedNext });
-          placementChanged ||= update.parent !== void 0 || update.slot_name !== void 0;
-          warnings.push(...onlyTouchedBraceNotes(normalized.warnings, definition));
-          let normalizedDefinition = update.definition;
-          if (update.definition && Object.keys(normalized.patch).length) {
-            normalizedDefinition = { ...update.definition };
-            for (const section of ["properties", "styles", "validation", "others"]) {
-              const sectionPatch = normalized.patch[section];
-              if (!sectionPatch)
-                continue;
-              normalizedDefinition[section] = {
-                ...update.definition[section] ?? {},
-                ...sectionPatch
-              };
-            }
-          }
-          resolvedUpdates.push({
-            componentId,
-            definition: normalizedDefinition,
-            name: update.name,
-            parent: parentType && parent !== void 0 ? encodeComponentParent(parent, slotName, parentType) : parent,
-            slotName: parentType ? void 0 : update.slot_name
-          });
-          if (!update.definition)
-            continue;
-          errors.push(...introducedLintFindings(lintComponentSpec(current).errors, lintComponentSpec(normalizedNext).errors));
-          warnings.push(...introducedLintFindings(lintComponentSpec(current).warnings, lintComponentSpec(normalizedNext).warnings));
-        }
-        const allComponents = [...projected.values()];
-        const introducedForChanged = (lint) => changedComponents.flatMap(({ before, after }) => introducedLintFindings(lint([before]), lint([after])));
-        const parents = new Set(page.components.map((component) => component.parent).filter(Boolean));
-        const hasChildren = (id) => typeof id === "string" && [...parents].some((parent) => parent === id || parent.startsWith(`${id}-`));
-        if (placementChanged || changedComponents.some(({ before }) => hasChildren(before.id))) {
-          errors.push(...introducedLintFindings(lintComponentSlots(page.components), lintComponentSlots(allComponents), slotFindingKey));
-        }
-        errors.push(...introducedForChanged(lintUnusableTextGeometry));
-        if (errors.length)
-          return fail(new Error(`${errors.join(" ")} (Nothing was saved: refused before any write.)`));
-        warnings.push(...introducedForChanged((items) => items.flatMap(lintStandardSingleLineInputHeight)));
-        warnings.push(...introducedForChanged(lintTextGeometry));
-        warnings.push(...lintRenderedGeometry(allComponents));
-        warnings.push(...lintKanbanInteractions(allComponents));
-        warnings.push(...lintShadKanbanCards(allComponents));
-        warnings.push(...lintShadScheduleScale(allComponents));
-        const result = await client.updateComponents({
-          appId: args.app_id,
-          versionId: args.version_id,
-          pageId: args.page_id,
-          updates: resolvedUpdates
-        });
-        if (layoutFixes.length) {
-          await client.updateLayouts({ appId: args.app_id, versionId: args.version_id, pageId: args.page_id, layouts: layoutFixes });
-        }
-        const appended = appendedChildOrders(page.components, reparentAdditions(page.components, resolvedUpdates.map((update) => ({
-          componentId: update.componentId,
-          parent: update.parent !== void 0 ? encodeComponentParent(update.parent, update.slotName, update.parentType) : void 0
-        }))));
-        if (appended.size) {
-          await client.updateComponents({
-            appId: args.app_id,
-            versionId: args.version_id,
-            pageId: args.page_id,
-            updates: [...appended].map(([componentId, order]) => ({
-              componentId,
-              definition: { properties: { childOrder: childOrderProperty(order) } }
-            }))
-          });
-        }
-        return ok({ ...result, warnings: [...new Set(warnings)] });
-      } catch (err) {
-        return fail(err);
-      }
-    }
-  };
-}
-function onlyTouchedBraceNotes(warnings, definition) {
-  const touched = /* @__PURE__ */ new Set([
-    ...Object.keys(definition?.properties ?? {}).map((key) => `properties.${key}`),
-    ...Object.keys(definition?.styles ?? {}).map((key) => `styles.${key}`)
-  ]);
-  return warnings.flatMap((warning) => {
-    const m = /^(.*?: separated adjacent closing braces inside )(.+?)( \(ToolJet ends.*)$/s.exec(warning);
-    if (!m)
-      return [warning];
-    const keys = m[2].split(", ").filter((key) => touched.has(key));
-    return keys.length ? [`${m[1]}${keys.join(", ")}${m[3]}`] : [];
-  });
-}
-createRequire(import.meta.url);
-var requestSchema = external_exports.object({
-  method: external_exports.string().min(1),
-  schema: external_exports.string().optional(),
-  table: external_exports.string().optional(),
-  search: external_exports.string().optional(),
-  page: external_exports.number().int().positive().optional(),
-  limit: external_exports.number().int().positive().max(1e3).optional(),
-  args: external_exports.record(external_exports.string(), external_exports.any()).optional()
-});
-function datasourceMetadataTools(source) {
-  const methods = [
-    ["listDatasets", "list_datasource_datasets", "List Datasource Datasets", "List dataset names in a connected datasource."],
-    ["listTables", "list_datasource_tables", "List Datasource Tables", "List tables or API endpoint paths from a connected datasource; for HubSpot, an omitted schema lists spec groups."],
-    ["listColumns", "list_datasource_columns", "List Datasource Columns", "Read column definitions for one datasource table."],
-    ["getSheets", "list_datasource_sheets", "List Datasource Sheets", "List sheets in a connected spreadsheet datasource."],
-    ["getSpreadsheets", "list_datasource_spreadsheets", "List Datasource Spreadsheets", "List spreadsheets available to a connected datasource."],
-    ["getEndpointSchema", "get_datasource_endpoint_schema", "Get Datasource Endpoint Schema", "Read the request contract for one API endpoint from its specification; never send the endpoint request."],
-    ["listCollections", "list_datasource_collections", "List Datasource Collections", "List collection names in a connected document datasource."],
-    ["listSchemas", "list_datasource_schemas", "List Datasource Schemas", "List database schema names in a connected datasource."],
-    ["getTenants", "list_datasource_tenants", "List Datasource Tenants", "List tenant metadata available through a connected datasource."]
-  ];
-  return exposeActions(source, methods.map(([action, name, title, description]) => ({
-    action,
-    name,
-    title,
-    description: `${description} Uses the fixed ${action} metadata method, only when the datasource advertises it. Does not execute saved queries, author resources, or invoke the API endpoints described by a returned schema. schema/table/search/page/limit are selectors; args supplies datasource-specific selectors such as spreadsheet ID or endpoint HTTP method.`,
-    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: true },
-    required: ["version_id", "datasource_id"],
-    optional: ["schema", "table", "search", "page", "limit", "args"]
-  })), "method");
-}
-function invokeArgs(request) {
-  const customValues = request.args?.values && typeof request.args.values === "object" && !Array.isArray(request.args.values) ? request.args.values : {};
-  const values = {
-    ...customValues,
-    ...request.schema !== void 0 ? { schema: request.schema } : {},
-    ...request.table !== void 0 ? { table: request.table } : {}
-  };
-  return {
-    ...request.args ?? {},
-    ...Object.keys(values).length ? { values } : {},
-    ...request.search !== void 0 ? { search: request.search } : {},
-    ...request.page !== void 0 ? { page: request.page } : {},
-    ...request.limit !== void 0 ? { limit: request.limit } : {}
-  };
-}
-var specCache = /* @__PURE__ */ new Map();
-function specText(entry) {
-  const raw = entry && typeof entry === "object" && "value" in entry ? entry.value : entry;
-  return typeof raw === "string" ? raw : void 0;
-}
-function parseSpecCached(options) {
-  const key = specText(options.spec) ?? specText(options.definition);
-  if (key === void 0)
-    return extractSpec(options);
-  const hit = specCache.get(key);
-  if (hit)
-    return hit;
-  const parsed = extractSpec(options);
-  if (parsed) {
-    if (specCache.size > 8)
-      specCache.clear();
-    specCache.set(key, parsed);
-  }
-  return parsed;
-}
-function openapiIntrospection(spec, request) {
-  if (request.method === "listTables") {
-    const endpoints = listEndpoints(spec);
-    const host2 = specHost(spec);
-    const header = { total: endpoints.length, ...host2 ? { host: host2 } : {} };
-    if (request.search) {
-      const ranked = rankEndpoints(spec, endpoints, request.search);
-      const limit2 = request.limit ?? 25;
-      return {
-        ...header,
-        search: request.search,
-        matched: ranked.length,
-        ...ranked.length > limit2 ? { returned: limit2 } : {},
-        // Ordered by relevance, not spec order: the caller should read from the top.
-        endpoints: ranked.slice(0, limit2).map(({ score, ...endpoint }) => endpoint),
-        ...ranked.length ? {} : { hint: "No endpoint matched. Retry with a broader term, or omit `search` to see the spec's tags." }
-      };
-    }
-    const limit = request.limit ?? 200;
-    if (endpoints.length > limit) {
-      return {
-        ...header,
-        tags: endpointTagCounts(spec, endpoints),
-        returned: limit,
-        truncated: true,
-        next_step: `This spec has ${endpoints.length} endpoints. Call listTables again with \`search\` describing what you need (a phrase is fine, it is ranked by relevance), or with a tag name from \`tags\`.`,
-        endpoints: endpoints.slice(0, limit)
-      };
-    }
-    return { ...header, endpoints };
-  }
-  const path = request.table ?? (typeof request.args?.path === "string" ? request.args.path : void 0);
-  const method = ["operation", "method", "httpMethod", "http_method", "verb"].map((key) => request.args?.[key]).find((value) => typeof value === "string" && !!value);
-  if (!path || !method) {
-    throw new Error('getEndpointSchema needs the endpoint path and HTTP method: pass the path as `table` and the method as `args.operation` (for example table:"/pets/{petId}", args:{operation:"get"}); `args.httpMethod` and `args.method` are accepted too.');
-  }
-  const result = endpointParameters(spec, path, method);
-  if (!result.found) {
-    throw new Error(`The spec has no ${method.toLowerCase()} operation on path "${path}". Call listTables first.`);
-  }
-  const buckets = {};
-  for (const parameter of result.parameters) {
-    const bucket = parameter.in === "header" ? "params.header" : parameter.in === "path" ? "params.path" : parameter.in === "query" ? "params.query" : `unsupported:${parameter.in}`;
-    (buckets[bucket] ??= []).push(parameter.name);
-  }
-  if (result.requestBody)
-    buckets["params.request"] = ["<request body>"];
-  const operation = method.toLowerCase();
-  const host = specHost(spec);
-  return {
-    path,
-    operation,
-    /* A runnable skeleton, not just a description: copy it and fill the buckets.
-       All four buckets are present even when empty because the plugin destructures every one of
-       them and calls Object.entries(params.path) unguarded — omitting a bucket fails the query with
-       "Cannot convert undefined or null to object" before the request is ever built. */
-    query_options: {
-      ...host ? { host } : {},
-      path,
-      operation,
-      params: { request: {}, query: {}, header: {}, path: {} }
-    },
-    // Which query-option bucket each parameter belongs in, so the caller does not have to infer it.
-    buckets,
-    parameters: result.parameters,
-    ...result.response ? { response: result.response } : {},
-    ...result.requestBody ? { requestBody: result.requestBody } : {},
-    ...host ? {} : { host_warning: 'This spec declares no server URL. The query needs an explicit `host`, or the request fails with "Invalid URL".' }
-  };
-}
-function inspectDatasourceSchemaTool(client) {
-  return {
-    name: "inspect_datasource_schema",
-    title: "Inspect Datasource Schema",
-    // Invokes only plugin-advertised read-only metadata methods.
-    annotations: {
-      readOnlyHint: true,
-      destructiveHint: false,
-      openWorldHint: true
-    },
-    description: 'Invoke one read-only metadata method advertised by a connected datasource plugin (for example listSchemas, listTables, listColumns, or listCollections). This avoids creating/running ad-hoc information_schema queries. HubSpot: call listTables without schema to list spec groups, then pass schema for endpoint discovery. Use get_datasource_query_schema with sections:["introspection"] to discover exact methods. Common schema/table/search/page/limit inputs are converted to ToolJet selector args; `args` adds plugin-specific fields. Only the requested metadata method is called. Use requests (up to 20) to batch independent table/column lookups after the schema/table names are known; every method is validated before any invocation.',
-    inputSchema: {
-      version_id: external_exports.string(),
-      datasource_id: external_exports.string(),
-      method: external_exports.string().min(1).optional(),
-      schema: external_exports.string().optional(),
-      table: external_exports.string().optional(),
-      search: external_exports.string().optional(),
-      page: external_exports.number().int().positive().optional(),
-      limit: external_exports.number().int().positive().max(1e3).optional(),
-      args: external_exports.record(external_exports.string(), external_exports.any()).optional(),
-      requests: external_exports.array(requestSchema).min(1).max(20).optional()
-    },
-    async handler(args) {
-      try {
-        const datasource = (await client.listDatasources(args.version_id)).find((candidate) => candidate.id === args.datasource_id);
-        if (!datasource) {
-          return fail(new Error(`Datasource "${args.datasource_id}" is not available on version "${args.version_id}".`));
-        }
-        const contract = getDatasourceQuerySchema(datasource.kind);
-        const kindSpec = singleSpecRef(datasource.kind);
-        const methods = [.../* @__PURE__ */ new Set([...contract?.introspectionMethods ?? [], ...kindSpec ? SPEC_DISCOVERY_METHODS : []])];
-        const topLevel = args.method ? [{
-          method: args.method,
-          schema: args.schema,
-          table: args.table,
-          search: args.search,
-          page: args.page,
-          limit: args.limit,
-          args: args.args
-        }] : [];
-        const seenRequests = /* @__PURE__ */ new Set();
-        const requests = [...args.requests ?? [], ...topLevel].filter((request) => {
-          if (!request.method)
-            return false;
-          const key = JSON.stringify([request.method, request.schema ?? null, request.table ?? null, request.search ?? null]);
-          if (seenRequests.has(key))
-            return false;
-          seenRequests.add(key);
-          return true;
-        });
-        if (!requests.length) {
-          return fail(new Error("Provide a `method` or a `requests` batch."));
-        }
-        const asBatch = !!args.requests?.length || requests.length > 1;
-        const unsupported = [...new Set(requests.map((request) => request.method).filter((method) => !methods.includes(method)))];
-        if (unsupported.length) {
-          return fail(new Error(`Datasource kind "${datasource.kind}" does not advertise introspection method(s) ${unsupported.map((method) => `"${method}"`).join(", ")}. Available methods: ${methods.length ? methods.join(", ") : "none"}.`));
-        }
-        let openapiSpec;
-        if (datasource.kind === "openapi") {
-          const details = await client.getDatasourceConnectionDetails(args.datasource_id);
-          openapiSpec = parseSpecCached(details.options);
-          if (!openapiSpec) {
-            return fail(new Error("This OpenAPI datasource has no readable spec stored in its options, so its endpoints cannot be listed. Re-save the datasource with a valid OpenAPI/Swagger (JSON or YAML) document."));
-          }
-        }
-        const hubspotDocuments = /* @__PURE__ */ new Map();
-        let kindSpecDocument;
-        const results = await Promise.all(requests.map(async (request) => {
-          if (datasource.kind === "hubspot") {
-            const specs = hubspotSpecs();
-            const selector = request.schema ?? request.args?.specType;
-            if (!selector && request.method === "listTables") {
-              return { method: request.method, result: {
-                specs,
-                next_step: "Choose a spec using schema (name, label or specType), then call listTables to find paths or getEndpointSchema to get query_options. Properties and Pipelines describe endpoints for discovering account-specific fields and stages."
-              } };
-            }
-            const selected = specs.find((spec) => [spec.name, spec.label, spec.specType].includes(String(selector)));
-            if (!selected)
-              throw new Error("HubSpot discovery requires a known schema. Call listTables without schema to list installed spec groups.");
-            if (!hubspotDocuments.has(selected.name)) {
-              hubspotDocuments.set(selected.name, client.getPluginSpec("hubspot", selected.name).then((text) => {
-                const spec = extractSpec({ spec: text });
-                if (!spec)
-                  throw new Error(`HubSpot spec "${selected.name}" is unavailable or invalid. Reinstall/update the plugin; do not invent its endpoints.`);
-                return spec;
-              }));
-            }
-            const document = await hubspotDocuments.get(selected.name);
-            const result2 = openapiIntrospection(document, request);
-            if (result2.query_options) {
-              delete result2.query_options.host;
-              delete result2.query_options.params.header;
-              delete result2.host_warning;
-              result2.query_options.specType = selected.specType;
-              if (result2.buckets?.["params.header"])
-                result2.unsupported_headers = result2.buckets["params.header"];
-              result2.notes = "HubSpot fixes the API host and authentication in the plugin. The spec describes API shapes; read Properties/Pipelines endpoints to verify account-specific fields and valid stage IDs. Do not guess them.";
-            }
-            return { method: request.method, schema: selected.name, specType: selected.specType, result: result2 };
-          }
-          if (kindSpec && SPEC_DISCOVERY_METHODS.includes(request.method)) {
-            kindSpecDocument ??= loadKindSpec(client, datasource.kind, kindSpec);
-            const result2 = openapiIntrospection(await kindSpecDocument, request);
-            if (result2.query_options) {
-              delete result2.query_options.host;
-              delete result2.query_options.params?.header;
-              delete result2.host_warning;
-              if (result2.buckets?.["params.header"])
-                result2.unsupported_headers = result2.buckets["params.header"];
-              result2.notes = `The ${datasource.kind} plugin fixes the API host and authentication. Copy query_options as they are; put IDs in params.path and filters in params.query, each value flat (created[gte], expand[0]): the plugin cannot send a list or an object.`;
-            }
-            return { method: request.method, ...request.table ? { table: request.table } : {}, result: result2 };
-          }
-          if (openapiSpec) {
-            const result2 = openapiIntrospection(openapiSpec, request);
-            return { method: request.method, ...request.table ? { table: request.table } : {}, result: result2 };
-          }
-          const converted = invokeArgs(request);
-          const result = await client.invokeDatasourceMethod({
-            dataSourceId: args.datasource_id,
-            method: request.method,
-            ...Object.keys(converted).length ? { args: converted } : {}
-          });
-          return {
-            method: request.method,
-            ...request.schema ? { schema: request.schema } : {},
-            ...request.table ? { table: request.table } : {},
-            result
-          };
-        }));
-        const header = { datasource: { id: datasource.id, name: datasource.name, kind: datasource.kind } };
-        return asBatch ? ok({ ...header, results }) : ok({ ...header, method: results[0].method, result: results[0].result });
-      } catch (err) {
-        return fail(err);
-      }
-    }
-  };
-}
-createRequire(import.meta.url);
-var PLAN_REFUSAL = "App permissions are not available on this workspace's plan. Nothing was changed. Do not retry; tell the user an upgrade is needed to restrict access.";
-function planLacksAppPermissions(features) {
-  if (!features)
-    return false;
-  return ["appPermissionPages", "appPermissionQuery", "appPermissionComponent"].every((key) => features[key] === false);
-}
-function appPermissionPlanRefusal() {
-  return fail(new Error(PLAN_REFUSAL));
-}
-function failOrPlanRefusal(error) {
-  return error instanceof ToolJetHttpError && error.status === 451 ? appPermissionPlanRefusal() : fail(error);
-}
-var CODE_PAGE_TRUE = /* @__PURE__ */ new Set([true, "true", "{{true}}"]);
-function codeScreens(summary) {
-  const pageIds = new Set(summary.pages.map((page) => page.id));
-  const screens = [];
-  for (const page of summary.pages) {
-    for (const component of page.components) {
-      const props = component.properties ?? {};
-      if (component.parent || !CODE_PAGE_TRUE.has(props.codePage?.value))
-        continue;
-      let routes = props.routes?.value;
-      if (typeof routes === "string") {
-        try {
-          routes = JSON.parse(routes);
-        } catch {
-          routes = [];
-        }
-      }
-      if (!Array.isArray(routes))
-        continue;
-      for (const route of routes) {
-        if (typeof route?.id !== "string" || typeof route?.path !== "string")
-          continue;
-        if (typeof route.pageId !== "string" || !pageIds.has(route.pageId))
-          continue;
-        screens.push({
-          route_id: route.id,
-          path: route.path,
-          ...typeof route.title === "string" ? { title: route.title } : {},
-          page_id: route.pageId,
-          code_page_id: page.id
-        });
-      }
-    }
-  }
-  return screens;
-}
-function findScreen(summary, route) {
-  const screens = codeScreens(summary);
-  const screen = screens.find((s) => s.route_id === route) ?? screens.find((s) => s.path === route);
-  if (screen)
-    return screen;
-  throw new Error(`No Code mode screen "${route}" in app "${summary.app_id}". ` + (screens.length ? `Its screens: ${screens.map((s) => `${s.route_id} (${s.path})`).join(", ")}.` : "The app has no Code mode screens."));
-}
-function findQuery(summary, ref) {
-  const lower = ref.toLowerCase();
-  return summary.queries.find((q) => q.id === ref) ?? summary.queries.find((q) => q.name === ref) ?? summary.queries.find((q) => q.name?.toLowerCase() === lower);
-}
-function isCodeApp(summary) {
-  return summary.pages.some((page) => page.components.some((component) => {
-    const props = component.properties ?? {};
-    return !component.parent && CODE_PAGE_TRUE.has(props.codePage?.value);
-  }));
-}
-function findResource(summary, resourceType, resourceId) {
-  if (resourceType === "page") {
-    const page = summary.pages.find((candidate) => candidate.id === resourceId) ?? summary.pages.find((candidate) => candidate.name === resourceId);
-    if (page)
-      return { type: resourceType, id: page.id, name: page.name };
-  } else if (resourceType === "query") {
-    const query = findQuery(summary, resourceId);
-    if (query)
-      return { type: resourceType, id: query.id, name: query.name };
-  } else {
-    for (const page of summary.pages) {
-      const component = page.components.find((candidate) => candidate.id === resourceId);
-      if (component) {
-        return {
-          type: resourceType,
-          id: component.id,
-          name: component.name,
-          component_type: component.type,
-          page_id: page.id,
-          page_name: page.name
-        };
-      }
-    }
-  }
-  throw new Error(`${resourceType} "${resourceId}" does not belong to app "${summary.app_id}". Use get_app_summary and do not guess resource ids.`);
-}
-function normalizePermission(permissions) {
-  const permission = permissions[0];
-  if (!permission)
-    return { access: "all", permission_id: null };
-  if (permission.type === "SINGLE") {
-    return {
-      access: "users",
-      permission_id: permission.id,
-      users: (Array.isArray(permission.users) ? permission.users : []).map((entry) => entry?.user).filter(Boolean).map((user) => ({
-        id: user.id,
-        name: [user.firstName, user.lastName].filter(Boolean).join(" ") || void 0,
-        email: user.email
-      }))
-    };
-  }
-  if (permission.type === "GROUP") {
-    return {
-      access: "groups",
-      permission_id: permission.id,
-      groups: (Array.isArray(permission.groups) ? permission.groups : []).map((entry) => entry?.permissionGroup).filter(Boolean).map((group) => ({ id: group.id, name: group.name }))
-    };
-  }
-  return { access: String(permission.type ?? "unknown").toLowerCase(), permission_id: permission.id };
-}
-function planLimits(features) {
-  if (!features)
-    return void 0;
-  const known = Object.entries({
-    query_limits: features.appPermissionQuery,
-    screen_limits: features.appPermissionPages,
-    server_side_current_user: features.serverSideGlobalResolve
-  }).filter(([, value]) => typeof value === "boolean");
-  return known.length ? Object.fromEntries(known) : void 0;
-}
-async function subjectGroups(client, open) {
-  const openIds = new Map(open.map((group) => [group.id, group]));
-  let workspace;
-  try {
-    workspace = await client.listWorkspaceGroups();
-  } catch {
-    workspace = void 0;
-  }
-  if (!workspace) {
-    return {
-      groups: open.map((group) => ({ ...group, can_open_app: true })),
-      complete: false
-    };
-  }
-  const groups = workspace.map((group) => ({
-    id: group.id,
-    name: group.name,
-    type: group.type,
-    ...typeof openIds.get(group.id)?.count === "number" ? { count: openIds.get(group.id).count } : {},
-    can_open_app: openIds.has(group.id),
-    ...group.disabled ? { disabled: true } : {}
-  }));
-  for (const group of open)
-    if (!groups.some((known) => known.id === group.id))
-      groups.push({ ...group, can_open_app: true });
-  return { groups, complete: true };
-}
-function viewRule(appId, appName, groupId) {
-  return {
-    name: `${(appName || "App").slice(0, 40)} (view)`,
-    type: "app",
-    groupId,
-    isAll: false,
-    createResourcePermissionObject: {
-      canEdit: false,
-      canView: true,
-      hideFromDashboard: false,
-      canAccessDevelopment: false,
-      canAccessStaging: false,
-      canAccessProduction: false,
-      canAccessReleased: true,
-      resourcesToAdd: [{ appId }]
-    }
-  };
-}
-async function groupDirectory(client, appId) {
-  const subjects = await client.listAppPermissionSubjects(appId);
-  const { groups, complete } = await subjectGroups(client, subjects.groups);
-  return { groups, complete, openIds: new Set(subjects.groups.map((group) => group.id)) };
-}
-function resolveGroups(directory, refs) {
-  const ids = [];
-  const unknown = [];
-  for (const ref of refs) {
-    const lower = ref.toLowerCase();
-    const group = directory.groups.find((g) => g.id === ref) ?? directory.groups.find((g) => g.name === ref) ?? directory.groups.find((g) => g.name?.toLowerCase() === lower);
-    if (group)
-      ids.push(group.id);
-    else if (!directory.complete && UUID.test(ref))
-      ids.push(ref);
-    else
-      unknown.push(ref);
-  }
-  return { ids: [...new Set(ids)], unknown };
-}
-var UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-function groupsToGrant(directory, groupIds, grant) {
-  const missing = groupIds.filter((id) => !directory.openIds.has(id));
-  if (!missing.length)
-    return [];
-  const byId = new Map(directory.groups.map((group) => [group.id, group]));
-  const names = missing.map((id) => byId.get(id)?.name ?? id);
-  if (!grant) {
-    throw new Error(`${names.join(", ")} cannot open this app yet, so a limit to ${missing.length > 1 ? "them" : "it"} would leave ${missing.length > 1 ? "their" : "its"} members without the screen or query. Pass grant_app_access: true to give each of them view access to this app only (the released app), or give them access in Workspace settings > Groups. Nothing was changed.`);
-  }
-  const disabled = missing.filter((id) => byId.get(id)?.disabled);
-  if (disabled.length) {
-    throw new Error(`${disabled.map((id) => byId.get(id)?.name ?? id).join(", ")} cannot be changed under the current plan, so it cannot be given access to this app. Nothing was changed.`);
-  }
-  return missing;
-}
-async function removeGrants(client, appId, granted) {
-  const left = [];
-  for (const grant of granted) {
-    try {
-      const rules = await client.listWorkspaceGroupAccess(grant.group_id);
-      const added = rules.filter((rule) => rule.id && rule.name === grant.rule_name && rule.resources.some((r) => r.id === appId));
-      for (const rule of added)
-        await client.writeWorkspaceGroupAccess("DELETE", grant.group_id, "app", rule.id);
-    } catch {
-      left.push(grant.name ?? grant.group_id);
-    }
-  }
-  return left;
-}
-async function grantGroups(client, appId, appName, directory, missing) {
-  const byId = new Map(directory.groups.map((group) => [group.id, group]));
-  const granted = [];
-  const undo = async (reason) => {
-    const left = await removeGrants(client, appId, granted);
-    throw new Error(`${reason} The access rules added here were removed${left.length ? `, except for ${left.join(", ")} (remove it in Workspace settings > Groups)` : ""}.`);
-  };
-  for (const id of missing) {
-    const rule = viewRule(appId, appName, id);
-    try {
-      await client.writeWorkspaceGroupAccess("POST", id, "app", void 0, rule);
-    } catch (error) {
-      await undo(`${byId.get(id)?.name ?? id} could not be given access to this app: ${error.message}.`);
-    }
-    granted.push({ group_id: id, ...byId.get(id)?.name ? { name: byId.get(id).name } : {}, rule_name: rule.name });
-  }
-  const after = new Set((await client.listAppPermissionSubjects(appId)).groups.map((group) => group.id));
-  const still = missing.filter((id) => !after.has(id));
-  if (still.length) {
-    await undo(`ToolJet did not confirm that ${still.map((id) => byId.get(id)?.name ?? id).join(", ")} can open this app after the access rule was added.`);
-  }
-  return granted;
-}
-function resolveTargets(args, summary, problems) {
-  const targets = [];
-  const routes = [...args.route !== void 0 ? [args.route] : [], ...args.routes ?? []];
-  const queries = [...args.query !== void 0 ? [args.query] : [], ...args.queries ?? []];
-  const type = args.resource_type === "screen" ? "page" : args.resource_type;
-  if (routes.length && type && type !== "page") {
-    problems.push(`route names a Code mode screen (a page permission), so resource_type "${args.resource_type}" does not fit: leave resource_type out.`);
-  }
-  if (queries.length && type && type !== "query") {
-    problems.push(`query names a query, so resource_type "${args.resource_type}" does not fit: leave resource_type out.`);
-  }
-  for (const route of [...new Set(routes)]) {
-    try {
-      const screen = findScreen(summary, route);
-      targets.push({
-        resourceType: "page",
-        resourceId: screen.page_id,
-        resource: {
-          ...findResource(summary, "page", screen.page_id),
-          screen: { route_id: screen.route_id, path: screen.path, title: screen.title }
-        }
-      });
-    } catch (error) {
-      problems.push(error.message);
-    }
-  }
-  const unknownQueries = [];
-  for (const ref of [...new Set(queries)]) {
-    const query = findQuery(summary, ref);
-    if (!query)
-      unknownQueries.push(ref);
-    else
-      targets.push({ resourceType: "query", resourceId: query.id, resource: { type: "query", id: query.id, name: query.name } });
-  }
-  if (unknownQueries.length) {
-    const names = summary.queries.map((q) => q.name ?? q.id);
-    problems.push(`No query ${unknownQueries.map((q) => `"${q}"`).join(", ")} in this app. ` + (names.length ? `Its queries: ${names.join(", ")}.` : "The app has no queries."));
-  }
-  if (args.resource_id !== void 0) {
-    const kinds = type ? [type] : ["query", "page", "component"];
-    let found;
-    for (const kind of kinds) {
-      try {
-        found = { resourceType: kind, resourceId: "", resource: findResource(summary, kind, args.resource_id) };
-        found.resourceId = String(found.resource.id);
-        break;
-      } catch {
-      }
-    }
-    if (found)
-      targets.push(found);
-    else
-      problems.push(`resource_id "${args.resource_id}" is no ${type ?? "page, query or component"} of this app. Pass a query by its name with query, or a screen with route.`);
-  }
-  if (!routes.length && !queries.length && args.resource_id === void 0) {
-    const screens = codeScreens(summary);
-    problems.push("Name what to limit: route (or routes) for screens, query (or queries) for queries, by name or id." + (screens.length ? ` Screens: ${screens.map((s) => s.path).join(", ")}.` : "") + (summary.queries.length ? ` Queries: ${summary.queries.map((q) => q.name ?? q.id).join(", ")}.` : "") + // A build sent set with groups and grant_app_access but nothing to limit, four times over (2026-11-09).
-    (args.grant_app_access || args.groups?.length || args.group_ids?.length ? " There is no app-wide grant: a group gets into this app with the first screen or query limited to it (grant_app_access does that part). Everyone who can open the app already sees what is not limited, so when no screen or query should be limited, there is nothing to set." + (isCodeApp(summary) && !screens.length ? " Screens are listed here after code_app_install has saved the routes." : "") : ""));
-  }
-  const seen = /* @__PURE__ */ new Set();
-  return targets.filter((target) => {
-    const key = `${target.resourceType}:${target.resourceId}`;
-    if (seen.has(key))
-      return false;
-    seen.add(key);
-    return true;
-  });
-}
-function exampleCall(args, summary, codeApp) {
-  const example = { action: args.action === "get" ? "get" : args.action, app_id: args.app_id };
-  const screens = summary ? codeScreens(summary) : [];
-  if (args.routes?.length)
-    example.routes = args.routes;
-  else if (args.route)
-    example.route = args.route;
-  else if (args.queries?.length)
-    example.queries = args.queries;
-  else if (args.query)
-    example.query = args.query;
-  else if (screens.length)
-    example.route = screens[screens.length - 1].path;
-  else if (summary?.queries.length)
-    example.query = summary.queries[0].name ?? summary.queries[0].id;
-  else
-    example.route = "/finance";
-  if (args.action === "set") {
-    if (args.users?.length || args.user_ids?.length)
-      example.users = args.users ?? args.user_ids;
-    else
-      example.groups = args.groups ?? args.group_ids ?? ["Finance"];
-    if (!codeApp)
-      example.confirm = true;
-  }
-  if (args.action === "clear")
-    example.confirm = true;
-  return JSON.stringify(example);
-}
-function manageAppPermissionsTool(client) {
-  return {
-    name: "manage_app_permissions",
-    title: "Manage App Permissions",
-    // get/list_subjects only read, but set overwrites an access rule and clear broadens access to
-    // every user who can reach the app, so the hint covers its widest action.
-    annotations: {
-      readOnlyHint: false,
-      destructiveHint: true,
-      openWorldHint: false
-    },
-    description: `Server-enforced access to an app's screens and queries: who can open a Code mode screen (route) or run a query. Example: {"action":"set","app_id":"<id>","route":"/finance","groups":["Finance"]}; for queries "query":"finance_queue" (name or id), and "routes" or "queries" take several at once with the same groups. groups take names or ids, users take emails or ids; access_type and resource_type are inferred. In a Code mode app, set needs no confirm, and a named group that cannot open the app first gets view access to this app only (grant_app_access defaults to true; false refuses instead). In other apps set needs confirm:true after the user approves the exact rule. clear (back to everyone who can open the app) always needs confirm:true. list_subjects: every workspace group with can_open_app, and plan (whether this plan enforces query and screen limits and resolves {{globals.server.currentUser}} on the server). list_screens: each route with its access. list_queries: each query of the app with its access. A screen limit hides the screen; the data it shows is protected only by limiting the queries that return it. Visual pages and components: resource_id (resource_type is optional). License gates apply.`,
-    inputSchema: {
-      action: external_exports.enum(["list_subjects", "list_screens", "list_queries", "get", "set", "clear"]),
-      app_id: external_exports.string().uuid(),
-      route: external_exports.string().min(1).max(200).optional().describe("A Code mode screen by route path or id (app.json routes)."),
-      routes: external_exports.array(external_exports.string().min(1).max(200)).min(1).max(50).optional().describe("Several screens at once."),
-      query: external_exports.string().min(1).max(200).optional().describe("A query by name or id."),
-      queries: external_exports.array(external_exports.string().min(1).max(200)).min(1).max(100).optional().describe("Several queries at once."),
-      groups: external_exports.array(external_exports.string().min(1).max(200)).min(1).max(100).optional().describe("Group names or ids."),
-      users: external_exports.array(external_exports.string().min(1).max(320)).min(1).max(100).optional().describe("User emails or ids."),
-      resource_type: external_exports.enum(["page", "query", "component", "screen"]).optional().describe("Inferred; only needed with resource_id."),
-      resource_id: external_exports.string().min(1).max(200).optional(),
-      access_type: external_exports.enum(["users", "groups"]).optional().describe("Inferred from groups or users."),
-      user_ids: external_exports.array(external_exports.string().min(1)).min(1).max(100).optional(),
-      group_ids: external_exports.array(external_exports.string().min(1)).min(1).max(100).optional(),
-      confirm: external_exports.boolean().optional(),
-      grant_app_access: external_exports.boolean().optional().describe("set with groups: give a group that cannot open the app view access to this app only first (default true in a Code mode app)")
-    },
-    async handler(args) {
-      try {
-        if (args.action === "list_subjects") {
-          const [subjects, features] = await Promise.all([
-            client.listAppPermissionSubjects(args.app_id),
-            client.getLicenseFeatureAccess().catch(() => void 0)
-          ]);
-          const { groups, complete } = await subjectGroups(client, subjects.groups);
-          const plan = planLimits(features);
-          return ok({
-            app_id: args.app_id,
-            users: subjects.users,
-            groups,
-            ...plan ? { plan } : {},
-            note: complete ? "A group with can_open_app false cannot open the app: a set naming it gives it view access to this app only first (in a Code mode app by default, elsewhere with grant_app_access:true)." : "Only the groups that can open the app are listed: the workspace group list could not be read."
-          });
-        }
-        if (args.action === "list_screens") {
-          const summary2 = await client.getAppSummary(args.app_id);
-          const screens = await Promise.all(codeScreens(summary2).map(async (screen) => ({
-            ...screen,
-            ...normalizePermission(await client.getAppPermission(args.app_id, "page", screen.page_id))
-          })));
-          return ok({ app_id: args.app_id, screens });
-        }
-        if (args.action === "list_queries") {
-          const summary2 = await client.getAppSummary(args.app_id);
-          const queries = await Promise.all(summary2.queries.map(async (q) => ({
-            query_id: q.id,
-            name: q.name,
-            ...normalizePermission(await client.getAppPermission(args.app_id, "query", q.id))
-          })));
-          return ok({ app_id: args.app_id, queries, limited: queries.filter((q) => q.access !== "all").length });
-        }
-        const summary = await client.getAppSummary(args.app_id);
-        const codeApp = isCodeApp(summary);
-        const problems = [];
-        const targets = resolveTargets(args, summary, problems);
-        let accessType;
-        let subjectIds = [];
-        let directory;
-        if (args.action === "set") {
-          const groupRefs = [...args.groups ?? [], ...args.group_ids ?? []];
-          const userRefs = [...args.users ?? [], ...args.user_ids ?? []];
-          if (groupRefs.length && userRefs.length) {
-            problems.push("Pass groups or users, not both: one limit is to groups or to named users.");
-          } else if (!groupRefs.length && !userRefs.length) {
-            problems.push("Name who keeps access: groups (names or ids) or users (emails or ids).");
-          } else {
-            accessType = groupRefs.length ? "groups" : "users";
-            if (args.access_type && args.access_type !== accessType) {
-              problems.push(`access_type "${args.access_type}" does not match the ${accessType} passed: leave access_type out.`);
-            }
-          }
-          if (accessType === "groups") {
-            directory = await groupDirectory(client, args.app_id);
-            const { ids, unknown } = resolveGroups(directory, groupRefs);
-            if (unknown.length) {
-              problems.push(`${unknown.map((g) => `"${g}"`).join(", ")} ${unknown.length > 1 ? "are not groups" : "is not a group"} of this workspace. Its groups: ${directory.groups.map((g) => g.name ?? g.id).join(", ")}.`);
-            }
-            subjectIds = ids;
-          } else if (accessType === "users") {
-            const users = (await client.listAppPermissionSubjects(args.app_id)).users;
-            const unknown = [];
-            for (const ref of userRefs) {
-              const lower = ref.toLowerCase();
-              const user = users.find((u) => u.id === ref) ?? users.find((u) => u.email?.toLowerCase() === lower);
-              if (user)
-                subjectIds.push(user.id);
-              else
-                unknown.push(ref);
-            }
-            if (unknown.length) {
-              problems.push(`${unknown.map((u) => `"${u}"`).join(", ")} cannot open this app or is not a user of this workspace (users must already have access to the app; list_subjects lists them).`);
-            }
-            subjectIds = [...new Set(subjectIds)];
-            if (args.grant_app_access === true) {
-              problems.push("grant_app_access applies only to a limit to groups: leave it out with users.");
-            }
-          }
-          if (!codeApp && args.confirm !== true) {
-            problems.push("set on this app needs confirm:true after the user explicitly approves the exact access rule.");
-          }
-        }
-        if (args.action === "clear" && args.confirm !== true) {
-          problems.push("clear opens the resource to everyone who can open the app, so it needs confirm:true after the user approves it.");
-        }
-        if (problems.length) {
-          throw new Error(`manage_app_permissions ${args.action} was refused and nothing was changed:
-` + problems.map((problem) => `- ${problem}`).join("\n") + `
-A call that works: ${exampleCall(args, summary, codeApp)}`);
-        }
-        const one = targets.length === 1;
-        if (args.action === "get") {
-          const results2 = await Promise.all(targets.map(async (t) => ({ resource: t.resource, ...normalizePermission(await client.getAppPermission(args.app_id, t.resourceType, t.resourceId)) })));
-          return ok(one ? { app_id: args.app_id, ...results2[0] } : { app_id: args.app_id, results: results2 });
-        }
-        if (args.action === "clear") {
-          for (const t of targets)
-            await client.clearAppPermission(args.app_id, t.resourceType, t.resourceId);
-          const results2 = targets.map((t) => ({ resource: t.resource, access: "all", permission_id: null }));
-          return ok(one ? { app_id: args.app_id, ...results2[0] } : { app_id: args.app_id, results: results2 });
-        }
-        const grant = args.grant_app_access ?? codeApp;
-        const toGrant = accessType === "groups" ? groupsToGrant(directory, subjectIds, grant) : [];
-        const results = [];
-        for (const t of targets) {
-          try {
-            const permissions = await client.setAppPermission({
-              appId: args.app_id,
-              resourceType: t.resourceType,
-              resourceId: t.resourceId,
-              accessType,
-              subjectIds
-            });
-            results.push({ resource: t.resource, ...normalizePermission(permissions) });
-          } catch (error) {
-            results.push({ resource: t.resource, error: error.message });
-          }
-        }
-        const failed = results.filter((r) => r.error);
-        const failures = failed.map((r) => `${r.resource.name ?? r.resource.id}: ${r.error}`).join("; ");
-        if (failed.length === results.length) {
-          throw new Error(failures + (toGrant.length ? " No access to the app was given." : ""));
-        }
-        if (failed.length) {
-          return {
-            content: [{
-              type: "text",
-              text: JSON.stringify({
-                error: `${failed.length} of ${results.length} limits were not set: ${failures}.` + (toGrant.length ? " No access to the app was given." : "") + " Set the failed ones again; the others are in place.",
-                app_id: args.app_id,
-                applied: results.filter((r) => !r.error),
-                failed
-              })
-            }],
-            isError: true
-          };
-        }
-        let granted = [];
-        if (toGrant.length) {
-          try {
-            granted = await grantGroups(client, args.app_id, summary.name, directory, toGrant);
-          } catch (error) {
-            throw new Error(`The limits were set, but their groups cannot open this app, so their members cannot use those screens or queries yet: ${error.message} Give the groups access in Workspace settings > Groups, or run this again.`);
-          }
-        }
-        const grantNote = granted.length ? `${granted.map((g) => g.name ?? g.group_id).join(", ")} could not open this app, so ${granted.length > 1 ? "each now has" : "it now has"} view access to this app only (released app, rule "${granted[0].rule_name}").` : void 0;
-        const body = {
-          app_id: args.app_id,
-          ...one ? results[0] : { results },
-          ...granted.length ? { granted_app_access: granted, note: grantNote } : {}
-        };
-        return ok(body);
-      } catch (error) {
-        return failOrPlanRefusal(error);
-      }
-    }
-  };
-}
-var appPermissions = [
-  {
-    action: "list_screens",
-    name: "list_app_permission_screens",
-    title: "List App Screen Permissions",
-    description: "Read the Code mode screens and their access restrictions for one app. Does not change access.",
-    required: ["app_id"],
-    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false }
-  },
-  {
-    action: "list_queries",
-    name: "list_app_permission_queries",
-    title: "List App Query Permissions",
-    description: "Read the queries and their access restrictions for one app. Does not change access.",
-    required: ["app_id"],
-    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false }
-  },
-  {
-    action: "list_subjects",
-    name: "list_app_permission_subjects",
-    title: "List App Permission Subjects",
-    description: "List users and groups eligible for resource access rules in one app. Subjects must already have app access. ToolJet permissions and license gates apply.",
-    required: ["app_id"],
-    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false }
-  },
-  {
-    action: "get",
-    name: "get_app_resource_permission",
-    title: "Get App Resource Permission",
-    description: "Read server-enforced access for one page, query, or component belonging to the selected app. Use exact resource IDs from get_app_summary.",
-    required: ["app_id", "resource_type", "resource_id"],
-    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false }
-  },
-  {
-    action: "set",
-    name: "set_app_resource_permission",
-    title: "Set App Resource Permission",
-    description: "Replace access to one app page, query, or component with selected users or groups. Supply user_ids for access_type users or group_ids for groups, never both. Requires confirm:true after explicit approval of the exact rule; existing app access and license gates still apply.",
-    required: ["app_id", "resource_type", "resource_id", "access_type", "confirm"],
-    optional: ["user_ids", "group_ids"],
-    annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false }
-  },
-  {
-    action: "clear",
-    name: "clear_app_resource_permission",
-    title: "Clear App Resource Permission",
-    description: "Remove a resource access restriction, broadening access to every user who can access the app. Requires confirm:true after explicit approval of this exact page, query, or component.",
-    required: ["app_id", "resource_type", "resource_id", "confirm"],
-    annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false }
-  }
-];
-var APP_PERMISSION_TOOL_NAMES = /* @__PURE__ */ new Set([
-  "manage_app_permissions",
-  ...appPermissions.map((action) => action.name)
-]);
-function appPermissionActionTools(source) {
-  return exposeActions(source, appPermissions);
-}
 export {
-  APP_PERMISSION_TOOL_NAMES as A,
-  COMPONENT_FX_GUIDANCE as C,
   require_permessage_deflate as a,
   require_receiver as b,
   require_sender as c,
   require_subprotocol as d,
   require_websocket as e,
   require_websocket_server as f,
-  datasourceMetadataTools as g,
-  appPermissionActionTools as h,
-  inspectDatasourceSchemaTool as i,
-  planLacksAppPermissions as j,
-  appPermissionPlanRefusal as k,
-  manageAppPermissionsTool as m,
-  normalizeComponentSpec as n,
-  plannedCurrency as p,
+  listWorkspaceGroupsTool as l,
+  manageWorkspaceGroupsTool as m,
   require_extension as r,
-  updateComponentsTool as u
+  workspaceGroupActionTools as w
 };

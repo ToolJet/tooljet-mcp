@@ -1,12 +1,16 @@
 import { createRequire } from "node:module";
-import { aV as downgradeFlexForLibrary, aQ as resolvePackSlot, aW as packDefaultDefinition, aX as toLibraryComponent, aY as missingLibraryPins, aZ as libraryTypeOf } from "./chunk-B_QbqBWV.js";
-import { b as branchIdFor, s as sameVersionId, h as hasNonEmptyDefinition, a as bodyParentId, i as isFlexContainerType, c as batchChildOrders, d as childOrderProperty, e as appendedChildOrders, f as staticBooleanBinding, v as versionIdentityOf, g as isCodeModeApp, A as APP_UUID, V as VersionMismatchError, j as versionBranchMismatch, k as booleanBindingValue, l as isCanonicalStaticBooleanBinding, m as definition } from "./chunk-DPW2lC48.js";
-import { e as encodeComponentParent, d as decodeComponentParent, i as isPackContainerType, n as assertPageIcon, o as isMisplacedStyleKey } from "./chunk-D_q3mg1d.js";
-import { y as resolveComponentLibrary, x as componentLibraryChoices } from "./chunk-C8I9qecK.js";
-import { a as assertPersistableQueryToggles, n as normalizeToolJetDbSqlMode, r as runpyReturnError, c as normalizeWorkflowQueryOptions, d as assertWorkflowQueryOptions, w as workflowMappingMatches } from "./chunk-DvVWIPlM.js";
-import { au as external_exports, ay as tableQuotaError, az as TableQuotaError } from "./chunk-Ciugq_uY.js";
+import { c as codeCliProblem } from "./chunk-Bd-LWBrJ.js";
+import { ai as tableQuotaError, ao as staticBooleanBinding, ap as TableQuotaError, aq as booleanBindingValue, ar as isCanonicalStaticBooleanBinding, as as paintsDarkCanvasInLightMode, al as __commonJS } from "./chunk-DZXxYcdm.js";
+import { e as external_exports, v as downgradeFlexForLibrary, f as resolvePackSlot, w as resolveComponentLibrary, u as componentLibraryChoices, x as packDefaultDefinition, y as toLibraryComponent, z as missingLibraryPins, A as libraryTypeOf, n as fail, q as ok, B as savedComponentLibrary, C as checkedLibrarySelection, j as defaultPack, D as COMPONENT_PACK_DESCRIPTION, t as exposeActions } from "./chunk-BGvpTPFR.js";
+import { h as hasNonEmptyDefinition, a as bodyParentId, c as isFlexContainerType, d as batchChildOrders, e as childOrderProperty, f as appendedChildOrders, i as isCodeModeApp, g as definition } from "./chunk-BV333oHt.js";
+import { aA as branchIdFor, az as sameVersionId, aB as versionIdentityOf, aC as APP_UUID, aD as VersionMismatchError, aE as versionBranchMismatch } from "./chunk-8rCEVd_k.js";
+import { e as encodeComponentParent, d as decodeComponentParent, i as isPackContainerType, y as assertPageIcon, n as isMisplacedStyleKey } from "./chunk-COTXqrMO.js";
+import { d as assertPersistableQueryToggles, a as normalizeToolJetDbSqlMode, r as runpyReturnError, e as normalizeWorkflowQueryOptions, f as assertWorkflowQueryOptions, w as workflowMappingMatches } from "./chunk-B3XvD02u.js";
 import { randomUUID, createHash } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
+import { existsSync, readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 createRequire(import.meta.url);
 var record = (value) => value && typeof value === "object" && !Array.isArray(value) ? value : {};
 var branchId = (version) => version.branchId ?? version.branch_id ?? record(version.branch).id;
@@ -2310,7 +2314,7 @@ function createClient(auth, config) {
             if (!(error instanceof SavedBuildScanRequired))
               throw error;
             timeoutError = error;
-            await Promise.race([new Promise((resolve) => setTimeout(resolve, 2e3)), timeout]);
+            await Promise.race([new Promise((resolve2) => setTimeout(resolve2, 2e3)), timeout]);
           }
         }
       } finally {
@@ -2910,7 +2914,7 @@ function createClient(auth, config) {
         return res;
       if (Array.isArray(row) && /['"]0['"] column|column ['"]0['"]/i.test(body))
         return res;
-      await new Promise((resolve) => setTimeout(resolve, SCHEMA_CACHE_RETRY_DELAYS_MS[schemaWaits]));
+      await new Promise((resolve2) => setTimeout(resolve2, SCHEMA_CACHE_RETRY_DELAYS_MS[schemaWaits]));
       schemaWaits += 1;
     }
   }
@@ -2996,8 +3000,8 @@ function createClient(auth, config) {
   async function createQuery(params, batchCheck) {
     const previous = queryCreateTails.get(params.versionId);
     let release;
-    const tail = new Promise((resolve) => {
-      release = resolve;
+    const tail = new Promise((resolve2) => {
+      release = resolve2;
     });
     queryCreateTails.set(params.versionId, tail);
     await previous;
@@ -3780,6 +3784,1069 @@ function pageOrderIndex(page2) {
     return page2.pageGroupIndex;
   return typeof page2?.index === "number" ? page2.index : void 0;
 }
+createRequire(import.meta.url);
+var colorPair = external_exports.object({
+  light: external_exports.string().trim().min(1).max(100).describe("Color used in light mode; hex is recommended."),
+  dark: external_exports.string().trim().min(1).max(100).describe("Color used in dark mode; hex is recommended.")
+}).strict();
+var themeDefinition = external_exports.object({
+  brand: external_exports.object({
+    colors: external_exports.object({
+      primary: colorPair,
+      secondary: colorPair.optional(),
+      tertiary: colorPair.optional()
+    }).strict()
+  }).strict(),
+  text: external_exports.object({
+    font: external_exports.string().trim().min(1).max(200),
+    colors: external_exports.object({
+      primary: colorPair,
+      placeholder: colorPair.optional(),
+      disabled: colorPair.optional()
+    }).strict()
+  }).strict(),
+  border: external_exports.object({
+    radius: external_exports.object({
+      default: external_exports.number().nonnegative(),
+      small: external_exports.number().nonnegative(),
+      large: external_exports.number().nonnegative()
+    }).strict(),
+    colors: external_exports.object({
+      default: colorPair,
+      weak: colorPair.optional(),
+      disabled: colorPair.optional()
+    }).strict()
+  }).strict(),
+  systemStatus: external_exports.object({
+    colors: external_exports.object({
+      success: colorPair,
+      error: colorPair.optional(),
+      warning: colorPair.optional()
+    }).strict()
+  }).strict(),
+  surface: external_exports.object({
+    colors: external_exports.object({
+      appBackground: colorPair,
+      surface1: colorPair,
+      surface2: colorPair,
+      surface3: colorPair
+    }).strict()
+  }).strict()
+}).strict();
+var ACCENT_MENU = [
+  { name: "Indigo", hex: "#4F46E5", fits: "software, analytics, internal tools" },
+  { name: "Violet", hex: "#7C3AED", fits: "creative, education, product teams" },
+  { name: "Fuchsia", hex: "#C026D3", fits: "consumer, beauty, events" },
+  { name: "Rose", hex: "#E11D48", fits: "hospitality, retail, food" },
+  { name: "Coral", hex: "#EA580C", fits: "logistics, field service, sports" },
+  { name: "Amber", hex: "#B45309", fits: "manufacturing, construction, real estate" },
+  { name: "Emerald", hex: "#059669", fits: "finance, sustainability, health" },
+  { name: "Teal", hex: "#0D9488", fits: "healthcare, travel, operations" },
+  { name: "Sky", hex: "#0284C7", fits: "support, IT, aviation, marine" }
+];
+var MENU_TEXT = ACCENT_MENU.map((a) => `${a.name} ${a.hex} (${a.fits})`).join(", ");
+var hsl = (hex2) => {
+  const m = /^#?([0-9a-f]{6}|[0-9a-f]{3})$/i.exec(hex2.trim());
+  if (!m)
+    return null;
+  const full = m[1].length === 3 ? m[1].replace(/./g, (c) => c + c) : m[1];
+  const [r, g, b] = [0, 2, 4].map((i) => parseInt(full.slice(i, i + 2), 16) / 255);
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const l = (max + min) / 2;
+  const d = max - min;
+  if (d === 0)
+    return { h: 0, s: 0, l };
+  const s = d / (1 - Math.abs(2 * l - 1));
+  const h = max === r ? (g - b) / d % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return { h: (h * 60 + 360) % 360, s, l };
+};
+var accentWarning = (definition2) => {
+  const light = definition2?.brand?.colors?.primary?.light;
+  if (typeof light !== "string")
+    return null;
+  const c = hsl(light);
+  if (!c)
+    return null;
+  const kind = c.l < 0.22 ? "near-black" : c.s < 0.2 ? "grey" : c.h >= 212 && c.h <= 226 && c.s > 0.75 && c.l >= 0.45 && c.l <= 0.66 ? "the stock blue" : null;
+  if (!kind)
+    return null;
+  return `The theme's primary ${light} is ${kind}, which reads plain. Unless the request names this colour or the brand uses it, pick an accent from the menu by the request's brand, industry or mood: ${MENU_TEXT}. Keep the canvas and neutrals light and lightly tinted toward it.`;
+};
+var STANDARD_PRIMARY = { brand: { colors: { primary: { light: "#2563EB" } } } };
+var here = dirname(fileURLToPath(import.meta.url));
+var standardThemeCandidates = [
+  resolve(here, "../../data/default-theme.json"),
+  resolve(here, "../data/default-theme.json")
+];
+var standardThemeCache;
+function loadStandardTheme() {
+  if (!standardThemeCache) {
+    const path = standardThemeCandidates.find((candidate) => existsSync(candidate));
+    if (!path) {
+      throw new Error(`standard theme file not found (looked in ${standardThemeCandidates.join(", ")})`);
+    }
+    standardThemeCache = JSON.parse(readFileSync(path, "utf8"));
+  }
+  return standardThemeCache;
+}
+var derivedThemeSchema = external_exports.object({
+  name: external_exports.string().trim().min(5).max(100),
+  definition: themeDefinition
+}).strict();
+async function resolveTheme(client, choice) {
+  const themes2 = await client.listAppThemes();
+  if (process.env.MCP_AGENT_PACK_LOOK === "own" && (choice === "standard" || choice === "workspace_default")) {
+    const basic = themes2.find((theme) => theme.isBasic && !theme.isDisabled);
+    if (basic)
+      return basic;
+  }
+  const wanted = choice === "standard" ? loadStandardTheme() : typeof choice === "object" ? choice : void 0;
+  if (wanted) {
+    const existing = themes2.find((theme) => theme.name === wanted.name && !theme.isDisabled);
+    if (existing)
+      return existing;
+    return client.createAppTheme({ name: wanted.name, definition: wanted.definition, isDefault: false });
+  }
+  const named = themes2.find((theme) => theme.name === choice || theme.id === choice);
+  if (!named)
+    throw new Error(`Theme "${String(choice)}" is not available in the active workspace.`);
+  if (named.isDisabled)
+    throw new Error(`Theme "${named.name}" is disabled and cannot be selected.`);
+  return named;
+}
+function createAppTool(client) {
+  return {
+    name: "create_app",
+    title: "Create App",
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: false,
+      openWorldHint: false
+    },
+    description: `Create a new ToolJet app with a first version and home page. Returns app_id, version_id, home_page_id, editor_url, viewer_url, datasources_url, app_url (a backward-compatible alias for editor_url), and the theme that was applied. Honor explicit or selected themes first. Otherwise derive a theme from a brand, industry or customer type (see references/themes.md) and pass theme:{name, definition}; include complete brand, text, border, systemStatus and surface tokens with light/dark values, not a font-only or partial definition. It is created once per workspace by name and applied. Otherwise the app gets the standard theme ("ToolJet Modern": neutral greys, hairline borders, 8/6/12 radii, blue primary). Pass theme:"workspace_default" to leave the app on the workspace default, or an existing theme name/id to reuse one. No theme is ever set as the workspace default. If a theme cannot be created (for example a licence gate) the app is still created and the result carries a theme warning. New apps are built in ToolJet UI 2.0 (component_library "ui2", laid out in FlexContainers; on a ToolJet that ships component packs its widgets are the app pack's Lib_<pack>_* types from get_component_catalog, elsewhere the types starting with Shad); pass component_library "ui1" only when the user asks for the classic ToolJet widgets. For a Code mode app (React code, built with the code_app_* tools) pass build_mode "code": the build mode is fixed when the app is created, so an app created without it stays visual. A Code mode app takes no theme, component_library or component_pack (its look lives in its code); call code_app_scaffold with its app_id next.`,
+    inputSchema: {
+      name: external_exports.string().min(1),
+      theme: external_exports.union([external_exports.string().min(1), derivedThemeSchema]).optional(),
+      app_mode: external_exports.enum(["light", "dark"]).optional().describe("Open the app in this mode. Pass 'dark' when the request asks for a dark app, so the theme's dark values paint every surface; never paint dark backgrounds by hand on a light-mode app."),
+      component_library: external_exports.enum(["ui1", "ui2"]).optional().describe('The component library the app is built in, saved on the app (the components panel lists it). Default "ui2", ToolJet UI 2.0; "ui1" (ToolJet UI 1.0, the native widgets) only when the user asks for it.'),
+      library_selection: external_exports.string().optional().describe("Exact picker value published in the workspace catalog; use for a named pack or custom library. It selects the library on its own: a component_library or component_pack sent with it must name the same library."),
+      component_pack: external_exports.string().regex(/^[a-z0-9]+$/i).optional().describe(COMPONENT_PACK_DESCRIPTION),
+      build_mode: external_exports.enum(["visual", "code"]).optional().describe('How the app is built, fixed at creation. Default "visual" (ToolJet components on the canvas). "code" makes a Code mode app: React code written with the code_app_* tools. Ask the user which they want when the request does not say.')
+    },
+    async handler(args) {
+      try {
+        if (args.build_mode === "code") {
+          const cliProblem = await codeCliProblem();
+          if (cliProblem)
+            return fail(new Error(cliProblem));
+          const created2 = await client.createApp(args.name, { buildMode: "code" });
+          const ignored = ["theme", "app_mode", "component_library", "component_pack", "library_selection"].filter((k) => args[k] !== void 0);
+          return ok({
+            ...created2,
+            ...ignored.length ? { note: `Not applied to a Code mode app: ${ignored.join(", ")}. Its look is set in its code (frontend/styles/theme.css).` } : {},
+            next: "code_app_scaffold with this app_id."
+          });
+        }
+        if (typeof args.theme === "object")
+          derivedThemeSchema.parse(args.theme);
+        const savedLibrary = args.library_selection === void 0 ? savedComponentLibrary(args.component_library ?? "ui2", args.component_pack) : checkedLibrarySelection(args.library_selection, args.component_library, args.component_pack);
+        const created = await client.createApp(args.name);
+        const componentLibrary = args.component_library ?? "ui2";
+        const choice = args.theme ?? "standard";
+        const result = {
+          ...created,
+          component_library: componentLibrary,
+          ...args.library_selection ? { library_selection: args.library_selection } : {},
+          ...!args.library_selection && componentLibrary === "ui2" && (args.component_pack || defaultPack()) ? { component_pack: (args.component_pack || defaultPack()).toLowerCase() } : {},
+          theme: { mode: "workspace_default" }
+        };
+        const saveLibrary = () => Promise.resolve().then(() => client.updateAppSettings({
+          appId: created.app_id,
+          versionId: created.version_id,
+          globalSettings: { componentLibrary: savedLibrary }
+        })).catch((libraryErr) => {
+          result.component_library_warning = `Could not save component_library "${savedLibrary}": ${libraryErr instanceof Error ? libraryErr.message : String(libraryErr)}. ` + (args.library_selection ? "Retry update_app_settings on this version before placing components." : "Build in it anyway.");
+        });
+        if (choice === "workspace_default") {
+          await saveLibrary();
+          return ok(result);
+        }
+        const label = typeof choice === "object" ? choice.name : choice;
+        try {
+          const theme = await resolveTheme(client, choice);
+          const appMode = args.app_mode ?? (typeof choice === "object" && paintsDarkCanvasInLightMode(choice.definition) ? "dark" : void 0);
+          await client.updateAppSettings({
+            appId: created.app_id,
+            versionId: created.version_id,
+            globalSettings: { theme, componentLibrary: savedLibrary, ...appMode ? { appMode } : {} }
+          });
+          const mode = choice === "standard" ? "standard" : typeof choice === "object" ? "derived" : "named";
+          const accentNote = mode === "standard" ? accentWarning(STANDARD_PRIMARY) : mode === "derived" ? accentWarning(choice.definition) : null;
+          result.theme = { mode, id: theme.id, name: theme.name, ...appMode ? { app_mode: appMode } : {}, ...accentNote ? { accent_note: accentNote } : {} };
+        } catch (themeErr) {
+          await saveLibrary();
+          result.theme = {
+            mode: "workspace_default",
+            warning: `Could not apply theme "${label}": ${themeErr instanceof Error ? themeErr.message : String(themeErr)}. The app was created on the workspace default theme.`
+          };
+        }
+        return ok(result);
+      } catch (err) {
+        return fail(err);
+      }
+    }
+  };
+}
+var THEME_LICENCE_USER_MESSAGE = "Custom themes are not included in your current ToolJet plan, so this app uses the workspace default theme. Upgrading your plan enables branded themes; the app can be re-themed in one request afterwards.";
+async function applyToApp(client, theme, args, definition2) {
+  if (!args.app_id || !args.version_id)
+    return void 0;
+  const mode = args.app_mode ?? (paintsDarkCanvasInLightMode(definition2) ? "dark" : void 0);
+  await client.updateAppSettings({
+    appId: args.app_id,
+    versionId: args.version_id,
+    globalSettings: { theme, ...mode ? { appMode: mode } : {} }
+  });
+  return { app_id: args.app_id, version_id: args.version_id, ...mode ? { app_mode: mode } : {} };
+}
+var hex = (h, s, l) => {
+  const channel = (n) => {
+    const k = (n + h / 30) % 12;
+    return Math.round(255 * (l - s * Math.min(l, 1 - l) * Math.max(-1, Math.min(k - 3, 9 - k, 1)))).toString(16).padStart(2, "0");
+  };
+  return `#${channel(0)}${channel(8)}${channel(4)}`;
+};
+function definitionFromChoices(args) {
+  const accent = args.primary ? hsl(args.primary) : null;
+  if (!args.primary || !accent)
+    return void 0;
+  const { h, s: sat, l } = accent;
+  const pair = (light, dark, hue = h) => ({ light: hex(hue, light[0], light[1]), dark: hex(hue, dark[0], dark[1]) });
+  const base = loadStandardTheme().definition;
+  const radius = args.radius ?? base.border.radius.default;
+  return {
+    brand: {
+      colors: {
+        primary: { light: args.primary, dark: hex(h, sat, Math.max(l, 0.62)) },
+        secondary: pair([0.45, 0.22], [0.4, 0.78]),
+        tertiary: pair([0.65, 0.42], [0.65, 0.68], (h + 35) % 360)
+      }
+    },
+    text: {
+      font: args.font ?? base.text.font,
+      colors: { primary: pair([0.28, 0.13], [0.18, 0.94]), placeholder: pair([0.12, 0.45], [0.1, 0.65]), disabled: pair([0.1, 0.68], [0.08, 0.45]) }
+    },
+    border: {
+      radius: { default: radius, small: Math.max(radius - 2, 0), large: radius + 4 },
+      colors: { default: pair([0.22, 0.86], [0.12, 0.24]), weak: pair([0.24, 0.91], [0.12, 0.19]), disabled: pair([0.16, 0.82], [0.1, 0.28]) }
+    },
+    systemStatus: base.systemStatus,
+    surface: {
+      colors: {
+        appBackground: pair([0.3, 0.965], [0.16, 0.075]),
+        surface1: { light: "#ffffff", dark: hex(h, 0.14, 0.11) },
+        surface2: pair([0.28, 0.94], [0.13, 0.145]),
+        surface3: pair([0.24, 0.9], [0.12, 0.19])
+      }
+    }
+  };
+}
+function requireValue(value, label) {
+  if (value === void 0)
+    throw new Error(`manage_theme requires ${label} for this action.`);
+  return value;
+}
+async function readTheme(client, themeId) {
+  const theme = (await client.listAppThemes()).find((candidate) => candidate.id === themeId);
+  if (!theme)
+    throw new Error(`Theme "${themeId}" is not available in the active workspace.`);
+  return theme;
+}
+function manageThemeTool(client) {
+  return {
+    name: "manage_theme",
+    title: "Manage Workspace Theme",
+    // list/create/rename are safe, but the same tool also deletes a theme, so the hint covers its widest action.
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: true,
+      openWorldHint: false
+    },
+    description: "Manage workspace theme objects through ToolJet's typed theme API. Actions: list, create, set_default, update_definition, rename, delete. Definitions contain brand, text, border, systemStatus, and surface tokens with light/dark values. create with app_id and version_id also applies the theme to that app (in app_mode, else in dark mode when its light-mode canvas is dark), so a new app needs no update_app_settings call; create reuses a theme of the same name, so there is no need to list themes first. Delete requires confirm:true after exact-target approval. list returns id, name and flags only; pass include_definitions:true (or theme_id) to get a definition.",
+    inputSchema: {
+      action: external_exports.enum(["list", "create", "set_default", "update_definition", "rename", "delete"]),
+      theme_id: external_exports.string().uuid().optional(),
+      name: external_exports.string().trim().min(1).max(100).optional(),
+      primary: external_exports.string().regex(/^#[0-9a-fA-F]{6}$/).optional().describe("create: the accent colour as a hex. With font and radius, this is all a theme needs; the rest is derived from its hue"),
+      font: external_exports.string().trim().min(1).max(100).optional().describe("create, with primary: one font family name"),
+      radius: external_exports.number().min(0).max(32).optional().describe("create, with primary: corner radius in px"),
+      definition: themeDefinition.optional(),
+      is_default: external_exports.boolean().optional(),
+      confirm: external_exports.boolean().optional(),
+      include_definitions: external_exports.boolean().optional(),
+      app_id: external_exports.string().uuid().optional().describe("create only: apply the theme to this app as well"),
+      version_id: external_exports.string().uuid().optional().describe("create only, with app_id: the app version to apply it to"),
+      app_mode: external_exports.enum(["light", "dark"]).optional().describe("create only, with app_id: open the app in this mode. Pass 'dark' when the request asks for a dark app: the theme's dark values then paint every surface, and ToolJet's own parts (tables, inputs) draw for them. Never paint dark backgrounds by hand on a light-mode app.")
+    },
+    async handler(args) {
+      try {
+        if (args.action === "list") {
+          const themes2 = await client.listAppThemes();
+          if (args.include_definitions)
+            return ok({ themes: themes2 });
+          if (args.theme_id) {
+            const one = themes2.find((theme) => theme.id === args.theme_id);
+            return one ? ok({ themes: [one] }) : fail(new Error(`Theme "${args.theme_id}" not found.`));
+          }
+          return ok({
+            themes: themes2.map(({ id: id2, name, isDefault, isBasic, isDisabled }) => ({ id: id2, name, isDefault, isBasic, isDisabled })),
+            note: "Definitions omitted; pass include_definitions:true or theme_id to read one."
+          });
+        }
+        if (args.action === "create") {
+          const missing = [
+            ...args.name === void 0 ? ['name (at least 5 characters, the brand or app, e.g. "Harbor Ledger")'] : [],
+            ...args.definition === void 0 && !definitionFromChoices(args) ? ['primary (the accent as a hex colour, e.g. "#0f766e"; font and radius are optional)'] : []
+          ];
+          if (missing.length)
+            throw new Error(`manage_theme create needs ${missing.join(" and ")}. Send them together in one call.`);
+          const name = requireValue(args.name, "name");
+          if (name.length < 5)
+            throw new Error("Theme name must contain at least 5 characters.");
+          if (name === "ToolJet")
+            throw new Error('The reserved theme name "ToolJet" cannot be used.');
+          const existing = (await client.listAppThemes()).find((theme) => theme.name === name && !theme.isDisabled);
+          if (existing) {
+            const applied = await applyToApp(client, existing, args, existing.definition ?? args.definition);
+            return ok({
+              theme: existing,
+              reused: true,
+              ...applied ? { applied } : {},
+              warnings: [
+                `Theme "${name}" already exists in this workspace; returned it instead of creating a duplicate. ` + (applied ? "It is applied to the app." : "Apply it with update_app_settings, or use update_definition to change it.")
+              ]
+            });
+          }
+          try {
+            const definition2 = requireValue(args.definition ?? definitionFromChoices(args), "primary (a hex colour; font and radius are optional)");
+            const created = await client.createAppTheme({
+              name,
+              definition: definition2,
+              isDefault: args.is_default ?? false
+            });
+            const applied = await applyToApp(client, created, args, definition2);
+            const accent = accentWarning(definition2);
+            return ok({ theme: created, ...applied ? { applied } : {}, ...accent ? { warnings: [accent] } : {} });
+          } catch (error) {
+            if (error instanceof ToolJetHttpError && error.status === 451) {
+              return ok({
+                theme: null,
+                licensed: false,
+                user_message: THEME_LICENCE_USER_MESSAGE,
+                warnings: [
+                  "Custom themes are not included in this ToolJet plan (HTTP 451). The app keeps the workspace default theme. Do not retry theme creation or guess a theme id; build the app on the default theme and repeat `user_message` to the user in the closing handoff."
+                ]
+              });
+            }
+            throw error;
+          }
+        }
+        const themeId = requireValue(args.theme_id, "theme_id");
+        await readTheme(client, themeId);
+        if (args.action === "set_default") {
+          await client.setDefaultAppTheme(themeId, args.is_default ?? true);
+          return ok({ theme: await readTheme(client, themeId) });
+        }
+        if (args.action === "update_definition") {
+          await client.updateAppThemeDefinition(themeId, requireValue(args.definition, "definition"));
+          const accent = accentWarning(args.definition);
+          return ok({ theme: await readTheme(client, themeId), ...accent ? { warnings: [accent] } : {} });
+        }
+        if (args.action === "rename") {
+          await client.renameAppTheme(themeId, requireValue(args.name, "name"));
+          return ok({ theme: await readTheme(client, themeId) });
+        }
+        if (args.confirm !== true) {
+          throw new Error(`Deleting theme "${themeId}" requires confirm:true after exact-target user approval.`);
+        }
+        await client.deleteAppTheme(themeId);
+        return ok({ deleted: true, theme_id: themeId });
+      } catch (error) {
+        return fail(error);
+      }
+    }
+  };
+}
+var themes = [
+  {
+    action: "list",
+    name: "list_workspace_themes",
+    title: "List Workspace Theme Definitions",
+    description: "Read workspace themes with id, name, and flags. Unlike list_app_themes, this also supports include_definitions:true for all definitions or theme_id for one full definition. Does not change themes.",
+    required: [],
+    optional: ["theme_id", "include_definitions"],
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false }
+  },
+  {
+    action: "create",
+    name: "create_workspace_theme",
+    title: "Create Workspace Theme",
+    description: "Create a custom workspace theme, or reuse an existing active theme of the same name. Supply a name of at least five characters and either a full definition or primary (a hex accent), with optional font and radius, for a new theme. is_default can replace the workspace default. With both app_id and version_id, applies it to that app and selects dark mode for a dark light-mode canvas. License gates apply.",
+    required: ["name"],
+    optional: ["definition", "primary", "font", "radius", "is_default", "app_id", "version_id", "app_mode"],
+    annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false }
+  },
+  {
+    action: "set_default",
+    name: "set_default_workspace_theme",
+    title: "Set Default Workspace Theme",
+    description: "Change whether an existing workspace theme is the default. is_default defaults to true; false removes its default status. Changes the workspace default used by apps.",
+    required: ["theme_id"],
+    optional: ["is_default"],
+    annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false }
+  },
+  {
+    action: "update_definition",
+    name: "update_workspace_theme_definition",
+    title: "Update Workspace Theme Definition",
+    description: "Replace the full token definition of an existing workspace theme, affecting apps using it. Definitions require brand, text, border, systemStatus, and surface tokens with light/dark colors. License gates apply.",
+    required: ["theme_id", "definition"],
+    annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false }
+  },
+  {
+    action: "rename",
+    name: "rename_workspace_theme",
+    title: "Rename Workspace Theme",
+    description: "Replace the name of an existing workspace theme. Requires a theme_id from the active workspace; ToolJet permissions and license gates apply.",
+    required: ["theme_id", "name"],
+    annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false }
+  },
+  {
+    action: "delete",
+    name: "delete_workspace_theme",
+    title: "Delete Workspace Theme",
+    description: "Delete an existing workspace theme only after explicit approval of that exact theme. Requires confirm:true. ToolJet permissions and license gates apply.",
+    required: ["theme_id", "confirm"],
+    annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false }
+  }
+];
+function themeActionTools(source) {
+  return exposeActions(source, themes);
+}
+createRequire(import.meta.url);
+var require_ipaddr = __commonJS({
+  "node_modules/ipaddr.js/lib/ipaddr.js"(exports, module) {
+    (function() {
+      var expandIPv6, ipaddr, ipv4Part, ipv4Regexes, ipv6Part, ipv6Regexes, matchCIDR, root, zoneIndex;
+      ipaddr = {};
+      root = this;
+      if (typeof module !== "undefined" && module !== null && module.exports) {
+        module.exports = ipaddr;
+      } else {
+        root["ipaddr"] = ipaddr;
+      }
+      matchCIDR = function(first, second, partSize, cidrBits) {
+        var part, shift;
+        if (first.length !== second.length) {
+          throw new Error("ipaddr: cannot match CIDR for objects with different lengths");
+        }
+        part = 0;
+        while (cidrBits > 0) {
+          shift = partSize - cidrBits;
+          if (shift < 0) {
+            shift = 0;
+          }
+          if (first[part] >> shift !== second[part] >> shift) {
+            return false;
+          }
+          cidrBits -= partSize;
+          part += 1;
+        }
+        return true;
+      };
+      ipaddr.subnetMatch = function(address, rangeList, defaultName) {
+        var k, len, rangeName, rangeSubnets, subnet;
+        if (defaultName == null) {
+          defaultName = "unicast";
+        }
+        for (rangeName in rangeList) {
+          rangeSubnets = rangeList[rangeName];
+          if (rangeSubnets[0] && !(rangeSubnets[0] instanceof Array)) {
+            rangeSubnets = [rangeSubnets];
+          }
+          for (k = 0, len = rangeSubnets.length; k < len; k++) {
+            subnet = rangeSubnets[k];
+            if (address.kind() === subnet[0].kind()) {
+              if (address.match.apply(address, subnet)) {
+                return rangeName;
+              }
+            }
+          }
+        }
+        return defaultName;
+      };
+      ipaddr.IPv4 = (function() {
+        function IPv4(octets) {
+          var k, len, octet;
+          if (octets.length !== 4) {
+            throw new Error("ipaddr: ipv4 octet count should be 4");
+          }
+          for (k = 0, len = octets.length; k < len; k++) {
+            octet = octets[k];
+            if (!(0 <= octet && octet <= 255)) {
+              throw new Error("ipaddr: ipv4 octet should fit in 8 bits");
+            }
+          }
+          this.octets = octets;
+        }
+        IPv4.prototype.kind = function() {
+          return "ipv4";
+        };
+        IPv4.prototype.toString = function() {
+          return this.octets.join(".");
+        };
+        IPv4.prototype.toNormalizedString = function() {
+          return this.toString();
+        };
+        IPv4.prototype.toByteArray = function() {
+          return this.octets.slice(0);
+        };
+        IPv4.prototype.match = function(other, cidrRange) {
+          var ref;
+          if (cidrRange === void 0) {
+            ref = other, other = ref[0], cidrRange = ref[1];
+          }
+          if (other.kind() !== "ipv4") {
+            throw new Error("ipaddr: cannot match ipv4 address with non-ipv4 one");
+          }
+          return matchCIDR(this.octets, other.octets, 8, cidrRange);
+        };
+        IPv4.prototype.SpecialRanges = {
+          unspecified: [[new IPv4([0, 0, 0, 0]), 8]],
+          broadcast: [[new IPv4([255, 255, 255, 255]), 32]],
+          multicast: [[new IPv4([224, 0, 0, 0]), 4]],
+          linkLocal: [[new IPv4([169, 254, 0, 0]), 16]],
+          loopback: [[new IPv4([127, 0, 0, 0]), 8]],
+          carrierGradeNat: [[new IPv4([100, 64, 0, 0]), 10]],
+          "private": [[new IPv4([10, 0, 0, 0]), 8], [new IPv4([172, 16, 0, 0]), 12], [new IPv4([192, 168, 0, 0]), 16]],
+          reserved: [[new IPv4([192, 0, 0, 0]), 24], [new IPv4([192, 0, 2, 0]), 24], [new IPv4([192, 88, 99, 0]), 24], [new IPv4([198, 51, 100, 0]), 24], [new IPv4([203, 0, 113, 0]), 24], [new IPv4([240, 0, 0, 0]), 4]]
+        };
+        IPv4.prototype.range = function() {
+          return ipaddr.subnetMatch(this, this.SpecialRanges);
+        };
+        IPv4.prototype.toIPv4MappedAddress = function() {
+          return ipaddr.IPv6.parse("::ffff:" + this.toString());
+        };
+        IPv4.prototype.prefixLengthFromSubnetMask = function() {
+          var cidr, i, k, octet, stop, zeros, zerotable;
+          zerotable = {
+            0: 8,
+            128: 7,
+            192: 6,
+            224: 5,
+            240: 4,
+            248: 3,
+            252: 2,
+            254: 1,
+            255: 0
+          };
+          cidr = 0;
+          stop = false;
+          for (i = k = 3; k >= 0; i = k += -1) {
+            octet = this.octets[i];
+            if (octet in zerotable) {
+              zeros = zerotable[octet];
+              if (stop && zeros !== 0) {
+                return null;
+              }
+              if (zeros !== 8) {
+                stop = true;
+              }
+              cidr += zeros;
+            } else {
+              return null;
+            }
+          }
+          return 32 - cidr;
+        };
+        return IPv4;
+      })();
+      ipv4Part = "(0?\\d+|0x[a-f0-9]+)";
+      ipv4Regexes = {
+        fourOctet: new RegExp("^" + ipv4Part + "\\." + ipv4Part + "\\." + ipv4Part + "\\." + ipv4Part + "$", "i"),
+        longValue: new RegExp("^" + ipv4Part + "$", "i")
+      };
+      ipaddr.IPv4.parser = function(string) {
+        var match, parseIntAuto, part, shift, value;
+        parseIntAuto = function(string2) {
+          if (string2[0] === "0" && string2[1] !== "x") {
+            return parseInt(string2, 8);
+          } else {
+            return parseInt(string2);
+          }
+        };
+        if (match = string.match(ipv4Regexes.fourOctet)) {
+          return (function() {
+            var k, len, ref, results;
+            ref = match.slice(1, 6);
+            results = [];
+            for (k = 0, len = ref.length; k < len; k++) {
+              part = ref[k];
+              results.push(parseIntAuto(part));
+            }
+            return results;
+          })();
+        } else if (match = string.match(ipv4Regexes.longValue)) {
+          value = parseIntAuto(match[1]);
+          if (value > 4294967295 || value < 0) {
+            throw new Error("ipaddr: address outside defined range");
+          }
+          return (function() {
+            var k, results;
+            results = [];
+            for (shift = k = 0; k <= 24; shift = k += 8) {
+              results.push(value >> shift & 255);
+            }
+            return results;
+          })().reverse();
+        } else {
+          return null;
+        }
+      };
+      ipaddr.IPv6 = (function() {
+        function IPv6(parts, zoneId) {
+          var i, k, l, len, part, ref;
+          if (parts.length === 16) {
+            this.parts = [];
+            for (i = k = 0; k <= 14; i = k += 2) {
+              this.parts.push(parts[i] << 8 | parts[i + 1]);
+            }
+          } else if (parts.length === 8) {
+            this.parts = parts;
+          } else {
+            throw new Error("ipaddr: ipv6 part count should be 8 or 16");
+          }
+          ref = this.parts;
+          for (l = 0, len = ref.length; l < len; l++) {
+            part = ref[l];
+            if (!(0 <= part && part <= 65535)) {
+              throw new Error("ipaddr: ipv6 part should fit in 16 bits");
+            }
+          }
+          if (zoneId) {
+            this.zoneId = zoneId;
+          }
+        }
+        IPv6.prototype.kind = function() {
+          return "ipv6";
+        };
+        IPv6.prototype.toString = function() {
+          return this.toNormalizedString().replace(/((^|:)(0(:|$))+)/, "::");
+        };
+        IPv6.prototype.toRFC5952String = function() {
+          var bestMatchIndex, bestMatchLength, match, regex, string;
+          regex = /((^|:)(0(:|$)){2,})/g;
+          string = this.toNormalizedString();
+          bestMatchIndex = 0;
+          bestMatchLength = -1;
+          while (match = regex.exec(string)) {
+            if (match[0].length > bestMatchLength) {
+              bestMatchIndex = match.index;
+              bestMatchLength = match[0].length;
+            }
+          }
+          if (bestMatchLength < 0) {
+            return string;
+          }
+          return string.substring(0, bestMatchIndex) + "::" + string.substring(bestMatchIndex + bestMatchLength);
+        };
+        IPv6.prototype.toByteArray = function() {
+          var bytes, k, len, part, ref;
+          bytes = [];
+          ref = this.parts;
+          for (k = 0, len = ref.length; k < len; k++) {
+            part = ref[k];
+            bytes.push(part >> 8);
+            bytes.push(part & 255);
+          }
+          return bytes;
+        };
+        IPv6.prototype.toNormalizedString = function() {
+          var addr, part, suffix;
+          addr = (function() {
+            var k, len, ref, results;
+            ref = this.parts;
+            results = [];
+            for (k = 0, len = ref.length; k < len; k++) {
+              part = ref[k];
+              results.push(part.toString(16));
+            }
+            return results;
+          }).call(this).join(":");
+          suffix = "";
+          if (this.zoneId) {
+            suffix = "%" + this.zoneId;
+          }
+          return addr + suffix;
+        };
+        IPv6.prototype.toFixedLengthString = function() {
+          var addr, part, suffix;
+          addr = (function() {
+            var k, len, ref, results;
+            ref = this.parts;
+            results = [];
+            for (k = 0, len = ref.length; k < len; k++) {
+              part = ref[k];
+              results.push(part.toString(16).padStart(4, "0"));
+            }
+            return results;
+          }).call(this).join(":");
+          suffix = "";
+          if (this.zoneId) {
+            suffix = "%" + this.zoneId;
+          }
+          return addr + suffix;
+        };
+        IPv6.prototype.match = function(other, cidrRange) {
+          var ref;
+          if (cidrRange === void 0) {
+            ref = other, other = ref[0], cidrRange = ref[1];
+          }
+          if (other.kind() !== "ipv6") {
+            throw new Error("ipaddr: cannot match ipv6 address with non-ipv6 one");
+          }
+          return matchCIDR(this.parts, other.parts, 16, cidrRange);
+        };
+        IPv6.prototype.SpecialRanges = {
+          unspecified: [new IPv6([0, 0, 0, 0, 0, 0, 0, 0]), 128],
+          linkLocal: [new IPv6([65152, 0, 0, 0, 0, 0, 0, 0]), 10],
+          multicast: [new IPv6([65280, 0, 0, 0, 0, 0, 0, 0]), 8],
+          loopback: [new IPv6([0, 0, 0, 0, 0, 0, 0, 1]), 128],
+          uniqueLocal: [new IPv6([64512, 0, 0, 0, 0, 0, 0, 0]), 7],
+          ipv4Mapped: [new IPv6([0, 0, 0, 0, 0, 65535, 0, 0]), 96],
+          rfc6145: [new IPv6([0, 0, 0, 0, 65535, 0, 0, 0]), 96],
+          rfc6052: [new IPv6([100, 65435, 0, 0, 0, 0, 0, 0]), 96],
+          "6to4": [new IPv6([8194, 0, 0, 0, 0, 0, 0, 0]), 16],
+          teredo: [new IPv6([8193, 0, 0, 0, 0, 0, 0, 0]), 32],
+          reserved: [[new IPv6([8193, 3512, 0, 0, 0, 0, 0, 0]), 32]]
+        };
+        IPv6.prototype.range = function() {
+          return ipaddr.subnetMatch(this, this.SpecialRanges);
+        };
+        IPv6.prototype.isIPv4MappedAddress = function() {
+          return this.range() === "ipv4Mapped";
+        };
+        IPv6.prototype.toIPv4Address = function() {
+          var high, low, ref;
+          if (!this.isIPv4MappedAddress()) {
+            throw new Error("ipaddr: trying to convert a generic ipv6 address to ipv4");
+          }
+          ref = this.parts.slice(-2), high = ref[0], low = ref[1];
+          return new ipaddr.IPv4([high >> 8, high & 255, low >> 8, low & 255]);
+        };
+        IPv6.prototype.prefixLengthFromSubnetMask = function() {
+          var cidr, i, k, part, stop, zeros, zerotable;
+          zerotable = {
+            0: 16,
+            32768: 15,
+            49152: 14,
+            57344: 13,
+            61440: 12,
+            63488: 11,
+            64512: 10,
+            65024: 9,
+            65280: 8,
+            65408: 7,
+            65472: 6,
+            65504: 5,
+            65520: 4,
+            65528: 3,
+            65532: 2,
+            65534: 1,
+            65535: 0
+          };
+          cidr = 0;
+          stop = false;
+          for (i = k = 7; k >= 0; i = k += -1) {
+            part = this.parts[i];
+            if (part in zerotable) {
+              zeros = zerotable[part];
+              if (stop && zeros !== 0) {
+                return null;
+              }
+              if (zeros !== 16) {
+                stop = true;
+              }
+              cidr += zeros;
+            } else {
+              return null;
+            }
+          }
+          return 128 - cidr;
+        };
+        return IPv6;
+      })();
+      ipv6Part = "(?:[0-9a-f]+::?)+";
+      zoneIndex = "%[0-9a-z]{1,}";
+      ipv6Regexes = {
+        zoneIndex: new RegExp(zoneIndex, "i"),
+        "native": new RegExp("^(::)?(" + ipv6Part + ")?([0-9a-f]+)?(::)?(" + zoneIndex + ")?$", "i"),
+        transitional: new RegExp("^((?:" + ipv6Part + ")|(?:::)(?:" + ipv6Part + ")?)" + (ipv4Part + "\\." + ipv4Part + "\\." + ipv4Part + "\\." + ipv4Part) + ("(" + zoneIndex + ")?$"), "i")
+      };
+      expandIPv6 = function(string, parts) {
+        var colonCount, lastColon, part, replacement, replacementCount, zoneId;
+        if (string.indexOf("::") !== string.lastIndexOf("::")) {
+          return null;
+        }
+        zoneId = (string.match(ipv6Regexes["zoneIndex"]) || [])[0];
+        if (zoneId) {
+          zoneId = zoneId.substring(1);
+          string = string.replace(/%.+$/, "");
+        }
+        colonCount = 0;
+        lastColon = -1;
+        while ((lastColon = string.indexOf(":", lastColon + 1)) >= 0) {
+          colonCount++;
+        }
+        if (string.substr(0, 2) === "::") {
+          colonCount--;
+        }
+        if (string.substr(-2, 2) === "::") {
+          colonCount--;
+        }
+        if (colonCount > parts) {
+          return null;
+        }
+        replacementCount = parts - colonCount;
+        replacement = ":";
+        while (replacementCount--) {
+          replacement += "0:";
+        }
+        string = string.replace("::", replacement);
+        if (string[0] === ":") {
+          string = string.slice(1);
+        }
+        if (string[string.length - 1] === ":") {
+          string = string.slice(0, -1);
+        }
+        parts = (function() {
+          var k, len, ref, results;
+          ref = string.split(":");
+          results = [];
+          for (k = 0, len = ref.length; k < len; k++) {
+            part = ref[k];
+            results.push(parseInt(part, 16));
+          }
+          return results;
+        })();
+        return {
+          parts,
+          zoneId
+        };
+      };
+      ipaddr.IPv6.parser = function(string) {
+        var addr, k, len, match, octet, octets, zoneId;
+        if (ipv6Regexes["native"].test(string)) {
+          return expandIPv6(string, 8);
+        } else if (match = string.match(ipv6Regexes["transitional"])) {
+          zoneId = match[6] || "";
+          addr = expandIPv6(match[1].slice(0, -1) + zoneId, 6);
+          if (addr.parts) {
+            octets = [parseInt(match[2]), parseInt(match[3]), parseInt(match[4]), parseInt(match[5])];
+            for (k = 0, len = octets.length; k < len; k++) {
+              octet = octets[k];
+              if (!(0 <= octet && octet <= 255)) {
+                return null;
+              }
+            }
+            addr.parts.push(octets[0] << 8 | octets[1]);
+            addr.parts.push(octets[2] << 8 | octets[3]);
+            return {
+              parts: addr.parts,
+              zoneId: addr.zoneId
+            };
+          }
+        }
+        return null;
+      };
+      ipaddr.IPv4.isIPv4 = ipaddr.IPv6.isIPv6 = function(string) {
+        return this.parser(string) !== null;
+      };
+      ipaddr.IPv4.isValid = function(string) {
+        try {
+          new this(this.parser(string));
+          return true;
+        } catch (error1) {
+          return false;
+        }
+      };
+      ipaddr.IPv4.isValidFourPartDecimal = function(string) {
+        if (ipaddr.IPv4.isValid(string) && string.match(/^(0|[1-9]\d*)(\.(0|[1-9]\d*)){3}$/)) {
+          return true;
+        } else {
+          return false;
+        }
+      };
+      ipaddr.IPv6.isValid = function(string) {
+        var addr;
+        if (typeof string === "string" && string.indexOf(":") === -1) {
+          return false;
+        }
+        try {
+          addr = this.parser(string);
+          new this(addr.parts, addr.zoneId);
+          return true;
+        } catch (error1) {
+          return false;
+        }
+      };
+      ipaddr.IPv4.parse = function(string) {
+        var parts;
+        parts = this.parser(string);
+        if (parts === null) {
+          throw new Error("ipaddr: string is not formatted like ip address");
+        }
+        return new this(parts);
+      };
+      ipaddr.IPv6.parse = function(string) {
+        var addr;
+        addr = this.parser(string);
+        if (addr.parts === null) {
+          throw new Error("ipaddr: string is not formatted like ip address");
+        }
+        return new this(addr.parts, addr.zoneId);
+      };
+      ipaddr.IPv4.parseCIDR = function(string) {
+        var maskLength, match, parsed;
+        if (match = string.match(/^(.+)\/(\d+)$/)) {
+          maskLength = parseInt(match[2]);
+          if (maskLength >= 0 && maskLength <= 32) {
+            parsed = [this.parse(match[1]), maskLength];
+            Object.defineProperty(parsed, "toString", {
+              value: function() {
+                return this.join("/");
+              }
+            });
+            return parsed;
+          }
+        }
+        throw new Error("ipaddr: string is not formatted like an IPv4 CIDR range");
+      };
+      ipaddr.IPv4.subnetMaskFromPrefixLength = function(prefix) {
+        var filledOctetCount, j, octets;
+        prefix = parseInt(prefix);
+        if (prefix < 0 || prefix > 32) {
+          throw new Error("ipaddr: invalid IPv4 prefix length");
+        }
+        octets = [0, 0, 0, 0];
+        j = 0;
+        filledOctetCount = Math.floor(prefix / 8);
+        while (j < filledOctetCount) {
+          octets[j] = 255;
+          j++;
+        }
+        if (filledOctetCount < 4) {
+          octets[filledOctetCount] = Math.pow(2, prefix % 8) - 1 << 8 - prefix % 8;
+        }
+        return new this(octets);
+      };
+      ipaddr.IPv4.broadcastAddressFromCIDR = function(string) {
+        var cidr, i, ipInterfaceOctets, octets, subnetMaskOctets;
+        try {
+          cidr = this.parseCIDR(string);
+          ipInterfaceOctets = cidr[0].toByteArray();
+          subnetMaskOctets = this.subnetMaskFromPrefixLength(cidr[1]).toByteArray();
+          octets = [];
+          i = 0;
+          while (i < 4) {
+            octets.push(parseInt(ipInterfaceOctets[i], 10) | parseInt(subnetMaskOctets[i], 10) ^ 255);
+            i++;
+          }
+          return new this(octets);
+        } catch (error1) {
+          throw new Error("ipaddr: the address does not have IPv4 CIDR format");
+        }
+      };
+      ipaddr.IPv4.networkAddressFromCIDR = function(string) {
+        var cidr, i, ipInterfaceOctets, octets, subnetMaskOctets;
+        try {
+          cidr = this.parseCIDR(string);
+          ipInterfaceOctets = cidr[0].toByteArray();
+          subnetMaskOctets = this.subnetMaskFromPrefixLength(cidr[1]).toByteArray();
+          octets = [];
+          i = 0;
+          while (i < 4) {
+            octets.push(parseInt(ipInterfaceOctets[i], 10) & parseInt(subnetMaskOctets[i], 10));
+            i++;
+          }
+          return new this(octets);
+        } catch (error1) {
+          throw new Error("ipaddr: the address does not have IPv4 CIDR format");
+        }
+      };
+      ipaddr.IPv6.parseCIDR = function(string) {
+        var maskLength, match, parsed;
+        if (match = string.match(/^(.+)\/(\d+)$/)) {
+          maskLength = parseInt(match[2]);
+          if (maskLength >= 0 && maskLength <= 128) {
+            parsed = [this.parse(match[1]), maskLength];
+            Object.defineProperty(parsed, "toString", {
+              value: function() {
+                return this.join("/");
+              }
+            });
+            return parsed;
+          }
+        }
+        throw new Error("ipaddr: string is not formatted like an IPv6 CIDR range");
+      };
+      ipaddr.isValid = function(string) {
+        return ipaddr.IPv6.isValid(string) || ipaddr.IPv4.isValid(string);
+      };
+      ipaddr.parse = function(string) {
+        if (ipaddr.IPv6.isValid(string)) {
+          return ipaddr.IPv6.parse(string);
+        } else if (ipaddr.IPv4.isValid(string)) {
+          return ipaddr.IPv4.parse(string);
+        } else {
+          throw new Error("ipaddr: the address has neither IPv6 nor IPv4 format");
+        }
+      };
+      ipaddr.parseCIDR = function(string) {
+        try {
+          return ipaddr.IPv6.parseCIDR(string);
+        } catch (error1) {
+          try {
+            return ipaddr.IPv4.parseCIDR(string);
+          } catch (error12) {
+            throw new Error("ipaddr: the address has neither IPv6 nor IPv4 CIDR format");
+          }
+        }
+      };
+      ipaddr.fromByteArray = function(bytes) {
+        var length;
+        length = bytes.length;
+        if (length === 4) {
+          return new ipaddr.IPv4(bytes);
+        } else if (length === 16) {
+          return new ipaddr.IPv6(bytes);
+        } else {
+          throw new Error("ipaddr: the binary input is neither an IPv6 nor IPv4 address");
+        }
+      };
+      ipaddr.process = function(string) {
+        var addr;
+        addr = this.parse(string);
+        if (addr.kind() === "ipv6" && addr.isIPv4MappedAddress()) {
+          return addr.toIPv4Address();
+        } else {
+          return addr;
+        }
+      };
+    }).call(exports);
+  }
+});
 export {
   PartialWriteError as P,
   ReleaseScanTimeout as R,
@@ -3791,9 +4858,13 @@ export {
   invalidSeedTimestamps as d,
   completedPartialWrites as e,
   createClient as f,
-  workflowOperations as g,
+  createAppTool as g,
+  workflowOperations as h,
   indexComponentReferences as i,
+  manageThemeTool as m,
   normalizeType as n,
+  require_ipaddr as r,
+  themeActionTools as t,
   validateTableBatch as v,
   workspaceAccessKeys as w
 };

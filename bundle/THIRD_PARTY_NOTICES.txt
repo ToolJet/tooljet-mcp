@@ -20,7 +20,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
 
-@hono/node-server@2.1.1
+@hono/node-server@2.1.13
 MIT License
 
 Copyright (c) 2022 - present, Yusuke Wada and Hono contributors
@@ -140,7 +140,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
 
-@modelcontextprotocol/sdk@1.30.0
+@modelcontextprotocol/sdk@1.32.2
 MIT License
 
 Copyright (c) 2024 Anthropic, PBC
@@ -272,7 +272,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 
-fast-uri@3.1.5
+fast-uri@3.1.9
 Copyright (c) 2011-2021, Gary Court until https://github.com/garycourt/uri-js/commit/a1acf730b4bba3f1097c9f52e7d9d3aba8cdcaae
 Copyright (c) 2021-present The Fastify team <https://github.com/fastify/fastify#team>
 All rights reserved.
@@ -304,7 +304,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 The complete list of contributors can be found at:
 - https://github.com/garycourt/uri-js/graphs/contributors
 
-hono@4.13.2
+hono@4.13.16
 MIT License
 
 Copyright (c) 2021 - present, Yusuke Wada and Hono contributors
@@ -481,7 +481,7 @@ WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
 ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
 OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 
-zod@4.4.3
+zod@4.6.7
 MIT License
 
 Copyright (c) 2025 Colin McDonnell
