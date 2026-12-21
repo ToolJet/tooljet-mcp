@@ -1,3 +1,4 @@
+import { tableSchemaLockAvailable } from './tableSchema.js';
 import { loadInstalledPacks } from './packCatalog.js';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { ListResourcesRequestSchema } from '@modelcontextprotocol/sdk/types.js';
@@ -103,10 +104,15 @@ function createConfiguredServer(config: Config, credential: { sessionToken?: str
   // waits for it on stdio, and each tool call waits for it (bounded) on HTTP.
   const packSet = newPackSet();
   const ready = inPackSet(packSet, () =>
-    loadInstalledPacks(() => client.listComponentLibraries(), () => client.listBuiltinPacks())
-      .then((packs) => {
+    Promise.all([
+      loadInstalledPacks(() => client.listComponentLibraries(), () => client.listBuiltinPacks()),
+      tableSchemaLockAvailable(config.apiUrl),
+    ])
+      .then(([packs, lock]) => {
+        packSet.tableSchemaLock = lock;
+        if (lock) packSet.derived.clear();
+        if (packs.length || lock) refreshCatalogResources();
         if (packs.length) {
-          refreshCatalogResources();
           console.error(`tooljet-mcp: component packs: ${packs.join(', ')}`);
         }
         return packs;

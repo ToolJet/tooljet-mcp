@@ -106,12 +106,33 @@ const PACK_TYPE = /^Lib_[a-z0-9]+_/;
 /** The data file's catalogue with the active pack set's types (packScope.ts): another workspace's packs never show. */
 function merged(): Record<string, ComponentSchema> {
   const set = activePackSet();
-  if (!set.schemas) return load();
+  if (!set.schemas && !set.tableSchemaLock) return load();
   let all = set.derived.get('catalog') as Record<string, ComponentSchema> | undefined;
   if (!all) {
     const extra = set.schemas;
-    all = Object.fromEntries(Object.entries(load()).filter(([key]) => !PACK_TYPE.test(key) || key in extra));
+    all = extra
+      ? Object.fromEntries(Object.entries(load()).filter(([key]) => !PACK_TYPE.test(key) || key in extra))
+      : { ...load() };
     Object.assign(all, extra);
+    if (set.tableSchemaLock) {
+      // The agent compiles against this live catalog. Leave the offline and legacy catalogs untouched.
+      const table = all.Table;
+      all.Table = {
+        ...table,
+        properties: table.properties.map((prop) => prop.key === 'autogenerateColumns'
+          ? { ...prop, description: 'The editor toggle is inverted. Set false to lock the column schema and true to generate columns automatically.' }
+          : prop),
+        authoringHints: {
+          ...table.authoringHints,
+          runtimeCompatibility: {
+            supportsColumnSchemaLock: true,
+            autogenerateColumns: false,
+            useDynamicColumn: '{{false}}',
+            rule: 'Lock column schema by setting autogenerateColumns=false with explicit static columns. Bind query rows directly unless values need transforming.',
+          },
+        },
+      };
+    }
     set.derived.set('catalog', all);
   }
   return all;

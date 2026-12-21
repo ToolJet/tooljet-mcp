@@ -1,3 +1,4 @@
+import { activePackSet } from './packScope.js';
 import { getComponentSchema } from './catalog.js';
 import { STYLE_KEYS_IN_PROPERTIES, PROPERTY_KEY_ALIASES, hasNestedBinding, hasUnclosedBinding, isMisplacedStyleKey, nearestCatalogKey } from './lint.js';
 import type { ComponentSpec } from './tooljetClient.js';
@@ -241,7 +242,7 @@ export function placeUpdateDefinitionKeys<D extends { properties?: Record<string
 
 export function normalizeComponentSpec<T extends ComponentSpec>(
   component: T,
-  options: { stripUnknownKeys?: boolean; currency?: string } = {}
+  options: { stripUnknownKeys?: boolean; currency?: string; existingProperties?: Record<string, unknown> } = {}
 ): ComponentNormalization<T> {
   const normalizedSections = Object.fromEntries(
     (['properties', 'styles', 'validation', 'others'] as DefinitionSection[]).map((section) => [
@@ -413,7 +414,14 @@ export function normalizeComponentSpec<T extends ComponentSpec>(
       // verification compares fields like photo/email with unrelated datasource rows.
       setProperty('columns', []);
     }
-    if (Array.isArray(columns) && !dynamicColumns && !isTruthy(autogenerateColumns)) {
+    // The editor's lock toggle is the inverse of autogenerateColumns. Only default NEW static tables:
+    // an unrelated update must neither lock a previously automatic table nor undo a saved manual lock.
+    const existing = options.existingProperties;
+    const staticColumns = Array.isArray(columns) && columns.length > 0 && isFalse(propValue(properties, 'useDynamicColumn'));
+    const savedLock = existing && isFalse(propValue(existing, 'autogenerateColumns'));
+    if (staticColumns && (activePackSet().tableSchemaLock || (savedLock && isFalse(autogenerateColumns)))) {
+      if (!existing && autogenerateColumns === undefined) setProperty('autogenerateColumns', false);
+    } else if (Array.isArray(columns) && !dynamicColumns && !isTruthy(autogenerateColumns)) {
       setProperty('autogenerateColumns', true);
       if (autogenerateColumns !== undefined) {
         warnings.push(

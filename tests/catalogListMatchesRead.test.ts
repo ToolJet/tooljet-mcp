@@ -30,9 +30,10 @@ const LIBRARY = {
 /** Long enough that a list answered without waiting would beat it every time. */
 const PACK_DELAY_MS = 150;
 
-const backend = (libraries: unknown[], delayMs: number, librariesStatus = 200) =>
+const backend = (libraries: unknown[], delayMs: number, librariesStatus = 200, version?: string) =>
   createServer((req, res) => {
     res.setHeader('content-type', 'application/json');
+    if (req.url === '/api/health') return res.end(JSON.stringify({ version }));
     if (req.url === '/api/personal-access-tokens/session') return res.end(JSON.stringify({ authToken: 'jwt', organizationId: 'ws-1' }));
     if (req.url === '/api/builtin-packs') {
       res.statusCode = 404;
@@ -77,6 +78,7 @@ const held = createServer((req, res) => {
 });
 
 beforeAll(async () => {
+  await listen('modern', backend([], 0, 200, '4.0.16-cloud-lts'));
   await listen('held', held);
   await listen('packs', backend([LIBRARY], PACK_DELAY_MS));
   await listen('none', backend([], PACK_DELAY_MS));
@@ -107,6 +109,21 @@ const fileVersion = (file: string) =>
   createHash('sha256').update(readCatalogBytes(resolve(__dirname, '../data', file))).digest('hex').slice(0, 12);
 
 describe('the catalog resource list names what a read returns', () => {
+  it('advertises native table locks only to supported hosts, including those without packs', async () => {
+    const uri = 'tooljet://catalog/components';
+    const list = await listed(await fresh('modern'));
+    const current = await read(await fresh('modern'), uri);
+    const old = await read(await fresh('none'), uri);
+    expect(current.data.Table).toMatchObject({ authoringHints: { runtimeCompatibility: { supportsColumnSchemaLock: true } } });
+    expect(current.data.Table).toMatchObject({ properties: expect.arrayContaining([
+      expect.objectContaining({ key: 'autogenerateColumns', description: expect.stringContaining('false to lock') }),
+    ]) });
+    expect(current.data_version).toBe(list[uri]!.data_version);
+    expect(current.catalog_version).toBe(list[uri]!.catalog_version);
+    expect(old.data_version).not.toBe(current.data_version);
+    expect(old.data.Table).toMatchObject({ authoringHints: { runtimeCompatibility: { autogenerateColumns: true } } });
+  });
+
   it('on a workspace with packs, a list and the reads after it (each on its own server) carry the same versions', async () => {
     const list = await listed(await fresh('packs'));
     for (const resource of CATALOG_RESOURCES) {

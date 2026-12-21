@@ -83,7 +83,7 @@ const newCache = (): ResourceCache => ({ versions: new Map(), payloads: new Map(
 const baseCache = newCache();
 const cache = (): ResourceCache => {
   const set = activePackSet();
-  if (!set.schemas) return baseCache;
+  if (!set.schemas && !set.tableSchemaLock) return baseCache;
   let own = set.derived.get('resources') as ResourceCache | undefined;
   if (!own) set.derived.set('resources', (own = newCache()));
   return own;
