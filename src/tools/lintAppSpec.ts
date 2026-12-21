@@ -1,3 +1,4 @@
+import { checkQueryScripts } from '../codeAppQueryScripts.js';
 import type { ToolJetClient } from '../tooljetClient.js';
 import { matchDatasourceByName } from '../datasourceNameMatch.js';
 import { lintPlannedApp, pagesUsingQuery, type AppSpecLintResult } from '../appSpecLint.js';
@@ -13,8 +14,10 @@ import { missingCreateRowColumns, type RequiredColumn } from '../createRowRequir
 import { invalidSeedTimestamps } from '../seedTimestampValidation.js';
 import { replaceView, danglingAfterReplace, replaceFingerprint } from '../pageReplace.js';
 import { restatedQueryNames } from '../restatedQueries.js';
+import { isToolJetDbSqlQuery, normalizeToolJetDbSqlMode } from '../toolJetDbSqlMode.js';
 import { COMPONENT_FX_GUIDANCE } from '../componentFxGuidance.js';
 import { frozenAppRefusal } from '../frozenApp.js';
+import { readVersionForWrite } from '../versionBranch.js';
 import { mapKeyRefusal } from '../mapKeyGuard.js';
 import { componentLibraryWarnings, resolveComponentLibrary } from '../componentLibrary.js';
 const TABLE_NAME_MAX = 31; // ToolJet DB table names are at most 31 characters
@@ -80,7 +83,7 @@ export function lintAppSpecTool(client: ToolJetClient): ToolDef {
         );
         const [existingTables, fetchedSummary] = await Promise.all([
           needsTables ? client.listTables() : Promise.resolve([]),
-          args.app_id ? client.getAppSummary(args.app_id) : Promise.resolve(undefined),
+          args.app_id ? readVersionForWrite(client, args.app_id, args.version_id) : Promise.resolve(undefined),
         ]);
         // A promoted (frozen) version refuses writes: say so before the plan is linted, not part-way through an apply.
         const frozen = frozenAppRefusal(fetchedSummary);
@@ -128,18 +131,18 @@ export function lintAppSpecTool(client: ToolJetClient): ToolDef {
             }
           }
         }
-        const hasSql = args.queries?.some(query =>
-          query.options?.operation === 'sql_execution' || query.options?.sql_execution !== undefined);
         const datasources = args.queries?.length && args.version_id
           ? await client.listDatasources(args.version_id)
           : [];
         // A plan query that says again, word for word, what the app already holds is a use of that query, not a new
         // definition (restatedQueries.ts): it leaves the plan, and refs to its name resolve to the query in the app.
+        let restatedQueries: NonNullable<typeof args.queries> = [];
         if (fetchedSummary && args.queries?.length) {
           // A query for a planned table is not a restatement of one targeting its existing namesake.
           const restated = restatedQueryNames(fetchedSummary, args.queries.filter(query =>
             !query.table_ref || !plannedNames.has(query.table_ref.toLowerCase())), existingTables, datasources);
           if (restated.length) {
+            restatedQueries = args.queries.filter((query) => restated.includes(query.name));
             args.queries = args.queries.filter((query) => !restated.includes(query.name));
             preflightWarnings.push(`${restated.map((name) => `"${name}"`).join(', ')}: already in the app exactly as written here, ` +
               'so the plan uses the existing quer' + (restated.length > 1 ? 'ies' : 'y') + ' and defines nothing again.');
@@ -154,16 +157,28 @@ export function lintAppSpecTool(client: ToolJetClient): ToolDef {
             }
           }
         }
+        // Only ToolJet DB SQL the plan writes names ToolJet DB tables (a restated query left the plan above), in the
+        // native shape or another the write accepts ({ mode: "sql", query }). A GUI query's leftover sql_execution is
+        // not SQL that runs, and another kind's SQL reads its own source.
+        const isToolJetDbSql = (query: NonNullable<typeof args.queries>[number]) => {
+          const sourceId = query.datasource_id ?? matchDatasourceByName(datasources, query.datasource_name)?.id;
+          const kind = datasources.find((source) => source.id === sourceId)?.kind ?? query.kind;
+          return (kind === undefined || kind === 'tooljetdb') && isToolJetDbSqlQuery(query.options);
+        };
+        const hasSql = args.queries?.some(isToolJetDbSql);
+        // A restated SQL query stays in the app and keeps reading the table it names, so it still counts for a planned
+        // table it may name: its SQL mentions the name, or builds part of itself from a binding.
+        const restatedSql = restatedQueries.filter(isToolJetDbSql).map((query) => {
+          const execution = normalizeToolJetDbSqlMode(query.options ?? {}).options.sql_execution as Record<string, unknown> | undefined;
+          return typeof execution?.sqlQuery === 'string' ? execution.sqlQuery : undefined;
+        });
+        const restatedSqlNames = (table: string) => restatedSql.some((sql) => sql === undefined || sql.includes('{{') ||
+          new RegExp(`(^|[^A-Za-z0-9_$])${table.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}($|[^A-Za-z0-9_$])`, 'i').test(sql));
         // A plan page marked replace is checked against the app with that page emptied and the queries the plan
         // redefines renamed out of the way: the same names are its new definition, not collisions.
         const view = fetchedSummary ? replaceView(fetchedSummary, args) : undefined;
         const existingSummary = view?.summary ?? fetchedSummary;
         if (view && fetchedSummary) preflightErrors.push(...danglingAfterReplace(fetchedSummary, view, args));
-        if (args.version_id && existingSummary?.version_id && args.version_id !== existingSummary.version_id) {
-          preflightErrors.push(
-            `App "${args.app_id}" editing version is "${existingSummary.version_id}", not "${args.version_id}".`
-          );
-        }
         const tableIds = new Map(existingTables.map((table) => [table.table_name.toLowerCase(), table.id]));
         const reservedTableNames = new Map([...tableIds, ...plannedNames]);
         // Seed rows for a table that already exists and already has rows would insert them again: merch m18
@@ -184,7 +199,7 @@ export function lintAppSpecTool(client: ToolJetClient): ToolDef {
             // SQL can name multiple tables, independently of table_ref/table_id. Without resolving
             // SQL identifiers, even a query without table_ref may depend on the colliding name.
             // Require a coherent revised plan rather than silently splitting seeds and SQL targets.
-            if (hasSql) {
+            if (hasSql || restatedSqlNames(table.table_name)) {
               preflightErrors.push(
                 `Planned table "${table.table_name}" already exists and this plan contains SQL queries. ` +
                   'Rename the planned table and update all SQL references, seed data, table_ref and foreign keys together, ' +
@@ -368,6 +383,19 @@ export function lintAppSpecTool(client: ToolJetClient): ToolDef {
           };
         });
 
+        if (args.version_id) {
+          try {
+            const scriptErrors = await checkQueryScripts(client, args.version_id, args.app_id, queries.flatMap((query, index) =>
+              resolvedQueryIds.has(index) ? [{
+                ...query, dataSourceId: query.datasourceId,
+                stored: fetchedSummary?.queries.find(saved => saved.id === view?.queriesToUpdate.get(query.name)),
+              }] : []), fetchedSummary);
+            preflightErrors.push(...scriptErrors);
+          } catch (error) {
+            preflightErrors.push(error instanceof Error ? error.message : String(error));
+          }
+        }
+
         // Inspect only tables actually targeted by this phase's structured writes.
         // Metadata reads only; no query execution and no broad workspace schema scan.
         const schemas = new Map<string, string[] | undefined>();
@@ -481,7 +509,9 @@ export function lintAppSpecTool(client: ToolJetClient): ToolDef {
         if (!result.ok) return ok(result);
         // Store the concrete ID, not a name to re-resolve at apply. A rename or duplicate created
         // after lint must never silently retarget the authorized phase to another datasource.
-        const resolvedSpec: AppPlanInput = { ...args, queries: args.queries?.map((query, index) => {
+        // A plan linted against an app without a version_id was checked against the default draft: bind it to that
+        // draft, so apply_app_phase refuses to write it into another one.
+        const resolvedSpec: AppPlanInput = { ...args, version_id: args.version_id || fetchedSummary?.version_id, queries: args.queries?.map((query, index) => {
           const { datasource_name: _name, ...rest } = query;
           return { ...rest, datasource_id: resolvedQueryIds.get(index)! };
         }) };

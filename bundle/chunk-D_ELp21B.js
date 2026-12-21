@@ -1,16 +1,12 @@
 import { createRequire } from "node:module";
-import { c as codeCliProblem } from "./chunk-BkEIfNBI.js";
-import { ea as branchIdFor, e5 as tableQuotaError, eb as TableQuotaError } from "./chunk-Bl-zynnH.js";
-import { h as hasNonEmptyDefinition, b as bodyParentId, i as isFlexContainerType, a as batchChildOrders, c as childOrderProperty, d as appendedChildOrders, p as packDefaultDefinition, e as definition } from "./chunk-BAZWiCN2.js";
-import { e as encodeComponentParent, d as decodeComponentParent, i as isPackContainerType, w as assertPageIcon, n as isMisplacedStyleKey } from "./chunk-GmVh3-Fy.js";
-import { P as downgradeFlexForLibrary, m as resolvePackSlot, Q as resolveComponentLibrary, O as componentLibraryChoices, R as toLibraryComponent, S as missingLibraryPins, T as libraryTypeOf, U as savedComponentLibrary, V as checkedLibrarySelection, t as defaultPack, W as COMPONENT_PACK_DESCRIPTION } from "./chunk-Bzf9oWun.js";
-import { a as assertPersistableQueryToggles, r as runpyReturnError, c as normalizeWorkflowQueryOptions, d as assertWorkflowQueryOptions, w as workflowMappingMatches } from "./chunk-B7d5eLCj.js";
-import { ax as external_exports, ay as fail, aA as ok, aB as exposeActions } from "./chunk-Cu0IcNBT.js";
+import { aW as branchIdFor, aX as downgradeFlexForLibrary, aP as resolvePackSlot, aY as packDefaultDefinition, aZ as toLibraryComponent, a_ as missingLibraryPins, a$ as libraryTypeOf } from "./chunk-C_H7AB5S.js";
+import { s as sameVersionId, h as hasNonEmptyDefinition, b as bodyParentId, i as isFlexContainerType, a as batchChildOrders, c as childOrderProperty, d as appendedChildOrders, e as staticBooleanBinding, v as versionIdentityOf, f as isCodeModeApp, A as APP_UUID, V as VersionMismatchError, g as versionBranchMismatch, j as booleanBindingValue, k as isCanonicalStaticBooleanBinding, l as definition } from "./chunk-B3kH3ld-.js";
+import { e as encodeComponentParent, d as decodeComponentParent, i as isPackContainerType, n as assertPageIcon, o as isMisplacedStyleKey } from "./chunk-Dl4aQ0Qc.js";
+import { y as resolveComponentLibrary, x as componentLibraryChoices } from "./chunk-CT0RDQsB.js";
+import { a as assertPersistableQueryToggles, n as normalizeToolJetDbSqlMode, r as runpyReturnError, c as normalizeWorkflowQueryOptions, d as assertWorkflowQueryOptions, w as workflowMappingMatches } from "./chunk-BgnlQnay.js";
+import { au as external_exports, ay as tableQuotaError, az as TableQuotaError } from "./chunk-DFROtuTj.js";
 import { randomUUID, createHash } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
-import { existsSync, readFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
 createRequire(import.meta.url);
 var record = (value) => value && typeof value === "object" && !Array.isArray(value) ? value : {};
 var branchId = (version) => version.branchId ?? version.branch_id ?? record(version.branch).id;
@@ -729,6 +725,16 @@ function createWorkflowClient(auth, config, queries) {
     async createWorkflowQuery(params) {
       if (params.dataSourceId)
         await queries.assertDatasourceAllowed(params.dataSourceId, params.versionId);
+      let warnings;
+      if (params.kind === "tooljetdb" && params.dataSourceId) {
+        const sources = await queries.listDatasources(params.versionId).catch(() => []);
+        if (sources.find((source) => source.id === params.dataSourceId)?.kind === "tooljetdb") {
+          const { options, notes } = normalizeToolJetDbSqlMode(params.options, { aliases: false });
+          params = { ...params, options };
+          if (notes.length)
+            warnings = [`ToolJet DB query: ${notes.join("; ")}.`];
+        }
+      }
       const body = record2(await request("/api/data-queries/workflow-node", {
         app_id: params.workflowId,
         app_version_id: params.versionId,
@@ -737,7 +743,11 @@ function createWorkflowClient(auth, config, queries) {
         options: params.options,
         ...params.dataSourceId ? { data_source_id: params.dataSourceId } : {}
       }));
-      return { query_id: required(body.id, "created workflow query ID"), name: required(body.name, "created workflow query name") };
+      return {
+        query_id: required(body.id, "created workflow query ID"),
+        name: required(body.name, "created workflow query name"),
+        ...warnings ? { warnings } : {}
+      };
     },
     async run(workflowId, versionId, environmentId, params, step) {
       const snapshot = await get(workflowId, versionId);
@@ -1094,6 +1104,17 @@ var RESERVED_SUGGESTIONS = {
 function normalized(value) {
   return value.trim().toLowerCase();
 }
+function ownIdColumnWithoutPrimaryKey(columns) {
+  if (columns.some((column) => column.primaryKey))
+    return void 0;
+  return columns.find((column) => column.name === "id");
+}
+function ownIdColumnError(tableName, columns) {
+  const own = ownIdColumnWithoutPrimaryKey(columns);
+  if (!own || normalizeType(own.type) === "serial")
+    return void 0;
+  return `Table "${tableName}" declares column "id" as "${own.type}" but marks no column primaryKey, so ToolJet DB would add its own serial "id" primary key beside it and refuse the table. Drop the "id" column (a serial id primary key is added automatically), or mark it primaryKey: true to key the table on it.`;
+}
 function validateTableBatch(tables) {
   const errors = [];
   const tablesByName = /* @__PURE__ */ new Map();
@@ -1120,6 +1141,9 @@ function validateTableBatch(tables) {
         errors.push(`Table "${table.tableName}" column "${column.name}" has type "${column.type}", which ToolJet DB does not accept. Use one of: string, integer, bigint, serial, number (double precision), boolean, timestamp, jsonb.` + (/^(numeric|money|dec)/i.test(column.type.trim()) ? " numeric is not supported. For money choose on purpose: integer cents where sums must be exact, or number shown with a currency format for prices; never swap one in silently." : ""));
       }
     }
+    const ownIdError = ownIdColumnError(table.tableName, table.columns);
+    if (ownIdError)
+      errors.push(ownIdError);
     for (const foreignKey of table.foreignKeys ?? []) {
       if (foreignKey.columns.length !== foreignKey.referencedColumns.length) {
         errors.push(`Table "${table.tableName}" foreign key to "${foreignKey.referencedTable}" must have the same number of local and referenced columns.`);
@@ -1185,23 +1209,6 @@ function tableCreationLevels(tables) {
   }
   return levels;
 }
-function staticBooleanBinding(value) {
-  return { value: `{{${value}}}`, fxActive: false };
-}
-function booleanBindingValue(value) {
-  if (typeof value === "boolean")
-    return value;
-  if (typeof value !== "string")
-    return void 0;
-  const match = /^\{\{\s*(true|false)\s*\}\}$/.exec(value);
-  return match ? match[1] === "true" : void 0;
-}
-function isCanonicalStaticBooleanBinding(value, expected) {
-  if (!value || typeof value !== "object" || Array.isArray(value))
-    return false;
-  const binding = value;
-  return binding.value === `{{${expected}}}` && binding.fxActive === false;
-}
 function invalidSeedTimestamps(columns, rows) {
   const dates2 = columns.filter((c) => /^(date|timestamp(?:tz)?(?:\(\d+\))?(?: (?:with|without) time zone)?)$/i.test(c.type.trim()));
   const errors = [];
@@ -1244,6 +1251,15 @@ var workspaceFoldersResponse = external_exports.object({
     folder_apps: external_exports.array(external_exports.object({ app_id: external_exports.string().min(1) }))
   }))
 });
+var queryFoldersResponse = external_exports.object({
+  folders: external_exports.array(external_exports.object({ id: external_exports.string().min(1), name: external_exports.string() }).loose()),
+  folderMappings: external_exports.array(external_exports.object({
+    parentId: external_exports.string().nullable().optional(),
+    childId: external_exports.string().min(1),
+    childType: external_exports.string(),
+    index: external_exports.number()
+  }).loose())
+}).loose();
 var workspaceAppsResponse = external_exports.object({
   apps: external_exports.array(external_exports.object({ id: external_exports.string().min(1) }).loose()),
   meta: external_exports.object({ folder_count: external_exports.number().int().nonnegative() }).loose()
@@ -1283,6 +1299,7 @@ function workspaceAccessKeys(type) {
     return ["canEdit", "canView"];
   return WORKSPACE_ACCESS_KEYS.filter((key) => !["canConfigure", "canUse"].includes(key));
 }
+var APP_LOOKUP_PAGE_LIMIT = 50;
 var PartialWriteError = class extends Error {
   completed;
   failures;
@@ -1395,16 +1412,20 @@ var TOOLJET_DB_DATA_TYPES = /* @__PURE__ */ new Set([
   "timestamp with time zone",
   "jsonb"
 ]);
+function columnDefaultDto(dataType, defaultValue) {
+  return dataType === "boolean" && typeof defaultValue === "boolean" ? String(defaultValue) : defaultValue;
+}
 function tableColumnDto(column) {
+  const dataType = normalizeType(column.type);
   return {
     column_name: column.name,
-    data_type: normalizeType(column.type),
+    data_type: dataType,
     constraints_type: {
       is_not_null: !!column.notNull || !!column.primaryKey,
       is_primary_key: !!column.primaryKey,
       is_unique: !!column.unique || !!column.primaryKey
     },
-    ...column.defaultValue !== void 0 ? { column_default: column.defaultValue } : {},
+    ...column.defaultValue !== void 0 ? { column_default: columnDefaultDto(dataType, column.defaultValue) } : {},
     ...column.configurations ? { configurations: column.configurations } : {}
   };
 }
@@ -1732,6 +1753,96 @@ function createClient(auth, config) {
     });
     await assertOk(res, `${action}WorkspaceUser`);
   }
+  let lastAppVersion;
+  async function getQueryAppSummary(versionId, appId) {
+    if (!appId && lastAppVersion?.versionId === versionId)
+      appId = lastAppVersion.appId;
+    return getAppSummary(appId || await findAppForVersion(versionId), versionId);
+  }
+  async function findAppForVersion(versionId) {
+    const owns = (app) => app.editing_version?.id === versionId || app.current_version_id === versionId || Boolean(app.app_versions?.some((version) => version.id === versionId));
+    const inVersions = async (ids, tolerant) => {
+      for (const id2 of ids) {
+        const res = await auth.authedFetch(`/api/apps/${encodeURIComponent(id2)}/versions?includeDefaultBranchVersions=true`);
+        if (res.status === 403 || res.status === 404 || tolerant && !res.ok)
+          continue;
+        await assertOk(res, "find target app version");
+        const { versions } = await res.json();
+        if (versions.some((version) => version.id === versionId))
+          return id2;
+      }
+      return void 0;
+    };
+    const candidates = /* @__PURE__ */ new Set();
+    const morePages = /* @__PURE__ */ new Map();
+    for (const type of ["front-end", "module", "workflow"]) {
+      const res = await auth.authedFetch(`/api/apps?all=true&type=${type}`);
+      if (res.status === 403)
+        continue;
+      await assertOk(res, "find app for script query");
+      const { apps, meta } = await res.json();
+      for (const app of apps) {
+        if (owns(app))
+          return app.id;
+        candidates.add(app.id);
+      }
+      if (typeof meta?.total_pages === "number" && meta.total_pages > 1)
+        morePages.set(type, meta.total_pages);
+    }
+    const found = await inVersions(candidates, false);
+    if (found)
+      return found;
+    const later = /* @__PURE__ */ new Set();
+    for (const [type, pages] of morePages) {
+      for (let page2 = 2; page2 <= Math.min(pages, APP_LOOKUP_PAGE_LIMIT); page2++) {
+        const res = await auth.authedFetch(`/api/apps?all=true&type=${type}&page=${page2}`).catch(() => void 0);
+        if (!res?.ok)
+          break;
+        const { apps } = await res.json().catch(() => ({ apps: [] }));
+        for (const app of apps ?? []) {
+          if (owns(app))
+            return app.id;
+          if (!candidates.has(app.id))
+            later.add(app.id);
+        }
+      }
+    }
+    const paged = await inVersions(later, true);
+    if (paged)
+      return paged;
+    throw new Error("Cannot find the target version in your accessible apps. Pass its app_id to check it directly.");
+  }
+  async function getVersionEditState(versionId, appId) {
+    if (!appId && lastAppVersion?.versionId === versionId)
+      appId = lastAppVersion.appId;
+    const owner = appId || await findAppForVersion(versionId);
+    const full = await getAppVersion(owner, versionId, "getVersionEditState", { write: true });
+    const editing = full.editing_version ?? full.editingVersion;
+    const releasePointer = "current_version_id" in full ? full.current_version_id : "currentVersionId" in full ? full.currentVersionId : void 0;
+    const missing = [
+      !("status" in editing) || editing.status !== null && typeof editing.status !== "string" ? "draft status" : "",
+      releasePointer === void 0 ? "release pointer" : "",
+      typeof full.should_freeze_editor !== "boolean" ? "editor freeze flag" : ""
+    ].filter(Boolean);
+    if (missing.length) {
+      throw new Error(`ToolJet's version read for ${versionId} has no ${missing.join(", ")}`);
+    }
+    if (full.id)
+      lastAppVersion = { appId: full.id, versionId };
+    return {
+      appId: full.id ?? owner,
+      status: editing.status,
+      released: String(releasePointer ?? "").toLowerCase() === versionId.toLowerCase(),
+      frozen: full.should_freeze_editor === true,
+      ...typeof full.editorEnvironment?.name === "string" ? { environment: full.editorEnvironment.name } : {}
+    };
+  }
+  async function codeAppsRefuseScripts() {
+    const res = await auth.authedFetch("/api/config");
+    await assertOk(res, "get code-mode isolation settings");
+    const settings = await res.json();
+    return settings.CODE_MODE_ISOLATION !== "off" && settings.CODE_MODE_STRICT_BINDINGS !== "false";
+  }
   async function getApp(appId) {
     const res = await auth.authedFetch(`/api/apps/${appId}`);
     await assertOk(res, "getApp");
@@ -1777,19 +1888,39 @@ function createClient(auth, config) {
       ...decodedParent && decodedParent.slotName !== "body" ? { slot_name: decodedParent.slotName } : {}
     };
   }
-  async function getAppSummary(appId, versionId) {
-    let full;
-    if (versionId) {
-      const res = await auth.authedFetch(`/api/v2/apps/${encodeURIComponent(appId)}/versions/${encodeURIComponent(versionId)}?mode=edit`);
-      await assertOk(res, "getAppSummary.version");
-      full = await res.json();
-      const returnedVersionId = full.editing_version?.id ?? full.editingVersion?.id;
-      if (returnedVersionId !== versionId) {
-        throw new Error(`ToolJet getAppSummary.version failed: requested version ${versionId}, but the response identified ${String(returnedVersionId)}.`);
-      }
-    } else {
-      full = await getApp(appId);
+  async function getAppVersion(appId, versionId, action, options = {}) {
+    const read = async (id2) => {
+      const res = await auth.authedFetch(`/api/v2/apps/${encodeURIComponent(id2)}/versions/${encodeURIComponent(versionId)}?mode=edit`);
+      if (!res.ok)
+        return { res };
+      const full = await res.json();
+      return { full, served: full.editing_version?.id ?? full.editingVersion?.id, res };
+    };
+    let result = await read(appId);
+    if (!APP_UUID.test(appId) && (!result.full || !sameVersionId(result.served, versionId))) {
+      const resolved = (await getApp(appId).catch(() => void 0))?.id;
+      if (typeof resolved === "string" && resolved !== appId)
+        result = await read(resolved);
     }
+    await assertOk(result.res, action);
+    if (!sameVersionId(result.served, versionId)) {
+      throw new VersionMismatchError(`ToolJet ${action} failed: requested version ${versionId}, but the response identified ${String(result.served)}.`);
+    }
+    if (options.write) {
+      const mismatch = versionBranchMismatch(versionIdentityOf(result.full), versionId);
+      if (mismatch)
+        throw new VersionMismatchError(`ToolJet ${action} refused: ${mismatch}`);
+    }
+    return result.full;
+  }
+  async function getAppSummary(appId, versionId) {
+    const full = versionId ? await getAppVersion(appId, versionId, "getAppSummary.version") : await getApp(appId);
+    const editingId = full.editing_version?.id ?? full.editingVersion?.id;
+    const homePageId = full.editing_version?.home_page_id ?? full.editing_version?.homePageId ?? full.editingVersion?.homePageId;
+    const released = full.current_version_id ?? full.currentVersionId;
+    const frozen = full.should_freeze_editor === true || typeof editingId === "string" && sameVersionId(released, editingId);
+    if (editingId && full.id)
+      lastAppVersion = { appId: full.id, versionId: editingId };
     const pages = (full.pages ?? []).map((p) => ({
       id: p.id,
       name: p.name,
@@ -1821,10 +1952,13 @@ function createClient(auth, config) {
     return {
       app_id: full.id,
       name: full.name,
-      version_id: full.editing_version?.id,
+      version_id: editingId,
+      build_mode: full.build_mode ?? full.buildMode ?? (isCodeModeApp(full) ? "code" : "visual"),
       component_library: componentLibrary,
       component_libraries: componentLibraryChoices(),
-      ...full.should_freeze_editor === true ? { editor_frozen: true } : {},
+      ...frozen ? { editor_frozen: true } : {},
+      ...typeof homePageId === "string" && homePageId ? { home_page_id: homePageId } : {},
+      ...versionIdentityOf(full),
       ...typeof full.editorEnvironment?.name === "string" ? { environment: full.editorEnvironment.name } : {},
       pages,
       queries,
@@ -2176,7 +2310,7 @@ function createClient(auth, config) {
             if (!(error instanceof SavedBuildScanRequired))
               throw error;
             timeoutError = error;
-            await Promise.race([new Promise((resolve2) => setTimeout(resolve2, 2e3)), timeout]);
+            await Promise.race([new Promise((resolve) => setTimeout(resolve, 2e3)), timeout]);
           }
         }
       } finally {
@@ -2283,7 +2417,7 @@ function createClient(auth, config) {
       if (page2.icon !== void 0)
         assertPageIcon(page2.icon, `Page "${page2.name}"`);
     }
-    const app = await getApp(params.appId);
+    const app = await getAppVersion(params.appId, params.versionId, "createPages.read", { write: true });
     const existingPages = app.pages ?? [];
     const highestPersistedIndex = existingPages.reduce((highest, page2) => {
       const index = pageOrderIndex(page2);
@@ -2336,7 +2470,7 @@ function createClient(auth, config) {
     let persistedById = /* @__PURE__ */ new Map();
     if (createdEntries.some((page2) => page2.icon || page2.hidden)) {
       try {
-        const refreshed = await getApp(params.appId);
+        const refreshed = await getAppVersion(params.appId, params.versionId, "createPages.readback");
         persistedById = new Map((refreshed.pages ?? []).map((page2) => [page2.id, page2]));
         for (const entry of createdEntries) {
           const page2 = persistedById.get(entry.id);
@@ -2388,7 +2522,7 @@ function createClient(auth, config) {
     if (!updates.length && !order) {
       throw new Error("ToolJet updatePages failed: provide at least one page update or a complete page order.");
     }
-    const app = await getApp(params.appId);
+    const app = await getAppVersion(params.appId, params.versionId, "updatePages.read", { write: true });
     const pages = app.pages ?? [];
     const pagesById = new Map(pages.map((page2) => [String(page2.id), page2]));
     const editingVersion = app.editing_version ?? app.editingVersion ?? {};
@@ -2465,7 +2599,7 @@ function createClient(auth, config) {
       });
       await assertOk(response, "updatePages reorder");
     }
-    const refreshed = await getApp(params.appId);
+    const refreshed = await getAppVersion(params.appId, params.versionId, "updatePages.readback");
     const refreshedPages = refreshed.pages ?? [];
     const refreshedById = new Map(refreshedPages.map((page2) => [String(page2.id), page2]));
     for (const update of updates) {
@@ -2614,12 +2748,16 @@ function createClient(auth, config) {
         throw new Error(`ToolJet createTable failed: foreign key references missing local columns: ${missing.join(", ")}`);
       }
     }
+    const ownIdError = ownIdColumnError(params.tableName, params.columns);
+    if (ownIdError)
+      throw new Error(`ToolJet createTable failed: ${ownIdError}`);
+    const ownId = ownIdColumnWithoutPrimaryKey(params.columns);
     const orgId = await auth.getOrganizationId();
-    let cols = params.columns.map(tableColumnDto);
+    let cols = params.columns.map((column) => tableColumnDto(column === ownId ? { ...column, primaryKey: true } : column));
     if (params.columns.some((column) => column.primaryKey) && !params.columns.some((column) => column.name.toLowerCase() === "id")) {
       cols = [...cols, { column_name: "id", data_type: "serial", constraints_type: { is_not_null: true, is_primary_key: false, is_unique: true } }];
     }
-    if (!params.columns.some((column) => column.primaryKey)) {
+    if (!params.columns.some((column) => column.primaryKey) && !ownId) {
       cols = [
         {
           column_name: "id",
@@ -2772,7 +2910,7 @@ function createClient(auth, config) {
         return res;
       if (Array.isArray(row) && /['"]0['"] column|column ['"]0['"]/i.test(body))
         return res;
-      await new Promise((resolve2) => setTimeout(resolve2, SCHEMA_CACHE_RETRY_DELAYS_MS[schemaWaits]));
+      await new Promise((resolve) => setTimeout(resolve, SCHEMA_CACHE_RETRY_DELAYS_MS[schemaWaits]));
       schemaWaits += 1;
     }
   }
@@ -2858,8 +2996,8 @@ function createClient(auth, config) {
   async function createQuery(params, batchCheck) {
     const previous = queryCreateTails.get(params.versionId);
     let release;
-    const tail = new Promise((resolve2) => {
-      release = resolve2;
+    const tail = new Promise((resolve) => {
+      release = resolve;
     });
     queryCreateTails.set(params.versionId, tail);
     await previous;
@@ -2882,10 +3020,19 @@ function createClient(auth, config) {
       params = { ...params, options: (await resolveWorkflowReference(auth, params.options, params.versionId)).options };
     }
     await assertDatasourceAllowed(params.dataSourceId, params.versionId);
+    let warnings;
+    const sourceKind = datasourceIdentities.get(`${await auth.getOrganizationId()}:${params.dataSourceId}`)?.kind;
+    if (kind === "tooljetdb" && sourceKind === "tooljetdb") {
+      const { options, notes } = normalizeToolJetDbSqlMode(params.options, { aliases: false });
+      params = { ...params, options };
+      if (notes.length)
+        warnings = [`ToolJet DB query: ${notes.join("; ")}.`];
+    }
     const res = await auth.authedFetch(`/api/data-queries/data-sources/${params.dataSourceId}/versions/${params.versionId}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ kind, name: params.name, options: params.options })
+      // folder_id only when asked: a server older than query folders may refuse a property it does not know.
+      body: JSON.stringify({ kind, name: params.name, options: params.options, ...params.folderId ? { folder_id: params.folderId } : {} })
     });
     await assertOk(res, "createQuery");
     const body = await res.json();
@@ -2896,7 +3043,7 @@ function createClient(auth, config) {
         throw new PartialWriteError("createQuery", [{ query_id: body.id, name: body.name }], [String(error)]);
       }
     }
-    return { query_id: body.id, name: body.name };
+    return { query_id: body.id, name: body.name, ...warnings ? { warnings } : {} };
   }
   async function createQueries(params) {
     const batchCheck = (async () => {
@@ -2913,9 +3060,13 @@ function createClient(auth, config) {
       dataSourceId: q.dataSourceId,
       name: q.name,
       options: q.options,
-      kind: q.kind
+      kind: q.kind,
+      ...q.folderId ? { folderId: q.folderId } : {}
     }, batchCheck)));
-    const completed = settled.flatMap((result) => result.status === "fulfilled" ? [result.value] : result.reason instanceof PartialWriteError ? result.reason.completed : []);
+    const saved = settled.map((result) => result.status === "fulfilled" ? [result.value] : result.reason instanceof PartialWriteError ? result.reason.completed : []);
+    if (params.onCreated)
+      saved.forEach((queries, index) => queries.forEach((query2) => params.onCreated(index, query2)));
+    const completed = saved.flat();
     const failures = settled.flatMap((result, index) => result.status === "rejected" ? [`${params.queries[index].name}: ${result.reason instanceof Error ? result.reason.message : String(result.reason)}`] : []);
     if (failures.length)
       throw new PartialWriteError("createQueries", completed, failures);
@@ -3241,6 +3392,12 @@ function createClient(auth, config) {
   async function updateQuery(params) {
     assertPersistableQueryToggles(params.options, `ToolJet updateQuery refused query "${params.queryId}"`);
     const query2 = await assertQueryDatasourceAllowed(params.queryId, params.versionId);
+    const modeNotes = [];
+    if (query2.kind === "tooljetdb") {
+      const sqlMode = normalizeToolJetDbSqlMode(params.options, { aliases: false });
+      params = { ...params, options: sqlMode.options };
+      modeNotes.push(...sqlMode.notes);
+    }
     if (query2.kind === "runpy") {
       const message = runpyReturnError(params.options.code);
       if (message)
@@ -3266,7 +3423,7 @@ function createClient(auth, config) {
         throw new PartialWriteError("updateQuery", [{ query_id: params.queryId, datasource_id: query2.data_source_id }], [String(error)]);
       }
     }
-    return { query_id: params.queryId };
+    return { query_id: params.queryId, ...modeNotes.length ? { warnings: [`ToolJet DB query: ${modeNotes.join("; ")}.`] } : {} };
   }
   async function verifyWorkflowMapping(queryId, versionId, options) {
     try {
@@ -3316,6 +3473,51 @@ function createClient(auth, config) {
       ...query2,
       ...query2.data_source_id ? { datasource_settings_url: datasourceManagementUrl(orgSlug, query2.data_source_id) } : {}
     }));
+  }
+  async function listQueryFolders(versionId) {
+    const res = await auth.authedFetch(`/api/data-query-folders?appVersionId=${encodeURIComponent(versionId)}`);
+    await assertOk(res, "listQueryFolders");
+    const parsed = queryFoldersResponse.safeParse(await res.json());
+    if (!parsed.success)
+      throw new Error("Unexpected query folders response from ToolJet.");
+    return parsed.data;
+  }
+  async function createQueryFolder(versionId, name) {
+    const res = await auth.authedFetch("/api/data-query-folders", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name, appVersionId: versionId })
+    });
+    await assertOk(res, "createQueryFolder");
+    const body = await res.json();
+    if (typeof body.folder?.id !== "string")
+      throw new Error("Unexpected create query folder response from ToolJet.");
+    return { id: body.folder.id, name: typeof body.folder.name === "string" ? body.folder.name : name };
+  }
+  async function renameQueryFolder(folderId, name) {
+    const res = await auth.authedFetch(`/api/data-query-folders/${encodeURIComponent(folderId)}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name })
+    });
+    await assertOk(res, "renameQueryFolder");
+  }
+  async function deleteQueryFolder(folderId) {
+    const res = await auth.authedFetch(`/api/data-query-folders/${encodeURIComponent(folderId)}`, {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      // folder_and_queries would delete the queries without delete_query's reference checks: never sent.
+      body: JSON.stringify({ mode: "folder_only" })
+    });
+    await assertOk(res, "deleteQueryFolder");
+  }
+  async function reorderQueryFolderItems(items) {
+    const res = await auth.authedFetch("/api/data-query-folders/batch-reorder", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ items })
+    });
+    await assertOk(res, "reorderQueryFolderItems");
   }
   async function getQuery(queryId, versionId) {
     const query2 = (await getQueries(versionId)).find((candidate) => candidate.id === queryId);
@@ -3448,6 +3650,10 @@ function createClient(auth, config) {
     return { updated: params.events.length };
   }
   async function deleteEvent(params) {
+    const app = await getAppVersion(params.appId, params.versionId, "deleteEvent.read", { write: true });
+    if (Array.isArray(app.events) && !app.events.some((event) => sameVersionId(event.id, params.eventId))) {
+      throw new Error(`No event "${params.eventId}" in version "${params.versionId}". Nothing was deleted.`);
+    }
     const res = await auth.authedFetch(`/api/v2/apps/${params.appId}/versions/${params.versionId}/events/${params.eventId}`, { method: "DELETE" });
     await assertOk(res, "deleteEvent");
     return { deleted: true };
@@ -3498,6 +3704,8 @@ function createClient(auth, config) {
     codeSourceAccess,
     codeSourceFiles,
     getAppSummary,
+    getQueryAppSummary,
+    codeAppsRefuseScripts,
     listAppPermissionSubjects,
     getLicenseFeatureAccess,
     getAppPermission,
@@ -3546,6 +3754,12 @@ function createClient(auth, config) {
     updateQueryDatasource,
     deleteQuery,
     getQueries,
+    listQueryFolders,
+    getVersionEditState,
+    createQueryFolder,
+    renameQueryFolder,
+    deleteQueryFolder,
+    reorderQueryFolderItems,
     getQuery,
     hasRows,
     runQuery,
@@ -3566,1170 +3780,20 @@ function pageOrderIndex(page2) {
     return page2.pageGroupIndex;
   return typeof page2?.index === "number" ? page2.index : void 0;
 }
-createRequire(import.meta.url);
-function asRecord(value) {
-  return value && typeof value === "object" && !Array.isArray(value) ? value : {};
-}
-function bindingBoolean(value) {
-  return booleanBindingValue(value) ?? value;
-}
-function compactTheme(theme) {
-  if (!theme)
-    return null;
-  return {
-    ...typeof theme.id === "string" ? { id: theme.id } : {},
-    ...typeof theme.name === "string" ? { name: theme.name } : {},
-    ...typeof theme.isDefault === "boolean" ? { is_default: theme.isDefault } : {},
-    ...typeof theme.isBasic === "boolean" ? { is_basic: theme.isBasic } : {},
-    ...typeof theme.isDisabled === "boolean" ? { is_disabled: theme.isDisabled } : {}
-  };
-}
-function projectAppSettings(snapshot) {
-  const global = snapshot.global_settings ?? {};
-  const properties = pageSettingProperties(snapshot);
-  const disableMenu = asRecord(properties.disableMenu);
-  const theme = asRecord(global.theme);
-  return {
-    app_id: snapshot.app_id,
-    version_id: snapshot.version_id,
-    canvas: {
-      background_color: global.canvasBackgroundColor,
-      max_width: {
-        value: global.canvasMaxWidth,
-        unit: global.canvasMaxWidthType
-      },
-      mode: global.appMode
-    },
-    theme: compactTheme(theme),
-    // The saved component library (ToolJet UI 1.0 or 2.0); absent on apps from before the setting.
-    component_library: global.componentLibrary ?? global.component_library,
-    header: {
-      hidden: properties.hideHeader,
-      logo_hidden: properties.hideLogo,
-      title: properties.name
-    },
-    navigation: {
-      hidden: bindingBoolean(disableMenu.value ?? properties.disableMenu),
-      position: properties.position,
-      style: properties.style,
-      collapsible: properties.collapsable
-    }
-  };
-}
-function pageSettingProperties(snapshot) {
-  return asRecord(asRecord(snapshot.page_settings).properties);
-}
-function projectJavascriptRuntime(snapshot) {
-  const global = snapshot.global_settings ?? {};
-  const raw = asRecord(global.libraries).javascript;
-  const entries = Array.isArray(raw) ? raw : [];
-  const script = asRecord(global.preloadedScript).javascript;
-  return {
-    configuration_state: raw === void 0 || Array.isArray(raw) && !raw.length ? "not_configured" : Array.isArray(raw) ? "configured" : "unknown",
-    total: Array.isArray(raw) ? raw.length : raw === void 0 ? 0 : null,
-    truncated: entries.length > 32,
-    libraries: entries.slice(0, 32).map((value) => {
-      const lib = asRecord(value);
-      let sourceUrl = null;
-      let redacted = false;
-      let https = false;
-      try {
-        if (typeof lib.url === "string" && lib.url.length <= 4096) {
-          const url = new URL(lib.url);
-          if (url.protocol === "https:" || url.protocol === "http:") {
-            https = url.protocol === "https:";
-            redacted = Boolean(url.username || url.password || url.search || url.hash);
-            url.username = "";
-            url.password = "";
-            url.search = "";
-            url.hash = "";
-            sourceUrl = url.toString();
-          }
-        }
-      } catch {
-      }
-      return {
-        name: typeof lib.name === "string" ? lib.name.slice(0, 128) : null,
-        enabled: typeof lib.enabled === "boolean" ? lib.enabled : null,
-        source_url: sourceUrl,
-        url_valid: sourceUrl !== null,
-        url_redacted: redacted,
-        https
-      };
-    }),
-    preloaded_script_present: typeof script === "string" ? Boolean(script.trim()) : null,
-    runtime_verified: false,
-    guidance: "Configuration is not proof of successful loading, export names, worker/CSP compatibility, or deployment support. In ToolJet versions with the native library loader, enabled HTTPS UMD/IIFE library exports are passed to RunJS as lexical parameters by their configured names, not guaranteed globalThis properties. Do not redeclare those parameter names with const/let. Preloaded script exports may add or override names; their code is intentionally omitted here. This MCP does not configure JavaScript libraries through update_app_settings. If required dependencies are missing, report the prerequisite and request supported setup instead of inventing globals or claiming OCR works. PDF.js rasterization, Tesseract worker initialization and actual image/PDF extraction still need runtime testing. Source URLs omit credentials, query strings and fragments; do not reuse redacted URLs as configuration."
-  };
-}
-async function literalCanvasColor(client, appId, versionId) {
-  if (!versionId || typeof client.getAppSettings !== "function")
-    return void 0;
-  try {
-    const snapshot = await client.getAppSettings(appId, versionId);
-    const colour = asRecord(snapshot.global_settings).canvasBackgroundColor;
-    return typeof colour === "string" && /^(#[0-9a-f]{3,8}|rgba?\([\d\s.,%]+\)|hsla?\([\d\s.,%deg]+\))$/i.test(colour.trim()) ? colour.trim() : void 0;
-  } catch {
-    return void 0;
-  }
-}
-function paintsDarkCanvasInLightMode(definition2) {
-  const light = definition2?.surface?.colors?.appBackground?.light;
-  const hex2 = typeof light === "string" ? /^#([0-9a-f]{6})$/i.exec(light.trim())?.[1] : void 0;
-  if (!hex2)
-    return false;
-  const [r, g, b] = [0, 2, 4].map((at) => {
-    const channel = parseInt(hex2.slice(at, at + 2), 16) / 255;
-    return channel <= 0.03928 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
-  });
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b < 0.18;
-}
-createRequire(import.meta.url);
-var colorPair = external_exports.object({
-  light: external_exports.string().trim().min(1).max(100).describe("Color used in light mode; hex is recommended."),
-  dark: external_exports.string().trim().min(1).max(100).describe("Color used in dark mode; hex is recommended.")
-}).strict();
-var themeDefinition = external_exports.object({
-  brand: external_exports.object({
-    colors: external_exports.object({
-      primary: colorPair,
-      secondary: colorPair.optional(),
-      tertiary: colorPair.optional()
-    }).strict()
-  }).strict(),
-  text: external_exports.object({
-    font: external_exports.string().trim().min(1).max(200),
-    colors: external_exports.object({
-      primary: colorPair,
-      placeholder: colorPair.optional(),
-      disabled: colorPair.optional()
-    }).strict()
-  }).strict(),
-  border: external_exports.object({
-    radius: external_exports.object({
-      default: external_exports.number().nonnegative(),
-      small: external_exports.number().nonnegative(),
-      large: external_exports.number().nonnegative()
-    }).strict(),
-    colors: external_exports.object({
-      default: colorPair,
-      weak: colorPair.optional(),
-      disabled: colorPair.optional()
-    }).strict()
-  }).strict(),
-  systemStatus: external_exports.object({
-    colors: external_exports.object({
-      success: colorPair,
-      error: colorPair.optional(),
-      warning: colorPair.optional()
-    }).strict()
-  }).strict(),
-  surface: external_exports.object({
-    colors: external_exports.object({
-      appBackground: colorPair,
-      surface1: colorPair,
-      surface2: colorPair,
-      surface3: colorPair
-    }).strict()
-  }).strict()
-}).strict();
-var ACCENT_MENU = [
-  { name: "Indigo", hex: "#4F46E5", fits: "software, analytics, internal tools" },
-  { name: "Violet", hex: "#7C3AED", fits: "creative, education, product teams" },
-  { name: "Fuchsia", hex: "#C026D3", fits: "consumer, beauty, events" },
-  { name: "Rose", hex: "#E11D48", fits: "hospitality, retail, food" },
-  { name: "Coral", hex: "#EA580C", fits: "logistics, field service, sports" },
-  { name: "Amber", hex: "#B45309", fits: "manufacturing, construction, real estate" },
-  { name: "Emerald", hex: "#059669", fits: "finance, sustainability, health" },
-  { name: "Teal", hex: "#0D9488", fits: "healthcare, travel, operations" },
-  { name: "Sky", hex: "#0284C7", fits: "support, IT, aviation, marine" }
-];
-var MENU_TEXT = ACCENT_MENU.map((a) => `${a.name} ${a.hex} (${a.fits})`).join(", ");
-var hsl = (hex2) => {
-  const m = /^#?([0-9a-f]{6}|[0-9a-f]{3})$/i.exec(hex2.trim());
-  if (!m)
-    return null;
-  const full = m[1].length === 3 ? m[1].replace(/./g, (c) => c + c) : m[1];
-  const [r, g, b] = [0, 2, 4].map((i) => parseInt(full.slice(i, i + 2), 16) / 255);
-  const max = Math.max(r, g, b);
-  const min = Math.min(r, g, b);
-  const l = (max + min) / 2;
-  const d = max - min;
-  if (d === 0)
-    return { h: 0, s: 0, l };
-  const s = d / (1 - Math.abs(2 * l - 1));
-  const h = max === r ? (g - b) / d % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
-  return { h: (h * 60 + 360) % 360, s, l };
-};
-var accentWarning = (definition2) => {
-  const light = definition2?.brand?.colors?.primary?.light;
-  if (typeof light !== "string")
-    return null;
-  const c = hsl(light);
-  if (!c)
-    return null;
-  const kind = c.l < 0.22 ? "near-black" : c.s < 0.2 ? "grey" : c.h >= 212 && c.h <= 226 && c.s > 0.75 && c.l >= 0.45 && c.l <= 0.66 ? "the stock blue" : null;
-  if (!kind)
-    return null;
-  return `The theme's primary ${light} is ${kind}, which reads plain. Unless the request names this colour or the brand uses it, pick an accent from the menu by the request's brand, industry or mood: ${MENU_TEXT}. Keep the canvas and neutrals light and lightly tinted toward it.`;
-};
-var STANDARD_PRIMARY = { brand: { colors: { primary: { light: "#2563EB" } } } };
-var here = dirname(fileURLToPath(import.meta.url));
-var standardThemeCandidates = [
-  resolve(here, "../../data/default-theme.json"),
-  resolve(here, "../data/default-theme.json")
-];
-var standardThemeCache;
-function loadStandardTheme() {
-  if (!standardThemeCache) {
-    const path = standardThemeCandidates.find((candidate) => existsSync(candidate));
-    if (!path) {
-      throw new Error(`standard theme file not found (looked in ${standardThemeCandidates.join(", ")})`);
-    }
-    standardThemeCache = JSON.parse(readFileSync(path, "utf8"));
-  }
-  return standardThemeCache;
-}
-var derivedThemeSchema = external_exports.object({
-  name: external_exports.string().trim().min(5).max(100),
-  definition: themeDefinition
-}).strict();
-async function resolveTheme(client, choice) {
-  const themes2 = await client.listAppThemes();
-  if (process.env.MCP_AGENT_PACK_LOOK === "own" && (choice === "standard" || choice === "workspace_default")) {
-    const basic = themes2.find((theme) => theme.isBasic && !theme.isDisabled);
-    if (basic)
-      return basic;
-  }
-  const wanted = choice === "standard" ? loadStandardTheme() : typeof choice === "object" ? choice : void 0;
-  if (wanted) {
-    const existing = themes2.find((theme) => theme.name === wanted.name && !theme.isDisabled);
-    if (existing)
-      return existing;
-    return client.createAppTheme({ name: wanted.name, definition: wanted.definition, isDefault: false });
-  }
-  const named = themes2.find((theme) => theme.name === choice || theme.id === choice);
-  if (!named)
-    throw new Error(`Theme "${String(choice)}" is not available in the active workspace.`);
-  if (named.isDisabled)
-    throw new Error(`Theme "${named.name}" is disabled and cannot be selected.`);
-  return named;
-}
-function createAppTool(client) {
-  return {
-    name: "create_app",
-    title: "Create App",
-    annotations: {
-      readOnlyHint: false,
-      destructiveHint: false,
-      openWorldHint: false
-    },
-    description: 'Create a new ToolJet app with a first version and home page. Returns app_id, version_id, home_page_id, editor_url, viewer_url, datasources_url, app_url (a backward-compatible alias for editor_url), and the theme that was applied. Honor explicit or selected themes first. Otherwise derive a theme from a brand, industry or customer type (see references/themes.md) and pass theme:{name, definition}; include complete brand, text, border, systemStatus and surface tokens with light/dark values, not a font-only or partial definition. It is created once per workspace by name and applied. Otherwise the app gets the standard theme ("ToolJet Modern": neutral greys, hairline borders, 8/6/12 radii, blue primary). Pass theme:"workspace_default" to leave the app on the workspace default, or an existing theme name/id to reuse one. No theme is ever set as the workspace default. If a theme cannot be created (for example a licence gate) the app is still created and the result carries a theme warning. New apps are built in ToolJet UI 2.0 (component_library "ui2": types starting with Shad, laid out in FlexContainers); pass component_library "ui1" only when the user asks for the classic ToolJet widgets. For a Code mode app (React code, built with the code_app_* tools) pass build_mode "code": the build mode is fixed when the app is created, so an app created without it stays visual. A Code mode app takes no theme, component_library or component_pack (its look lives in its code); call code_app_scaffold with its app_id next.',
-    inputSchema: {
-      name: external_exports.string().min(1),
-      theme: external_exports.union([external_exports.string().min(1), derivedThemeSchema]).optional(),
-      app_mode: external_exports.enum(["light", "dark"]).optional().describe("Open the app in this mode. Pass 'dark' when the request asks for a dark app, so the theme's dark values paint every surface; never paint dark backgrounds by hand on a light-mode app."),
-      component_library: external_exports.enum(["ui1", "ui2"]).optional().describe('The component library the app is built in, saved on the app (the components panel lists it). Default "ui2", ToolJet UI 2.0; "ui1" (ToolJet UI 1.0, the native widgets) only when the user asks for it.'),
-      library_selection: external_exports.string().optional().describe("Exact picker value published in the workspace catalog; use for a named pack or custom library."),
-      component_pack: external_exports.string().regex(/^[a-z0-9]+$/i).optional().describe(COMPONENT_PACK_DESCRIPTION),
-      build_mode: external_exports.enum(["visual", "code"]).optional().describe('How the app is built, fixed at creation. Default "visual" (ToolJet components on the canvas). "code" makes a Code mode app: React code written with the code_app_* tools. Ask the user which they want when the request does not say.')
-    },
-    async handler(args) {
-      try {
-        if (args.build_mode === "code") {
-          const cliProblem = await codeCliProblem();
-          if (cliProblem)
-            return fail(new Error(cliProblem));
-          const created2 = await client.createApp(args.name, { buildMode: "code" });
-          const ignored = ["theme", "app_mode", "component_library", "component_pack", "library_selection"].filter((k) => args[k] !== void 0);
-          return ok({
-            ...created2,
-            ...ignored.length ? { note: `Not applied to a Code mode app: ${ignored.join(", ")}. Its look is set in its code (frontend/styles/theme.css).` } : {},
-            next: "code_app_scaffold with this app_id."
-          });
-        }
-        if (typeof args.theme === "object")
-          derivedThemeSchema.parse(args.theme);
-        const savedLibrary = args.library_selection === void 0 ? savedComponentLibrary(args.component_library ?? "ui2", args.component_pack) : checkedLibrarySelection(args.library_selection, args.component_library, args.component_pack);
-        const created = await client.createApp(args.name);
-        const componentLibrary = args.component_library ?? "ui2";
-        const choice = args.theme ?? "standard";
-        const result = {
-          ...created,
-          component_library: componentLibrary,
-          ...args.library_selection ? { library_selection: args.library_selection } : {},
-          ...!args.library_selection && componentLibrary === "ui2" && (args.component_pack || defaultPack()) ? { component_pack: (args.component_pack || defaultPack()).toLowerCase() } : {},
-          theme: { mode: "workspace_default" }
-        };
-        const saveLibrary = () => Promise.resolve().then(() => client.updateAppSettings({
-          appId: created.app_id,
-          versionId: created.version_id,
-          globalSettings: { componentLibrary: savedLibrary }
-        })).catch((libraryErr) => {
-          result.component_library_warning = `Could not save component_library "${savedLibrary}": ${libraryErr instanceof Error ? libraryErr.message : String(libraryErr)}. ` + (args.library_selection ? "Retry update_app_settings on this version before placing components." : "Build in it anyway.");
-        });
-        if (choice === "workspace_default") {
-          await saveLibrary();
-          return ok(result);
-        }
-        const label = typeof choice === "object" ? choice.name : choice;
-        try {
-          const theme = await resolveTheme(client, choice);
-          const appMode = args.app_mode ?? (typeof choice === "object" && paintsDarkCanvasInLightMode(choice.definition) ? "dark" : void 0);
-          await client.updateAppSettings({
-            appId: created.app_id,
-            versionId: created.version_id,
-            globalSettings: { theme, componentLibrary: savedLibrary, ...appMode ? { appMode } : {} }
-          });
-          const mode = choice === "standard" ? "standard" : typeof choice === "object" ? "derived" : "named";
-          const accentNote = mode === "standard" ? accentWarning(STANDARD_PRIMARY) : mode === "derived" ? accentWarning(choice.definition) : null;
-          result.theme = { mode, id: theme.id, name: theme.name, ...appMode ? { app_mode: appMode } : {}, ...accentNote ? { accent_note: accentNote } : {} };
-        } catch (themeErr) {
-          await saveLibrary();
-          result.theme = {
-            mode: "workspace_default",
-            warning: `Could not apply theme "${label}": ${themeErr instanceof Error ? themeErr.message : String(themeErr)}. The app was created on the workspace default theme.`
-          };
-        }
-        return ok(result);
-      } catch (err) {
-        return fail(err);
-      }
-    }
-  };
-}
-var THEME_LICENCE_USER_MESSAGE = "Custom themes are not included in your current ToolJet plan, so this app uses the workspace default theme. Upgrading your plan enables branded themes; the app can be re-themed in one request afterwards.";
-async function applyToApp(client, theme, args, definition2) {
-  if (!args.app_id || !args.version_id)
-    return void 0;
-  const mode = args.app_mode ?? (paintsDarkCanvasInLightMode(definition2) ? "dark" : void 0);
-  await client.updateAppSettings({
-    appId: args.app_id,
-    versionId: args.version_id,
-    globalSettings: { theme, ...mode ? { appMode: mode } : {} }
-  });
-  return { app_id: args.app_id, version_id: args.version_id, ...mode ? { app_mode: mode } : {} };
-}
-var hex = (h, s, l) => {
-  const channel = (n) => {
-    const k = (n + h / 30) % 12;
-    return Math.round(255 * (l - s * Math.min(l, 1 - l) * Math.max(-1, Math.min(k - 3, 9 - k, 1)))).toString(16).padStart(2, "0");
-  };
-  return `#${channel(0)}${channel(8)}${channel(4)}`;
-};
-function definitionFromChoices(args) {
-  const accent = args.primary ? hsl(args.primary) : null;
-  if (!args.primary || !accent)
-    return void 0;
-  const { h, s: sat, l } = accent;
-  const pair = (light, dark, hue = h) => ({ light: hex(hue, light[0], light[1]), dark: hex(hue, dark[0], dark[1]) });
-  const base = loadStandardTheme().definition;
-  const radius = args.radius ?? base.border.radius.default;
-  return {
-    brand: {
-      colors: {
-        primary: { light: args.primary, dark: hex(h, sat, Math.max(l, 0.62)) },
-        secondary: pair([0.45, 0.22], [0.4, 0.78]),
-        tertiary: pair([0.65, 0.42], [0.65, 0.68], (h + 35) % 360)
-      }
-    },
-    text: {
-      font: args.font ?? base.text.font,
-      colors: { primary: pair([0.28, 0.13], [0.18, 0.94]), placeholder: pair([0.12, 0.45], [0.1, 0.65]), disabled: pair([0.1, 0.68], [0.08, 0.45]) }
-    },
-    border: {
-      radius: { default: radius, small: Math.max(radius - 2, 0), large: radius + 4 },
-      colors: { default: pair([0.22, 0.86], [0.12, 0.24]), weak: pair([0.24, 0.91], [0.12, 0.19]), disabled: pair([0.16, 0.82], [0.1, 0.28]) }
-    },
-    systemStatus: base.systemStatus,
-    surface: {
-      colors: {
-        appBackground: pair([0.3, 0.965], [0.16, 0.075]),
-        surface1: { light: "#ffffff", dark: hex(h, 0.14, 0.11) },
-        surface2: pair([0.28, 0.94], [0.13, 0.145]),
-        surface3: pair([0.24, 0.9], [0.12, 0.19])
-      }
-    }
-  };
-}
-function requireValue(value, label) {
-  if (value === void 0)
-    throw new Error(`manage_theme requires ${label} for this action.`);
-  return value;
-}
-async function readTheme(client, themeId) {
-  const theme = (await client.listAppThemes()).find((candidate) => candidate.id === themeId);
-  if (!theme)
-    throw new Error(`Theme "${themeId}" is not available in the active workspace.`);
-  return theme;
-}
-function manageThemeTool(client) {
-  return {
-    name: "manage_theme",
-    title: "Manage Workspace Theme",
-    // list/create/rename are safe, but the same tool also deletes a theme, so the hint covers its widest action.
-    annotations: {
-      readOnlyHint: false,
-      destructiveHint: true,
-      openWorldHint: false
-    },
-    description: "Manage workspace theme objects through ToolJet's typed theme API. Actions: list, create, set_default, update_definition, rename, delete. Definitions contain brand, text, border, systemStatus, and surface tokens with light/dark values. create with app_id and version_id also applies the theme to that app (in app_mode, else in dark mode when its light-mode canvas is dark), so a new app needs no update_app_settings call; create reuses a theme of the same name, so there is no need to list themes first. Delete requires confirm:true after exact-target approval. list returns id, name and flags only; pass include_definitions:true (or theme_id) to get a definition.",
-    inputSchema: {
-      action: external_exports.enum(["list", "create", "set_default", "update_definition", "rename", "delete"]),
-      theme_id: external_exports.string().uuid().optional(),
-      name: external_exports.string().trim().min(1).max(100).optional(),
-      primary: external_exports.string().regex(/^#[0-9a-fA-F]{6}$/).optional().describe("create: the accent colour as a hex. With font and radius, this is all a theme needs; the rest is derived from its hue"),
-      font: external_exports.string().trim().min(1).max(100).optional().describe("create, with primary: one font family name"),
-      radius: external_exports.number().min(0).max(32).optional().describe("create, with primary: corner radius in px"),
-      definition: themeDefinition.optional(),
-      is_default: external_exports.boolean().optional(),
-      confirm: external_exports.boolean().optional(),
-      include_definitions: external_exports.boolean().optional(),
-      app_id: external_exports.string().uuid().optional().describe("create only: apply the theme to this app as well"),
-      version_id: external_exports.string().uuid().optional().describe("create only, with app_id: the app version to apply it to"),
-      app_mode: external_exports.enum(["light", "dark"]).optional().describe("create only, with app_id: open the app in this mode. Pass 'dark' when the request asks for a dark app: the theme's dark values then paint every surface, and ToolJet's own parts (tables, inputs) draw for them. Never paint dark backgrounds by hand on a light-mode app.")
-    },
-    async handler(args) {
-      try {
-        if (args.action === "list") {
-          const themes2 = await client.listAppThemes();
-          if (args.include_definitions)
-            return ok({ themes: themes2 });
-          if (args.theme_id) {
-            const one = themes2.find((theme) => theme.id === args.theme_id);
-            return one ? ok({ themes: [one] }) : fail(new Error(`Theme "${args.theme_id}" not found.`));
-          }
-          return ok({
-            themes: themes2.map(({ id: id2, name, isDefault, isBasic, isDisabled }) => ({ id: id2, name, isDefault, isBasic, isDisabled })),
-            note: "Definitions omitted; pass include_definitions:true or theme_id to read one."
-          });
-        }
-        if (args.action === "create") {
-          const missing = [
-            ...args.name === void 0 ? ['name (at least 5 characters, the brand or app, e.g. "Harbor Ledger")'] : [],
-            ...args.definition === void 0 && !definitionFromChoices(args) ? ['primary (the accent as a hex colour, e.g. "#0f766e"; font and radius are optional)'] : []
-          ];
-          if (missing.length)
-            throw new Error(`manage_theme create needs ${missing.join(" and ")}. Send them together in one call.`);
-          const name = requireValue(args.name, "name");
-          if (name.length < 5)
-            throw new Error("Theme name must contain at least 5 characters.");
-          if (name === "ToolJet")
-            throw new Error('The reserved theme name "ToolJet" cannot be used.');
-          const existing = (await client.listAppThemes()).find((theme) => theme.name === name && !theme.isDisabled);
-          if (existing) {
-            const applied = await applyToApp(client, existing, args, existing.definition ?? args.definition);
-            return ok({
-              theme: existing,
-              reused: true,
-              ...applied ? { applied } : {},
-              warnings: [
-                `Theme "${name}" already exists in this workspace; returned it instead of creating a duplicate. ` + (applied ? "It is applied to the app." : "Apply it with update_app_settings, or use update_definition to change it.")
-              ]
-            });
-          }
-          try {
-            const definition2 = requireValue(args.definition ?? definitionFromChoices(args), "primary (a hex colour; font and radius are optional)");
-            const created = await client.createAppTheme({
-              name,
-              definition: definition2,
-              isDefault: args.is_default ?? false
-            });
-            const applied = await applyToApp(client, created, args, definition2);
-            const accent = accentWarning(definition2);
-            return ok({ theme: created, ...applied ? { applied } : {}, ...accent ? { warnings: [accent] } : {} });
-          } catch (error) {
-            if (error instanceof ToolJetHttpError && error.status === 451) {
-              return ok({
-                theme: null,
-                licensed: false,
-                user_message: THEME_LICENCE_USER_MESSAGE,
-                warnings: [
-                  "Custom themes are not included in this ToolJet plan (HTTP 451). The app keeps the workspace default theme. Do not retry theme creation or guess a theme id; build the app on the default theme and repeat `user_message` to the user in the closing handoff."
-                ]
-              });
-            }
-            throw error;
-          }
-        }
-        const themeId = requireValue(args.theme_id, "theme_id");
-        await readTheme(client, themeId);
-        if (args.action === "set_default") {
-          await client.setDefaultAppTheme(themeId, args.is_default ?? true);
-          return ok({ theme: await readTheme(client, themeId) });
-        }
-        if (args.action === "update_definition") {
-          await client.updateAppThemeDefinition(themeId, requireValue(args.definition, "definition"));
-          const accent = accentWarning(args.definition);
-          return ok({ theme: await readTheme(client, themeId), ...accent ? { warnings: [accent] } : {} });
-        }
-        if (args.action === "rename") {
-          await client.renameAppTheme(themeId, requireValue(args.name, "name"));
-          return ok({ theme: await readTheme(client, themeId) });
-        }
-        if (args.confirm !== true) {
-          throw new Error(`Deleting theme "${themeId}" requires confirm:true after exact-target user approval.`);
-        }
-        await client.deleteAppTheme(themeId);
-        return ok({ deleted: true, theme_id: themeId });
-      } catch (error) {
-        return fail(error);
-      }
-    }
-  };
-}
-var themes = [
-  {
-    action: "list",
-    name: "list_workspace_themes",
-    title: "List Workspace Theme Definitions",
-    description: "Read workspace themes with id, name, and flags. Unlike list_app_themes, this also supports include_definitions:true for all definitions or theme_id for one full definition. Does not change themes.",
-    required: [],
-    optional: ["theme_id", "include_definitions"],
-    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false }
-  },
-  {
-    action: "create",
-    name: "create_workspace_theme",
-    title: "Create Workspace Theme",
-    description: "Create a custom workspace theme, or reuse an existing active theme of the same name. Supply a name of at least five characters and either a full definition or primary (a hex accent), with optional font and radius, for a new theme. is_default can replace the workspace default. With both app_id and version_id, applies it to that app and selects dark mode for a dark light-mode canvas. License gates apply.",
-    required: ["name"],
-    optional: ["definition", "primary", "font", "radius", "is_default", "app_id", "version_id", "app_mode"],
-    annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false }
-  },
-  {
-    action: "set_default",
-    name: "set_default_workspace_theme",
-    title: "Set Default Workspace Theme",
-    description: "Change whether an existing workspace theme is the default. is_default defaults to true; false removes its default status. Changes the workspace default used by apps.",
-    required: ["theme_id"],
-    optional: ["is_default"],
-    annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false }
-  },
-  {
-    action: "update_definition",
-    name: "update_workspace_theme_definition",
-    title: "Update Workspace Theme Definition",
-    description: "Replace the full token definition of an existing workspace theme, affecting apps using it. Definitions require brand, text, border, systemStatus, and surface tokens with light/dark colors. License gates apply.",
-    required: ["theme_id", "definition"],
-    annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false }
-  },
-  {
-    action: "rename",
-    name: "rename_workspace_theme",
-    title: "Rename Workspace Theme",
-    description: "Replace the name of an existing workspace theme. Requires a theme_id from the active workspace; ToolJet permissions and license gates apply.",
-    required: ["theme_id", "name"],
-    annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false }
-  },
-  {
-    action: "delete",
-    name: "delete_workspace_theme",
-    title: "Delete Workspace Theme",
-    description: "Delete an existing workspace theme only after explicit approval of that exact theme. Requires confirm:true. ToolJet permissions and license gates apply.",
-    required: ["theme_id", "confirm"],
-    annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false }
-  }
-];
-function themeActionTools(source) {
-  return exposeActions(source, themes);
-}
-createRequire(import.meta.url);
-var CODE_PAGE_TRUE = /* @__PURE__ */ new Set([true, "true", "{{true}}"]);
-function codeScreens(summary) {
-  const pageIds = new Set(summary.pages.map((page2) => page2.id));
-  const screens = [];
-  for (const page2 of summary.pages) {
-    for (const component of page2.components) {
-      const props = component.properties ?? {};
-      if (component.parent || !CODE_PAGE_TRUE.has(props.codePage?.value))
-        continue;
-      let routes = props.routes?.value;
-      if (typeof routes === "string") {
-        try {
-          routes = JSON.parse(routes);
-        } catch {
-          routes = [];
-        }
-      }
-      if (!Array.isArray(routes))
-        continue;
-      for (const route of routes) {
-        if (typeof route?.id !== "string" || typeof route?.path !== "string")
-          continue;
-        if (typeof route.pageId !== "string" || !pageIds.has(route.pageId))
-          continue;
-        screens.push({
-          route_id: route.id,
-          path: route.path,
-          ...typeof route.title === "string" ? { title: route.title } : {},
-          page_id: route.pageId,
-          code_page_id: page2.id
-        });
-      }
-    }
-  }
-  return screens;
-}
-function findScreen(summary, route) {
-  const screens = codeScreens(summary);
-  const screen = screens.find((s) => s.route_id === route) ?? screens.find((s) => s.path === route);
-  if (screen)
-    return screen;
-  throw new Error(`No Code mode screen "${route}" in app "${summary.app_id}". ` + (screens.length ? `Its screens: ${screens.map((s) => `${s.route_id} (${s.path})`).join(", ")}.` : "The app has no Code mode screens."));
-}
-function findQuery(summary, ref) {
-  const lower = ref.toLowerCase();
-  return summary.queries.find((q) => q.id === ref) ?? summary.queries.find((q) => q.name === ref) ?? summary.queries.find((q) => q.name?.toLowerCase() === lower);
-}
-function isCodeApp(summary) {
-  return summary.pages.some((page2) => page2.components.some((component) => {
-    const props = component.properties ?? {};
-    return !component.parent && CODE_PAGE_TRUE.has(props.codePage?.value);
-  }));
-}
-function findResource(summary, resourceType, resourceId) {
-  if (resourceType === "page") {
-    const page2 = summary.pages.find((candidate) => candidate.id === resourceId) ?? summary.pages.find((candidate) => candidate.name === resourceId);
-    if (page2)
-      return { type: resourceType, id: page2.id, name: page2.name };
-  } else if (resourceType === "query") {
-    const query2 = findQuery(summary, resourceId);
-    if (query2)
-      return { type: resourceType, id: query2.id, name: query2.name };
-  } else {
-    for (const page2 of summary.pages) {
-      const component = page2.components.find((candidate) => candidate.id === resourceId);
-      if (component) {
-        return {
-          type: resourceType,
-          id: component.id,
-          name: component.name,
-          component_type: component.type,
-          page_id: page2.id,
-          page_name: page2.name
-        };
-      }
-    }
-  }
-  throw new Error(`${resourceType} "${resourceId}" does not belong to app "${summary.app_id}". Use get_app_summary and do not guess resource ids.`);
-}
-function normalizePermission(permissions) {
-  const permission = permissions[0];
-  if (!permission)
-    return { access: "all", permission_id: null };
-  if (permission.type === "SINGLE") {
-    return {
-      access: "users",
-      permission_id: permission.id,
-      users: (Array.isArray(permission.users) ? permission.users : []).map((entry) => entry?.user).filter(Boolean).map((user) => ({
-        id: user.id,
-        name: [user.firstName, user.lastName].filter(Boolean).join(" ") || void 0,
-        email: user.email
-      }))
-    };
-  }
-  if (permission.type === "GROUP") {
-    return {
-      access: "groups",
-      permission_id: permission.id,
-      groups: (Array.isArray(permission.groups) ? permission.groups : []).map((entry) => entry?.permissionGroup).filter(Boolean).map((group) => ({ id: group.id, name: group.name }))
-    };
-  }
-  return { access: String(permission.type ?? "unknown").toLowerCase(), permission_id: permission.id };
-}
-function planLimits(features) {
-  if (!features)
-    return void 0;
-  const known = Object.entries({
-    query_limits: features.appPermissionQuery,
-    screen_limits: features.appPermissionPages,
-    server_side_current_user: features.serverSideGlobalResolve
-  }).filter(([, value]) => typeof value === "boolean");
-  return known.length ? Object.fromEntries(known) : void 0;
-}
-async function subjectGroups(client, open) {
-  const openIds = new Map(open.map((group) => [group.id, group]));
-  let workspace;
-  try {
-    workspace = await client.listWorkspaceGroups();
-  } catch {
-    workspace = void 0;
-  }
-  if (!workspace) {
-    return {
-      groups: open.map((group) => ({ ...group, can_open_app: true })),
-      complete: false
-    };
-  }
-  const groups = workspace.map((group) => ({
-    id: group.id,
-    name: group.name,
-    type: group.type,
-    ...typeof openIds.get(group.id)?.count === "number" ? { count: openIds.get(group.id).count } : {},
-    can_open_app: openIds.has(group.id),
-    ...group.disabled ? { disabled: true } : {}
-  }));
-  for (const group of open)
-    if (!groups.some((known) => known.id === group.id))
-      groups.push({ ...group, can_open_app: true });
-  return { groups, complete: true };
-}
-function viewRule(appId, appName, groupId) {
-  return {
-    name: `${(appName || "App").slice(0, 40)} (view)`,
-    type: "app",
-    groupId,
-    isAll: false,
-    createResourcePermissionObject: {
-      canEdit: false,
-      canView: true,
-      hideFromDashboard: false,
-      canAccessDevelopment: false,
-      canAccessStaging: false,
-      canAccessProduction: false,
-      canAccessReleased: true,
-      resourcesToAdd: [{ appId }]
-    }
-  };
-}
-async function groupDirectory(client, appId) {
-  const subjects = await client.listAppPermissionSubjects(appId);
-  const { groups, complete } = await subjectGroups(client, subjects.groups);
-  return { groups, complete, openIds: new Set(subjects.groups.map((group) => group.id)) };
-}
-function resolveGroups(directory, refs) {
-  const ids = [];
-  const unknown = [];
-  for (const ref of refs) {
-    const lower = ref.toLowerCase();
-    const group = directory.groups.find((g) => g.id === ref) ?? directory.groups.find((g) => g.name === ref) ?? directory.groups.find((g) => g.name?.toLowerCase() === lower);
-    if (group)
-      ids.push(group.id);
-    else if (!directory.complete && UUID.test(ref))
-      ids.push(ref);
-    else
-      unknown.push(ref);
-  }
-  return { ids: [...new Set(ids)], unknown };
-}
-var UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-function groupsToGrant(directory, groupIds, grant) {
-  const missing = groupIds.filter((id2) => !directory.openIds.has(id2));
-  if (!missing.length)
-    return [];
-  const byId = new Map(directory.groups.map((group) => [group.id, group]));
-  const names = missing.map((id2) => byId.get(id2)?.name ?? id2);
-  if (!grant) {
-    throw new Error(`${names.join(", ")} cannot open this app yet, so a limit to ${missing.length > 1 ? "them" : "it"} would leave ${missing.length > 1 ? "their" : "its"} members without the screen or query. Pass grant_app_access: true to give each of them view access to this app only (the released app), or give them access in Workspace settings > Groups. Nothing was changed.`);
-  }
-  const disabled = missing.filter((id2) => byId.get(id2)?.disabled);
-  if (disabled.length) {
-    throw new Error(`${disabled.map((id2) => byId.get(id2)?.name ?? id2).join(", ")} cannot be changed under the current plan, so it cannot be given access to this app. Nothing was changed.`);
-  }
-  return missing;
-}
-async function removeGrants(client, appId, granted) {
-  const left = [];
-  for (const grant of granted) {
-    try {
-      const rules = await client.listWorkspaceGroupAccess(grant.group_id);
-      const added = rules.filter((rule) => rule.id && rule.name === grant.rule_name && rule.resources.some((r) => r.id === appId));
-      for (const rule of added)
-        await client.writeWorkspaceGroupAccess("DELETE", grant.group_id, "app", rule.id);
-    } catch {
-      left.push(grant.name ?? grant.group_id);
-    }
-  }
-  return left;
-}
-async function grantGroups(client, appId, appName, directory, missing) {
-  const byId = new Map(directory.groups.map((group) => [group.id, group]));
-  const granted = [];
-  const undo = async (reason) => {
-    const left = await removeGrants(client, appId, granted);
-    throw new Error(`${reason} The access rules added here were removed${left.length ? `, except for ${left.join(", ")} (remove it in Workspace settings > Groups)` : ""}.`);
-  };
-  for (const id2 of missing) {
-    const rule = viewRule(appId, appName, id2);
-    try {
-      await client.writeWorkspaceGroupAccess("POST", id2, "app", void 0, rule);
-    } catch (error) {
-      await undo(`${byId.get(id2)?.name ?? id2} could not be given access to this app: ${error.message}.`);
-    }
-    granted.push({ group_id: id2, ...byId.get(id2)?.name ? { name: byId.get(id2).name } : {}, rule_name: rule.name });
-  }
-  const after = new Set((await client.listAppPermissionSubjects(appId)).groups.map((group) => group.id));
-  const still = missing.filter((id2) => !after.has(id2));
-  if (still.length) {
-    await undo(`ToolJet did not confirm that ${still.map((id2) => byId.get(id2)?.name ?? id2).join(", ")} can open this app after the access rule was added.`);
-  }
-  return granted;
-}
-function resolveTargets(args, summary, problems) {
-  const targets = [];
-  const routes = [...args.route !== void 0 ? [args.route] : [], ...args.routes ?? []];
-  const queries = [...args.query !== void 0 ? [args.query] : [], ...args.queries ?? []];
-  const type = args.resource_type === "screen" ? "page" : args.resource_type;
-  if (routes.length && type && type !== "page") {
-    problems.push(`route names a Code mode screen (a page permission), so resource_type "${args.resource_type}" does not fit: leave resource_type out.`);
-  }
-  if (queries.length && type && type !== "query") {
-    problems.push(`query names a query, so resource_type "${args.resource_type}" does not fit: leave resource_type out.`);
-  }
-  for (const route of [...new Set(routes)]) {
-    try {
-      const screen = findScreen(summary, route);
-      targets.push({
-        resourceType: "page",
-        resourceId: screen.page_id,
-        resource: {
-          ...findResource(summary, "page", screen.page_id),
-          screen: { route_id: screen.route_id, path: screen.path, title: screen.title }
-        }
-      });
-    } catch (error) {
-      problems.push(error.message);
-    }
-  }
-  const unknownQueries = [];
-  for (const ref of [...new Set(queries)]) {
-    const query2 = findQuery(summary, ref);
-    if (!query2)
-      unknownQueries.push(ref);
-    else
-      targets.push({ resourceType: "query", resourceId: query2.id, resource: { type: "query", id: query2.id, name: query2.name } });
-  }
-  if (unknownQueries.length) {
-    const names = summary.queries.map((q) => q.name ?? q.id);
-    problems.push(`No query ${unknownQueries.map((q) => `"${q}"`).join(", ")} in this app. ` + (names.length ? `Its queries: ${names.join(", ")}.` : "The app has no queries."));
-  }
-  if (args.resource_id !== void 0) {
-    const kinds = type ? [type] : ["query", "page", "component"];
-    let found;
-    for (const kind of kinds) {
-      try {
-        found = { resourceType: kind, resourceId: "", resource: findResource(summary, kind, args.resource_id) };
-        found.resourceId = String(found.resource.id);
-        break;
-      } catch {
-      }
-    }
-    if (found)
-      targets.push(found);
-    else
-      problems.push(`resource_id "${args.resource_id}" is no ${type ?? "page, query or component"} of this app. Pass a query by its name with query, or a screen with route.`);
-  }
-  if (!routes.length && !queries.length && args.resource_id === void 0) {
-    const screens = codeScreens(summary);
-    problems.push("Name what to limit: route (or routes) for screens, query (or queries) for queries, by name or id." + (screens.length ? ` Screens: ${screens.map((s) => s.path).join(", ")}.` : "") + (summary.queries.length ? ` Queries: ${summary.queries.map((q) => q.name ?? q.id).join(", ")}.` : "") + // A build sent set with groups and grant_app_access but nothing to limit, four times over (2026-11-09).
-    (args.grant_app_access || args.groups?.length || args.group_ids?.length ? " There is no app-wide grant: a group gets into this app with the first screen or query limited to it (grant_app_access does that part). Everyone who can open the app already sees what is not limited, so when no screen or query should be limited, there is nothing to set." + (isCodeApp(summary) && !screens.length ? " Screens are listed here after code_app_install has saved the routes." : "") : ""));
-  }
-  const seen = /* @__PURE__ */ new Set();
-  return targets.filter((target) => {
-    const key = `${target.resourceType}:${target.resourceId}`;
-    if (seen.has(key))
-      return false;
-    seen.add(key);
-    return true;
-  });
-}
-function exampleCall(args, summary, codeApp) {
-  const example = { action: args.action === "get" ? "get" : args.action, app_id: args.app_id };
-  const screens = summary ? codeScreens(summary) : [];
-  if (args.routes?.length)
-    example.routes = args.routes;
-  else if (args.route)
-    example.route = args.route;
-  else if (args.queries?.length)
-    example.queries = args.queries;
-  else if (args.query)
-    example.query = args.query;
-  else if (screens.length)
-    example.route = screens[screens.length - 1].path;
-  else if (summary?.queries.length)
-    example.query = summary.queries[0].name ?? summary.queries[0].id;
-  else
-    example.route = "/finance";
-  if (args.action === "set") {
-    if (args.users?.length || args.user_ids?.length)
-      example.users = args.users ?? args.user_ids;
-    else
-      example.groups = args.groups ?? args.group_ids ?? ["Finance"];
-    if (!codeApp)
-      example.confirm = true;
-  }
-  if (args.action === "clear")
-    example.confirm = true;
-  return JSON.stringify(example);
-}
-function manageAppPermissionsTool(client) {
-  return {
-    name: "manage_app_permissions",
-    title: "Manage App Permissions",
-    // get/list_subjects only read, but set overwrites an access rule and clear broadens access to
-    // every user who can reach the app, so the hint covers its widest action.
-    annotations: {
-      readOnlyHint: false,
-      destructiveHint: true,
-      openWorldHint: false
-    },
-    description: `Server-enforced access to an app's screens and queries: who can open a Code mode screen (route) or run a query. Example: {"action":"set","app_id":"<id>","route":"/finance","groups":["Finance"]}; for queries "query":"finance_queue" (name or id), and "routes" or "queries" take several at once with the same groups. groups take names or ids, users take emails or ids; access_type and resource_type are inferred. In a Code mode app, set needs no confirm, and a named group that cannot open the app first gets view access to this app only (grant_app_access defaults to true; false refuses instead). In other apps set needs confirm:true after the user approves the exact rule. clear (back to everyone who can open the app) always needs confirm:true. list_subjects: every workspace group with can_open_app, and plan (whether this plan enforces query and screen limits and resolves {{globals.server.currentUser}} on the server). list_screens: each route with its access. list_queries: each query of the app with its access. A screen limit hides the screen; the data it shows is protected only by limiting the queries that return it. Visual pages and components: resource_id (resource_type is optional). License gates apply.`,
-    inputSchema: {
-      action: external_exports.enum(["list_subjects", "list_screens", "list_queries", "get", "set", "clear"]),
-      app_id: external_exports.string().uuid(),
-      route: external_exports.string().min(1).max(200).optional().describe("A Code mode screen by route path or id (app.json routes)."),
-      routes: external_exports.array(external_exports.string().min(1).max(200)).min(1).max(50).optional().describe("Several screens at once."),
-      query: external_exports.string().min(1).max(200).optional().describe("A query by name or id."),
-      queries: external_exports.array(external_exports.string().min(1).max(200)).min(1).max(100).optional().describe("Several queries at once."),
-      groups: external_exports.array(external_exports.string().min(1).max(200)).min(1).max(100).optional().describe("Group names or ids."),
-      users: external_exports.array(external_exports.string().min(1).max(320)).min(1).max(100).optional().describe("User emails or ids."),
-      resource_type: external_exports.enum(["page", "query", "component", "screen"]).optional().describe("Inferred; only needed with resource_id."),
-      resource_id: external_exports.string().min(1).max(200).optional(),
-      access_type: external_exports.enum(["users", "groups"]).optional().describe("Inferred from groups or users."),
-      user_ids: external_exports.array(external_exports.string().min(1)).min(1).max(100).optional(),
-      group_ids: external_exports.array(external_exports.string().min(1)).min(1).max(100).optional(),
-      confirm: external_exports.boolean().optional(),
-      grant_app_access: external_exports.boolean().optional().describe("set with groups: give a group that cannot open the app view access to this app only first (default true in a Code mode app)")
-    },
-    async handler(args) {
-      try {
-        if (args.action === "list_subjects") {
-          const [subjects, features] = await Promise.all([
-            client.listAppPermissionSubjects(args.app_id),
-            client.getLicenseFeatureAccess().catch(() => void 0)
-          ]);
-          const { groups, complete } = await subjectGroups(client, subjects.groups);
-          const plan = planLimits(features);
-          return ok({
-            app_id: args.app_id,
-            users: subjects.users,
-            groups,
-            ...plan ? { plan } : {},
-            note: complete ? "A group with can_open_app false cannot open the app: a set naming it gives it view access to this app only first (in a Code mode app by default, elsewhere with grant_app_access:true)." : "Only the groups that can open the app are listed: the workspace group list could not be read."
-          });
-        }
-        if (args.action === "list_screens") {
-          const summary2 = await client.getAppSummary(args.app_id);
-          const screens = await Promise.all(codeScreens(summary2).map(async (screen) => ({
-            ...screen,
-            ...normalizePermission(await client.getAppPermission(args.app_id, "page", screen.page_id))
-          })));
-          return ok({ app_id: args.app_id, screens });
-        }
-        if (args.action === "list_queries") {
-          const summary2 = await client.getAppSummary(args.app_id);
-          const queries = await Promise.all(summary2.queries.map(async (q) => ({
-            query_id: q.id,
-            name: q.name,
-            ...normalizePermission(await client.getAppPermission(args.app_id, "query", q.id))
-          })));
-          return ok({ app_id: args.app_id, queries, limited: queries.filter((q) => q.access !== "all").length });
-        }
-        const summary = await client.getAppSummary(args.app_id);
-        const codeApp = isCodeApp(summary);
-        const problems = [];
-        const targets = resolveTargets(args, summary, problems);
-        let accessType;
-        let subjectIds = [];
-        let directory;
-        if (args.action === "set") {
-          const groupRefs = [...args.groups ?? [], ...args.group_ids ?? []];
-          const userRefs = [...args.users ?? [], ...args.user_ids ?? []];
-          if (groupRefs.length && userRefs.length) {
-            problems.push("Pass groups or users, not both: one limit is to groups or to named users.");
-          } else if (!groupRefs.length && !userRefs.length) {
-            problems.push("Name who keeps access: groups (names or ids) or users (emails or ids).");
-          } else {
-            accessType = groupRefs.length ? "groups" : "users";
-            if (args.access_type && args.access_type !== accessType) {
-              problems.push(`access_type "${args.access_type}" does not match the ${accessType} passed: leave access_type out.`);
-            }
-          }
-          if (accessType === "groups") {
-            directory = await groupDirectory(client, args.app_id);
-            const { ids, unknown } = resolveGroups(directory, groupRefs);
-            if (unknown.length) {
-              problems.push(`${unknown.map((g) => `"${g}"`).join(", ")} ${unknown.length > 1 ? "are not groups" : "is not a group"} of this workspace. Its groups: ${directory.groups.map((g) => g.name ?? g.id).join(", ")}.`);
-            }
-            subjectIds = ids;
-          } else if (accessType === "users") {
-            const users = (await client.listAppPermissionSubjects(args.app_id)).users;
-            const unknown = [];
-            for (const ref of userRefs) {
-              const lower = ref.toLowerCase();
-              const user = users.find((u) => u.id === ref) ?? users.find((u) => u.email?.toLowerCase() === lower);
-              if (user)
-                subjectIds.push(user.id);
-              else
-                unknown.push(ref);
-            }
-            if (unknown.length) {
-              problems.push(`${unknown.map((u) => `"${u}"`).join(", ")} cannot open this app or is not a user of this workspace (users must already have access to the app; list_subjects lists them).`);
-            }
-            subjectIds = [...new Set(subjectIds)];
-            if (args.grant_app_access === true) {
-              problems.push("grant_app_access applies only to a limit to groups: leave it out with users.");
-            }
-          }
-          if (!codeApp && args.confirm !== true) {
-            problems.push("set on this app needs confirm:true after the user explicitly approves the exact access rule.");
-          }
-        }
-        if (args.action === "clear" && args.confirm !== true) {
-          problems.push("clear opens the resource to everyone who can open the app, so it needs confirm:true after the user approves it.");
-        }
-        if (problems.length) {
-          throw new Error(`manage_app_permissions ${args.action} was refused and nothing was changed:
-` + problems.map((problem) => `- ${problem}`).join("\n") + `
-A call that works: ${exampleCall(args, summary, codeApp)}`);
-        }
-        const one = targets.length === 1;
-        if (args.action === "get") {
-          const results2 = await Promise.all(targets.map(async (t) => ({ resource: t.resource, ...normalizePermission(await client.getAppPermission(args.app_id, t.resourceType, t.resourceId)) })));
-          return ok(one ? { app_id: args.app_id, ...results2[0] } : { app_id: args.app_id, results: results2 });
-        }
-        if (args.action === "clear") {
-          for (const t of targets)
-            await client.clearAppPermission(args.app_id, t.resourceType, t.resourceId);
-          const results2 = targets.map((t) => ({ resource: t.resource, access: "all", permission_id: null }));
-          return ok(one ? { app_id: args.app_id, ...results2[0] } : { app_id: args.app_id, results: results2 });
-        }
-        const grant = args.grant_app_access ?? codeApp;
-        const toGrant = accessType === "groups" ? groupsToGrant(directory, subjectIds, grant) : [];
-        const results = [];
-        for (const t of targets) {
-          try {
-            const permissions = await client.setAppPermission({
-              appId: args.app_id,
-              resourceType: t.resourceType,
-              resourceId: t.resourceId,
-              accessType,
-              subjectIds
-            });
-            results.push({ resource: t.resource, ...normalizePermission(permissions) });
-          } catch (error) {
-            results.push({ resource: t.resource, error: error.message });
-          }
-        }
-        const failed = results.filter((r) => r.error);
-        const failures = failed.map((r) => `${r.resource.name ?? r.resource.id}: ${r.error}`).join("; ");
-        if (failed.length === results.length) {
-          throw new Error(failures + (toGrant.length ? " No access to the app was given." : ""));
-        }
-        if (failed.length) {
-          return {
-            content: [{
-              type: "text",
-              text: JSON.stringify({
-                error: `${failed.length} of ${results.length} limits were not set: ${failures}.` + (toGrant.length ? " No access to the app was given." : "") + " Set the failed ones again; the others are in place.",
-                app_id: args.app_id,
-                applied: results.filter((r) => !r.error),
-                failed
-              })
-            }],
-            isError: true
-          };
-        }
-        let granted = [];
-        if (toGrant.length) {
-          try {
-            granted = await grantGroups(client, args.app_id, summary.name, directory, toGrant);
-          } catch (error) {
-            throw new Error(`The limits were set, but their groups cannot open this app, so their members cannot use those screens or queries yet: ${error.message} Give the groups access in Workspace settings > Groups, or run this again.`);
-          }
-        }
-        const grantNote = granted.length ? `${granted.map((g) => g.name ?? g.group_id).join(", ")} could not open this app, so ${granted.length > 1 ? "each now has" : "it now has"} view access to this app only (released app, rule "${granted[0].rule_name}").` : void 0;
-        const body = {
-          app_id: args.app_id,
-          ...one ? results[0] : { results },
-          ...granted.length ? { granted_app_access: granted, note: grantNote } : {}
-        };
-        return ok(body);
-      } catch (error) {
-        return fail(error);
-      }
-    }
-  };
-}
-var appPermissions = [
-  {
-    action: "list_screens",
-    name: "list_app_permission_screens",
-    title: "List App Screen Permissions",
-    description: "Read the Code mode screens and their access restrictions for one app. Does not change access.",
-    required: ["app_id"],
-    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false }
-  },
-  {
-    action: "list_queries",
-    name: "list_app_permission_queries",
-    title: "List App Query Permissions",
-    description: "Read the queries and their access restrictions for one app. Does not change access.",
-    required: ["app_id"],
-    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false }
-  },
-  {
-    action: "list_subjects",
-    name: "list_app_permission_subjects",
-    title: "List App Permission Subjects",
-    description: "List users and groups eligible for resource access rules in one app. Subjects must already have app access. ToolJet permissions and license gates apply.",
-    required: ["app_id"],
-    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false }
-  },
-  {
-    action: "get",
-    name: "get_app_resource_permission",
-    title: "Get App Resource Permission",
-    description: "Read server-enforced access for one page, query, or component belonging to the selected app. Use exact resource IDs from get_app_summary.",
-    required: ["app_id", "resource_type", "resource_id"],
-    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false }
-  },
-  {
-    action: "set",
-    name: "set_app_resource_permission",
-    title: "Set App Resource Permission",
-    description: "Replace access to one app page, query, or component with selected users or groups. Supply user_ids for access_type users or group_ids for groups, never both. Requires confirm:true after explicit approval of the exact rule; existing app access and license gates still apply.",
-    required: ["app_id", "resource_type", "resource_id", "access_type", "confirm"],
-    optional: ["user_ids", "group_ids"],
-    annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false }
-  },
-  {
-    action: "clear",
-    name: "clear_app_resource_permission",
-    title: "Clear App Resource Permission",
-    description: "Remove a resource access restriction, broadening access to every user who can access the app. Requires confirm:true after explicit approval of this exact page, query, or component.",
-    required: ["app_id", "resource_type", "resource_id", "confirm"],
-    annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false }
-  }
-];
-function appPermissionActionTools(source) {
-  return exposeActions(source, appPermissions);
-}
 export {
   PartialWriteError as P,
   ReleaseScanTimeout as R,
-  TOOLJET_DB_DATA_TYPES as T,
+  ToolJetHttpError as T,
   WORKSPACE_ACCESS_KEYS as W,
   WORKSPACE_PERMISSION_KEYS as a,
-  invalidSeedTimestamps as b,
+  TOOLJET_DB_DATA_TYPES as b,
   componentRef as c,
-  completedPartialWrites as d,
-  createClient as e,
-  createAppTool as f,
-  manageThemeTool as g,
-  projectAppSettings as h,
+  invalidSeedTimestamps as d,
+  completedPartialWrites as e,
+  createClient as f,
+  workflowOperations as g,
   indexComponentReferences as i,
-  compactTheme as j,
-  pageSettingProperties as k,
-  literalCanvasColor as l,
-  manageAppPermissionsTool as m,
   normalizeType as n,
-  ToolJetHttpError as o,
-  projectJavascriptRuntime as p,
-  appPermissionActionTools as q,
-  workflowOperations as r,
-  themeActionTools as t,
   validateTableBatch as v,
   workspaceAccessKeys as w
 };

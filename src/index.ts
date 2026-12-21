@@ -9,6 +9,7 @@ import { buildServer, buildStdioServer, buildUnconfiguredServer, packsReady } fr
 import { CLI_MIN_NODE, CLI_WORDS } from './cli/words.js';
 import { isLoopbackHost, readJsonBody } from './httpServer.js';
 import { refuseForeignRequest } from './requestOrigin.js';
+import { startPrivateConnector } from './privateOAuthConnector.js';
 import { createOAuthHttpServer, oauthHttpOptionsFromEnv } from './oauthHttp.js';
 import { bearerValue, checkBearerToken } from './httpAuth.js';
 import { isBuildToken, mintAuthorized, mintBuildToken, mintSecret, resolveBuildToken, revokeBuildToken } from './buildTokens.js';
@@ -310,6 +311,25 @@ async function serveHttp(): Promise<void> {
 }
 
 async function main(): Promise<void> {
+  if (process.argv[2] === '--private-oauth-connector') {
+    const options = oauthHttpOptionsFromEnv();
+    const credential = process.env.TOOLJET_MCP_INSTALLATION_KEY;
+    if (!options || !credential) throw new Error('Private OAuth connector settings are missing');
+    const close = await startPrivateConnector(options, credential);
+    const shutdown = () => {
+      process.removeListener('disconnect', shutdown);
+      close();
+      if (process.connected) process.disconnect?.();
+    };
+    if (process.send) {
+      process.once('disconnect', shutdown);
+      if (!process.connected) shutdown();
+    }
+    process.once('SIGTERM', shutdown);
+    process.once('SIGINT', shutdown);
+    return;
+  }
+
   // `tj` enters here too: branch before any transport claims stdout for JSON-RPC.
   if (CLI_WORDS.has(process.argv[2] ?? '')) {
     // The CLI ships as its own file, so the server never loads its prompt library, which needs a newer Node.

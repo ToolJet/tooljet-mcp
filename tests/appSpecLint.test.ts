@@ -36,6 +36,7 @@ describe('lint_app_spec', () => {
 
   it('resolves an exact unique datasource name within the version and pins the ID in the plan', async () => {
     const client = {
+      getQueryAppSummary: vi.fn().mockResolvedValue({ build_mode: 'visual' }),
       listDatasources: vi.fn().mockResolvedValue([{ id: 'js-source', name: 'runjsdefault', kind: 'runjs' }]),
     } as unknown as ToolJetClient;
     const query = { datasource_name: 'runjsdefault', name: 'transform', options: { code: 'return 1;' } };
@@ -59,7 +60,10 @@ describe('lint_app_spec', () => {
     ['spliced ID is not repaired', { datasource_id: 'js-spliced' }, [{ id: 'js-source', name: 'runjsdefault', kind: 'runjs' }]],
     ['kind mismatch', { datasource_name: 'runjsdefault', kind: 'tooljetdb' }, [{ id: 'js-source', name: 'runjsdefault', kind: 'runjs' }]],
   ])('refuses %s without issuing a plan token', async (_label, selector, sources) => {
-    const client = { listDatasources: vi.fn().mockResolvedValue(sources) } as unknown as ToolJetClient;
+    const client = {
+      listDatasources: vi.fn().mockResolvedValue(sources),
+      getQueryAppSummary: vi.fn().mockResolvedValue({ build_mode: 'visual' }),
+    } as unknown as ToolJetClient;
     const body = textOf(await lintAppSpecTool(client).handler({
       version_id: 'v1', queries: [{ ...selector, name: 'transform', options: { code: 'return 1;' } }],
     }));
@@ -290,7 +294,7 @@ describe('lint_app_spec', () => {
     expect(body.ok).toBe(true);
     expect(body.counts).toMatchObject({ pages: 1, components: 2, queries: 0, events: 1 });
     expect(body.warnings.join(' ')).not.toMatch(/no query is named "returnsPage"/i);
-    expect(client.getAppSummary).toHaveBeenCalledWith('app1');
+    expect(client.getAppSummary).toHaveBeenCalledWith('app1', 'v1');
   });
 
   it('does not duplicate planned switch-page handlers into persisted chains', async () => {

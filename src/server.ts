@@ -1,10 +1,11 @@
 import { loadInstalledPacks } from './packCatalog.js';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { ListResourcesRequestSchema } from '@modelcontextprotocol/sdk/types.js';
 import { loadConfig, type Config, type RequestIdentity } from './config.js';
 import { createAuth } from './auth.js';
 import { createClient, type ToolJetClient } from './tooljetClient.js';
 import { registerTools } from './tools/index.js';
-import { refreshCatalogResources, registerCatalogResources } from './catalogResources.js';
+import { refreshCatalogResources, registerCatalogResources, withoutPackVersions } from './catalogResources.js';
 import { inPackSet, newPackSet, type PackSet } from './packScope.js';
 import { SERVER_INFO } from './brand.js';
 import { createProfileSession } from './profiles/session.js';
@@ -22,7 +23,8 @@ import { clearAppPlans } from './appPlanStore.js';
 /** Settles when the workspace's component packs are in the catalogue (or failed to load): the last server built. */
 export let packsReady: Promise<string[]> = Promise.resolve([]);
 
-/** How long a tool call waits for its workspace's packs before it runs with the offline catalogue. */
+/** How long a tool call, a resource read or a resource list waits for its workspace's packs before it answers with
+ *  the offline catalogue. */
 const PACKS_WAIT_MS = 8000;
 
 /**
@@ -30,10 +32,19 @@ const PACKS_WAIT_MS = 8000;
  * packs are read (bounded), so a request sees its own workspace's packs and never another's.
  */
 function scopeHandlers(server: McpServer, packs: PackSet, ready: () => Promise<unknown>): void {
-  const settled = async (): Promise<void> => {
+  // A stdio chat reads its packs again on every login, so the wait follows whichever read is current.
+  const finished = new WeakSet<Promise<unknown>>();
+  /** Waits (bounded) for the packs; true when they were read in time, false when the wait ran out first. */
+  const settled = async (): Promise<boolean> => {
+    const current = ready();
+    if (finished.has(current)) return true;
     let timer: NodeJS.Timeout | undefined;
-    await Promise.race([ready(), new Promise((resolve) => (timer = setTimeout(resolve, PACKS_WAIT_MS)))]);
+    const inTime = await Promise.race([
+      current.then(() => (finished.add(current), true)),
+      new Promise<boolean>((resolve) => (timer = setTimeout(() => resolve(false), PACKS_WAIT_MS))),
+    ]);
     clearTimeout(timer);
+    return inTime;
   };
   const registerTool = server.registerTool.bind(server) as (...args: unknown[]) => unknown;
   (server as unknown as { registerTool: unknown }).registerTool = (name: string, config: unknown, callback: (...args: unknown[]) => unknown) =>
@@ -49,6 +60,21 @@ function scopeHandlers(server: McpServer, packs: PackSet, ready: () => Promise<u
       return inPackSet(packs, () => callback(...a));
     });
   };
+  // resources/list answers from each resource's registered metadata, and the catalog resources' data_version there
+  // must name what a read of this server returns, packs included (catalogResources.ts re-lists once they are read).
+  // The shared HTTP server builds a fresh server per request, so a list answered without this wait always predates
+  // the packs: it advertised the data file's versions while every read (which waits) served the packs', and a client
+  // that holds the two to each other (the agent's page compiler) refused the catalog on every workspace with packs.
+  // When the wait runs out first, the versions the packs decide are left out of the list rather than guessed: a read
+  // that comes after may already see the packs, and such a client then reads instead of matching a stale version.
+  const protocol = server.server;
+  const setRequestHandler = protocol.setRequestHandler.bind(protocol) as (...args: unknown[]) => unknown;
+  (protocol as unknown as { setRequestHandler: unknown }).setRequestHandler = (schema: unknown, handler: (...a: unknown[]) => unknown) =>
+    setRequestHandler(schema, methodOf(schema) !== LIST_RESOURCES ? handler : async (...a: unknown[]) => {
+      const inTime = await settled();
+      const listed = await inPackSet(packs, () => handler(...a));
+      return inTime ? listed : withoutPackVersions(listed);
+    });
 }
 
 /** Never rejects; a failed read yields no packs. */
@@ -69,20 +95,23 @@ function readPacks(packSet: PackSet, client: ToolJetClient): Promise<string[]> {
   );
 }
 
+const LIST_RESOURCES = ListResourcesRequestSchema.shape.method.value;
+const methodOf = (schema: unknown): unknown => (schema as { shape?: { method?: { value?: unknown } } } | undefined)?.shape?.method?.value;
+
 /**
  * `hosted`: this request came over HTTP, so only the credential it brought may act for it. On stdio the process belongs to
  * one build and its configured credential is that build's.
  */
 export function buildServer(
   identity?: RequestIdentity,
-  { hosted = false, requireIdentity = false }: { hosted?: boolean; requireIdentity?: boolean } = {}
+  { hosted = false, requireIdentity = false, apiToolsOnly = false }: { hosted?: boolean; requireIdentity?: boolean; apiToolsOnly?: boolean } = {}
 ): McpServer {
   // requireIdentity: a shared server's request with no identity must never fall back to this process's credential.
   if (requireIdentity && !identity) throw new Error('This request names no user, and this server never acts with its own credential.');
   const config = loadConfig(identity);
   return createConfiguredServer(config, hosted
     ? { sessionToken: identity?.sessionToken, pat: identity?.pat }
-    : { sessionToken: config.sessionToken, pat: config.pat });
+    : { sessionToken: config.sessionToken, pat: config.pat }, apiToolsOnly);
 }
 
 /** Claude supplies a complete configuration without reading ambient credentials. */
@@ -90,7 +119,7 @@ export function buildConfiguredServer(config: Config): McpServer {
   return createConfiguredServer(config, { sessionToken: config.sessionToken, pat: config.pat });
 }
 
-function createConfiguredServer(config: Config, credential: { sessionToken?: string; pat?: string }): McpServer {
+function createConfiguredServer(config: Config, credential: { sessionToken?: string; pat?: string }, apiToolsOnly = false): McpServer {
   const auth = createAuth(config);
   const client = createClient(auth, config);
   // The workspace's component packs join this server's catalogue once read (packCatalog.ts, packScope.ts); index.ts
@@ -108,7 +137,7 @@ function createConfiguredServer(config: Config, credential: { sessionToken?: str
     credential,
     apiUrl: config.apiUrl,
     appUrl: config.appUrl,
-  });
+  }, apiToolsOnly);
   inPackSet(packSet, () => registerCatalogResources(server));
 
   return server;
@@ -144,7 +173,7 @@ export function buildStdioServer(): McpServer {
   });
   const server = new McpServer(SERVER_INFO);
   scopeHandlers(server, packSet, () => ready);
-  registerTools(server, client, undefined, code, session);
+  registerTools(server, client, undefined, code, false, session);
   inPackSet(packSet, () => registerCatalogResources(server));
   // The client names itself in the handshake, before any tool call.
   server.server.oninitialized = () => session.onClient(server.server.getClientVersion()?.name);

@@ -1,5 +1,5 @@
 import { createRequire } from "node:module";
-import { e9 as TOOLJET_MCP_VERSION, eM as shimState, eN as shimPath, eO as installedBundlePath, eP as writeShim, eQ as shimOnPath, el as loadStore, eR as profilesPath, eS as isInstalled, eT as homeDir, eU as removeShim, eV as removeHome, eW as removeInstalled, eX as selfCommand, ew as assertProfileName, eY as settleUrl, ey as saveProfile, eZ as checkLogin, eB as updateStore, e_ as runningBundle, e$ as installBundle, e7 as __toESM, eA as CLOUD_URL, ev as nextName, f0 as normalizeUrl, f1 as readClipboard, f2 as clearClipboard, f3 as withUiAddress, en as hostOf, f4 as AGENT_LABEL_VAR, f5 as launch, e6 as __commonJS, f6 as isPlaceholder, et as importCredential, e8 as __require, f7 as tokenOnClipboard, f8 as REPO_URL } from "./chunk-Bl-zynnH.js";
+import { b0 as TOOLJET_MCP_VERSION, bG as shimState, bH as shimPath, bI as installedBundlePath, bJ as writeShim, bK as shimOnPath, b9 as loadStore, bL as profilesPath, bM as isInstalled, bN as homeDir, bO as removeShim, bP as removeHome, bQ as removeInstalled, bR as selfCommand, bm as assertProfileName, bS as settleUrl, bo as saveProfile, bT as checkLogin, br as updateStore, bU as runningBundle, bV as installBundle, aJ as __toESM, bq as CLOUD_URL, bl as nextName, bW as normalizeUrl, bX as readClipboard, bY as clearClipboard, bZ as withUiAddress, bb as hostOf, b_ as AGENT_LABEL_VAR, b$ as launch, aH as __commonJS, c0 as isPlaceholder, bj as importCredential, aI as __require, c1 as tokenOnClipboard, c2 as REPO_URL } from "./chunk-C_H7AB5S.js";
 import { existsSync, readFileSync, copyFileSync, statSync, mkdirSync, writeFileSync, renameSync } from "node:fs";
 import { parseArgs, styleText } from "node:util";
 import { homedir } from "node:os";
@@ -8,9 +8,9 @@ import process$1, { stdin, stdout } from "node:process";
 import * as f$1 from "node:readline";
 import f$1__default from "node:readline";
 import { ReadStream } from "node:tty";
-import "node:crypto";
-import "node:url";
 import "node:async_hooks";
+import "node:url";
+import "node:crypto";
 import "node:fs/promises";
 import "node:child_process";
 createRequire(import.meta.url);

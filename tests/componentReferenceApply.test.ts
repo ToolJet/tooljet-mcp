@@ -17,6 +17,9 @@ function appHarness() {
   const state: AppSummary = { app_id: 'studio', version_id: 'draft', name: 'Archive', pages: [], queries: [], events: [] };
   const writes: string[] = [];
   const http = vi.fn(async (url: string, init?: RequestInit) => {
+    if ((!init?.method || init.method === 'GET') && url === '/api/v2/apps/studio/versions/draft?mode=edit') {
+      return Response.json({ id: state.app_id, editing_version: { id: state.version_id }, events: state.events });
+    }
     if (!init?.method || init.method === 'GET') throw new Error(`Unexpected read: ${url}`);
     writes.push(`${init.method} ${url}`);
     if (init.method === 'DELETE' && /\/events\//.test(url)) {

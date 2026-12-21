@@ -1,12 +1,18 @@
 import { createRequire } from "node:module";
-import { ax as external_exports, ay as fail, aA as ok } from "./chunk-Cu0IcNBT.js";
+import { f as isCodeModeApp, r as readVersionForWrite, s as sameVersionId, m as browserUserQueryProblems, p as paintsDarkCanvasInLightMode, n as nodeCatalog, o as validateGraph, q as specSchema, t as compileGraph, u as assertWorkflowJavaScript, w as controlFlowEdges, x as humanConfigurationErrors } from "./chunk-B3kH3ld-.js";
+import { T as ToolJetHttpError } from "./chunk-D_ELp21B.js";
+import { w as savedComponentLibrary, v as checkedLibrarySelection, i as defaultPack, C as COMPONENT_PACK_DESCRIPTION } from "./chunk-CT0RDQsB.js";
+import { au as external_exports, av as fail, ax as ok, aA as exposeActions } from "./chunk-DFROtuTj.js";
+import { aV as currentBranchId } from "./chunk-C_H7AB5S.js";
 import { execFile, execFileSync } from "node:child_process";
-import { promisify } from "node:util";
+import { promisify, isDeepStrictEqual } from "node:util";
 import { AsyncLocalStorage } from "node:async_hooks";
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { rmSync, mkdtempSync, existsSync, mkdirSync, writeFileSync, readFileSync, statSync, readdirSync, renameSync, lstatSync, realpathSync, utimesSync, openSync, closeSync } from "node:fs";
 import { tmpdir, homedir } from "node:os";
 import { join, relative, sep, dirname, resolve, basename, isAbsolute } from "node:path";
+import { fileURLToPath } from "node:url";
+import { e as normalizeQueryOptions, n as normalizeToolJetDbSqlMode, f as normalizeQueryToggles, v as validateQueryOptions, i as issueMessages } from "./chunk-BgnlQnay.js";
 createRequire(import.meta.url);
 var positive = (name, fallback) => {
   const value = Number(process.env[name]);
@@ -137,39 +143,6 @@ function cleanOldProjects(root2) {
   }
 }
 var CLI_HOME_PREFIX = HOME_PREFIX;
-var BROWSER_USER = /\{\{[^}]*?\bglobals\s*\.\s*currentUser\b/;
-function browserUserBindings(options, path = []) {
-  if (typeof options === "string")
-    return BROWSER_USER.test(options) ? [path.join(".") || "options"] : [];
-  if (Array.isArray(options))
-    return options.flatMap((value, index) => browserUserBindings(value, [...path, String(index)]));
-  if (options && typeof options === "object") {
-    return Object.entries(options).flatMap(([key, value]) => browserUserBindings(value, [...path, key]));
-  }
-  return [];
-}
-function browserUserMessage(queryName, paths) {
-  return `Query "${queryName}": ${paths.join(", ")} ${paths.length > 1 ? "read" : "reads"} {{globals.currentUser.*}}, which the viewer's browser resolves and sends with the run, so anyone can send another user's email. In a Code mode app use {{globals.server.currentUser.*}} (email, id, firstName, groups), which ToolJet resolves on the server, for own-row filters and every "who" column (requester, approver, actor).`;
-}
-var CODE_PAGE_TRUE = /* @__PURE__ */ new Set([true, "true", "{{true}}"]);
-function isCodeModeApp(app) {
-  if (app?.build_mode === "code" || app?.buildMode === "code")
-    return true;
-  for (const page of Array.isArray(app?.pages) ? app.pages : []) {
-    for (const entry of Object.values(page?.components ?? {})) {
-      if (CODE_PAGE_TRUE.has(entry?.component?.definition?.properties?.codePage?.value))
-        return true;
-    }
-  }
-  return false;
-}
-function browserUserQueryProblems(app) {
-  const queries = Array.isArray(app?.data_queries) ? app.data_queries : [];
-  return queries.flatMap((query) => {
-    const paths = browserUserBindings(query?.options ?? {});
-    return paths.length ? [browserUserMessage(String(query?.name ?? query?.id ?? "query"), paths)] : [];
-  });
-}
 var TS_LINE = /^(\S+?):(\d+):(\d+) - error (TS\d+): (.*)$/;
 var ESBUILD_LINE = /^(\S+?):(\d+):(\d+): ERROR: (.*)$/;
 var CSS_IN_PLUGIN = /^\[plugin: [\w-]+\] (?:.*\/frontend\/)?(\S+?\.css):(\d+):(\d+): (.*)$/;
@@ -749,7 +722,10 @@ var inScope = (context, handler) => async (args) => {
     const workspace = await context.workspaceId();
     if (!SAFE_WORKSPACE.test(workspace))
       throw new Error("This request has no valid workspace.");
-    return await scope.run({ ...context, workspace, deployment, authorized: authorizedFor(context) }, () => handler(args));
+    const { sessionToken, pat } = context.credential;
+    const reader = sha(sessionToken ? `session:${sessionToken}` : `pat:${pat}`);
+    const { authorized, versions } = cachesFor(context);
+    return await scope.run({ ...context, workspace, deployment, reader, authorized, versions }, () => handler(args));
   } catch (err) {
     return fail(err);
   }
@@ -758,15 +734,15 @@ var grantTtlMs = () => {
   const ttl = Number(process.env.MCP_CODE_APP_AUTH_TTL_MS ?? 3e4);
   return Number.isFinite(ttl) && ttl >= 0 ? ttl : 3e4;
 };
-var authorizations = /* @__PURE__ */ new WeakMap();
-var authorizedFor = (context) => {
-  const known = authorizations.get(context) ?? /* @__PURE__ */ new Map();
-  authorizations.set(context, known);
+var callerCaches = /* @__PURE__ */ new WeakMap();
+var cachesFor = (context) => {
+  const known = callerCaches.get(context) ?? { authorized: /* @__PURE__ */ new Map(), versions: /* @__PURE__ */ new Map() };
+  callerCaches.set(context, known);
   return known;
 };
-var authorizeApp = async (appId, need) => {
+var authorizeApp = async (appId, need, requestedId) => {
   const active = current();
-  const key = `${active.deployment}\0${active.workspace}\0${appId}`;
+  const key = `${editingVersionKey(appId)}\0${requestedId ?? ""}`;
   const known = active.authorized.get(key);
   if (known && Date.now() - known.at < grantTtlMs() && known[need])
     return;
@@ -783,7 +759,8 @@ var authorizeApp = async (appId, need) => {
   if (app?.type === "module") {
     throw new Error(`App ${appId} is a module, and Code mode is for apps only: its code cannot be read, changed, built or installed here. Nothing was changed. For a Code mode build, create an app with create_app build_mode "code".`);
   }
-  const versionId = app?.editing_version?.id ?? app?.editingVersion?.id;
+  const versionId = requestedId ?? app?.editing_version?.id ?? app?.editingVersion?.id;
+  rememberEditingVersion(appId, app);
   let access;
   try {
     if (!versionId)
@@ -842,10 +819,11 @@ var projectsForApp = (appId) => {
 };
 var APP_ID = external_exports.string().uuid().optional().describe("The app's id: finds its project, so you never have to know the folder name");
 var PROJECT_NAME = external_exports.string().regex(NAME).optional().describe("The project folder, when you know it; app_id is enough");
+var VERSION_ID = external_exports.string().uuid().optional().describe("The app version to work on: the one open in the editor. Leave it out for the app's draft (with git sync, this request's branch draft).");
 var locateProject = async (args, need) => {
   let dir;
   if (args.app_id) {
-    await authorizeApp(args.app_id, need);
+    await authorizeApp(args.app_id, need, args.version_id);
     const [found] = projectsForApp(args.app_id);
     if (!found)
       throw new Error(`no Code mode project for app ${args.app_id}; call code_app_scaffold with this app_id`);
@@ -858,7 +836,7 @@ var locateProject = async (args, need) => {
     const owner = appIdOf(legacy ?? dir);
     if (!owner)
       throw new Error(`no app project "${args.name}"; call code_app_scaffold first`);
-    await authorizeApp(owner, need);
+    await authorizeApp(owner, need, args.version_id);
     if (legacy) {
       mkdirSync(root(), { recursive: true });
       renameSync(legacy, dir);
@@ -1077,11 +1055,14 @@ function codeAppScaffoldTool(context) {
       name: external_exports.string().regex(NAME).describe("Project folder: lowercase letters, digits and hyphens, e.g. inventory-console"),
       display_name: external_exports.string().min(1).max(100).describe(`The app's name; an app still called "Untitled App" is renamed to it`),
       app_id: external_exports.string().uuid().describe("The app from create_app"),
-      rename_from: external_exports.string().max(100).optional().describe("Set by ToolJet; leave it out")
+      rename_from: external_exports.string().max(100).optional().describe("Set by ToolJet; leave it out"),
+      version_id: VERSION_ID
     },
     handler: inScope(context, async (args) => {
       try {
-        await authorizeApp(args.app_id, "edit");
+        await authorizeApp(args.app_id, "edit", args.version_id);
+        if (args.version_id)
+          await requestedVersion(args.app_id, args.version_id, "edit");
         cleanOldProjects(baseRoot());
         const [existing] = projectsForApp(args.app_id);
         let name = args.name;
@@ -1105,6 +1086,8 @@ function codeAppScaffoldTool(context) {
             if (install.code !== 0)
               throw new Error(`tooljet app install failed: ${install.output}`);
           }
+          if (await followRequestVersion(dir, args.version_id, "edit"))
+            await ensureFresh(dir);
           const pull = await cli(dir, ["app", "pull"]);
           if (pull.code !== 0)
             throw new Error(`tooljet app pull failed: ${pull.output}`);
@@ -1203,8 +1186,20 @@ async function syncEditorEdits(dir, { force = false } = {}) {
 var freshProjects = /* @__PURE__ */ new Set();
 var nothingStored = /* @__PURE__ */ new Set();
 var scaffoldHashes = /* @__PURE__ */ new Map();
-var readHashes = /* @__PURE__ */ new Map();
-var ownWrites = /* @__PURE__ */ new Map();
+var fileReaders = /* @__PURE__ */ new Map();
+var lastRead = (dir, rel) => fileReaders.get(readKey(dir, rel))?.get(current().reader);
+function rememberFile(dir, rel, content, action) {
+  const key = readKey(dir, rel);
+  const readers = fileReaders.get(key) ?? /* @__PURE__ */ new Map();
+  const { reader } = current();
+  const hash = sha(content);
+  const ownWrite = action === "read" ? readers.get(reader)?.ownWrite : hash;
+  readers.delete(reader);
+  if (readers.size >= 32)
+    readers.delete(readers.keys().next().value);
+  readers.set(reader, { hash, moved: action === "edit", ownWrite });
+  fileReaders.set(key, readers);
+}
 var lastSynced = /* @__PURE__ */ new Map();
 var readSyncWindowMs = () => Number(process.env.MCP_CODE_APP_READ_SYNC_MS ?? 2e4);
 var syncedRecently = (dir) => Date.now() - (lastSynced.get(dir) ?? -Infinity) < readSyncWindowMs();
@@ -1234,9 +1229,19 @@ function noteWrite(dir) {
   markAgentWrites(dir);
 }
 async function ensureFresh(dir) {
-  if (freshProjects.has(dir))
+  const switched = switchedVersion.has(dir);
+  if (freshProjects.has(dir) && !switched)
     return {};
-  const sync = await syncEditorEdits(dir, { force: !unstoredWrites(dir) });
+  const sync = await syncEditorEdits(dir, { force: switched || !unstoredWrites(dir) });
+  if (switched) {
+    if (sync.sync_warning)
+      throw new Error(`This request's branch draft could not be loaded into the project, so nothing was changed. ${sync.sync_warning}`);
+    if (nothingStored.has(dir))
+      throw new Error("This request's branch draft has no stored code, and the project holds another branch's code, so nothing was changed. Open the app on this branch in ToolJet, then try again.");
+    switchedVersion.delete(dir);
+    wroteHere.delete(dir);
+    clearAgentWrites(dir);
+  }
   if (!sync.sync_warning)
     freshProjects.add(dir);
   return sync;
@@ -1287,7 +1292,6 @@ async function fullScan(dir) {
 }
 function resetCodeSession(context) {
   resetCodeSessionForTests();
-  authorizations.delete(context);
   if (cliHome)
     oldHomes.push(cliHome);
   cliHome = void 0;
@@ -1296,12 +1300,13 @@ function resetCodeSessionForTests() {
   freshProjects.clear();
   nothingStored.clear();
   scaffoldHashes.clear();
-  readHashes.clear();
-  ownWrites.clear();
+  fileReaders.clear();
   wroteHere.clear();
   lastSynced.clear();
   prefetchedScans.clear();
   sdkCopied.clear();
+  switchedVersion.clear();
+  callerCaches = /* @__PURE__ */ new WeakMap();
 }
 var sdkCopied = /* @__PURE__ */ new Set();
 async function copySdkIn(dir) {
@@ -1349,23 +1354,111 @@ function changedLines(before, after) {
   return changed;
 }
 var clip = (line) => line.trim().length > 100 ? `${line.trim().slice(0, 100)}...` : line.trim();
-var lineAt = (text, index) => text.slice(0, index).split("\n").length;
-function findHint(content, find) {
-  const lines = content.split("\n");
+function lineFinder(text) {
+  const starts = [0];
+  for (let i = text.indexOf("\n"); i >= 0; i = text.indexOf("\n", i + 1))
+    starts.push(i + 1);
+  return (index) => {
+    let lo = 0;
+    let hi = starts.length - 1;
+    while (lo < hi) {
+      const mid = lo + hi + 1 >> 1;
+      if (starts[mid] <= index)
+        lo = mid;
+      else
+        hi = mid - 1;
+    }
+    return lo + 1;
+  };
+}
+var startsOf = (text, find) => {
   const at = [];
-  for (let i = content.indexOf(find); i >= 0 && at.length < 6; i = content.indexOf(find, i + 1))
-    at.push(lineAt(content, i));
+  if (!find)
+    return at;
+  const fail2 = new Int32Array(find.length);
+  for (let i = 1, k = 0; i < find.length; i++) {
+    while (k > 0 && find[i] !== find[k])
+      k = fail2[k - 1];
+    if (find[i] === find[k])
+      k++;
+    fail2[i] = k;
+  }
+  if (fail2[find.length - 1] === 0) {
+    for (let i = text.indexOf(find); i >= 0; i = text.indexOf(find, i + find.length))
+      at.push(i);
+    return at;
+  }
+  for (let i = 0, k = 0; i < text.length; i++) {
+    if (k === 0) {
+      i = text.indexOf(find[0], i);
+      if (i < 0)
+        break;
+    }
+    while (k > 0 && text[i] !== find[k])
+      k = fail2[k - 1];
+    if (text[i] === find[k])
+      k++;
+    if (k === find.length) {
+      at.push(i - k + 1);
+      k = fail2[k - 1];
+    }
+  }
+  return at;
+};
+var linesOf = (find) => find.replace(/\r?\n$/, "").split(/\r?\n/);
+var endsWithBreak = (text) => /\r?\n$/.test(text);
+var bare = (line) => {
+  let a = 0;
+  let b = line.length;
+  while (a < b && (line[a] === " " || line[a] === "	"))
+    a++;
+  while (b > a && (line[b - 1] === " " || line[b - 1] === "	" || line[b - 1] === "\r"))
+    b--;
+  return line.slice(a, b);
+};
+function looseStarts(lines, find) {
+  const wanted = linesOf(find).map(bare);
+  if (!wanted.some(Boolean))
+    return [];
+  if (lines.length * wanted.length > ALIGN_LIMIT)
+    return void 0;
+  const end = lines.length - (endsWithBreak(find) ? 1 : 0);
+  const trimmed = lines.map(bare);
+  const starts = [];
+  for (let i = 0; i + wanted.length <= end; i++)
+    if (wanted.every((w, k) => trimmed[i + k] === w))
+      starts.push(i);
+  return starts;
+}
+function nearest(candidates, line) {
+  let best = Infinity;
+  let tied = [];
+  for (const c of candidates) {
+    const d = line < c.line ? c.line - line : line > c.last ? line - c.last : 0;
+    if (d < best)
+      [best, tied] = [d, [c]];
+    else if (d === best)
+      tied.push(c);
+  }
+  return tied.length === 1 ? { pick: tied[0], tied } : { tied };
+}
+function findHint(content, find, showLines = false, asRead = true, offerNearLine = asRead) {
+  const lines = content.split("\n");
+  const lineAt = lineFinder(content);
+  const at = startsOf(content, find).slice(0, 6).map(lineAt);
   if (at.length > 1) {
     const shown = at.slice(0, 5).map((n) => `line ${n}${n > 1 ? ` (after "${clip(lines[n - 2])}")` : ""}`);
-    return ` It is at ${shown.join("; ")}${at.length > 5 ? "; and more" : ""}. Add a neighbouring line to the find so it matches one place.`;
+    const sameLine = new Set(at).size < at.length;
+    return ` It is at ${shown.join("; ")}${at.length > 5 ? "; and more" : ""}. Add a neighbouring line to the find so it matches one place` + (offerNearLine && !sameLine ? ", or send near_line with the line of the one to change" : "") + " (replace_all: true changes every one).";
   }
   if (at.length === 1)
     return "";
-  const wanted = find.split("\n").map((l) => l.trim());
-  const trimmed = lines.map((l) => l.trim());
-  const starts = trimmed.flatMap((l, i) => wanted.every((w, k) => trimmed[i + k] === w) ? [i + 1] : []);
+  const starts = (looseStarts(lines, find) ?? []).map((i) => i + 1);
   if (starts.length === 1)
     return ` The same lines are at line ${starts[0]} with different indentation or spacing; copy them exactly as the file has them.`;
+  if (starts.length > 1)
+    return ` The same lines, with other indentation, are at lines ${starts.slice(0, 5).join(", ")}: add a neighbouring line${offerNearLine ? ", or send near_line with the line of the one to change" : ""}.`;
+  const wanted = find.split("\n").map((l) => l.trim());
   const words = (l) => new Set(l.match(/[A-Za-z_$][\w$]*|\d+/g) ?? []);
   const key = wanted.reduce((a, b) => b.length > a.length ? b : a, "");
   const target = words(key);
@@ -1376,7 +1469,196 @@ function findHint(content, find) {
     const shared = [...target].filter((t) => w.has(t)).length;
     return { n: i + 1, l, score: shared / Math.max(target.size, w.size) };
   }).filter((x) => x.score >= 0.5).sort((a, b) => b.score - a.score).slice(0, 2);
-  return scored.length ? ` Closest: ${scored.map((x) => `line ${x.n}: "${clip(x.l)}"`).join("; ")}.` : "";
+  if (!scored.length)
+    return "";
+  const quotes = !find.includes('"') && scored.some((x) => x.l.includes('"')) ? ' The file has double quotes on those lines and the find has none: copy them as they are (\\" inside the JSON string), not left out or rewritten.' : "";
+  const closest = ` Closest: ${scored.map((x) => `line ${x.n}: "${clip(x.l)}"`).join("; ")}.${quotes}`;
+  if (!showLines)
+    return closest;
+  const size = Math.min(wanted.length + 4, 14);
+  let top = Math.max(1, scored[0].n - wanted.indexOf(key) - 2);
+  if (scored[0].n > top + size - 3)
+    top = Math.max(1, scored[0].n - size + 3);
+  const bottom = Math.min(lines.length, top + size - 1);
+  const cut = " [line cut here]";
+  const stretch = lines.slice(top - 1, bottom).map((l) => l.length > 200 ? `${l.slice(0, 200)}${cut}` : l);
+  const cutNote = stretch.some((l) => l.endsWith(cut)) ? `; "${cut.trim()}" is not in the file: copy only what comes before it` : "";
+  const which = asRead ? "as the file has them now" : "as this call's earlier edits left them (a refused call writes none of them)";
+  return `${closest} Lines ${top}-${bottom} ${which}${cutNote}:
+${stretch.join("\n")}`;
+}
+var REPLACE_ALL_LIMIT = 2e6;
+var spliceAt = (text, at, length, insert) => text.slice(0, at) + insert + text.slice(at + length);
+var indentOf = (line) => /^[ \t]*/.exec(line)[0];
+var ALIGN_LIMIT = 1e6;
+function sameLines(a, b) {
+  const pairs = /* @__PURE__ */ new Map();
+  const [n, m] = [a.length, b.length];
+  const longest = Array.from({ length: n + 1 }, () => new Uint32Array(m + 1));
+  for (let i = n - 1; i >= 0; i--)
+    for (let j = m - 1; j >= 0; j--)
+      longest[i][j] = a[i] === b[j] ? longest[i + 1][j + 1] + 1 : Math.max(longest[i + 1][j], longest[i][j + 1]);
+  for (let i = 0, j = 0; i < n && j < m; ) {
+    if (a[i] === b[j])
+      pairs.set(j++, i++);
+    else if (longest[i + 1][j] >= longest[i][j + 1])
+      i++;
+    else
+      j++;
+  }
+  return pairs;
+}
+function placeLooselyAt(before, lines, start, edit) {
+  const findLines = linesOf(edit.find);
+  const matched = lines.slice(start, start + findLines.length);
+  const span = matched.length > 1 ? `lines ${start + 1}-${start + matched.length}` : `line ${start + 1}`;
+  const replaceLines = edit.replace === "" ? [] : linesOf(edit.replace);
+  const copy = ` only with other whitespace: copy it exactly as the file has it`;
+  if (start === 0 && before.startsWith("\uFEFF"))
+    return { refusal: `the find matches ${span}${copy} (the file starts with a byte order mark).` };
+  if (findLines.length * replaceLines.length > ALIGN_LIMIT)
+    return { refusal: `the find matches ${span}${copy}, or send a smaller edit.` };
+  const first = findLines.findIndex((l) => bare(l));
+  const from = indentOf(findLines[first]);
+  const to = indentOf(matched[first]);
+  const shifted = (l) => {
+    const own = indentOf(l);
+    if (own.startsWith(from))
+      return to + l.slice(from.length);
+    if (from.startsWith(own) && to.endsWith(from.slice(own.length)))
+      return to.slice(0, to.length - (from.length - own.length)) + l.slice(own.length);
+    return void 0;
+  };
+  const offBy = (l, k) => {
+    const line = shifted(l);
+    return line === void 0 || indentOf(line) !== indentOf(matched[k]);
+  };
+  if (findLines.some((l, k) => bare(l) && bare(matched[k]) && offBy(l, k)))
+    return { refusal: `the find matches ${span} only with its lines indented differently from the file's, and not all by the same amount: copy them exactly as the file has them.` };
+  if (findLines.length === replaceLines.length && endsWithBreak(edit.find) === endsWithBreak(edit.replace) && findLines.every((line, i) => bare(line) === bare(replaceLines[i])))
+    return { refusal: `the find matches ${span} only with other whitespace, and the replace changes nothing but whitespace: copy the find exactly as the file has it.` };
+  if (from !== to && [...findLines, ...replaceLines].some((l) => l.includes("`")))
+    return { refusal: `the find matches ${span}${copy} (a template literal runs across its lines, and moving them would change its text).` };
+  const kept = sameLines(findLines, replaceLines);
+  let offset = 0;
+  for (let i = 0; i < start; i++)
+    offset += lines[i].length + 1;
+  const trailing = (l) => {
+    const end = l.endsWith("\r") ? l.length - 1 : l.length;
+    let from2 = end;
+    while (from2 > 0 && (l[from2 - 1] === " " || l[from2 - 1] === "	"))
+      from2--;
+    return l.slice(from2, end);
+  };
+  const rewritten = /* @__PURE__ */ new Set();
+  let [lastFind, lastReplace] = [-1, -1];
+  for (const [j, k] of [...kept.entries(), [replaceLines.length, findLines.length]]) {
+    if (j - lastReplace > 1)
+      for (let i = lastFind + 1; i < k; i++)
+        rewritten.add(i);
+    [lastFind, lastReplace] = [k, j];
+  }
+  const keptFind = new Set(kept.values());
+  const added = new Set(replaceLines.filter((_, j) => !kept.has(j)).map(bare));
+  findLines.forEach((l, k) => {
+    if (!keptFind.has(k) && added.has(bare(l)))
+      rewritten.add(k);
+  });
+  const ends = findLines.findIndex((l, k) => rewritten.has(k) && bare(matched[k]) !== "" && trailing(l) !== trailing(matched[k]));
+  if (ends >= 0)
+    return { refusal: `the find matches ${span}${copy} (line ${start + ends + 1} ends in other spaces or tabs than the find's, and the edit changes that line).` };
+  const out = [];
+  for (const [j, l] of replaceLines.entries()) {
+    const k = kept.get(j);
+    if (k !== void 0)
+      out.push(matched[k].replace(/\r$/, ""));
+    else if (!bare(l))
+      out.push(l);
+    else {
+      const line = shifted(l);
+      if (line === void 0)
+        return { refusal: `the find matches ${span}${copy}; line ${j + 1} of the replace cannot be indented to fit it.` };
+      out.push(line);
+    }
+  }
+  const eol = start < lines.length - 1 ? matched[0].endsWith("\r") ? "\r\n" : "\n" : /\r?\n/.exec(before)?.[0] ?? "\n";
+  const insert = out.join(eol) + (endsWithBreak(edit.replace) ? eol : "");
+  const withBreak = endsWithBreak(edit.find) && start + matched.length < lines.length;
+  const length = matched.reduce((n, l) => n + l.length + 1, 0) - 1 + (withBreak ? 1 : matched[matched.length - 1].endsWith("\r") ? -1 : 0);
+  return {
+    content: spliceAt(before, offset, length, insert),
+    note: `the find matched ${span} once indentation and trailing spaces were set aside; the lines it changed were indented to fit`
+  };
+}
+function placeEdit(before, edit, options = {}) {
+  if (!edit.find)
+    return { refusal: "the find is empty: send the text to change, copied from the file as it is now." };
+  if (edit.near_line && edit.replace_all)
+    return { refusal: "near_line picks one place and replace_all changes every one: send one of them." };
+  const usable = !options.changedInCall;
+  const anchored = usable && !options.movedSinceRead;
+  if (edit.near_line && !usable)
+    return { refusal: "near_line counts lines of the file as you read it, and an earlier change of this call already changed this file: add a neighbouring line to the find so it matches one place, or send this edit in a call of its own after reading the file again." };
+  if (edit.near_line && !anchored)
+    return { refusal: "near_line counts lines of the file as you last read it, and an edit written since then has moved them: add a neighbouring line to the find so it matches one place, or read the file again and send the line it has now." };
+  const lines = before.split("\n");
+  const lineCount = lines.length - (before.endsWith("\n") ? 1 : 0);
+  if (edit.near_line && edit.near_line > Math.max(lineCount, 1))
+    return { refusal: `near_line ${edit.near_line} is past the end of the file, which has ${lineCount} lines: send the line of the one to change.` };
+  const exact = startsOf(before, edit.find);
+  const splice = (at) => ({ content: spliceAt(before, at, edit.find.length, edit.replace) });
+  if (exact.length === 1 && !edit.near_line && !edit.replace_all)
+    return splice(exact[0]);
+  if (exact.length > 1 && !edit.near_line && !edit.replace_all)
+    return { refusal: `the find text appears ${exact.length} times; it must match exactly once (copy it from the file as it is now).${findHint(before, edit.find, options.showLines, usable, anchored)}` };
+  const lineAt = lineFinder(before);
+  const exactLines = new Set(exact.map(lineAt));
+  const scanned = anchored ? looseStarts(lines, edit.find) : [];
+  if (scanned === void 0 && edit.near_line)
+    return { refusal: "the file and the find are too long to look for copies with other indentation near near_line: add neighbouring lines so the find matches one place exactly, without near_line." };
+  const loose = scanned ?? [];
+  const looseOnly = loose.filter((i) => !exactLines.has(i + 1)).map((i) => i + 1);
+  if (edit.replace_all) {
+    if (!exact.length)
+      return { refusal: `replace_all changes the places the find occurs exactly, and it occurs 0 times (copy it from the file as it is now).${findHint(before, edit.find, options.showLines, usable, anchored)}` };
+    const parts = before.split(edit.find);
+    const count = parts.length - 1;
+    const size = before.length + count * (edit.replace.length - edit.find.length);
+    if (size > REPLACE_ALL_LIMIT)
+      return { refusal: `replace_all would change ${count} places and make the file ${size} characters long: send a narrower find.` };
+    const content = parts.join(edit.replace);
+    const notes = [
+      ...count > 1 ? [`replaced all ${count} places the find occurs`] : [],
+      ...count < exact.length ? [`matches that overlap were replaced once each: ${count} of ${exact.length}`] : [],
+      ...looseOnly.length ? ["replace_all changes exact copies only: lines that match it with other indentation were left as they are"] : []
+    ];
+    return { content, ...notes.length ? { note: notes.join("; ") } : {} };
+  }
+  if (edit.near_line) {
+    const size = linesOf(edit.find).length;
+    const candidates = [
+      ...exact.map((at) => ({ exact: true, at, line: lineAt(at), last: lineAt(at + edit.find.length - 1) })),
+      ...looseOnly.map((line) => ({ exact: false, at: line - 1, line, last: line + size - 1 }))
+    ];
+    if (candidates.length) {
+      const { pick, tied } = nearest(candidates, edit.near_line);
+      if (!pick) {
+        const at = [...new Set(tied.map((c) => c.line))];
+        return {
+          refusal: at.length === 1 ? `the find occurs ${tied.length} times on line ${at[0]}, and near_line cannot tell them apart: make the find longer, with the text around the one to change.` : `the find could mean lines ${at.join(" and ")}, equally near line ${edit.near_line}: send the line of the one to change.`
+        };
+      }
+      if (!pick.exact)
+        return placeLooselyAt(before, lines, pick.at, edit);
+      return candidates.length > 1 ? { ...splice(pick.at), note: `the find could mean ${candidates.length} places; changed the one at line ${pick.line}, nearest line ${edit.near_line}` } : splice(pick.at);
+    }
+  }
+  if (!exact.length && loose.length === 1)
+    return placeLooselyAt(before, lines, loose[0], edit);
+  const moved = !exact.length && usable && !anchored ? " An earlier write changed this file since you last read it, so only an exact match places an edit: read it again first (what this edit asks for may already be there)." : "";
+  return {
+    refusal: `the find text appears ${exact.length} times; it must match exactly once (copy it from the file as it is now).${moved}${findHint(before, edit.find, options.showLines, usable, anchored)}`
+  };
 }
 var isRewrite = (before, after) => {
   const changed = changedLines(before, after);
@@ -1389,23 +1671,25 @@ function codeAppReadFilesTool(context) {
     title: "Read Code Mode Files",
     annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: true },
     description: "Read a Code mode project. Without paths, lists its files; with paths, returns their contents (app.json, frontend/...). Edits saved in the ToolJet Code panel since the last install are brought into the project first." + USER_WORDS,
-    inputSchema: { app_id: APP_ID, name: PROJECT_NAME, paths: external_exports.array(external_exports.string()).optional() },
+    inputSchema: { app_id: APP_ID, name: PROJECT_NAME, version_id: VERSION_ID, paths: external_exports.array(external_exports.string()).optional() },
     handler: inScope(context, async (args) => {
       try {
         const dir = await locateProject(args, "read");
         return await onProject(dir, async () => {
-          if (!freshProjects.has(dir))
+          await followRequestVersion(dir, args.version_id, "read");
+          if (!args.version_id && !freshProjects.has(dir))
             await followDraft(dir);
           const sync = !freshProjects.has(dir) ? await ensureFresh(dir) : syncedRecently(dir) ? {} : await syncEditorEdits(dir);
           if (!args.paths?.length)
             return ok({ project_dir: dir, ...sync, files: listFiles(dir) });
-          const files = Object.fromEntries(args.paths.map((p) => {
+          const read = args.paths.map((p) => {
             const full = insideProject(dir, p);
             const rel = relative(dir, full).split(sep).join("/");
-            const content = readFileSync(full, "utf8");
-            readHashes.set(readKey(dir, rel), sha(content));
-            return [p, content];
-          }));
+            return { p, rel, content: readFileSync(full, "utf8") };
+          });
+          for (const { rel, content } of read)
+            rememberFile(dir, rel, content, "read");
+          const files = Object.fromEntries(read.map(({ p, content }) => [p, content]));
           return ok({ project_dir: dir, ...sync, files });
         });
       } catch (err) {
@@ -1419,12 +1703,21 @@ function codeAppWriteFilesTool(context) {
     name: "code_app_write_files",
     title: "Write Code Mode Files",
     annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
-    description: "Write into a Code mode project: app.json (name and routes [{id, path, title}]; its codePage stays as the scaffold set it), frontend/styles/theme.css (tokens), frontend/styles/global.css (page-wide rules and library overrides) and anything under frontend/src/. To change an existing file, read it first (code_app_read_files) and pass edits: [{ path, find, replace }] with the exact text to change; a file you wrote in this build needs no read first, and before the first install may be sent whole again. files: [{ path, content }] is for new files and for replacing a file still as the template left it, or for a rewrite the request needs (then rewrite: true, as well as the files). A write to a file that changed in the ToolJet editor since you read it is refused: read it again and apply your change to what is there. Read data with useAppQuery from ../tooljet.gen; write by awaiting a query's run({ ...parameters }); route with AppRouter, react-router <Routes>/<Route> whose paths are exactly app.json's, and routePath(id, params). A type_check in the result lists the project's type errors after this write: fix them before code_app_build. Then code_app_build." + USER_WORDS,
+    description: "Write into a Code mode project: app.json (name and routes [{id, path, title}]; its codePage stays as the scaffold set it), frontend/styles/theme.css (tokens), frontend/styles/global.css (page-wide rules and library overrides) and anything under frontend/src/. To change an existing file, read it first (code_app_read_files) and pass edits: [{ path, find, replace }] with the exact text to change, copied with its quotes; a find whose whole lines differ from the file only in indentation still lands in a file not edited since you read it (the replace is indented to fit), and one that occurs several times needs near_line (the line of the one to change) or replace_all: true; a file you wrote in this build needs no read first, and before the first install may be sent whole again. files: [{ path, content }] is for new files and for replacing a file still as the template left it, or for a rewrite the request needs (then rewrite: true, as well as the files). A write to a file that changed in the ToolJet editor since you read it is refused: read it again and apply your change to what is there. Read data with useAppQuery from ../tooljet.gen; write by awaiting a query's run({ ...parameters }); route with AppRouter, react-router <Routes>/<Route> whose paths are exactly app.json's, and routePath(id, params). A type_check in the result lists the project's type errors after this write: fix them before code_app_build. Then code_app_build." + USER_WORDS,
     inputSchema: {
       app_id: APP_ID,
       name: PROJECT_NAME,
+      version_id: VERSION_ID,
       files: external_exports.array(external_exports.object({ path: external_exports.string(), content: external_exports.string() })).max(40).optional(),
-      edits: external_exports.array(external_exports.object({ path: external_exports.string(), find: external_exports.string().min(1), replace: external_exports.string() })).max(60).optional().describe("Targeted changes to existing files: each find must appear exactly once in the file as it is now"),
+      edits: external_exports.array(external_exports.object({
+        path: external_exports.string(),
+        // Together can suppress escapes for quotes and line breaks when minLength is set.
+        // placeEdit checks for an empty find.
+        find: external_exports.string(),
+        replace: external_exports.string(),
+        near_line: external_exports.number().int().positive().optional().describe("When the find occurs several times: the line of the one to change (the nearest is changed)"),
+        replace_all: external_exports.boolean().optional().describe("Change every place the find occurs")
+      })).max(60).optional().describe("Targeted changes to existing files: each find must appear once in the file as it is now, unless near_line or replace_all says which"),
       rewrite: external_exports.boolean().optional().describe("Allow files to replace most of an existing file (only when the request needs it)")
     },
     handler: inScope(context, async (args) => {
@@ -1433,7 +1726,8 @@ function codeAppWriteFilesTool(context) {
         return await onProject(dir, async () => {
           if (!args.files?.length && !args.edits?.length)
             throw new Error(`Nothing was written: this call had no files and no edits, so it sent no code${args.rewrite ? " (rewrite: true only allows a rewrite, it carries none)" : ""}. Send the code in this call: files: [{ path, content }] with the whole file, or edits: [{ path, find, replace }].`);
-          if (!freshProjects.has(dir))
+          await followRequestVersion(dir, args.version_id, "edit");
+          if (!args.version_id && !freshProjects.has(dir))
             await followDraft(dir);
           const first = await ensureFresh(dir);
           const sync = first.editor_edits || first.sync_warning ? first : await syncEditorEdits(dir);
@@ -1442,7 +1736,7 @@ function codeAppWriteFilesTool(context) {
           const stale2 = (rel, full) => {
             if (next.has(rel) || !existsSync(full))
               return void 0;
-            const known = readHashes.get(readKey(dir, rel));
+            const known = lastRead(dir, rel)?.hash;
             if (!known)
               return `${rel} has not been read in this build: read it with code_app_read_files first`;
             if (known !== sha(readFileSync(full, "utf8")))
@@ -1450,6 +1744,7 @@ function codeAppWriteFilesTool(context) {
             return void 0;
           };
           const refusals = [];
+          const edited = /* @__PURE__ */ new Set();
           for (const file of args.files ?? []) {
             const full = editable(dir, file.path);
             const rel = relative(dir, full).split(sep).join("/");
@@ -1458,14 +1753,25 @@ function codeAppWriteFilesTool(context) {
               refusals.push(why);
             const before = current2(rel, full);
             const stillTemplate = before !== void 0 && scaffoldHashes.get(readKey(dir, rel)) === sha(before);
-            const ownFile = before !== void 0 && nothingStored.has(dir) && ownWrites.get(readKey(dir, rel)) === sha(before);
+            const ownFile = before !== void 0 && nothingStored.has(dir) && lastRead(dir, rel)?.ownWrite === sha(before);
             if (!why && before !== void 0 && !args.rewrite && !stillTemplate && !ownFile && isRewrite(before, file.content))
               refusals.push(`${rel}: this replaces most of the file; change only what the request needs with edits (find/replace), or, if the request really is a rewrite, send these files again with rewrite: true in the same call`);
             next.set(rel, { full, content: file.content });
           }
+          const notes = [];
+          const unchanged = /* @__PURE__ */ new Map();
+          let stretches = 0;
           for (const edit of args.edits ?? []) {
             const full = editable(dir, edit.path);
             const rel = relative(dir, full).split(sep).join("/");
+            if (!edit.find) {
+              refusals.push(`${rel}: the find is empty: send the text to change, copied from the file as it is now.`);
+              continue;
+            }
+            if (edit.find === edit.replace) {
+              unchanged.set(rel, (unchanged.get(rel) ?? 0) + 1);
+              continue;
+            }
             const why = stale2(rel, full);
             if (why) {
               refusals.push(why);
@@ -1476,21 +1782,42 @@ function codeAppWriteFilesTool(context) {
               refusals.push(`${rel} does not exist: create it with files`);
               continue;
             }
-            const found = before.split(edit.find).length - 1;
-            if (found !== 1) {
-              refusals.push(`${rel}: the find text appears ${found} times; it must match exactly once (copy it from the file as it is now).${findHint(before, edit.find)}`);
+            if (next.has(rel) && !before.includes(edit.find) && existsSync(full) && readFileSync(full, "utf8").includes(edit.find)) {
+              refusals.push(`${rel}: the find text appears 0 times now: this call's own earlier change to the file already took these lines away. Make the two one edit, or take this find from what that change wrote.`);
               continue;
             }
-            next.set(rel, { full, content: before.replace(edit.find, () => edit.replace) });
+            const placed = placeEdit(before, edit, {
+              showLines: stretches < 3,
+              changedInCall: next.has(rel),
+              movedSinceRead: lastRead(dir, rel)?.moved
+            });
+            if ("refusal" in placed) {
+              if (/ Lines \d+-\d+ as /.test(placed.refusal))
+                stretches++;
+              refusals.push(`${rel}: ${placed.refusal}`);
+              continue;
+            }
+            if (placed.note)
+              notes.push(`${rel}: ${placed.note}`);
+            if (placed.content !== before) {
+              next.set(rel, { full, content: placed.content });
+              edited.add(rel);
+            }
           }
           if (refusals.length)
             return fail(new Error("Not written:\n" + refusals.map((r) => `- ${r}`).join("\n")));
+          if (!next.size && !notes.length)
+            throw new Error("Nothing was written: every edit of this call has the same find and replace, so none changes anything. Put the new text in replace.");
+          for (const [rel, n] of unchanged)
+            notes.push(`${rel}: skipped ${n === 1 ? "an edit whose find and replace are" : `${n} edits whose find and replace are`} the same (no change)`);
+          if (!next.size)
+            return ok({ project_dir: dir, ...sync, written: [], notes });
           noteWrite(dir);
           const written = [];
-          const notes = [];
           for (const [rel, entry] of next) {
             const { full } = entry;
             let { content } = entry;
+            const sent = content;
             if (rel === "app.json") {
               const keptPage = keepCodePage(full, content);
               content = keptPage.content;
@@ -1499,8 +1826,7 @@ function codeAppWriteFilesTool(context) {
             }
             mkdirSync(dirname(full), { recursive: true });
             writeFileSync(full, content);
-            readHashes.set(readKey(dir, rel), sha(content));
-            ownWrites.set(readKey(dir, rel), sha(content));
+            rememberFile(dir, rel, content, edited.has(rel) || content !== sent ? "edit" : "write");
             written.push(rel);
           }
           const types = await typeCheckAfterWrite(dir, written).catch(() => void 0);
@@ -1511,6 +1837,106 @@ function codeAppWriteFilesTool(context) {
       }
     })
   };
+}
+var VERSION_PIN = join(".tooljet", "version-pin.json");
+var switchedVersion = /* @__PURE__ */ new Set();
+var readJsonFile = (file) => {
+  try {
+    const value = JSON.parse(readFileSync(file, "utf8"));
+    return value && typeof value === "object" && !Array.isArray(value) ? value : void 0;
+  } catch {
+    return void 0;
+  }
+};
+var editingVersionKey = (appId) => {
+  const active = current();
+  return `${active.deployment}\0${active.workspace}\0${appId}\0${currentBranchId() ?? ""}`;
+};
+function rememberEditingVersion(appId, app) {
+  const editing = app?.editing_version ?? app?.editingVersion;
+  const type = String(editing?.version_type ?? editing?.versionType ?? "").toLowerCase();
+  const version = typeof editing?.id === "string" ? { id: editing.id, name: String(editing.display_name ?? editing.displayName ?? editing.name ?? editing.id), branch: type === "branch" } : void 0;
+  current().versions.set(editingVersionKey(appId), { at: Date.now(), version });
+  return version;
+}
+async function requestEditingVersion(appId) {
+  const known = current().versions.get(editingVersionKey(appId));
+  if (known && Date.now() - known.at < grantTtlMs())
+    return known.version;
+  return rememberEditingVersion(appId, await current().client.getApp(appId));
+}
+async function requestedVersion(appId, versionId, need) {
+  const active = current();
+  const key = `${editingVersionKey(appId)}\0${versionId.toLowerCase()}`;
+  let known = active.versions.get(key);
+  if (!known || Date.now() - known.at >= grantTtlMs()) {
+    if (!active.client.getAppSummary)
+      throw new Error(`ToolJet could not confirm version ${versionId} of app ${appId}, so nothing was changed.`);
+    const summary = await readVersionForWrite(active.client, appId, versionId);
+    known = { at: Date.now(), version: { id: summary.version_id ?? versionId, name: summary.version_id ?? versionId, branch: false }, frozen: summary.editor_frozen === true };
+    active.versions.set(key, known);
+  }
+  if (need === "edit" && known.frozen)
+    throw new Error(`Version ${versionId} of app ${appId} is released or locked, so its code cannot be changed. Nothing was changed.`);
+  return known.version;
+}
+async function followRequestVersion(dir, versionId, need = "read") {
+  const file = join(dir, "app.json");
+  const app = readJsonFile(file);
+  if (typeof app?.appId !== "string")
+    return false;
+  const markerFile = join(dir, VERSION_PIN);
+  const ours = readJsonFile(markerFile)?.versionId;
+  const branchId = currentBranchId();
+  let want;
+  let editingId;
+  if (versionId) {
+    want = await requestedVersion(app.appId, versionId, need);
+  } else {
+    if (!branchId && typeof ours !== "string")
+      return switchedVersion.has(dir);
+    const editing = await requestEditingVersion(app.appId);
+    if (branchId && !editing)
+      throw new Error(`ToolJet has no draft of app ${app.appId} on this request's branch, so nothing was changed. Open the app on that branch in ToolJet, then try again.`);
+    if (!editing?.branch && typeof ours !== "string")
+      return switchedVersion.has(dir);
+    want = editing?.branch ? editing : void 0;
+    editingId = editing?.id;
+  }
+  const pinned = app.version?.id;
+  let next = app;
+  if (want) {
+    if (typeof pinned !== "string" || !sameVersionId(pinned, want.id))
+      next = { ...app, version: { id: want.id, name: want.name } };
+    if (typeof ours !== "string" || !sameVersionId(ours, want.id)) {
+      mkdirSync(dirname(markerFile), { recursive: true });
+      writeFileSync(markerFile, JSON.stringify({ versionId: want.id }) + "\n");
+    }
+  } else {
+    if (pinned === ours) {
+      next = { ...app };
+      delete next.version;
+    }
+    rmSync(markerFile, { force: true });
+  }
+  if (next !== app)
+    writeFileSync(file, JSON.stringify(next, null, 2) + "\n");
+  const nextPin = next.version?.id;
+  const target = want ? want.id : typeof nextPin === "string" ? nextPin : editingId;
+  const recorded = readJsonFile(join(dir, ".tooljet", "source.json"))?.versionId;
+  const local = typeof recorded === "string" ? recorded : pinned;
+  if (typeof local !== "string" || typeof target !== "string" || sameVersionId(local, target))
+    return switchedVersion.has(dir);
+  switchedVersion.add(dir);
+  freshProjects.delete(dir);
+  lastSynced.delete(dir);
+  nothingStored.delete(dir);
+  for (const map of [fileReaders, scaffoldHashes]) {
+    for (const key of map.keys())
+      if (key.startsWith(`${dir}\0`))
+        map.delete(key);
+  }
+  return true;
 }
 async function followDraft(dir) {
   let pinned;
@@ -1605,19 +2031,20 @@ function codeAppBuildTool(context) {
     title: "Build Code Mode App",
     annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
     description: "Refresh the typed hooks from the app's current queries (tooljet app pull), build the app's code (TypeScript, Tailwind, manifest), and check it against the app (tooljet app check: every useAppQuery name, route, link and page must exist) and the security scan (code rules such as external fetch, eval and token storage; secrets; vendored code). Returns ok and every error (errors: one line each, with the code and often the fix), native control and security finding to fix; fix every one in one round of writes. Repeat write and build until ok, then code_app_install." + USER_WORDS,
-    inputSchema: { app_id: APP_ID, name: PROJECT_NAME },
+    inputSchema: { app_id: APP_ID, name: PROJECT_NAME, version_id: VERSION_ID },
     handler: inScope(context, async (args) => {
       try {
         const dir = await locateProject(args, "edit");
-        return await onProject(dir, async () => ok(await buildProject(dir, args.app_id)));
+        return await onProject(dir, async () => ok(await buildProject(dir, args.app_id, args.version_id)));
       } catch (err) {
         return fail(err);
       }
     })
   };
 }
-async function buildProject(dir, appId) {
-  const followed = await followDraft(dir);
+async function buildProject(dir, appId, versionId) {
+  await followRequestVersion(dir, versionId, "edit");
+  const followed = versionId ? void 0 : await followDraft(dir);
   const sync = await ensureFresh(dir);
   const unstored = removeUnstoredSource(dir);
   await copySdkIn(dir);
@@ -1701,6 +2128,7 @@ function codeAppInstallTool(context, options = {}) {
     inputSchema: {
       app_id: APP_ID,
       name: PROJECT_NAME,
+      version_id: VERSION_ID,
       verify: external_exports.boolean().optional().describe("Build, install and render-check every route, in this one call"),
       widths: external_exports.array(external_exports.number().int().min(320).max(2560)).min(1).max(3).optional().describe("verify: the widths to check, default [1280]; add 375 and 768 only when phones or tablets were asked for"),
       routes: external_exports.array(external_exports.string().regex(/^\/[A-Za-z0-9_\-\/.]*$/)).min(1).max(12).optional().describe("verify: the paths to open, default every route in app.json with each :param as 1 (e.g. only the routes that failed)")
@@ -1710,10 +2138,10 @@ function codeAppInstallTool(context, options = {}) {
         const dir = await locateProject(args, "edit");
         return await onProject(dir, async () => {
           if (!args.verify) {
-            const installed2 = await installProject(dir);
+            const installed2 = await installProject(dir, args.version_id);
             return installed2 instanceof Error ? fail(installed2) : ok(installed2);
           }
-          const built = await buildProject(dir, args.app_id);
+          const built = await buildProject(dir, args.app_id, args.version_id);
           if (!built.ok) {
             return ok({
               ...built,
@@ -1721,7 +2149,7 @@ function codeAppInstallTool(context, options = {}) {
               next: "Not installed: the build has errors. Fix every one in one round of writes, then code_app_install with verify: true again."
             });
           }
-          const installed = await installProject(dir);
+          const installed = await installProject(dir, args.version_id);
           if (installed instanceof Error)
             return fail(installed);
           const appId = args.app_id ?? appIdOf(dir);
@@ -1753,10 +2181,11 @@ function codeAppInstallTool(context, options = {}) {
     })
   };
 }
-async function installProject(dir) {
+async function installProject(dir, versionId) {
   const t0 = Date.now();
   const lap = {};
-  const followed = await followDraft(dir);
+  await followRequestVersion(dir, versionId, "edit");
+  const followed = versionId ? void 0 : await followDraft(dir);
   const sync = await ensureFresh(dir);
   lap.sync_ms = Date.now() - t0;
   nothingStored.delete(dir);
@@ -1825,6 +2254,7 @@ function codeAppAddDependencyTool(context) {
     inputSchema: {
       app_id: APP_ID,
       name: PROJECT_NAME,
+      version_id: VERSION_ID,
       packages: external_exports.array(external_exports.string().regex(PACKAGE_SPEC)).max(10).describe("name, name@version or name@range, e.g. date-fns@4"),
       remove: external_exports.array(external_exports.string().regex(PACKAGE_NAME)).max(10).optional().describe("package names to take out of frontend/package.json (a replaced package)")
     },
@@ -1834,6 +2264,8 @@ function codeAppAddDependencyTool(context) {
         return await onProject(dir, async () => {
           if (!args.packages.length && !args.remove?.length)
             throw new Error("Pass packages to add, or names to remove.");
+          if (await followRequestVersion(dir, args.version_id, "edit"))
+            await ensureFresh(dir);
           const local = args.packages.flatMap((spec) => {
             const at = spec.indexOf("@", 1);
             const why = at > 0 ? nonRegistrySpec(spec.slice(at + 1)) : void 0;
@@ -1892,17 +2324,757 @@ Nothing was added; package.json restored.`);
     })
   };
 }
+createRequire(import.meta.url);
+var colorPair = external_exports.object({
+  light: external_exports.string().trim().min(1).max(100).describe("Color used in light mode; hex is recommended."),
+  dark: external_exports.string().trim().min(1).max(100).describe("Color used in dark mode; hex is recommended.")
+}).strict();
+var themeDefinition = external_exports.object({
+  brand: external_exports.object({
+    colors: external_exports.object({
+      primary: colorPair,
+      secondary: colorPair.optional(),
+      tertiary: colorPair.optional()
+    }).strict()
+  }).strict(),
+  text: external_exports.object({
+    font: external_exports.string().trim().min(1).max(200),
+    colors: external_exports.object({
+      primary: colorPair,
+      placeholder: colorPair.optional(),
+      disabled: colorPair.optional()
+    }).strict()
+  }).strict(),
+  border: external_exports.object({
+    radius: external_exports.object({
+      default: external_exports.number().nonnegative(),
+      small: external_exports.number().nonnegative(),
+      large: external_exports.number().nonnegative()
+    }).strict(),
+    colors: external_exports.object({
+      default: colorPair,
+      weak: colorPair.optional(),
+      disabled: colorPair.optional()
+    }).strict()
+  }).strict(),
+  systemStatus: external_exports.object({
+    colors: external_exports.object({
+      success: colorPair,
+      error: colorPair.optional(),
+      warning: colorPair.optional()
+    }).strict()
+  }).strict(),
+  surface: external_exports.object({
+    colors: external_exports.object({
+      appBackground: colorPair,
+      surface1: colorPair,
+      surface2: colorPair,
+      surface3: colorPair
+    }).strict()
+  }).strict()
+}).strict();
+var ACCENT_MENU = [
+  { name: "Indigo", hex: "#4F46E5", fits: "software, analytics, internal tools" },
+  { name: "Violet", hex: "#7C3AED", fits: "creative, education, product teams" },
+  { name: "Fuchsia", hex: "#C026D3", fits: "consumer, beauty, events" },
+  { name: "Rose", hex: "#E11D48", fits: "hospitality, retail, food" },
+  { name: "Coral", hex: "#EA580C", fits: "logistics, field service, sports" },
+  { name: "Amber", hex: "#B45309", fits: "manufacturing, construction, real estate" },
+  { name: "Emerald", hex: "#059669", fits: "finance, sustainability, health" },
+  { name: "Teal", hex: "#0D9488", fits: "healthcare, travel, operations" },
+  { name: "Sky", hex: "#0284C7", fits: "support, IT, aviation, marine" }
+];
+var MENU_TEXT = ACCENT_MENU.map((a) => `${a.name} ${a.hex} (${a.fits})`).join(", ");
+var hsl = (hex2) => {
+  const m = /^#?([0-9a-f]{6}|[0-9a-f]{3})$/i.exec(hex2.trim());
+  if (!m)
+    return null;
+  const full = m[1].length === 3 ? m[1].replace(/./g, (c) => c + c) : m[1];
+  const [r, g, b] = [0, 2, 4].map((i) => parseInt(full.slice(i, i + 2), 16) / 255);
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const l = (max + min) / 2;
+  const d = max - min;
+  if (d === 0)
+    return { h: 0, s: 0, l };
+  const s = d / (1 - Math.abs(2 * l - 1));
+  const h = max === r ? (g - b) / d % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return { h: (h * 60 + 360) % 360, s, l };
+};
+var accentWarning = (definition) => {
+  const light = definition?.brand?.colors?.primary?.light;
+  if (typeof light !== "string")
+    return null;
+  const c = hsl(light);
+  if (!c)
+    return null;
+  const kind = c.l < 0.22 ? "near-black" : c.s < 0.2 ? "grey" : c.h >= 212 && c.h <= 226 && c.s > 0.75 && c.l >= 0.45 && c.l <= 0.66 ? "the stock blue" : null;
+  if (!kind)
+    return null;
+  return `The theme's primary ${light} is ${kind}, which reads plain. Unless the request names this colour or the brand uses it, pick an accent from the menu by the request's brand, industry or mood: ${MENU_TEXT}. Keep the canvas and neutrals light and lightly tinted toward it.`;
+};
+var STANDARD_PRIMARY = { brand: { colors: { primary: { light: "#2563EB" } } } };
+var here = dirname(fileURLToPath(import.meta.url));
+var standardThemeCandidates = [
+  resolve(here, "../../data/default-theme.json"),
+  resolve(here, "../data/default-theme.json")
+];
+var standardThemeCache;
+function loadStandardTheme() {
+  if (!standardThemeCache) {
+    const path = standardThemeCandidates.find((candidate) => existsSync(candidate));
+    if (!path) {
+      throw new Error(`standard theme file not found (looked in ${standardThemeCandidates.join(", ")})`);
+    }
+    standardThemeCache = JSON.parse(readFileSync(path, "utf8"));
+  }
+  return standardThemeCache;
+}
+var derivedThemeSchema = external_exports.object({
+  name: external_exports.string().trim().min(5).max(100),
+  definition: themeDefinition
+}).strict();
+async function resolveTheme(client, choice) {
+  const themes2 = await client.listAppThemes();
+  if (process.env.MCP_AGENT_PACK_LOOK === "own" && (choice === "standard" || choice === "workspace_default")) {
+    const basic = themes2.find((theme) => theme.isBasic && !theme.isDisabled);
+    if (basic)
+      return basic;
+  }
+  const wanted = choice === "standard" ? loadStandardTheme() : typeof choice === "object" ? choice : void 0;
+  if (wanted) {
+    const existing = themes2.find((theme) => theme.name === wanted.name && !theme.isDisabled);
+    if (existing)
+      return existing;
+    return client.createAppTheme({ name: wanted.name, definition: wanted.definition, isDefault: false });
+  }
+  const named = themes2.find((theme) => theme.name === choice || theme.id === choice);
+  if (!named)
+    throw new Error(`Theme "${String(choice)}" is not available in the active workspace.`);
+  if (named.isDisabled)
+    throw new Error(`Theme "${named.name}" is disabled and cannot be selected.`);
+  return named;
+}
+function createAppTool(client) {
+  return {
+    name: "create_app",
+    title: "Create App",
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: false,
+      openWorldHint: false
+    },
+    description: `Create a new ToolJet app with a first version and home page. Returns app_id, version_id, home_page_id, editor_url, viewer_url, datasources_url, app_url (a backward-compatible alias for editor_url), and the theme that was applied. Honor explicit or selected themes first. Otherwise derive a theme from a brand, industry or customer type (see references/themes.md) and pass theme:{name, definition}; include complete brand, text, border, systemStatus and surface tokens with light/dark values, not a font-only or partial definition. It is created once per workspace by name and applied. Otherwise the app gets the standard theme ("ToolJet Modern": neutral greys, hairline borders, 8/6/12 radii, blue primary). Pass theme:"workspace_default" to leave the app on the workspace default, or an existing theme name/id to reuse one. No theme is ever set as the workspace default. If a theme cannot be created (for example a licence gate) the app is still created and the result carries a theme warning. New apps are built in ToolJet UI 2.0 (component_library "ui2", laid out in FlexContainers; on a ToolJet that ships component packs its widgets are the app pack's Lib_<pack>_* types from get_component_catalog, elsewhere the types starting with Shad); pass component_library "ui1" only when the user asks for the classic ToolJet widgets. For a Code mode app (React code, built with the code_app_* tools) pass build_mode "code": the build mode is fixed when the app is created, so an app created without it stays visual. A Code mode app takes no theme, component_library or component_pack (its look lives in its code); call code_app_scaffold with its app_id next.`,
+    inputSchema: {
+      name: external_exports.string().min(1),
+      theme: external_exports.union([external_exports.string().min(1), derivedThemeSchema]).optional(),
+      app_mode: external_exports.enum(["light", "dark"]).optional().describe("Open the app in this mode. Pass 'dark' when the request asks for a dark app, so the theme's dark values paint every surface; never paint dark backgrounds by hand on a light-mode app."),
+      component_library: external_exports.enum(["ui1", "ui2"]).optional().describe('The component library the app is built in, saved on the app (the components panel lists it). Default "ui2", ToolJet UI 2.0; "ui1" (ToolJet UI 1.0, the native widgets) only when the user asks for it.'),
+      library_selection: external_exports.string().optional().describe("Exact picker value published in the workspace catalog; use for a named pack or custom library. It selects the library on its own: a component_library or component_pack sent with it must name the same library."),
+      component_pack: external_exports.string().regex(/^[a-z0-9]+$/i).optional().describe(COMPONENT_PACK_DESCRIPTION),
+      build_mode: external_exports.enum(["visual", "code"]).optional().describe('How the app is built, fixed at creation. Default "visual" (ToolJet components on the canvas). "code" makes a Code mode app: React code written with the code_app_* tools. Ask the user which they want when the request does not say.')
+    },
+    async handler(args) {
+      try {
+        if (args.build_mode === "code") {
+          const cliProblem = await codeCliProblem();
+          if (cliProblem)
+            return fail(new Error(cliProblem));
+          const created2 = await client.createApp(args.name, { buildMode: "code" });
+          const ignored = ["theme", "app_mode", "component_library", "component_pack", "library_selection"].filter((k) => args[k] !== void 0);
+          return ok({
+            ...created2,
+            ...ignored.length ? { note: `Not applied to a Code mode app: ${ignored.join(", ")}. Its look is set in its code (frontend/styles/theme.css).` } : {},
+            next: "code_app_scaffold with this app_id."
+          });
+        }
+        if (typeof args.theme === "object")
+          derivedThemeSchema.parse(args.theme);
+        const savedLibrary = args.library_selection === void 0 ? savedComponentLibrary(args.component_library ?? "ui2", args.component_pack) : checkedLibrarySelection(args.library_selection, args.component_library, args.component_pack);
+        const created = await client.createApp(args.name);
+        const componentLibrary = args.component_library ?? "ui2";
+        const choice = args.theme ?? "standard";
+        const result = {
+          ...created,
+          component_library: componentLibrary,
+          ...args.library_selection ? { library_selection: args.library_selection } : {},
+          ...!args.library_selection && componentLibrary === "ui2" && (args.component_pack || defaultPack()) ? { component_pack: (args.component_pack || defaultPack()).toLowerCase() } : {},
+          theme: { mode: "workspace_default" }
+        };
+        const saveLibrary = () => Promise.resolve().then(() => client.updateAppSettings({
+          appId: created.app_id,
+          versionId: created.version_id,
+          globalSettings: { componentLibrary: savedLibrary }
+        })).catch((libraryErr) => {
+          result.component_library_warning = `Could not save component_library "${savedLibrary}": ${libraryErr instanceof Error ? libraryErr.message : String(libraryErr)}. ` + (args.library_selection ? "Retry update_app_settings on this version before placing components." : "Build in it anyway.");
+        });
+        if (choice === "workspace_default") {
+          await saveLibrary();
+          return ok(result);
+        }
+        const label = typeof choice === "object" ? choice.name : choice;
+        try {
+          const theme = await resolveTheme(client, choice);
+          const appMode = args.app_mode ?? (typeof choice === "object" && paintsDarkCanvasInLightMode(choice.definition) ? "dark" : void 0);
+          await client.updateAppSettings({
+            appId: created.app_id,
+            versionId: created.version_id,
+            globalSettings: { theme, componentLibrary: savedLibrary, ...appMode ? { appMode } : {} }
+          });
+          const mode = choice === "standard" ? "standard" : typeof choice === "object" ? "derived" : "named";
+          const accentNote = mode === "standard" ? accentWarning(STANDARD_PRIMARY) : mode === "derived" ? accentWarning(choice.definition) : null;
+          result.theme = { mode, id: theme.id, name: theme.name, ...appMode ? { app_mode: appMode } : {}, ...accentNote ? { accent_note: accentNote } : {} };
+        } catch (themeErr) {
+          await saveLibrary();
+          result.theme = {
+            mode: "workspace_default",
+            warning: `Could not apply theme "${label}": ${themeErr instanceof Error ? themeErr.message : String(themeErr)}. The app was created on the workspace default theme.`
+          };
+        }
+        return ok(result);
+      } catch (err) {
+        return fail(err);
+      }
+    }
+  };
+}
+var THEME_LICENCE_USER_MESSAGE = "Custom themes are not included in your current ToolJet plan, so this app uses the workspace default theme. Upgrading your plan enables branded themes; the app can be re-themed in one request afterwards.";
+async function applyToApp(client, theme, args, definition) {
+  if (!args.app_id || !args.version_id)
+    return void 0;
+  const mode = args.app_mode ?? (paintsDarkCanvasInLightMode(definition) ? "dark" : void 0);
+  await client.updateAppSettings({
+    appId: args.app_id,
+    versionId: args.version_id,
+    globalSettings: { theme, ...mode ? { appMode: mode } : {} }
+  });
+  return { app_id: args.app_id, version_id: args.version_id, ...mode ? { app_mode: mode } : {} };
+}
+var hex = (h, s, l) => {
+  const channel = (n) => {
+    const k = (n + h / 30) % 12;
+    return Math.round(255 * (l - s * Math.min(l, 1 - l) * Math.max(-1, Math.min(k - 3, 9 - k, 1)))).toString(16).padStart(2, "0");
+  };
+  return `#${channel(0)}${channel(8)}${channel(4)}`;
+};
+function definitionFromChoices(args) {
+  const accent = args.primary ? hsl(args.primary) : null;
+  if (!args.primary || !accent)
+    return void 0;
+  const { h, s: sat, l } = accent;
+  const pair = (light, dark, hue = h) => ({ light: hex(hue, light[0], light[1]), dark: hex(hue, dark[0], dark[1]) });
+  const base = loadStandardTheme().definition;
+  const radius = args.radius ?? base.border.radius.default;
+  return {
+    brand: {
+      colors: {
+        primary: { light: args.primary, dark: hex(h, sat, Math.max(l, 0.62)) },
+        secondary: pair([0.45, 0.22], [0.4, 0.78]),
+        tertiary: pair([0.65, 0.42], [0.65, 0.68], (h + 35) % 360)
+      }
+    },
+    text: {
+      font: args.font ?? base.text.font,
+      colors: { primary: pair([0.28, 0.13], [0.18, 0.94]), placeholder: pair([0.12, 0.45], [0.1, 0.65]), disabled: pair([0.1, 0.68], [0.08, 0.45]) }
+    },
+    border: {
+      radius: { default: radius, small: Math.max(radius - 2, 0), large: radius + 4 },
+      colors: { default: pair([0.22, 0.86], [0.12, 0.24]), weak: pair([0.24, 0.91], [0.12, 0.19]), disabled: pair([0.16, 0.82], [0.1, 0.28]) }
+    },
+    systemStatus: base.systemStatus,
+    surface: {
+      colors: {
+        appBackground: pair([0.3, 0.965], [0.16, 0.075]),
+        surface1: { light: "#ffffff", dark: hex(h, 0.14, 0.11) },
+        surface2: pair([0.28, 0.94], [0.13, 0.145]),
+        surface3: pair([0.24, 0.9], [0.12, 0.19])
+      }
+    }
+  };
+}
+function requireValue(value, label) {
+  if (value === void 0)
+    throw new Error(`manage_theme requires ${label} for this action.`);
+  return value;
+}
+async function readTheme(client, themeId) {
+  const theme = (await client.listAppThemes()).find((candidate) => candidate.id === themeId);
+  if (!theme)
+    throw new Error(`Theme "${themeId}" is not available in the active workspace.`);
+  return theme;
+}
+function manageThemeTool(client) {
+  return {
+    name: "manage_theme",
+    title: "Manage Workspace Theme",
+    // list/create/rename are safe, but the same tool also deletes a theme, so the hint covers its widest action.
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: true,
+      openWorldHint: false
+    },
+    description: "Manage workspace theme objects through ToolJet's typed theme API. Actions: list, create, set_default, update_definition, rename, delete. Definitions contain brand, text, border, systemStatus, and surface tokens with light/dark values. create with app_id and version_id also applies the theme to that app (in app_mode, else in dark mode when its light-mode canvas is dark), so a new app needs no update_app_settings call; create reuses a theme of the same name, so there is no need to list themes first. Delete requires confirm:true after exact-target approval. list returns id, name and flags only; pass include_definitions:true (or theme_id) to get a definition.",
+    inputSchema: {
+      action: external_exports.enum(["list", "create", "set_default", "update_definition", "rename", "delete"]),
+      theme_id: external_exports.string().uuid().optional(),
+      name: external_exports.string().trim().min(1).max(100).optional(),
+      primary: external_exports.string().regex(/^#[0-9a-fA-F]{6}$/).optional().describe("create: the accent colour as a hex. With font and radius, this is all a theme needs; the rest is derived from its hue"),
+      font: external_exports.string().trim().min(1).max(100).optional().describe("create, with primary: one font family name"),
+      radius: external_exports.number().min(0).max(32).optional().describe("create, with primary: corner radius in px"),
+      definition: themeDefinition.optional(),
+      is_default: external_exports.boolean().optional(),
+      confirm: external_exports.boolean().optional(),
+      include_definitions: external_exports.boolean().optional(),
+      app_id: external_exports.string().uuid().optional().describe("create only: apply the theme to this app as well"),
+      version_id: external_exports.string().uuid().optional().describe("create only, with app_id: the app version to apply it to"),
+      app_mode: external_exports.enum(["light", "dark"]).optional().describe("create only, with app_id: open the app in this mode. Pass 'dark' when the request asks for a dark app: the theme's dark values then paint every surface, and ToolJet's own parts (tables, inputs) draw for them. Never paint dark backgrounds by hand on a light-mode app.")
+    },
+    async handler(args) {
+      try {
+        if (args.action === "list") {
+          const themes2 = await client.listAppThemes();
+          if (args.include_definitions)
+            return ok({ themes: themes2 });
+          if (args.theme_id) {
+            const one = themes2.find((theme) => theme.id === args.theme_id);
+            return one ? ok({ themes: [one] }) : fail(new Error(`Theme "${args.theme_id}" not found.`));
+          }
+          return ok({
+            themes: themes2.map(({ id, name, isDefault, isBasic, isDisabled }) => ({ id, name, isDefault, isBasic, isDisabled })),
+            note: "Definitions omitted; pass include_definitions:true or theme_id to read one."
+          });
+        }
+        if (args.action === "create") {
+          const missing = [
+            ...args.name === void 0 ? ['name (at least 5 characters, the brand or app, e.g. "Harbor Ledger")'] : [],
+            ...args.definition === void 0 && !definitionFromChoices(args) ? ['primary (the accent as a hex colour, e.g. "#0f766e"; font and radius are optional)'] : []
+          ];
+          if (missing.length)
+            throw new Error(`manage_theme create needs ${missing.join(" and ")}. Send them together in one call.`);
+          const name = requireValue(args.name, "name");
+          if (name.length < 5)
+            throw new Error("Theme name must contain at least 5 characters.");
+          if (name === "ToolJet")
+            throw new Error('The reserved theme name "ToolJet" cannot be used.');
+          const existing = (await client.listAppThemes()).find((theme) => theme.name === name && !theme.isDisabled);
+          if (existing) {
+            const applied = await applyToApp(client, existing, args, existing.definition ?? args.definition);
+            return ok({
+              theme: existing,
+              reused: true,
+              ...applied ? { applied } : {},
+              warnings: [
+                `Theme "${name}" already exists in this workspace; returned it instead of creating a duplicate. ` + (applied ? "It is applied to the app." : "Apply it with update_app_settings, or use update_definition to change it.")
+              ]
+            });
+          }
+          try {
+            const definition = requireValue(args.definition ?? definitionFromChoices(args), "primary (a hex colour; font and radius are optional)");
+            const created = await client.createAppTheme({
+              name,
+              definition,
+              isDefault: args.is_default ?? false
+            });
+            const applied = await applyToApp(client, created, args, definition);
+            const accent = accentWarning(definition);
+            return ok({ theme: created, ...applied ? { applied } : {}, ...accent ? { warnings: [accent] } : {} });
+          } catch (error) {
+            if (error instanceof ToolJetHttpError && error.status === 451) {
+              return ok({
+                theme: null,
+                licensed: false,
+                user_message: THEME_LICENCE_USER_MESSAGE,
+                warnings: [
+                  "Custom themes are not included in this ToolJet plan (HTTP 451). The app keeps the workspace default theme. Do not retry theme creation or guess a theme id; build the app on the default theme and repeat `user_message` to the user in the closing handoff."
+                ]
+              });
+            }
+            throw error;
+          }
+        }
+        const themeId = requireValue(args.theme_id, "theme_id");
+        await readTheme(client, themeId);
+        if (args.action === "set_default") {
+          await client.setDefaultAppTheme(themeId, args.is_default ?? true);
+          return ok({ theme: await readTheme(client, themeId) });
+        }
+        if (args.action === "update_definition") {
+          await client.updateAppThemeDefinition(themeId, requireValue(args.definition, "definition"));
+          const accent = accentWarning(args.definition);
+          return ok({ theme: await readTheme(client, themeId), ...accent ? { warnings: [accent] } : {} });
+        }
+        if (args.action === "rename") {
+          await client.renameAppTheme(themeId, requireValue(args.name, "name"));
+          return ok({ theme: await readTheme(client, themeId) });
+        }
+        if (args.confirm !== true) {
+          throw new Error(`Deleting theme "${themeId}" requires confirm:true after exact-target user approval.`);
+        }
+        await client.deleteAppTheme(themeId);
+        return ok({ deleted: true, theme_id: themeId });
+      } catch (error) {
+        return fail(error);
+      }
+    }
+  };
+}
+var themes = [
+  {
+    action: "list",
+    name: "list_workspace_themes",
+    title: "List Workspace Theme Definitions",
+    description: "Read workspace themes with id, name, and flags. Unlike list_app_themes, this also supports include_definitions:true for all definitions or theme_id for one full definition. Does not change themes.",
+    required: [],
+    optional: ["theme_id", "include_definitions"],
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false }
+  },
+  {
+    action: "create",
+    name: "create_workspace_theme",
+    title: "Create Workspace Theme",
+    description: "Create a custom workspace theme, or reuse an existing active theme of the same name. Supply a name of at least five characters and either a full definition or primary (a hex accent), with optional font and radius, for a new theme. is_default can replace the workspace default. With both app_id and version_id, applies it to that app and selects dark mode for a dark light-mode canvas. License gates apply.",
+    required: ["name"],
+    optional: ["definition", "primary", "font", "radius", "is_default", "app_id", "version_id", "app_mode"],
+    annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false }
+  },
+  {
+    action: "set_default",
+    name: "set_default_workspace_theme",
+    title: "Set Default Workspace Theme",
+    description: "Change whether an existing workspace theme is the default. is_default defaults to true; false removes its default status. Changes the workspace default used by apps.",
+    required: ["theme_id"],
+    optional: ["is_default"],
+    annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false }
+  },
+  {
+    action: "update_definition",
+    name: "update_workspace_theme_definition",
+    title: "Update Workspace Theme Definition",
+    description: "Replace the full token definition of an existing workspace theme, affecting apps using it. Definitions require brand, text, border, systemStatus, and surface tokens with light/dark colors. License gates apply.",
+    required: ["theme_id", "definition"],
+    annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false }
+  },
+  {
+    action: "rename",
+    name: "rename_workspace_theme",
+    title: "Rename Workspace Theme",
+    description: "Replace the name of an existing workspace theme. Requires a theme_id from the active workspace; ToolJet permissions and license gates apply.",
+    required: ["theme_id", "name"],
+    annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false }
+  },
+  {
+    action: "delete",
+    name: "delete_workspace_theme",
+    title: "Delete Workspace Theme",
+    description: "Delete an existing workspace theme only after explicit approval of that exact theme. Requires confirm:true. ToolJet permissions and license gates apply.",
+    required: ["theme_id", "confirm"],
+    annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false }
+  }
+];
+function themeActionTools(source) {
+  return exposeActions(source, themes);
+}
+createRequire(import.meta.url);
+var capabilityRequestSchema = external_exports.object({
+  version_id: external_exports.string().uuid()
+}).strict();
+var datasourceCapabilitySchema = external_exports.enum(["query", "ai-model", "email"]);
+var workflowCapabilityReportSchema = external_exports.object({
+  version_id: external_exports.string().uuid(),
+  authorable_node_types: external_exports.array(external_exports.string()),
+  datasources: external_exports.array(external_exports.object({
+    id: external_exports.string(),
+    name: external_exports.string(),
+    kind: external_exports.string(),
+    capabilities: external_exports.array(datasourceCapabilitySchema)
+  }).strict())
+}).strict();
+var AI_DATASOURCE_KINDS = /* @__PURE__ */ new Set(["openai", "anthropic", "gemini", "mistral_ai"]);
+var EMAIL_DATASOURCE_KINDS = /* @__PURE__ */ new Set(["smtp", "sendgrid", "mailgun"]);
+function datasourceCapabilities(kind) {
+  const capabilities = ["query"];
+  if (AI_DATASOURCE_KINDS.has(kind))
+    capabilities.push("ai-model");
+  if (EMAIL_DATASOURCE_KINDS.has(kind))
+    capabilities.push("email");
+  return capabilities;
+}
+async function getWorkflowCapabilities(client, input) {
+  const { version_id } = capabilityRequestSchema.parse(input);
+  const datasources = await client.workflows.listDatasources(version_id);
+  return workflowCapabilityReportSchema.parse({
+    version_id,
+    authorable_node_types: nodeCatalog.nodes.map((node) => node.type),
+    datasources: datasources.map((datasource) => ({
+      id: datasource.id,
+      name: datasource.name,
+      kind: datasource.kind,
+      capabilities: datasourceCapabilities(datasource.kind)
+    }))
+  });
+}
+function workflowReadiness(graph, structuralErrors) {
+  if (structuralErrors.length)
+    return { runtime_readiness: "blocked", blockers: structuralErrors };
+  const adjacency = new Map(graph.nodes.map((node) => [node.id, []]));
+  for (const edge of controlFlowEdges(graph))
+    adjacency.get(edge.source)?.push(edge.target);
+  const reachable = /* @__PURE__ */ new Set();
+  const visit = (id) => {
+    if (reachable.has(id))
+      return;
+    reachable.add(id);
+    for (const target of adjacency.get(id) ?? [])
+      visit(target);
+  };
+  for (const start of graph.nodes.filter((node) => node.type === "input" && node.data.nodeType === "start"))
+    visit(start.id);
+  const blockers = [];
+  for (const node of graph.nodes.filter((node2) => reachable.has(node2.id))) {
+    const issues = [];
+    if (node.type === "query" && node.data.looped === true && (typeof node.data.iterationValuesCode !== "string" || !node.data.iterationValuesCode.trim()))
+      issues.push("Loop requires an array expression.");
+    if (node.type === "human")
+      issues.push(...humanConfigurationErrors(node.data));
+    if (node.type === "wait") {
+      const duration = node.data.durationSeconds;
+      if (typeof duration !== "number" || !Number.isFinite(duration) || duration < 1 || duration > 2592e3)
+        issues.push("Wait duration must be between 1 second and 30 days.");
+    }
+    if (node.type === "filter" && [node.data.inputExpression, node.data.predicateExpression].some((value) => typeof value !== "string" || !value.trim()))
+      issues.push("Filter requires input and predicate expressions.");
+    if (node.type === "if-condition") {
+      const conditions = Array.isArray(node.data.conditions) ? node.data.conditions : [{ code: node.data.code }];
+      if (!conditions.length || conditions.some((branch) => !branch || typeof branch.code !== "string" || !branch.code.trim()))
+        issues.push("Every condition branch requires an expression.");
+    }
+    for (const message of issues)
+      blockers.push({ code: "node_configuration", path: `nodes.${node.id}`, message });
+  }
+  for (const filter of graph.nodes.filter((node) => node.type === "filter")) {
+    if (!controlFlowEdges(graph).some((edge) => edge.target === filter.id))
+      blockers.push({
+        code: "filter_missing_input",
+        path: `nodes.${filter.id}`,
+        message: "Filter requires one upstream connection before it can run."
+      });
+  }
+  for (const agent of graph.nodes.filter((node) => node.type === "agent" && reachable.has(node.id))) {
+    const attachment = graph.edges.find((edge) => edge.target === agent.id && edge.targetHandle === "ai-model");
+    const child = attachment && graph.nodes.find((node) => node.id === attachment.source);
+    const definitionId = child?.data.idOnDefinition;
+    const mapping = typeof definitionId === "string" && graph.queries.find((query) => query.idOnDefinition === definitionId);
+    if (!attachment || !child || !mapping)
+      blockers.push({
+        code: "agent_missing_model",
+        path: `nodes.${agent.id}.model`,
+        message: "Reachable Agent requires one configured AI model attachment."
+      });
+  }
+  return { runtime_readiness: blockers.length ? "draft_only" : "runnable", blockers };
+}
+var plans = /* @__PURE__ */ new Map();
+var TTL = 30 * 6e4;
+function prune() {
+  for (const [key, plan] of plans)
+    if (plan.expires <= Date.now())
+      plans.delete(key);
+}
+async function prepare(client, workflowId, versionId, spec, ids) {
+  const snapshot = await client.get(workflowId, versionId);
+  if (!snapshot.editable)
+    throw new Error("Only editable draft workflow versions can be changed.");
+  const [queries, datasources] = await Promise.all([client.getQueries(versionId), client.listDatasources(versionId)]);
+  const compiled = compileGraph(snapshot.definition, spec, ids, new Map(datasources.map((datasource) => [datasource.id, datasource.kind])));
+  const warnings = [];
+  const writes = [];
+  const finalDefinitionIds = new Set(compiled.graph.nodes.map((node) => node.data.idOnDefinition).filter((value) => typeof value === "string"));
+  const removedDefinitionIds = new Set(snapshot.definition.nodes.map((node) => node.data.idOnDefinition).filter((value) => typeof value === "string" && !finalDefinitionIds.has(value)));
+  const deletions = [];
+  for (const mapping of snapshot.definition.queries) {
+    if (!removedDefinitionIds.has(mapping.idOnDefinition))
+      continue;
+    if (compiled.graph.queries.some((retained) => retained.id === mapping.id))
+      continue;
+    if (deletions.some((deletion) => deletion.query_id === mapping.id))
+      continue;
+    const node = snapshot.definition.nodes.find((candidate) => candidate.data.idOnDefinition === mapping.idOnDefinition);
+    if (!node)
+      continue;
+    if (!queries.some((query) => query.id === mapping.id))
+      throw new Error(`Query ${mapping.id} is missing from the target version.`);
+    deletions.push({ node_id: node.id, definition_id: mapping.idOnDefinition, query_id: mapping.id });
+  }
+  const claimedNames = /* @__PURE__ */ new Set();
+  for (const item of compiled.query_nodes) {
+    const existingMapping = snapshot.definition.queries.find((q) => q.idOnDefinition === item.definition_id);
+    const oldQuery = queries.find((q) => q.id === existingMapping?.id);
+    if (existingMapping && !oldQuery)
+      throw new Error(`Query ${existingMapping.id} is missing from the target version.`);
+    if (oldQuery && snapshot.definition.nodes.filter((n) => snapshot.definition.queries.some((q) => q.id === oldQuery.id && q.idOnDefinition === n.data.idOnDefinition)).length > 1)
+      throw new Error(`Query ${oldQuery.id} is shared by multiple nodes. Shared query editing is unsupported.`);
+    const input = item.role === "workflow-node" ? item.spec : void 0;
+    const datasource = item.role === "agent-model" ? datasources.find((d) => d.id === item.datasource_id) : input.type === "javascript" || input.type === "loop" ? datasources.find((d) => d.kind === "runjs") : datasources.find((d) => d.id === input.datasource_id);
+    const label = item.role === "agent-model" ? "Agent model" : `node ${input.ref}`;
+    if (!datasource)
+      throw new Error(`Datasource unavailable for ${label}.`);
+    if (item.role === "agent-model" && !AI_DATASOURCE_KINDS.has(datasource.kind))
+      throw new Error(`Datasource ${datasource.id} is not an AI model datasource.`);
+    const kind = datasource.kind;
+    const dataSourceId = datasource.id;
+    const name = item.role === "agent-model" ? item.name : input.name;
+    if (oldQuery && (oldQuery.kind !== kind || oldQuery.data_source_id !== dataSourceId))
+      throw new Error(item.role === "agent-model" ? "Changing an Agent model datasource is unsupported; remove the model first, then add its replacement in a second phase." : "Changing an existing query datasource is unsupported; add a new node.");
+    if (oldQuery?.name !== void 0 && oldQuery.name !== name)
+      throw new Error(item.role === "agent-model" ? "Renaming an Agent model query is unsupported; remove the model first, then add its replacement in a second phase." : "Renaming existing queries is unsupported because code references cannot be rewritten safely.");
+    if (claimedNames.has(name) || queries.some((q) => q.name === name && q.id !== oldQuery?.id))
+      throw new Error(`Duplicate query name: ${name}`);
+    claimedNames.add(name);
+    const requestedOptions = item.role === "agent-model" ? item.options : input.type === "javascript" || input.type === "loop" ? { ...oldQuery?.options ?? {}, code: input.code } : input.options;
+    let options = item.role === "agent-model" ? structuredClone(requestedOptions) : normalizeQueryOptions(kind, requestedOptions);
+    if (kind === "workflows")
+      options = (await client.resolveReference(options, snapshot)).options;
+    if (item.role === "workflow-node" && kind === "runjs")
+      assertWorkflowJavaScript(options.code, label);
+    if (item.role === "workflow-node" && kind === "tooljetdb") {
+      const { notes } = normalizeToolJetDbSqlMode(normalizeQueryToggles(requestedOptions));
+      if (notes.length)
+        warnings.push(`${label}: ToolJet DB query: ${notes.join("; ")}.`);
+    }
+    if (item.role === "workflow-node") {
+      const validation2 = validateQueryOptions(kind, options, "workflow");
+      if (validation2.errors.length)
+        throw new Error(issueMessages(validation2.errors).join(" "));
+      warnings.push(...issueMessages(validation2.warnings));
+    }
+    writes.push({ node_id: item.node_id, definition_id: item.definition_id, existing_id: oldQuery?.id, name, dataSourceId: dataSourceId ?? "", kind, options });
+    if (!existingMapping && !compiled.graph.queries.some((mapping) => mapping.idOnDefinition === item.definition_id))
+      compiled.graph.queries.push({ idOnDefinition: item.definition_id, id: `pending:${item.node_id}` });
+  }
+  const stateNames = /* @__PURE__ */ new Set();
+  for (const node of compiled.graph.nodes) {
+    const mapping = compiled.graph.queries.find((mapping2) => mapping2.idOnDefinition === node.data.idOnDefinition);
+    const write = writes.find((write2) => write2.node_id === node.id);
+    const name = node.type === "query" ? write?.name ?? queries.find((query) => query.id === mapping?.id)?.name : node.data.nodeName;
+    if (typeof name !== "string" || !name.trim())
+      continue;
+    if (stateNames.has(name))
+      throw new Error(`Duplicate workflow node name: ${name}`);
+    stateNames.add(name);
+  }
+  const queryIds = /* @__PURE__ */ new Set([...queries.map((q) => q.id), ...writes.filter((q) => !q.existing_id).map((q) => `pending:${q.node_id}`)]);
+  const validation = validateGraph(compiled.graph, queryIds);
+  const readiness = workflowReadiness(compiled.graph, validation.errors);
+  return { snapshot, compiled, writes, deletions, validation, readiness, warnings };
+}
+async function lint(client, workflowId, versionId, spec, allowDraft = false) {
+  const prepared = await prepare(client, workflowId, versionId, spec);
+  if (prepared.validation.errors.length || prepared.readiness.runtime_readiness === "draft_only" && !allowDraft)
+    return { ...prepared.validation, ...prepared.readiness, query_warnings: prepared.warnings };
+  prune();
+  while (plans.size >= 200)
+    plans.delete(plans.keys().next().value);
+  const token = randomUUID();
+  plans.set(token, { scope: await client.planScope(), workflowId, versionId, spec: structuredClone(spec), ids: prepared.compiled, allowDraft, expires: Date.now() + TTL });
+  return {
+    plan_token: token,
+    expires_in_seconds: TTL / 1e3,
+    node_ids: prepared.compiled.node_ids,
+    edge_ids: prepared.compiled.edge_ids,
+    ...prepared.validation,
+    ...prepared.readiness,
+    query_warnings: prepared.warnings,
+    changes: { node_upserts: spec.nodes.length, edge_upserts: spec.edges.length, node_removals: spec.remove_node_ids, edge_removals: spec.remove_edge_ids, queries: [...prepared.writes.map((q) => ({ name: q.name, operation: q.existing_id ? "update" : "create" })), ...prepared.deletions.map((q) => ({ query_id: q.query_id, operation: "delete" }))] }
+  };
+}
+async function apply(client, token) {
+  prune();
+  const scope2 = await client.planScope();
+  const plan = plans.get(token);
+  if (!plan || plan.scope !== scope2)
+    throw new Error("Unknown, expired, consumed, or differently scoped plan. Run lint_workflow_spec again.");
+  plans.delete(token);
+  const { compiled, snapshot, writes, deletions, validation, readiness } = await prepare(client, plan.workflowId, plan.versionId, plan.spec, plan.ids);
+  if (validation.errors.length)
+    throw new Error(JSON.stringify(validation.errors));
+  if (readiness.runtime_readiness === "draft_only" && !plan.allowDraft)
+    throw new Error(JSON.stringify(readiness.blockers));
+  const completed = [];
+  let phase = "queries";
+  let attemptedQuery;
+  try {
+    for (const write of writes) {
+      attemptedQuery = { name: write.name, node_id: write.node_id, existing_id: write.existing_id };
+      const result = write.existing_id ? await client.updateQuery({ queryId: write.existing_id, versionId: plan.versionId, name: write.name, options: write.options }) : await client.createWorkflowQuery({ workflowId: plan.workflowId, versionId: plan.versionId, name: write.name, dataSourceId: write.dataSourceId || void 0, kind: write.kind, options: write.options });
+      completed.push({ operation: write.existing_id ? "update" : "create", query_id: result.query_id, node_id: write.node_id });
+      compiled.graph.queries = compiled.graph.queries.filter((q) => q.idOnDefinition !== write.definition_id);
+      compiled.graph.queries.push({ idOnDefinition: write.definition_id, id: result.query_id });
+      attemptedQuery = void 0;
+    }
+    phase = "save";
+    await client.save(snapshot, compiled.graph);
+    phase = "readback";
+    const [saved, queries] = await Promise.all([client.get(plan.workflowId, plan.versionId), client.getQueries(plan.versionId)]);
+    const validation2 = validateGraph(saved.definition, new Set(queries.map((q) => q.id)));
+    if (!isDeepStrictEqual(saved.definition, compiled.graph))
+      throw new Error("Saved definition differs from the intended graph. Inspect get_workflow before retrying.");
+    for (const write of writes) {
+      const id = completed.find((q) => q.node_id === write.node_id).query_id;
+      const persisted = queries.find((q) => q.id === id);
+      if (!persisted || persisted.name !== write.name || persisted.kind !== write.kind || persisted.data_source_id !== write.dataSourceId || !isDeepStrictEqual(persisted.options, write.options))
+        throw new Error(`Query ${id} readback differs from intended datasource, kind, name, or options.`);
+    }
+    if (validation2.errors.length)
+      throw new Error(JSON.stringify(validation2.errors));
+    phase = "query_deletions";
+    for (const deletion of deletions) {
+      attemptedQuery = { name: deletion.query_id, node_id: deletion.node_id, existing_id: deletion.query_id };
+      await client.deleteQuery({ queryId: deletion.query_id, versionId: plan.versionId });
+      completed.push({ operation: "delete", query_id: deletion.query_id, node_id: deletion.node_id });
+      attemptedQuery = void 0;
+    }
+    return { workflow_id: plan.workflowId, version_id: plan.versionId, editor_url: saved.editor_url, node_ids: compiled.node_ids, edge_ids: compiled.edge_ids, completed, validation: validation2, ...readiness };
+  } catch (error) {
+    return {
+      failed: true,
+      workflow_id: plan.workflowId,
+      version_id: plan.versionId,
+      phase,
+      completed,
+      attempted_query: attemptedQuery,
+      node_ids: compiled.node_ids,
+      edge_ids: compiled.edge_ids,
+      graph_persistence: phase === "queries" ? "not_attempted" : phase === "save" ? "unknown" : "saved",
+      error: error instanceof Error ? error.message : String(error),
+      recovery: "Inspect get_workflow and its queries; reuse persisted IDs when replanning. Do not repeat creation blindly. No resources were automatically deleted."
+    };
+  }
+}
+async function deleteNode(client, workflowId, versionId, nodeId) {
+  const snapshot = await client.get(workflowId, versionId);
+  if (!snapshot.definition.nodes.some((node) => node.id === nodeId))
+    throw new Error(`Unknown workflow node: ${nodeId}`);
+  const spec = specSchema.parse({ remove_node_ids: [nodeId], remove_edge_ids: snapshot.definition.edges.filter((edge) => edge.source === nodeId || edge.target === nodeId).map((edge) => edge.id) });
+  const result = await lint(client, workflowId, versionId, spec, true);
+  if (!("plan_token" in result))
+    throw new Error(JSON.stringify({ errors: result.errors, blockers: result.blockers }));
+  return apply(client, result.plan_token);
+}
 export {
-  codeAppScaffoldTool as a,
-  codeAppReadFilesTool as b,
-  codeCliProblem as c,
-  codeAppWriteFilesTool as d,
-  codeAppBuildTool as e,
-  codeAppInstallTool as f,
-  codeAppAddDependencyTool as g,
-  browserUserBindings as h,
-  isCodeModeApp as i,
-  browserUserMessage as j,
+  codeAppReadFilesTool as a,
+  codeAppWriteFilesTool as b,
+  codeAppScaffoldTool as c,
+  codeAppBuildTool as d,
+  codeAppInstallTool as e,
+  codeAppAddDependencyTool as f,
+  createAppTool as g,
+  capabilityRequestSchema as h,
+  getWorkflowCapabilities as i,
+  apply as j,
+  deleteNode as k,
+  lint as l,
+  manageThemeTool as m,
   noCodeIdentity as n,
-  resetCodeSession as r
+  resetCodeSession as r,
+  themeActionTools as t
 };

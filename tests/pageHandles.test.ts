@@ -17,7 +17,7 @@ describe('page handles', () => {
 
   const create = async (existing: unknown[], names: string[]) => {
     auth.authedFetch
-      .mockResolvedValueOnce(res({ id: 'app1', pages: existing }))
+      .mockResolvedValueOnce(res({ id: 'app1', editing_version: { id: 'v1' }, pages: existing }))
       .mockResolvedValue(res({}));
     await createClient(auth as never, config).createPages({ appId: 'app1', versionId: 'v1', pages: names.map((name) => ({ name })) });
     return auth.authedFetch.mock.calls

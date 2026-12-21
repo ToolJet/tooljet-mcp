@@ -1,9 +1,8 @@
 import { createRequire } from "node:module";
-import { a as require_lib, s as surfaceAroundResolver, l as lintSelectedRowProjections, i as internalComponentTypeNote, e as emptyLibraryHostError, b as lintOversizedWidths, c as lintHtmlContentHeight, d as lintHtmlRootSurface, f as lintUnguardedComponentRefs, g as lintEmbeddedBindingSyntax, h as lintChartDataShape, j as lintUnguardedSelectionText, k as isLibraryPackType, p as packSlotsOfType, m as resolvePackSlot, n as packSlotOnOwnId, o as getComponentSchema, q as getCatalog, t as defaultPack, u as serverLibraryPacks, v as getLegacyComponentReplacement, w as retiredUi2Name, x as lintTextFormat, y as lintTableColumnsShape, B as BARE_QUERY_DATA_BINDING, z as lintComponentStateBindings, A as lintEmptyDateWrites, C as lintUntriggeredDataQueries, D as lintAutomaticWrites, E as packRowSlotNames, F as parseHtml, G as stripHtmlBindings, H as packSlotNames } from "./chunk-Bzf9oWun.js";
-import { l as lintBindingNames, b as bindingSpans } from "./chunk-B7d5eLCj.js";
-import { p as parseExpression, a as parse } from "./chunk-CntT3ssu.js";
-import { ax as external_exports } from "./chunk-Cu0IcNBT.js";
-import { e7 as __toESM } from "./chunk-Bl-zynnH.js";
+import { aJ as __toESM, aL as require_lib, aM as internalComponentTypeNote, aN as emptyLibraryHostError, aE as isLibraryPackType, aO as packSlotsOfType, aP as resolvePackSlot, aQ as packSlotOnOwnId, aD as getComponentSchema, aR as getCatalog, aF as serverLibraryPacks, aS as getLegacyComponentReplacement, aT as packRowSlotNames, aU as packSlotNames } from "./chunk-C_H7AB5S.js";
+import { s as surfaceAroundResolver, l as lintSelectedRowProjections, b as lintOversizedWidths, c as lintHtmlContentHeight, d as lintHtmlRootSurface, e as lintUnguardedComponentRefs, f as lintEmbeddedBindingSyntax, g as lintChartDataShape, h as lintUnguardedSelectionText, i as defaultPack, r as retiredUi2Name, j as lintTextFormat, k as lintTableColumnsShape, B as BARE_QUERY_DATA_BINDING, m as lintComponentStateBindings, n as lintEmptyDateWrites, o as lintUntriggeredDataQueries, q as lintAutomaticWrites, p as parseExpression, t as parseHtml, u as stripHtmlBindings, a as parse } from "./chunk-CT0RDQsB.js";
+import { l as lintBindingNames, b as bindingSpans } from "./chunk-BgnlQnay.js";
+import { au as external_exports } from "./chunk-DFROtuTj.js";
 import { readFileSync } from "node:fs";
 createRequire(import.meta.url);
 var MAX_SLOT_ITEMS = 50;
@@ -4231,16 +4230,18 @@ function lintInnerPageBands(summary) {
   return warnings;
 }
 export {
-  isModalV2Type as A,
-  minimumTextHeight as B,
-  unifyChartAccents as C,
-  pageIconSchema as D,
-  lintPackItemSlots as E,
-  namespaceReads as F,
-  lintRenderedGeometryBlocking as G,
-  lintRenderedGeometryAdvisory as H,
-  FORM_SCHEMA_FIELD_TYPE_SET as I,
-  SAFE_GENERATED_FORM_FIELD_TYPE_SET as J,
+  lintComponents as A,
+  validateAppStructure as B,
+  isModalV2Type as C,
+  minimumTextHeight as D,
+  unifyChartAccents as E,
+  pageIconSchema as F,
+  lintPackItemSlots as G,
+  namespaceReads as H,
+  lintRenderedGeometryBlocking as I,
+  lintRenderedGeometryAdvisory as J,
+  FORM_SCHEMA_FIELD_TYPE_SET as K,
+  SAFE_GENERATED_FORM_FIELD_TYPE_SET as L,
   PROPERTY_KEY_ALIASES as P,
   STYLE_KEYS_IN_PROPERTIES as S,
   applyResolvedParent as a,
@@ -4256,17 +4257,17 @@ export {
   lintTextGeometry as k,
   lintComponentSlots as l,
   lintRenderedGeometry as m,
-  isMisplacedStyleKey as n,
-  nearestCatalogKey as o,
-  componentNameSchema as p,
-  componentNameError as q,
+  assertPageIcon as n,
+  isMisplacedStyleKey as o,
+  nearestCatalogKey as p,
+  hasUnclosedBinding as q,
   resolveParentRef as r,
-  slotFindingKey as s,
-  lintKanbanInteractions as t,
-  lintShadKanbanCards as u,
-  lintShadScheduleScale as v,
-  assertPageIcon as w,
-  pageIconError as x,
-  lintComponents as y,
-  validateAppStructure as z
+  hasNestedBinding as s,
+  componentNameSchema as t,
+  componentNameError as u,
+  slotFindingKey as v,
+  lintKanbanInteractions as w,
+  lintShadKanbanCards as x,
+  lintShadScheduleScale as y,
+  pageIconError as z
 };

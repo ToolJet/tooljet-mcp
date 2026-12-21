@@ -1,7 +1,7 @@
 import { createRequire } from "node:module";
-import { _ as __export, R as util_exports, a as _uppercase, b as _trim, cJ as treeifyError, c as _toUpperCase, e as _toLowerCase, cK as toJSONSchema, f as _startsWith, g as _slugify, h as _size, cS as registry, S as regexes_exports, i as _regex, j as _property, cU as prettifyError, k as _positive, l as _overwrite, n as _normalize, o as _nonpositive, p as _nonnegative, q as _negative, r as _multipleOf, s as _minSize, t as _minLength, u as _mime, v as _maxSize, w as _maxLength, x as _lte, y as _lt, z as _lowercase, A as _length, B as _includes, C as _gte, D as _gt, aY as globalRegistry, aR as formatError, aQ as flattenError, E as _endsWith, d6 as config, at as clone, dB as TimePrecision, dC as NEVER, dE as $output, dF as $input, dG as $brand, du as _coercedString, dv as _coercedNumber, dx as _coercedBoolean, dy as _coercedBigint, dw as _coercedDate, e5 as tableQuotaError } from "./chunk-Bl-zynnH.js";
-import { x as xor, c as xid, _ as _void2, u as uuidv7, d as uuidv6, e as uuidv4, f as uuid, g as url, i as unknown, j as union, k as _undefined2, l as ulid, m as uint64, n as uint32, o as tuple, p as transform, q as templateLiteral, s as symbol, v as superRefine, w as success, y as stringbool, z as stringFormat, A as string, B as strictObject, C as set, D as safeParseAsync, E as safeParse, F as safeEncodeAsync, G as safeEncode, H as safeDecodeAsync, I as safeDecode, J as refine, K as record, L as readonly, M as promise, N as preprocess, O as prefault, P as pipe, Q as partialRecord, R as parseAsync, S as parse, T as optional, U as object, V as number, W as nullish, X as nullable, Y as _null2, Z as nonoptional, $ as never, a0 as nativeEnum, a1 as nanoid, a2 as nan, a3 as meta2, a4 as map, a5 as mac, a6 as looseRecord, a7 as looseObject, a8 as literal, a9 as lazy, aa as ksuid, ab as keyof, ac as jwt, ad as json, ae as iso_exports, af as ipv6, ag as ipv4, ah as invertCodec, ai as intersection, aj as int64, ak as int32, al as int, am as _instanceof, an as httpUrl, ao as hostname, ap as hex, aq as hash, ar as guid, as as _function, at as float64, au as float32, av as file, aw as exactOptional, ax as _enum, ay as encodeAsync, az as encode, aA as emoji, aB as email, aC as e164, aD as discriminatedUnion, aE as describe2, aF as decodeAsync, aG as decode, aH as date2$1, aI as custom, aJ as cuid2, aK as cuid, aL as codec, aM as cidrv6, aN as cidrv4, aO as check, aP as _catch, aQ as boolean, aR as bigint, aS as base64url, aT as base64, aU as array, aV as any, aW as _default, aX as _ZodString, aY as ZodXor, aZ as ZodXID, a_ as ZodVoid, a$ as ZodUnknown, b0 as ZodUnion, b1 as ZodUndefined, b2 as ZodUUID, b3 as ZodURL, b4 as ZodULID, b5 as ZodType, b6 as ZodTuple, b7 as ZodTransform, b8 as ZodTemplateLiteral, b9 as ZodSymbol, ba as ZodSuccess, bb as ZodStringFormat, bc as ZodString, bd as ZodSet, be as ZodRecord, bf as ZodRealError, bg as ZodReadonly, bh as ZodPromise, bi as ZodPreprocess, bj as ZodPrefault, bk as ZodPipe, bl as ZodOptional, bm as ZodObject, bn as ZodNumberFormat, bo as ZodNumber, bp as ZodNullable, bq as ZodNull, br as ZodNonOptional, bs as ZodNever, bt as ZodNanoID, bu as ZodNaN, bv as ZodMap, bw as ZodMAC, bx as ZodLiteral, by as ZodLazy, bz as ZodKSUID, bA as ZodJWT, bB as ZodIntersection, bC as ZodISOTime, bD as ZodISODuration, bE as ZodISODateTime, bF as ZodISODate, bG as ZodIPv6, bH as ZodIPv4, bI as ZodGUID, bJ as ZodFunction, bK as ZodFile, bL as ZodExactOptional, bM as ZodError, bN as ZodEnum, bO as ZodEmoji, bP as ZodEmail, bQ as ZodE164, bR as ZodDiscriminatedUnion, bS as ZodDefault, bT as ZodDate, bU as ZodCustomStringFormat, bV as ZodCustom, bW as ZodCodec, bX as ZodCatch, bY as ZodCUID2, bZ as ZodCUID, b_ as ZodCIDRv6, b$ as ZodCIDRv4, c0 as ZodBoolean, c1 as ZodBigIntFormat, c2 as ZodBigInt, c3 as ZodBase64URL, c4 as ZodBase64, c5 as ZodArray, c6 as ZodAny, c7 as checks_exports, c8 as schemas_exports } from "./chunk-D7Ta15Wm.js";
-import { l as locales_exports, c as core_exports, e as en_default } from "./chunk-VEn4il8K.js";
+import { _ as __export, G as util_exports, ar as toJSONSchema, as as registry, C as globalRegistry, c as config, H as clone, ax as NEVER, ay as $output, az as $input, aA as $brand, aD as getComponentSchema } from "./chunk-C_H7AB5S.js";
+import { d7 as xor, d8 as xid, d9 as _void2, da as uuidv7, db as uuidv6, dc as uuidv4, dd as uuid, de as url, F as _uppercase, df as unknown, dg as union, dh as _undefined2, di as ulid, dj as uint64, dk as uint32, dl as tuple, N as _trim, t as treeifyError, dm as transform, P as _toUpperCase, Q as _toLowerCase, dn as templateLiteral, dp as symbol, dq as superRefine, dr as success, ds as stringbool, dt as stringFormat, du as string, dv as strictObject, Y as _startsWith, Z as _slugify, $ as _size, dw as set, dx as safeParseAsync, dy as safeParse, dz as safeEncodeAsync, dA as safeEncode, dB as safeDecodeAsync, dC as safeDecode, r as regexes_exports, a7 as _regex, dD as refine, dE as record, dF as readonly, ab as _property, dG as promise, p as prettifyError, dH as preprocess, dI as prefault, ad as _positive, dJ as pipe, dK as partialRecord, dL as parseAsync, dM as parse, ah as _overwrite, dN as optional, dO as object, dP as number, dQ as nullish, dR as nullable, dS as _null2, am as _normalize, an as _nonpositive, dT as nonoptional, ap as _nonnegative, dU as never, ar as _negative, dV as nativeEnum, dW as nanoid, dX as nan, av as _multipleOf, aw as _minSize, ax as _minLength, az as _mime, dY as meta2, aA as _maxSize, aB as _maxLength, dZ as map, d_ as mac, aC as _lte, aF as _lt, aG as _lowercase, d$ as looseRecord, e0 as looseObject, e1 as literal, aI as _length, e2 as lazy, e3 as ksuid, e4 as keyof, e5 as jwt, e6 as json, e7 as iso_exports, e8 as ipv6, e9 as ipv4, ea as invertCodec, eb as intersection, ec as int64, ed as int32, ee as int, ef as _instanceof, aW as _includes, eg as httpUrl, eh as hostname, ei as hex, ej as hash, ek as guid, ay as _gte, aY as _gt, el as _function, l as formatError, em as float64, en as float32, n as flattenError, eo as file, ep as exactOptional, eq as _enum, b1 as _endsWith, er as encodeAsync, es as encode, et as emoji, eu as email, ev as e164, ew as discriminatedUnion, ex as describe2, ey as decodeAsync, ez as decode, eA as date2$1, eB as custom, eC as cuid2, eD as cuid, eE as codec, eF as cidrv6, eG as cidrv4, eH as check, eI as _catch, eJ as boolean, eK as bigint, eL as base64url, eM as base64, eN as array, eO as any, eP as _default, eQ as _ZodString, eR as ZodXor, eS as ZodXID, eT as ZodVoid, eU as ZodUnknown, eV as ZodUnion, eW as ZodUndefined, eX as ZodUUID, eY as ZodURL, eZ as ZodULID, e_ as ZodType, e$ as ZodTuple, f0 as ZodTransform, f1 as ZodTemplateLiteral, f2 as ZodSymbol, f3 as ZodSuccess, f4 as ZodStringFormat, f5 as ZodString, f6 as ZodSet, f7 as ZodRecord, f8 as ZodRealError, f9 as ZodReadonly, fa as ZodPromise, fb as ZodPreprocess, fc as ZodPrefault, fd as ZodPipe, fe as ZodOptional, ff as ZodObject, fg as ZodNumberFormat, fh as ZodNumber, fi as ZodNullable, fj as ZodNull, fk as ZodNonOptional, fl as ZodNever, fm as ZodNanoID, fn as ZodNaN, fo as ZodMap, fp as ZodMAC, fq as ZodLiteral, fr as ZodLazy, fs as ZodKSUID, ft as ZodJWT, fu as ZodIntersection, fv as ZodISOTime, fw as ZodISODuration, fx as ZodISODateTime, fy as ZodISODate, fz as ZodIPv6, fA as ZodIPv4, fB as ZodGUID, fC as ZodFunction, fD as ZodFile, fE as ZodExactOptional, fF as ZodError, fG as ZodEnum, fH as ZodEmoji, fI as ZodEmail, fJ as ZodE164, fK as ZodDiscriminatedUnion, fL as ZodDefault, fM as ZodDate, fN as ZodCustomStringFormat, fO as ZodCustom, fP as ZodCodec, fQ as ZodCatch, fR as ZodCUID2, fS as ZodCUID, fT as ZodCIDRv6, fU as ZodCIDRv4, fV as ZodBoolean, fW as ZodBigIntFormat, fX as ZodBigInt, fY as ZodBase64URL, fZ as ZodBase64, f_ as ZodArray, f$ as ZodAny, bu as TimePrecision, g0 as checks_exports, g1 as schemas_exports, bf as _coercedString, bg as _coercedNumber, bi as _coercedBoolean, bj as _coercedBigint, bh as _coercedDate } from "./chunk-CGnViTgh.js";
+import { l as locales_exports, c as core_exports, e as en_default } from "./chunk-CO9OCTUf.js";
 createRequire(import.meta.url);
 var external_exports = {};
 __export(external_exports, {
@@ -771,6 +771,208 @@ function date2(params) {
 }
 config(en_default());
 createRequire(import.meta.url);
+var name = external_exports.string().regex(/^[A-Za-z_][A-Za-z0-9_]*$/).refine((v) => !["__proto__", "prototype", "constructor"].includes(v));
+var editContractSchema = external_exports.object({
+  source_query: name.describe("Already-loaded bounded raw row-array query; never a display projection."),
+  table_component: name,
+  id_field: name.default("id"),
+  prefix: name.describe("Unique prefix for generated snapshot/draft variables and RunJS query names."),
+  fields: external_exports.array(external_exports.object({
+    field: name,
+    component: name,
+    type: external_exports.enum(["text", "number", "date_only", "boolean"]),
+    required: external_exports.boolean().default(false),
+    nullable: external_exports.boolean().default(false).describe("Opt in to clearing to null; a user change event is also required."),
+    trim: external_exports.boolean().default(false),
+    choices: external_exports.union([
+      external_exports.array(external_exports.object({ label: external_exports.string(), value: external_exports.union([external_exports.string(), external_exports.number().finite()]) }).strict()).min(1).max(100),
+      external_exports.object({ query: name, value_field: name, label_field: name }).strict()
+    ]).optional().describe("Opt-in DropdownV2 for text/number fields: literal label/value options or an already-loaded bounded raw option query. Values must match the declared field type.")
+  })).min(1).max(40)
+}).strict();
+function canonical(value, field) {
+  if (value === void 0)
+    throw new Error(`Missing input: ${field.field}`);
+  if (value === null || value === "") {
+    if (field.required)
+      throw new Error(`Required field: ${field.field}`);
+    if (value === null && !field.nullable)
+      throw new Error(`Null not allowed: ${field.field}`);
+    return value;
+  }
+  if (field.type === "text") {
+    if (typeof value !== "string")
+      throw new Error(`Expected text: ${field.field}`);
+    if (field.required && !value.trim())
+      throw new Error(`Required field: ${field.field}`);
+    return field.trim ? value.trim() : value;
+  }
+  if (field.type === "boolean") {
+    if (typeof value !== "boolean")
+      throw new Error(`Expected boolean: ${field.field}`);
+    return value;
+  }
+  if (field.type === "number") {
+    if (typeof value !== "number" && typeof value !== "string" || typeof value === "string" && !/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(value) || !Number.isFinite(Number(value)))
+      throw new Error(`Expected finite number: ${field.field}`);
+    return Number(value);
+  }
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2}))?$/.test(value)) {
+    throw new Error(`Expected ISO date: ${field.field}`);
+  }
+  const day = value.slice(0, 10);
+  const parsed = /* @__PURE__ */ new Date(day + "T00:00:00Z");
+  if (!Number.isFinite(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== day || !Number.isFinite(Date.parse(value))) {
+    throw new Error(`Invalid date: ${field.field}`);
+  }
+  return day;
+}
+function generateEditContract(input) {
+  const spec = editContractSchema.parse(input);
+  for (const key of ["field", "component"]) {
+    if (new Set(spec.fields.map((f) => f[key])).size !== spec.fields.length)
+      throw new Error(`Duplicate ${key} in edit contract`);
+  }
+  if (spec.fields.some((f) => f.field === spec.id_field))
+    throw new Error("The stable primary key cannot be edited");
+  if (spec.fields.some((f) => f.required && f.nullable))
+    throw new Error("A required field cannot be nullable");
+  for (const f of spec.fields)
+    if (f.choices) {
+      if (!["text", "number"].includes(f.type))
+        throw new Error("Choices require a text or number field");
+      if (Array.isArray(f.choices)) {
+        if (f.choices.some((o) => typeof o.value !== (f.type === "text" ? "string" : "number")))
+          throw new Error("Choice values must match field type");
+        if (new Set(f.choices.map((o) => o.value)).size !== f.choices.length)
+          throw new Error("Duplicate choice value");
+      }
+    }
+  const snapshot = `${spec.prefix}Snapshot`, draft = `${spec.prefix}Draft`;
+  const openName = `${spec.prefix}Open`, prepareName = `${spec.prefix}Prepare`;
+  const q = JSON.stringify;
+  const helpers = `const canonical = ${canonical.toString()};
+const fields = ${q(spec.fields)};
+const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+`;
+  const openCode = helpers + `await actions.setVariable(${q(snapshot)}, null);
+await actions.setVariable(${q(draft)}, null);
+const selection = components.${spec.table_component}.selectedRow;
+const id = selection && selection[${q(spec.id_field)}];
+if ((typeof id !== 'string' && typeof id !== 'number') || id === '' || (typeof id === 'number' && !Number.isFinite(id))) throw new Error('Select a record first');
+const rows = queries.${spec.source_query}.data;
+if (!Array.isArray(rows)) throw new Error('Raw records are not loaded');
+const matches = rows.filter(r => r && own(r, ${q(spec.id_field)}) && r[${q(spec.id_field)}] === id);
+if (matches.length !== 1) throw new Error('Expected exactly one raw record for the selected ID');
+const values = {};
+for (const field of fields) {
+  if (!own(matches[0], field.field)) throw new Error('Raw record omits: ' + field.field);
+  // Existing incomplete records must be openable for correction. Validate required
+  // values on Prepare, not before the user can edit them.
+  values[field.field] = canonical(matches[0][field.field], { ...field, required: false, nullable: true });
+}
+await actions.setVariable(${q(snapshot)}, { id, values });
+return { id };`;
+  const prepareCode = helpers + `const snapshot = variables.${snapshot};
+const draft = variables.${draft};
+const selection = components.${spec.table_component}.selectedRow;
+if (!snapshot || !selection || selection[${q(spec.id_field)}] !== snapshot.id) throw new Error('Reopen the selected record before saving');
+if (draft && draft.id !== snapshot.id) throw new Error('Draft belongs to another record');
+const changes = draft ? draft.values : {};
+if (!changes || typeof changes !== 'object' || Array.isArray(changes)) throw new Error('Invalid draft');
+const patch = {};
+for (const key of Object.keys(changes)) if (!fields.some(f => f.field === key)) throw new Error('Unknown draft field: ' + key);
+for (const field of fields) {
+  if (!own(snapshot.values, field.field)) throw new Error('Incomplete edit snapshot');
+  if (!own(changes, field.field)) {
+    canonical(snapshot.values[field.field], field);
+    continue;
+  }
+  const raw = changes[field.field];
+  let value = canonical(raw, field);
+  if (value === '' && field.type !== 'text') value = null;
+  if (value === '' || value === null) {
+    if (!field.nullable) throw new Error('Clearing is not allowed: ' + field.field);
+    value = null;
+  }
+  if (value !== snapshot.values[field.field]) patch[field.field] = value;
+}
+return { id: snapshot.id, patch, changed: Object.keys(patch).length > 0 };`;
+  const inputs = spec.fields.map((f) => {
+    const type = f.choices ? "DropdownV2" : { text: "TextInput", number: "NumberInput", date_only: "DatePickerV2", boolean: "Checkbox" }[f.type];
+    const initialKey = f.choices ? "schema" : ["date_only", "boolean"].includes(f.type) ? "defaultValue" : "value";
+    const exposed = f.type === "date_only" ? "selectedDate" : "value";
+    const trigger = f.choices || f.type === "date_only" ? "onSelect" : "onChange";
+    const schema = getComponentSchema(type);
+    if (!schema?.properties.some((p) => p.key === initialKey) || !schema.events?.some((e) => e.id === trigger))
+      throw new Error(`Unsupported edit adapter: ${type}`);
+    const initial = `variables.${snapshot} && variables.${snapshot}.values[${q(f.field)}]`;
+    let value = `{{${initial} != null ? variables.${snapshot}.values[${q(f.field)}] : ${f.type === "boolean" ? "false" : "''"}}}`;
+    if (f.choices) {
+      const options = Array.isArray(f.choices) ? q(f.choices) : `(queries.${f.choices.query}.data || []).map(r=>({label:r[${q(f.choices.label_field)}],value:r[${q(f.choices.value_field)}]}))`;
+      value = `{{(${options}).map(option=>({label:option.label,value:option.value,visible:true,default:!!variables.${snapshot} && option.value === variables.${snapshot}.values[${q(f.field)}]}))}}`;
+    }
+    const exposedValue = `components.${f.component}.${exposed}`;
+    const changedValue = f.choices && f.nullable ? `(${exposedValue} == null ? null : ${exposedValue})` : exposedValue;
+    const draftValue = `{{({id:variables.${snapshot}.id,values:Object.assign({},variables.${draft} && variables.${draft}.id === variables.${snapshot}.id ? variables.${draft}.values : {},{${q(f.field)}:${changedValue}})})}}`;
+    return {
+      name: f.component,
+      type,
+      properties: { [initialKey]: value, ...f.choices ? { advanced: "{{true}}", showClearBtn: f.nullable } : {}, ...f.type === "date_only" ? { dateFormat: "YYYY-MM-DD" } : {} },
+      validation: { mandatory: f.required },
+      events: [{ source_ref: f.component, source_type: "component", trigger, action: {
+        actionId: "set-custom-variable",
+        key: draft,
+        value: draftValue,
+        runOnlyIf: `{{!!variables.${snapshot}}}`
+      } }]
+    };
+  });
+  return {
+    queries: [
+      { name: openName, kind: "runjs", options: { code: openCode } },
+      { name: prepareName, kind: "runjs", options: { code: prepareCode } }
+    ],
+    inputs,
+    mutation_contract: {
+      id: `{{queries.${prepareName}.data.id}}`,
+      patch: `{{queries.${prepareName}.data.patch}}`,
+      runOnlyIf: `{{queries.${prepareName}.data && queries.${prepareName}.data.changed === true}}`
+    },
+    wiring: [
+      `Run ${openName} on Edit; open the editor only on its success. Merge the returned input properties and change events into your native layout. Never use display selectedRow fields as defaults.`,
+      `Run ${prepareName} on Save; run a datasource-specific PATCH/update ONLY on its success and with mutation_contract.runOnlyIf. No change means no write. Bind the ID and patch from mutation_contract; never expand missing patch keys to null or empty strings.`,
+      "Gate Save while open/prepare/write are loading. Preserve the editor on failure. Refresh affected queries and close/reset only after the actual mutation succeeds; refresh actions are not assumed to complete in order."
+    ],
+    limitations: [
+      "Requires an already-loaded bounded raw row array and a single stable scalar ID. This generates wiring only; it does not create resources or persist data.",
+      "Only text, finite number, ISO date-only and boolean fields are covered; text/number fields can opt into dropdown choices. Required/nullable/trim are explicit opt-ins; domain constraints, authorization and optimistic concurrency must be enforced separately.",
+      "Dropdown option queries must already return bounded raw arrays with matching ID types and include the current value, including inactive owners when necessary. Missing options are not permission to clear stored relationships. Validate membership/authorization separately; this helper does not create or execute option queries.",
+      "Draft tracks native change events, not every displayed input value. Programmatic field changes must update the draft explicitly. Browser-verify that all change events fire, including both checkbox transitions."
+    ]
+  };
+}
+createRequire(import.meta.url);
+var TableQuotaError = class extends Error {
+  code = "TJDB_TABLE_LIMIT_REACHED";
+  status = 451;
+  retryable = false;
+  constructor() {
+    super("The workspace has reached its ToolJet Database table limit. Stop creating tables. Ask the user to reuse existing tables, free table capacity, or increase the workspace allowance before continuing. Keep resources already created; do not delete tables automatically.");
+    this.name = "TableQuotaError";
+  }
+};
+function tableQuotaError(error) {
+  const seen = /* @__PURE__ */ new Set();
+  while (error instanceof Error && !seen.has(error)) {
+    if (error instanceof TableQuotaError)
+      return error;
+    seen.add(error);
+    error = error.cause;
+  }
+  return void 0;
+}
+createRequire(import.meta.url);
 function ok(value) {
   return { content: [{ type: "text", text: JSON.stringify(value) }] };
 }
@@ -1203,10 +1405,10 @@ var standard_errors_default = {
   MissingClassName: "A class name is required.",
   MissingEqInAssignment: "Only '=' operator can be used for specifying default value.",
   MissingSemicolon: "Missing semicolon.",
-  MissingPlugin: ({ missingPlugin }) => `This experimental syntax requires enabling the parser plugin: ${missingPlugin.map((name) => JSON.stringify(name)).join(", ")}.`,
+  MissingPlugin: ({ missingPlugin }) => `This experimental syntax requires enabling the parser plugin: ${missingPlugin.map((name2) => JSON.stringify(name2)).join(", ")}.`,
   // FIXME: Would be nice to make this "missingPlugins" instead.
   // Also, seems like we can drop the "(s)" from the message and just make it "s".
-  MissingOneOfPlugins: ({ missingPlugin }) => `This experimental syntax requires enabling one of the following parser plugin(s): ${missingPlugin.map((name) => JSON.stringify(name)).join(", ")}.`,
+  MissingOneOfPlugins: ({ missingPlugin }) => `This experimental syntax requires enabling one of the following parser plugin(s): ${missingPlugin.map((name2) => JSON.stringify(name2)).join(", ")}.`,
   MissingUnicodeEscape: "Expecting Unicode escape sequence \\uXXXX.",
   MixingCoalesceWithLogical: "Nullish coalescing operator(??) requires parens when mixing with logical operators.",
   ModuleAttributeDifferentFromType: "The only accepted module attribute is `type`.",
@@ -1488,14 +1690,14 @@ var ExportedTokenType = class {
   }
 };
 var keywords = /* @__PURE__ */ new Map();
-function createKeyword(name, options = {}) {
-  options.keyword = name;
-  const token = createToken(name, options);
-  keywords.set(name, token);
+function createKeyword(name2, options = {}) {
+  options.keyword = name2;
+  const token = createToken(name2, options);
+  keywords.set(name2, token);
   return token;
 }
-function createBinop(name, binop) {
-  return createToken(name, { beforeExpr, binop });
+function createBinop(name2, binop) {
+  return createToken(name2, { beforeExpr, binop });
 }
 var tokenTypeCounter = -1;
 var tokenTypes = [];
@@ -1504,20 +1706,20 @@ var tokenBinops = [];
 var tokenBeforeExprs = [];
 var tokenStartsExprs = [];
 var tokenPrefixes = [];
-function createToken(name, options = {}) {
+function createToken(name2, options = {}) {
   ++tokenTypeCounter;
-  tokenLabels.push(name);
+  tokenLabels.push(name2);
   tokenBinops.push(options.binop ?? -1);
   tokenBeforeExprs.push(options.beforeExpr ?? false);
   tokenStartsExprs.push(options.startsExpr ?? false);
   tokenPrefixes.push(options.prefix ?? false);
-  tokenTypes.push(new ExportedTokenType(name, options));
+  tokenTypes.push(new ExportedTokenType(name2, options));
   return tokenTypeCounter;
 }
-function createKeywordLike(name, options = {}) {
+function createKeywordLike(name2, options = {}) {
   ++tokenTypeCounter;
-  keywords.set(name, tokenTypeCounter);
-  tokenLabels.push(name);
+  keywords.set(name2, tokenTypeCounter);
+  tokenLabels.push(name2);
   tokenBinops.push(options.binop ?? -1);
   tokenBeforeExprs.push(options.beforeExpr ?? false);
   tokenStartsExprs.push(options.startsExpr ?? false);
@@ -2128,175 +2330,6 @@ var ClassElementType = /* @__PURE__ */ ((ClassElementType2) => {
   return ClassElementType2;
 })(ClassElementType || {});
 createRequire(import.meta.url);
-var NameType = /* @__PURE__ */ ((NameType2) => {
-  NameType2[NameType2["Var"] = 1] = "Var";
-  NameType2[NameType2["Lexical"] = 2] = "Lexical";
-  NameType2[NameType2["Function"] = 4] = "Function";
-  return NameType2;
-})(NameType || {});
-var Scope = class {
-  flags = 0;
-  names = /* @__PURE__ */ new Map();
-  firstLexicalName = "";
-  constructor(flags) {
-    this.flags = flags;
-  }
-};
-var ScopeHandler = class {
-  parser;
-  scopeStack = [];
-  inModule;
-  undefinedExports = /* @__PURE__ */ new Map();
-  constructor(parser, inModule) {
-    this.parser = parser;
-    this.inModule = inModule;
-  }
-  get inTopLevel() {
-    return (this.currentScope().flags & ScopeFlag.PROGRAM) > 0;
-  }
-  get inFunction() {
-    return (this.currentVarScopeFlags() & ScopeFlag.FUNCTION_BASE) > 0;
-  }
-  get allowSuper() {
-    return (this.currentThisScopeFlags() & ScopeFlag.SUPER) > 0;
-  }
-  get allowDirectSuper() {
-    return (this.currentThisScopeFlags() & ScopeFlag.DIRECT_SUPER) > 0;
-  }
-  get allowNewTarget() {
-    return (this.currentThisScopeFlags() & ScopeFlag.NEW_TARGET) > 0;
-  }
-  get inClass() {
-    return (this.currentThisScopeFlags() & ScopeFlag.CLASS_BASE) > 0;
-  }
-  get inClassAndNotInNonArrowFunction() {
-    const flags = this.currentThisScopeFlags();
-    return (flags & ScopeFlag.CLASS_BASE) > 0 && (flags & ScopeFlag.FUNCTION_BASE) === 0;
-  }
-  get inStaticBlock() {
-    for (let i = this.scopeStack.length - 1; ; i--) {
-      const { flags } = this.scopeStack[i];
-      if (flags & ScopeFlag.STATIC_BLOCK) {
-        return true;
-      }
-      if (flags & (ScopeFlag.VAR | ScopeFlag.CLASS_BASE)) {
-        return false;
-      }
-    }
-  }
-  get inNonArrowFunction() {
-    return (this.currentThisScopeFlags() & ScopeFlag.FUNCTION_BASE) > 0;
-  }
-  get inBareCaseStatement() {
-    return (this.currentScope().flags & ScopeFlag.SWITCH) > 0;
-  }
-  get treatFunctionsAsVar() {
-    return this.treatFunctionsAsVarInScope(this.currentScope());
-  }
-  createScope(flags) {
-    return new Scope(flags);
-  }
-  enter(flags) {
-    this.scopeStack.push(this.createScope(flags));
-  }
-  exit() {
-    const scope = this.scopeStack.pop();
-    return scope.flags;
-  }
-  // The spec says:
-  // > At the top level of a function, or script, function declarations are
-  // > treated like var declarations rather than like lexical declarations.
-  treatFunctionsAsVarInScope(scope) {
-    return !!(scope.flags & (ScopeFlag.FUNCTION_BASE | ScopeFlag.STATIC_BLOCK) || !this.parser.inModule && scope.flags & ScopeFlag.PROGRAM);
-  }
-  declareName(name, bindingType, loc) {
-    let scope = this.currentScope();
-    if (bindingType & BindingFlag.SCOPE_LEXICAL || bindingType & BindingFlag.SCOPE_FUNCTION) {
-      this.checkRedeclarationInScope(scope, name, bindingType, loc);
-      let type = scope.names.get(name) || 0;
-      if (bindingType & BindingFlag.SCOPE_FUNCTION) {
-        type = type | 4;
-      } else {
-        if (!scope.firstLexicalName) {
-          scope.firstLexicalName = name;
-        }
-        type = type | 2;
-      }
-      scope.names.set(name, type);
-      if (bindingType & BindingFlag.SCOPE_LEXICAL) {
-        this.maybeExportDefined(scope, name);
-      }
-    } else if (bindingType & BindingFlag.SCOPE_VAR) {
-      for (let i = this.scopeStack.length - 1; i >= 0; --i) {
-        scope = this.scopeStack[i];
-        this.checkRedeclarationInScope(scope, name, bindingType, loc);
-        scope.names.set(
-          name,
-          (scope.names.get(name) || 0) | 1
-          /* Var */
-        );
-        this.maybeExportDefined(scope, name);
-        if (scope.flags & ScopeFlag.VAR) break;
-      }
-    }
-    if (this.parser.inModule && scope.flags & ScopeFlag.PROGRAM) {
-      this.undefinedExports.delete(name);
-    }
-  }
-  maybeExportDefined(scope, name) {
-    if (this.parser.inModule && scope.flags & ScopeFlag.PROGRAM) {
-      this.undefinedExports.delete(name);
-    }
-  }
-  checkRedeclarationInScope(scope, name, bindingType, loc) {
-    if (this.isRedeclaredInScope(scope, name, bindingType)) {
-      this.parser.raise(Errors.VarRedeclaration, loc, {
-        identifierName: name
-      });
-    }
-  }
-  isRedeclaredInScope(scope, name, bindingType) {
-    if (!(bindingType & BindingFlag.KIND_VALUE)) return false;
-    if (bindingType & BindingFlag.SCOPE_LEXICAL) {
-      return scope.names.has(name);
-    }
-    const type = scope.names.get(name) || 0;
-    if (bindingType & BindingFlag.SCOPE_FUNCTION) {
-      return (type & 2) > 0 || !this.treatFunctionsAsVarInScope(scope) && (type & 1) > 0;
-    }
-    return (type & 2) > 0 && // Annex B.3.4
-    // https://tc39.es/ecma262/#sec-variablestatements-in-catch-blocks
-    !(scope.flags & ScopeFlag.SIMPLE_CATCH && scope.firstLexicalName === name) || !this.treatFunctionsAsVarInScope(scope) && (type & 4) > 0;
-  }
-  checkLocalExport(id) {
-    const { name } = id;
-    const topLevelScope = this.scopeStack[0];
-    if (!topLevelScope.names.has(name)) {
-      this.undefinedExports.set(name, id.loc.start);
-    }
-  }
-  currentScope() {
-    return this.scopeStack[this.scopeStack.length - 1];
-  }
-  currentVarScopeFlags() {
-    for (let i = this.scopeStack.length - 1; ; i--) {
-      const { flags } = this.scopeStack[i];
-      if (flags & ScopeFlag.VAR) {
-        return flags;
-      }
-    }
-  }
-  // Could be useful for `arguments`, `this`, `new.target`, `super()`, `super.property`, and `super[property]`.
-  currentThisScopeFlags() {
-    for (let i = this.scopeStack.length - 1; ; i--) {
-      const { flags } = this.scopeStack[i];
-      if (flags & (ScopeFlag.VAR | ScopeFlag.CLASS_BASE) && !(flags & ScopeFlag.ARROW)) {
-        return flags;
-      }
-    }
-  }
-};
-createRequire(import.meta.url);
 var OptionFlags = /* @__PURE__ */ ((OptionFlags2) => {
   OptionFlags2[OptionFlags2["AllowAwaitOutsideFunction"] = 1] = "AllowAwaitOutsideFunction";
   OptionFlags2[OptionFlags2["AllowReturnOutsideFunction"] = 2] = "AllowReturnOutsideFunction";
@@ -2663,8 +2696,8 @@ var BaseParser = class {
       return true;
     }
   }
-  getPluginOption(plugin, name) {
-    return this.plugins.get(plugin)?.[name];
+  getPluginOption(plugin, name2) {
+    return this.plugins.get(plugin)?.[name2];
   }
 };
 function setTrailingComments(node, comments) {
@@ -4431,7 +4464,7 @@ var Tokenizer = class extends CommentsParser {
     );
   }
   expectOnePlugin(pluginNames) {
-    if (!pluginNames.some((name) => this.hasPlugin(name))) {
+    if (!pluginNames.some((name2) => this.hasPlugin(name2))) {
       throw this.raise(Errors.MissingOneOfPlugins, this.state.startLoc, {
         missingPlugin: pluginNames
       });
@@ -4659,52 +4692,52 @@ var ClassScopeHandler = class {
   exit() {
     const oldClassScope = this.stack.pop();
     const current = this.current();
-    for (const [name, loc] of Array.from(oldClassScope.undefinedPrivateNames)) {
+    for (const [name2, loc] of Array.from(oldClassScope.undefinedPrivateNames)) {
       if (current) {
-        if (!current.undefinedPrivateNames.has(name)) {
-          current.undefinedPrivateNames.set(name, loc);
+        if (!current.undefinedPrivateNames.has(name2)) {
+          current.undefinedPrivateNames.set(name2, loc);
         }
       } else {
         this.parser.raise(Errors.InvalidPrivateFieldResolution, loc, {
-          identifierName: name
+          identifierName: name2
         });
       }
     }
   }
-  declarePrivateName(name, elementType, loc) {
+  declarePrivateName(name2, elementType, loc) {
     const { privateNames, loneAccessors, undefinedPrivateNames } = this.current();
-    let redefined = privateNames.has(name);
+    let redefined = privateNames.has(name2);
     if (elementType & ClassElementType.KIND_ACCESSOR) {
-      const accessor = redefined && loneAccessors.get(name);
+      const accessor = redefined && loneAccessors.get(name2);
       if (accessor) {
         const oldStatic = accessor & ClassElementType.FLAG_STATIC;
         const newStatic = elementType & ClassElementType.FLAG_STATIC;
         const oldKind = accessor & ClassElementType.KIND_ACCESSOR;
         const newKind = elementType & ClassElementType.KIND_ACCESSOR;
         redefined = oldKind === newKind || oldStatic !== newStatic;
-        if (!redefined) loneAccessors.delete(name);
+        if (!redefined) loneAccessors.delete(name2);
       } else if (!redefined) {
-        loneAccessors.set(name, elementType);
+        loneAccessors.set(name2, elementType);
       }
     }
     if (redefined) {
       this.parser.raise(Errors.PrivateNameRedeclaration, loc, {
-        identifierName: name
+        identifierName: name2
       });
     }
-    privateNames.add(name);
-    undefinedPrivateNames.delete(name);
+    privateNames.add(name2);
+    undefinedPrivateNames.delete(name2);
   }
-  usePrivateName(name, loc) {
+  usePrivateName(name2, loc) {
     let classScope;
     for (classScope of this.stack) {
-      if (classScope.privateNames.has(name)) return;
+      if (classScope.privateNames.has(name2)) return;
     }
     if (classScope) {
-      classScope.undefinedPrivateNames.set(name, loc);
+      classScope.undefinedPrivateNames.set(name2, loc);
     } else {
       this.parser.raise(Errors.InvalidPrivateFieldResolution, loc, {
-        identifierName: name
+        identifierName: name2
       });
     }
   }
@@ -4727,9 +4760,9 @@ var UtilParser = class extends Tokenizer {
   isContextual(token) {
     return this.state.type === token && !this.state.containsEsc;
   }
-  isUnparsedContextual(nameStart, name) {
-    if (this.input.startsWith(name, nameStart)) {
-      const nextCh = this.input.charCodeAt(nameStart + name.length);
+  isUnparsedContextual(nameStart, name2) {
+    if (this.input.startsWith(name2, nameStart)) {
+      const nextCh = this.input.charCodeAt(nameStart + name2.length);
       return !(isIdentifierChar(nextCh) || // check if `nextCh is between 0xd800 - 0xdbff,
       // if `nextCh` is NaN, `NaN & 0xfc00` is 0, the function
       // returns true
@@ -4737,9 +4770,9 @@ var UtilParser = class extends Tokenizer {
     }
     return false;
   }
-  isLookaheadContextual(name) {
+  isLookaheadContextual(name2) {
     const next = this.nextTokenStart();
-    return this.isUnparsedContextual(next, name);
+    return this.isUnparsedContextual(next, name2);
   }
   // Consumes contextual keyword if possible.
   eatContextual(token) {
@@ -4912,8 +4945,8 @@ var UtilParser = class extends Tokenizer {
     const oldInModule = this.inModule;
     this.inModule = inModule;
     const oldScope = this.scope;
-    const ScopeHandler2 = this.getScopeHandler();
-    this.scope = new ScopeHandler2(this, inModule);
+    const ScopeHandler = this.getScopeHandler();
+    this.scope = new ScopeHandler(this, inModule);
     const oldProdParam = this.prodParam;
     this.prodParam = new ProductionParameterHandler();
     const oldClassScope = this.classScope;
@@ -5035,14 +5068,14 @@ var NodeUtils = class extends UtilParser {
     return node;
   }
   cloneIdentifier(node) {
-    const { type, start, end, loc, range, name } = node;
+    const { type, start, end, loc, range, name: name2 } = node;
     const cloned = Object.create(NodePrototype);
     cloned.type = type;
     cloned.start = start;
     cloned.end = end;
     cloned.loc = loc;
     cloned.range = range;
-    cloned.name = name;
+    cloned.name = name2;
     if (node.extra) cloned.extra = node.extra;
     return cloned;
   }
@@ -5514,12 +5547,12 @@ var LValParser = class extends NodeUtils {
     }
     if (type === "Identifier") {
       this.checkIdentifier(expression, binding, strictModeChanged);
-      const { name } = expression;
+      const { name: name2 } = expression;
       if (checkClashes) {
-        if (checkClashes.has(name)) {
+        if (checkClashes.has(name2)) {
           this.raise(Errors.ParamDupe, expression);
         } else {
-          checkClashes.add(name);
+          checkClashes.add(name2);
         }
       }
       return;
@@ -5623,101 +5656,102 @@ var LValParser = class extends NodeUtils {
   }
 };
 export {
-  newParameterDeclarationScope as $,
-  quotationMark as A,
+  rightCurlyBrace as $,
+  tokenIsAssignment as A,
   BindingFlag as B,
-  apostrophe as C,
-  ScopeHandler as D,
+  ClassElementType as C,
+  tokenCanStartExpression as D,
   Errors as E,
-  Scope as F,
-  tokenIsLiteralPropertyName as G,
-  tokenIsKeyword as H,
-  tokenLabelName as I,
-  tokenIsFlowInterfaceOrTypeOrOpaque as J,
-  verticalBar as K,
-  isIteratorStart as L,
-  slash as M,
-  NameType as N,
-  rightCurlyBrace as O,
-  ParseErrorEnum as P,
-  space as Q,
-  tab as R,
+  tokenOperatorPrecedence as F,
+  tokenIsOperator as G,
+  tokenIsRightAssociative as H,
+  tokenIsPrefix as I,
+  tokenIsPostfix as J,
+  tokenIsTemplate as K,
+  LoopLabelKind as L,
+  newAsyncArrowScope as M,
+  setInnerComments as N,
+  OptionFlags as O,
+  ParseBindingListFlags as P,
+  greaterThan as Q,
+  tokenLabelName as R,
   ScopeFlag as S,
-  LoopLabelKind as T,
-  OptionFlags as U,
-  createPositionWithColumnOffset as V,
-  semicolon as W,
-  leftSquareBracket as X,
-  ExpressionErrors as Y,
-  tokenIsLoop as Z,
-  functionFlags as _,
-  tt as a,
-  ClassElementType as a0,
-  newExpressionScope as a1,
-  lowercaseF as a2,
-  LValParser as a3,
-  tokenIsAssignment as a4,
-  tokenIsOperator as a5,
-  tokenIsRightAssociative as a6,
-  UnparenthesizedPipeBodyDescriptions as a7,
-  tokenIsPrefix as a8,
-  tokenIsPostfix as a9,
-  ok as aA,
-  exposeActions as aB,
-  listWorkspaceAppsTool as aC,
-  listWorkspaceFoldersTool as aD,
-  listWorkspaceUsersTool as aE,
-  manageWorkspaceUsersTool as aF,
-  workspaceUserActionTools as aG,
-  newAsyncArrowScope as aa,
-  setInnerComments as ab,
-  newArrowHeadScope as ac,
-  canBeReservedWord as ad,
-  isKeyword as ae,
-  isReservedWord as af,
-  isStrictBindReservedWord as ag,
-  isStrictReservedWord as ah,
-  Token as ai,
-  getExportedToken as aj,
-  graveAccent as ak,
-  tokenKeywordOrIdentifierIsKeyword as al,
-  getOptions as am,
-  percentSign as an,
-  isNewLine as ao,
-  ampersand as ap,
-  carriageReturn as aq,
-  lineFeed as ar,
-  numberSign as as,
-  lowercaseX as at,
-  dash as au,
-  exclamationMark as av,
-  tokenComesBeforeExpression as aw,
-  external_exports as ax,
-  fail as ay,
-  resolveRef as az,
-  ParseBindingListFlags as b,
-  tokenIsKeywordOrIdentifier as c,
-  colon as d,
-  dot as e,
-  tokenIsTSTypeOperator as f,
-  rightSquareBracket as g,
-  types as h,
-  ParamKind as i,
-  tokenIsTSDeclarationStart as j,
-  lessThan as k,
-  leftParenthesis as l,
-  tokenIsTemplate as m,
-  tokenCanStartExpression as n,
-  tokenOperatorPrecedence as o,
-  leftCurlyBrace as p,
-  questionMark as q,
+  newArrowHeadScope as T,
+  UnparenthesizedPipeBodyDescriptions as U,
+  canBeReservedWord as V,
+  isKeyword as W,
+  isReservedWord as X,
+  isStrictBindReservedWord as Y,
+  isStrictReservedWord as Z,
+  rightSquareBracket as _,
+  colon as a,
+  Token as a0,
+  getExportedToken as a1,
+  graveAccent as a2,
+  tokenKeywordOrIdentifierIsKeyword as a3,
+  ParseErrorEnum as a4,
+  questionMark as a5,
+  tokenIsTSTypeOperator as a6,
+  types as a7,
+  tokenIsTSDeclarationStart as a8,
+  lessThan as a9,
+  exposeActions as aA,
+  listWorkspaceAppsTool as aB,
+  listWorkspaceFoldersTool as aC,
+  listWorkspaceUsersTool as aD,
+  manageWorkspaceUsersTool as aE,
+  editContractSchema as aF,
+  generateEditContract as aG,
+  workspaceUserActionTools as aH,
+  asterisk as aa,
+  tokenIsLiteralPropertyName as ab,
+  tokenIsKeyword as ac,
+  tokenIsFlowInterfaceOrTypeOrOpaque as ad,
+  verticalBar as ae,
+  isIteratorStart as af,
+  slash as ag,
+  space as ah,
+  tab as ai,
+  getOptions as aj,
+  percentSign as ak,
+  isNewLine as al,
+  ampersand as am,
+  carriageReturn as an,
+  lineFeed as ao,
+  numberSign as ap,
+  lowercaseX as aq,
+  dash as ar,
+  exclamationMark as as,
+  tokenComesBeforeExpression as at,
+  external_exports as au,
+  fail as av,
+  resolveRef as aw,
+  ok as ax,
+  tableQuotaError as ay,
+  TableQuotaError as az,
+  isIdentifierChar as b,
+  createPositionWithColumnOffset as c,
+  backslash as d,
+  equalsTo as e,
+  leftCurlyBrace as f,
+  leftParenthesis as g,
+  dot as h,
+  isIdentifierStart as i,
+  tokenIsIdentifier as j,
+  ExpressionErrors as k,
+  leftSquareBracket as l,
+  tokenIsLoop as m,
+  functionFlags as n,
+  newParameterDeclarationScope as o,
+  ParamKind as p,
+  newExpressionScope as q,
   rightParenthesis as r,
-  asterisk as s,
-  tokenIsIdentifier as t,
-  equalsTo as u,
-  comma as v,
-  greaterThan as w,
-  isIdentifierStart as x,
-  isIdentifierChar as y,
-  backslash as z
+  semicolon as s,
+  tt as t,
+  comma as u,
+  quotationMark as v,
+  apostrophe as w,
+  tokenIsKeywordOrIdentifier as x,
+  lowercaseF as y,
+  LValParser as z
 };

@@ -39,7 +39,7 @@ function registeredTools(): Registered[] {
       },
     } as unknown as McpServer;
     // Pass a session so the profile tools are checked too.
-    registerTools(server, {} as ToolJetClient, undefined, undefined, {} as ProfileSession);
+    registerTools(server, {} as ToolJetClient, undefined, undefined, false, {} as ProfileSession);
     return captured;
   } finally {
     if (previous === undefined) delete process.env.TOOLJET_INCLUDE_LEGACY_SINGULAR_TOOLS;
@@ -53,6 +53,7 @@ function registeredTools(): Registered[] {
  */
 const MUST_BE_DESTRUCTIVE = [
   'delete_components', 'delete_event', 'delete_page', 'delete_query',
+  'move_queries', 'rename_query_folder', 'delete_query_folder',
   'drop_table', 'drop_table_column', 'manage_theme', 'manage_workspace_groups',
   'run_queries', 'run_query',
   'apply_workflow_spec', 'run_workflow',
@@ -76,22 +77,22 @@ const MUST_BE_READ_ONLY = [
   'generate_form_schema', 'get_app', 'get_app_settings', 'get_app_summary', 'get_component',
   'get_component_catalog', 'get_datasource_query_schema', 'get_runtime_info', 'get_table_schema',
   'inspect_datasource_schema', 'lint_app_spec', 'list_app_themes', 'list_datasources',
-  'list_events', 'list_profiles', 'list_tables', 'list_workspaces', 'list_workspace_branches', 'list_workspace_groups', 'prepare_sql_discovery_queries',
+  'list_events', 'list_profiles', 'list_query_folders', 'list_tables', 'list_workspaces', 'list_workspace_branches', 'list_workspace_groups', 'prepare_sql_discovery_queries',
   'test_datasource_connection', 'use_workspace', 'validate_app', 'verify_page_render',
   'get_workflow', 'get_workflow_execution', 'get_workflow_node_catalog',
   'get_workflow_capabilities', 'list_workflows', 'lint_workflow_spec', 'validate_workflow',
 ];
 
-const MUST_BE_ADDITIVE = ['create_workflow', 'code_app_scaffold', 'code_app_write_files', 'code_app_build', 'code_app_install', 'code_app_add_dependency'];
+const MUST_BE_ADDITIVE = ['create_query_folders', 'create_workflow', 'code_app_scaffold', 'code_app_write_files', 'code_app_build', 'code_app_install', 'code_app_add_dependency'];
 
 describe('tool annotations', () => {
   const tools = registeredTools();
 
   it.each([
-    { legacy: false, render: false, count: 158 },
-    { legacy: true, render: false, count: 163 },
-    { legacy: false, render: true, count: 159 },
-    { legacy: true, render: true, count: 164 },
+    { legacy: false, render: false, count: 163 },
+    { legacy: true, render: false, count: 168 },
+    { legacy: false, render: true, count: 164 },
+    { legacy: true, render: true, count: 169 },
   ])('publishes complete wire annotations with legacy=$legacy and render=$render', async ({ legacy, render, count }) => {
     const previous = process.env.TOOLJET_INCLUDE_LEGACY_SINGULAR_TOOLS;
     process.env.TOOLJET_INCLUDE_LEGACY_SINGULAR_TOOLS = String(legacy);
@@ -239,6 +240,7 @@ describe('catalog tool execution boundaries', () => {
 
   it('creates and updates stored code definitions without executing them', async () => {
     const calls = {
+      getQueryAppSummary: vi.fn().mockResolvedValue({ build_mode: 'visual' }),
       listDatasources: vi.fn(async () => [{ id: 'orbital-code', kind: 'runjs', name: 'Orbital calculations' }]),
       createQueries: vi.fn(async () => [{ query_id: 'orbit-query', name: 'computeOrbit' }]),
       updateQuery: vi.fn(async () => ({ query_id: 'orbit-query', name: 'computeOrbit' })),
