@@ -54,6 +54,11 @@ export function consumeAppPlan(planToken: string): StoredPlan {
   return plan;
 }
 
+/** A new login starts without the previous server's plans. */
+export function clearAppPlans(): void {
+  plans.clear();
+}
+
 export function clearAppPlansForTests(): void {
   plans.clear();
 }

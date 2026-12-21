@@ -60,11 +60,13 @@ writeJson('.claude-plugin/plugin.json', metadata);
 writeJson('plugin.json', {
   $schema: 'https://agent-plugins.org/schemas/1.0.0/plugin.schema.json', ...metadata,
 });
+// The icon lives in data/, which this package does not ship.
+const { composerIcon, logo, ...codexInterface } = readJson('.codex-plugin/plugin.json').interface;
 writeJson('.codex-plugin/plugin.json', {
   ...metadata,
   skills: './skills/',
   interface: {
-    ...readJson('.codex-plugin/plugin.json').interface,
+    ...codexInterface,
     displayName: 'ToolJet App Builder Skills',
     shortDescription: 'Build team apps with your ToolJet connection.',
     longDescription: description,

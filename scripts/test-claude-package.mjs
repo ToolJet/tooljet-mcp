@@ -69,9 +69,11 @@ try {
   writeFileSync(entry, originalEntry);
   const ambient = { TOOLJET_PAT: 'tj_pat_wrong_synthetic', TOOLJET_SESSION_TOKEN: 'wrong-session', TOOLJET_WORKSPACE_ID: 'wrong-workspace', TOOLJET_URL: 'http://127.0.0.1:1', MCP_TRANSPORT: 'http' };
   const { client, stderr } = await connect(entry, { ...ambient, ...env }, extracted);
-  const baseline = await connect(join(root, 'bundle/index.js'), { MCP_TRANSPORT: 'stdio', TOOLJET_PAT: pat, TOOLJET_URL: apiUrl }, root);
+  // NO_AUTO_SETUP keeps the standalone server off this machine's saved servers; only it has the profile tools.
+  const baseline = await connect(join(root, 'bundle/index.js'), { MCP_TRANSPORT: 'stdio', TOOLJET_PAT: pat, TOOLJET_URL: apiUrl, TOOLJET_MCP_NO_AUTO_SETUP: '1' }, root);
   const tools = (await client.listTools()).tools;
-  assert.deepEqual(tools, (await baseline.client.listTools()).tools, 'Claude and standard MCP tool schemas must match');
+  const profileTools = new Set(['list_profiles', 'use_profile', 'add_profile', 'edit_profile']);
+  assert.deepEqual(tools, (await baseline.client.listTools()).tools.filter(tool => !profileTools.has(tool.name)), 'Claude and standard MCP tool schemas must match');
   assert(tools.length > 50 && tools.some(tool => tool.name === 'list_tables'), `Incomplete discovery: ${stderr()}`);
   for (const [name, args] of [
     ['get_component_catalog', { type: 'Table', detail: 'full' }],

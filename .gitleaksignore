@@ -1,2 +1,5 @@
 # Synthetic redaction-test marker in historical staging commit; never a real Stripe credential.
 7e1d833718f1976180bbf898a37f4bce6d53fbd6:tests/runQueryRedaction.test.ts:stripe-access-token:12
+# Made-up token ids in the docs/profiles.md example; never real tokens.
+eaf1c6e45c569f526f741da0412683bcad87526e:docs/profiles.md:generic-api-key:44
+eaf1c6e45c569f526f741da0412683bcad87526e:docs/profiles.md:generic-api-key:45

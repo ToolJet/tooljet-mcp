@@ -21,6 +21,8 @@
     "longDescription": "Build dashboards, internal tools and team operations apps using an existing ToolJet MCP connection. Guidance only; no bundled MCP server.",
     "developerName": "ToolJet",
     "category": "Productivity",
+    "websiteURL": "https://tooljet.com",
+    "brandColor": "#4D72FA",
     "capabilities": [
       "Interactive",
       "Write"
