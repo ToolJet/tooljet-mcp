@@ -1,10 +1,10 @@
 import { createRequire } from "node:module";
-import { aV as downgradeFlexForLibrary, aQ as resolvePackSlot, aW as packDefaultDefinition, aX as toLibraryComponent, aY as missingLibraryPins, aZ as libraryTypeOf } from "./chunk-B_QbqBWV.js";
-import { b as branchIdFor, s as sameVersionId, h as hasNonEmptyDefinition, a as bodyParentId, i as isFlexContainerType, c as batchChildOrders, d as childOrderProperty, e as appendedChildOrders, f as staticBooleanBinding, v as versionIdentityOf, g as isCodeModeApp, A as APP_UUID, V as VersionMismatchError, j as versionBranchMismatch, k as booleanBindingValue, l as isCanonicalStaticBooleanBinding, m as definition } from "./chunk-DPW2lC48.js";
-import { e as encodeComponentParent, d as decodeComponentParent, i as isPackContainerType, n as assertPageIcon, o as isMisplacedStyleKey } from "./chunk-D_q3mg1d.js";
-import { y as resolveComponentLibrary, x as componentLibraryChoices } from "./chunk-C8I9qecK.js";
-import { a as assertPersistableQueryToggles, n as normalizeToolJetDbSqlMode, r as runpyReturnError, c as normalizeWorkflowQueryOptions, d as assertWorkflowQueryOptions, w as workflowMappingMatches } from "./chunk-DvVWIPlM.js";
-import { au as external_exports, ay as tableQuotaError, az as TableQuotaError } from "./chunk-Ciugq_uY.js";
+import { aV as downgradeFlexForLibrary, aQ as resolvePackSlot, aW as packDefaultDefinition, aX as toLibraryComponent, aY as missingLibraryPins, aZ as libraryTypeOf } from "./chunk-Cnl0dco8.js";
+import { b as branchIdFor, s as sameVersionId, h as hasNonEmptyDefinition, a as bodyParentId, i as isFlexContainerType, c as batchChildOrders, d as childOrderProperty, e as appendedChildOrders, f as staticBooleanBinding, v as versionIdentityOf, g as isCodeModeApp, A as APP_UUID, V as VersionMismatchError, j as versionBranchMismatch, k as booleanBindingValue, l as isCanonicalStaticBooleanBinding, m as definition } from "./chunk-CeL5MBKQ.js";
+import { e as encodeComponentParent, d as decodeComponentParent, i as isPackContainerType, n as assertPageIcon, o as isMisplacedStyleKey } from "./chunk-Bv6fLPgW.js";
+import { y as resolveComponentLibrary, x as componentLibraryChoices } from "./chunk-D9NsCVhi.js";
+import { a as assertPersistableQueryToggles, n as normalizeToolJetDbSqlMode, r as runpyReturnError, c as normalizeWorkflowQueryOptions, d as assertWorkflowQueryOptions, w as workflowMappingMatches } from "./chunk-FU9bDaQi.js";
+import { au as external_exports, ay as tableQuotaError, az as TableQuotaError } from "./chunk-CJNbWASQ.js";
 import { randomUUID, createHash } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 createRequire(import.meta.url);

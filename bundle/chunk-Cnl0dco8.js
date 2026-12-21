@@ -115,13 +115,28 @@ function loadLegacyReplacements() {
 var PACK_TYPE = /^Lib_[a-z0-9]+_/;
 function merged() {
   const set = activePackSet();
-  if (!set.schemas)
+  if (!set.schemas && !set.tableSchemaLock)
     return load();
   let all = set.derived.get("catalog");
   if (!all) {
     const extra = set.schemas;
-    all = Object.fromEntries(Object.entries(load()).filter(([key]) => !PACK_TYPE.test(key) || key in extra));
+    all = extra ? Object.fromEntries(Object.entries(load()).filter(([key]) => !PACK_TYPE.test(key) || key in extra)) : { ...load() };
     Object.assign(all, extra);
+    if (set.tableSchemaLock) {
+      const table = all.Table;
+      all.Table = {
+        ...table,
+        authoringHints: {
+          ...table.authoringHints,
+          runtimeCompatibility: {
+            supportsColumnSchemaLock: true,
+            autogenerateColumns: false,
+            useDynamicColumn: "{{false}}",
+            rule: "Lock column schema by setting autogenerateColumns=false with explicit static columns. Bind query rows directly unless values need transforming."
+          }
+        }
+      };
+    }
     set.derived.set("catalog", all);
   }
   return all;
@@ -3700,7 +3715,7 @@ export {
   unionProcessor as Z,
   __export as _,
   $ZodAsyncError as a,
-  inPackSet as a$,
+  unpinnedLibraries as a$,
   intersectionProcessor as a0,
   tupleProcessor as a1,
   recordProcessor as a2,
@@ -3737,7 +3752,7 @@ export {
   toLibraryComponent as aX,
   missingLibraryPins as aY,
   libraryTypeOf as aZ,
-  unpinnedLibraries as a_,
+  activePackSet as a_,
   nullableProcessor as aa,
   defaultProcessor as ab,
   prefaultProcessor as ac,
@@ -3765,8 +3780,8 @@ export {
   $output as ay,
   $input as az,
   captureStackTrace as b,
-  loadInstalledPacks as b0,
-  activePackSet as b1,
+  inPackSet as b0,
+  loadInstalledPacks as b1,
   newPackSet as b2,
   prepareSqlDiscoveryQueries as b3,
   readCatalogBytes as b4,

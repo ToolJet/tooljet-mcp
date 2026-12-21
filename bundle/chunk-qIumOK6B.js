@@ -1,18 +1,18 @@
 import { createRequire } from "node:module";
-import { aJ as __toESM, aH as __commonJS, aI as __require, a$ as inPackSet, b0 as loadInstalledPacks, b1 as activePackSet, b2 as newPackSet, b3 as prepareSqlDiscoveryQueries, b4 as readCatalogBytes, b5 as allComponentSchemas } from "./chunk-B_QbqBWV.js";
-import { au as external_exports, aB as listWorkspaceAppsTool, aC as listWorkspaceFoldersTool, aD as listWorkspaceUsersTool, aE as manageWorkspaceUsersTool, ax as ok, av as fail, aF as editContractSchema, aG as generateEditContract, aw as resolveRef, aH as workspaceUserActionTools } from "./chunk-Ciugq_uY.js";
-import { B as strictEntry, u as specSchema, K as nodeSchema, L as loadConfig, M as updateAppSettingsTool, N as getComponentCatalogTool, O as updateLayoutTool, q as nodeCatalog, t as validateGraph, r as readVersionForWrite, P as projectJavascriptRuntime, Q as projectAppSettings, R as compactTheme, J as literalCanvasColor, I as mapKeyRefusal, V as VersionMismatchError, s as sameVersionId, S as browserUserBindings, g as isCodeModeApp, T as browserUserMessage, b as branchIdFor, U as withBranchContext } from "./chunk-DPW2lC48.js";
-import { c as codeAppScaffoldTool, a as codeAppReadFilesTool, b as codeAppWriteFilesTool, d as codeAppBuildTool, e as codeAppInstallTool, f as codeAppAddDependencyTool, g as createAppTool, m as manageThemeTool, n as noCodeIdentity, h as capabilityRequestSchema, i as getWorkflowCapabilities, l as lint, j as apply, k as deleteNode, t as themeActionTools } from "./chunk-CPEF8IQt.js";
-import { r as require_extension, a as require_permessage_deflate, b as require_receiver, c as require_sender, d as require_subprotocol, e as require_websocket, f as require_websocket_server, m as manageAppPermissionsTool, i as inspectDatasourceSchemaTool, u as updateComponentsTool, g as datasourceMetadataTools, A as APP_PERMISSION_TOOL_NAMES, n as normalizeComponentSpec, C as COMPONENT_FX_GUIDANCE, h as appPermissionActionTools, j as planLacksAppPermissions, k as appPermissionPlanRefusal } from "./chunk-Cgim8ABr.js";
-import { O as require_ipaddr, s as ListResourcesRequestSchema, W as WebStandardStreamableHTTPServerTransport, Q as getRequestListener, U as listWorkspaceGroupsTool, V as manageWorkspaceGroupsTool, a as autoReadPreflight, X as workspaceGroupActionTools } from "./chunk-C2_VfYj2.js";
-import { g as verifyPageRenderTool, h as containsExactValue, a as prepareQueryOptionsForWrite, i as containsNamedBinding, c as normalizePlannedLayouts, d as materializeRequiredDefaultChildren, v as validateEvents, e as expandQueryLifecycles, b as persistedEventSpecs, j as persistedEventIds } from "./chunk-D06zLfi1.js";
-import { d as dbColumnTypeSchema, c as componentInputSchema, l as lintAppSpecTool, a as applyAppPhaseTool, b as listQueryFoldersTool, e as createQueryFoldersTool, m as moveQueriesTool, r as renameQueryFolderTool, f as deleteQueryFolderTool, g as runQueryTool, h as renameAppTool, p as plannedTableSchema, v as validatePersistedAppSummary, i as libraryPinErrors, j as checkQueryScripts, k as inspectUpdateCompatibility, n as normalizePlanBindingAliases, o as resolveQueryFolderIds, q as queryPlacementWarnings, s as enablesTransformation, t as containsComponentBinding, u as runUnattended, w as queryResultBindingHint, x as failureRecovery, y as failureVerification, z as schemaNameHint, A as redactRunResult, B as capUnattendedOutput, C as redactQueryText, D as prepareComponentBatch } from "./chunk-Q6CIjbyw.js";
-import { M as McpServer } from "./chunk-B-JAhB9X.js";
-import { f as createClient, R as ReleaseScanTimeout, v as validateTableBatch, T as ToolJetHttpError, P as PartialWriteError, g as workflowOperations } from "./chunk-Db12pni9.js";
-import { F as pageIconSchema, t as componentNameSchema, A as lintComponents, r as resolveParentRef, a as applyResolvedParent, b as introducedLintFindings, l as lintComponentSlots, I as lintRenderedGeometryBlocking, J as lintRenderedGeometryAdvisory, d as decodeComponentParent, K as FORM_SCHEMA_FIELD_TYPE_SET, L as SAFE_GENERATED_FORM_FIELD_TYPE_SET } from "./chunk-D_q3mg1d.js";
-import { D as verifyLibrarySelection } from "./chunk-C8I9qecK.js";
-import { b as resolveStaticBindings, g as emptyViewerOnlyParams, h as emptyParamsNote, u as unresolvedNote } from "./chunk-BgeCUnH_.js";
-import { k as connectableDatasourceNames, m as getDatasourceCatalog, n as selectDatasourceQuerySchema, g as getDatasourceQuerySchema } from "./chunk-D2_6kv8q.js";
+import { aJ as __toESM, aH as __commonJS, aI as __require, b0 as inPackSet, b1 as loadInstalledPacks, b2 as newPackSet, a_ as activePackSet, b3 as prepareSqlDiscoveryQueries, b4 as readCatalogBytes, b5 as allComponentSchemas } from "./chunk-Cnl0dco8.js";
+import { au as external_exports, aB as listWorkspaceAppsTool, aC as listWorkspaceFoldersTool, aD as listWorkspaceUsersTool, aE as manageWorkspaceUsersTool, ax as ok, av as fail, aF as editContractSchema, aG as generateEditContract, aw as resolveRef, aH as workspaceUserActionTools } from "./chunk-CJNbWASQ.js";
+import { B as strictEntry, u as specSchema, K as nodeSchema, L as loadConfig, M as updateAppSettingsTool, N as getComponentCatalogTool, O as updateLayoutTool, q as nodeCatalog, t as validateGraph, r as readVersionForWrite, P as projectJavascriptRuntime, Q as projectAppSettings, R as compactTheme, J as literalCanvasColor, I as mapKeyRefusal, V as VersionMismatchError, s as sameVersionId, S as browserUserBindings, g as isCodeModeApp, T as browserUserMessage, b as branchIdFor, U as withBranchContext } from "./chunk-CeL5MBKQ.js";
+import { c as codeAppScaffoldTool, a as codeAppReadFilesTool, b as codeAppWriteFilesTool, d as codeAppBuildTool, e as codeAppInstallTool, f as codeAppAddDependencyTool, g as createAppTool, m as manageThemeTool, n as noCodeIdentity, h as capabilityRequestSchema, i as getWorkflowCapabilities, l as lint, j as apply, k as deleteNode, t as themeActionTools } from "./chunk-DzedL79_.js";
+import { r as require_extension, a as require_permessage_deflate, b as require_receiver, c as require_sender, d as require_subprotocol, e as require_websocket, f as require_websocket_server, m as manageAppPermissionsTool, i as inspectDatasourceSchemaTool, u as updateComponentsTool, g as datasourceMetadataTools, A as APP_PERMISSION_TOOL_NAMES, n as normalizeComponentSpec, C as COMPONENT_FX_GUIDANCE, h as appPermissionActionTools, j as planLacksAppPermissions, k as appPermissionPlanRefusal } from "./chunk-BFRUQW7e.js";
+import { O as require_ipaddr, s as ListResourcesRequestSchema, W as WebStandardStreamableHTTPServerTransport, Q as getRequestListener, U as listWorkspaceGroupsTool, V as manageWorkspaceGroupsTool, a as autoReadPreflight, X as workspaceGroupActionTools } from "./chunk-Dvyitj3b.js";
+import { g as verifyPageRenderTool, h as containsExactValue, a as prepareQueryOptionsForWrite, i as containsNamedBinding, c as normalizePlannedLayouts, d as materializeRequiredDefaultChildren, v as validateEvents, e as expandQueryLifecycles, b as persistedEventSpecs, j as persistedEventIds } from "./chunk-9BrLRsTX.js";
+import { d as dbColumnTypeSchema, c as componentInputSchema, l as lintAppSpecTool, a as applyAppPhaseTool, b as listQueryFoldersTool, e as createQueryFoldersTool, m as moveQueriesTool, r as renameQueryFolderTool, f as deleteQueryFolderTool, g as runQueryTool, h as renameAppTool, p as plannedTableSchema, v as validatePersistedAppSummary, i as libraryPinErrors, j as checkQueryScripts, k as inspectUpdateCompatibility, n as normalizePlanBindingAliases, o as resolveQueryFolderIds, q as queryPlacementWarnings, s as enablesTransformation, t as containsComponentBinding, u as runUnattended, w as queryResultBindingHint, x as failureRecovery, y as failureVerification, z as schemaNameHint, A as redactRunResult, B as capUnattendedOutput, C as redactQueryText, D as prepareComponentBatch } from "./chunk-8mEhU3Vj.js";
+import { M as McpServer } from "./chunk-CCM3oc9d.js";
+import { f as createClient, R as ReleaseScanTimeout, v as validateTableBatch, T as ToolJetHttpError, P as PartialWriteError, g as workflowOperations } from "./chunk-9PpABxxj.js";
+import { F as pageIconSchema, t as componentNameSchema, A as lintComponents, r as resolveParentRef, a as applyResolvedParent, b as introducedLintFindings, l as lintComponentSlots, I as lintRenderedGeometryBlocking, J as lintRenderedGeometryAdvisory, d as decodeComponentParent, K as FORM_SCHEMA_FIELD_TYPE_SET, L as SAFE_GENERATED_FORM_FIELD_TYPE_SET } from "./chunk-Bv6fLPgW.js";
+import { D as verifyLibrarySelection } from "./chunk-D9NsCVhi.js";
+import { b as resolveStaticBindings, g as emptyViewerOnlyParams, h as emptyParamsNote, u as unresolvedNote } from "./chunk-C2Ttjn8d.js";
+import { k as connectableDatasourceNames, m as getDatasourceCatalog, n as selectDatasourceQuerySchema, g as getDatasourceQuerySchema } from "./chunk-CfMio07T.js";
 import { createHash, randomUUID } from "node:crypto";
 import { isIP } from "node:net";
 import { createServer } from "node:http";
@@ -456,6 +456,39 @@ var StreamableHTTPServerTransport = class {
     this._webStandardTransport.closeStandaloneSSEStream();
   }
 };
+function supportsTableSchemaLock(version) {
+  if (typeof version !== "string")
+    return false;
+  const match = /^v?(\d+)\.(\d+)\.(\d+)(?:[-+][\w.+-]+)?$/i.exec(version.trim());
+  if (!match)
+    return false;
+  const [, major, minor, patch] = match.map(Number);
+  return major > 3 || major === 3 && (minor > 21 || minor === 21 && patch >= 67 || minor === 20 && patch >= 215);
+}
+async function detect(apiUrl) {
+  const options = { redirect: "error", signal: AbortSignal.timeout(1500) };
+  const health = await fetch(apiUrl + "/api/health", options);
+  if (!health.ok)
+    return false;
+  const body2 = await health.json();
+  if (body2.version || body2.works !== "yeah")
+    return supportsTableSchemaLock(body2.version);
+  const metadata = await fetch(apiUrl + "/api/metadata", options);
+  return metadata.ok && supportsTableSchemaLock((await metadata.json()).installed_version);
+}
+var targets = /* @__PURE__ */ new Map();
+function tableSchemaLockAvailable(apiUrl) {
+  const now = Date.now();
+  const cached = targets.get(apiUrl);
+  if (cached && cached.expires > now)
+    return cached.supported;
+  targets.delete(apiUrl);
+  if (targets.size >= 128)
+    targets.delete(targets.keys().next().value);
+  const supported = detect(apiUrl).catch(() => false);
+  targets.set(apiUrl, { expires: now + 6e4, supported });
+  return supported;
+}
 var storage = new AsyncLocalStorage();
 function recordHttpResponse(response) {
   const context = storage.getStore();
@@ -3065,8 +3098,8 @@ function deleteComponentsTool(client) {
         if (requested.size !== args.component_ids.length) {
           throw new Error("delete_components: component_ids must be unique.");
         }
-        const targets = page.components.filter((component) => requested.has(component.id));
-        const missing = args.component_ids.filter((id) => !targets.some((component) => component.id === id));
+        const targets2 = page.components.filter((component) => requested.has(component.id));
+        const missing = args.component_ids.filter((id) => !targets2.some((component) => component.id === id));
         if (missing.length) {
           throw new Error(`delete_components: component ids are not on page ${args.page_id}: ${missing.join(", ")}.`);
         }
@@ -3080,7 +3113,7 @@ function deleteComponentsTool(client) {
         }
         const survivingComponents = before.pages.flatMap((candidate) => candidate.components).filter((component) => !requested.has(component.id));
         const references = [];
-        for (const target2 of targets) {
+        for (const target2 of targets2) {
           if (target2.name) {
             for (const component of survivingComponents) {
               if (containsNamedBinding([component.properties, component.styles, component.others], "components", target2.name)) {
@@ -3123,7 +3156,7 @@ function deleteComponentsTool(client) {
         return ok({
           ...result,
           component_ids: args.component_ids,
-          component_names: targets.map((component) => component.name).filter(Boolean),
+          component_names: targets2.map((component) => component.name).filter(Boolean),
           source_events_deleted: sourceEventsDeleted
         });
       } catch (err) {
@@ -4378,7 +4411,7 @@ var newCache = () => ({ versions: /* @__PURE__ */ new Map(), payloads: /* @__PUR
 var baseCache = newCache();
 var cache = () => {
   const set = activePackSet();
-  if (!set.schemas)
+  if (!set.schemas && !set.tableSchemaLock)
     return baseCache;
   let own = set.derived.get("resources");
   if (!own)
@@ -4539,9 +4572,16 @@ function createConfiguredServer(config, credential, apiToolsOnly = false) {
   const auth = createAuth(config);
   const client = createClient(auth, config);
   const packSet = newPackSet();
-  const ready = inPackSet(packSet, () => loadInstalledPacks(() => client.listComponentLibraries(), () => client.listBuiltinPacks()).then((packs) => {
-    if (packs.length) {
+  const ready = inPackSet(packSet, () => Promise.all([
+    loadInstalledPacks(() => client.listComponentLibraries(), () => client.listBuiltinPacks()),
+    tableSchemaLockAvailable(config.apiUrl)
+  ]).then(([packs, lock]) => {
+    packSet.tableSchemaLock = lock;
+    if (lock)
+      packSet.derived.clear();
+    if (packs.length || lock)
       refreshCatalogResources();
+    if (packs.length) {
       console.error(`tooljet-mcp: component packs: ${packs.join(", ")}`);
     }
     return packs;

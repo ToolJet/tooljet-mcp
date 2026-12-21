@@ -1,11 +1,11 @@
 import { createRequire } from "node:module";
-import { aH as __commonJS, aI as __require, aD as getComponentSchema, aQ as resolvePackSlot } from "./chunk-B_QbqBWV.js";
-import { o as isMisplacedStyleKey, S as STYLE_KEYS_IN_PROPERTIES, P as PROPERTY_KEY_ALIASES, p as nearestCatalogKey, q as hasUnclosedBinding, s as hasNestedBinding, c as componentSlotSchema, t as componentNameSchema, u as componentNameError, r as resolveParentRef, a as applyResolvedParent, d as decodeComponentParent, i as isPackContainerType, e as encodeComponentParent, b as introducedLintFindings, f as lintComponentSpec, l as lintComponentSlots, v as slotFindingKey, g as lintUnusableTextGeometry, j as lintStandardSingleLineInputHeight, k as lintTextGeometry, m as lintRenderedGeometry, w as lintKanbanInteractions, x as lintShadKanbanCards, y as lintShadScheduleScale } from "./chunk-D_q3mg1d.js";
-import { r as retiredUi2Name, z as suggestedHtmlHeight } from "./chunk-C8I9qecK.js";
-import { au as external_exports, av as fail, aw as resolveRef, ax as ok, aA as exposeActions } from "./chunk-Ciugq_uY.js";
-import { B as strictEntry, r as readVersionForWrite, h as hasNonEmptyDefinition, i as isFlexContainerType, C as resolveAuthoredChildOrder, d as childOrderProperty, e as appendedChildOrders, D as reparentAdditions } from "./chunk-DPW2lC48.js";
-import { g as getDatasourceQuerySchema, s as singleSpecRef, b as SPEC_DISCOVERY_METHODS, c as hubspotSpecs, e as extractSpec, l as loadKindSpec, d as listEndpoints, f as specHost, r as rankEndpoints, i as endpointTagCounts, j as endpointParameters } from "./chunk-D2_6kv8q.js";
-import { T as ToolJetHttpError } from "./chunk-Db12pni9.js";
+import { aH as __commonJS, aI as __require, aD as getComponentSchema, a_ as activePackSet, aQ as resolvePackSlot } from "./chunk-Cnl0dco8.js";
+import { o as isMisplacedStyleKey, S as STYLE_KEYS_IN_PROPERTIES, P as PROPERTY_KEY_ALIASES, p as nearestCatalogKey, q as hasUnclosedBinding, s as hasNestedBinding, c as componentSlotSchema, t as componentNameSchema, u as componentNameError, r as resolveParentRef, a as applyResolvedParent, d as decodeComponentParent, i as isPackContainerType, e as encodeComponentParent, b as introducedLintFindings, f as lintComponentSpec, l as lintComponentSlots, v as slotFindingKey, g as lintUnusableTextGeometry, j as lintStandardSingleLineInputHeight, k as lintTextGeometry, m as lintRenderedGeometry, w as lintKanbanInteractions, x as lintShadKanbanCards, y as lintShadScheduleScale } from "./chunk-Bv6fLPgW.js";
+import { r as retiredUi2Name, z as suggestedHtmlHeight } from "./chunk-D9NsCVhi.js";
+import { au as external_exports, av as fail, aw as resolveRef, ax as ok, aA as exposeActions } from "./chunk-CJNbWASQ.js";
+import { B as strictEntry, r as readVersionForWrite, h as hasNonEmptyDefinition, i as isFlexContainerType, C as resolveAuthoredChildOrder, d as childOrderProperty, e as appendedChildOrders, D as reparentAdditions } from "./chunk-CeL5MBKQ.js";
+import { g as getDatasourceQuerySchema, s as singleSpecRef, b as SPEC_DISCOVERY_METHODS, c as hubspotSpecs, e as extractSpec, l as loadKindSpec, d as listEndpoints, f as specHost, r as rankEndpoints, i as endpointTagCounts, j as endpointParameters } from "./chunk-CfMio07T.js";
+import { T as ToolJetHttpError } from "./chunk-9PpABxxj.js";
 createRequire(import.meta.url);
 var require_constants = __commonJS({
   "node_modules/ws/lib/constants.js"(exports, module) {
@@ -3998,7 +3998,13 @@ function normalizeComponentSpec(component, options = {}) {
     if (options.stripUnknownKeys && columns === void 0 && !dynamicColumns && isTruthy(autogenerateColumns) && typeof propValue(properties, "data") === "string" && /\bqueries(?:\.|\[)/.test(String(propValue(properties, "data")))) {
       setProperty("columns", []);
     }
-    if (Array.isArray(columns) && !dynamicColumns && !isTruthy(autogenerateColumns)) {
+    const existing = options.existingProperties;
+    const staticColumns = Array.isArray(columns) && columns.length > 0 && isFalse(propValue(properties, "useDynamicColumn"));
+    const savedLock = existing && isFalse(propValue(existing, "autogenerateColumns"));
+    if (staticColumns && (activePackSet().tableSchemaLock || savedLock && isFalse(autogenerateColumns))) {
+      if (!existing && autogenerateColumns === void 0)
+        setProperty("autogenerateColumns", false);
+    } else if (Array.isArray(columns) && !dynamicColumns && !isTruthy(autogenerateColumns)) {
       setProperty("autogenerateColumns", true);
       if (autogenerateColumns !== void 0) {
         warnings.push(`Table "${component.name}": normalized autogenerateColumns from false to true for runtime compatibility. Some ToolJet Table versions crash while generating transformations for explicit static columns when it is false. Project the data binding to intended keys and declare behavior-only keys with columnVisibility:false.`);
@@ -4462,7 +4468,7 @@ function updateComponentsTool(client) {
             others: { ...current.others ?? {}, ...definition?.others ?? {} },
             layouts: next.layouts,
             parent: next.parent
-          });
+          }, { existingProperties: current.properties ?? {} });
           const normalizedNext = { ...normalized.component, id: current.id };
           const heightFix = update.definition ? suggestedHtmlHeight(normalizedNext) : null;
           const desktopRect = current.layouts?.desktop;

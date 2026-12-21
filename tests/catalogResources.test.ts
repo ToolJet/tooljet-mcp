@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { readCatalogBytes } from '../lib/catalogFiles.js';
 import { resolve } from 'node:path';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { CATALOG_RESOURCES, catalogVersionOf } from '../src/catalogResources.js';
@@ -15,8 +15,10 @@ const allParts = () => CATALOG_RESOURCES.map((r) => ({ file: r.file, bytes: data
 let client: Client;
 
 beforeAll(async () => {
-  process.env.TOOLJET_PAT = 'tj_pat_test';
   const { buildServer } = await import('../src/server.js');
+  // This suite checks the offline data files even when a live ToolJet is listening on the default port.
+  vi.stubEnv('TOOLJET_PAT', 'tj_pat_test');
+  vi.stubEnv('TOOLJET_URL', 'http://127.0.0.1:1');
   const server = buildServer();
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
   client = new Client({ name: 'catalog-resources-test', version: '1.0.0' });
@@ -24,6 +26,7 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
+  vi.unstubAllEnvs();
   await client?.close();
 });
 

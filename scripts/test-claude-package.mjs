@@ -22,7 +22,9 @@ const workspace = 'studio-workspace';
 const backend = createServer((req, res) => {
   requests.push({ path: req.url, authorization: req.headers.authorization, cookie: req.headers.cookie, workspace: req.headers['tj-workspace-id'] });
   res.setHeader('content-type', 'application/json');
-  if (req.url === '/api/personal-access-tokens/session' && req.headers.authorization === `Bearer ${pat}`) {
+  if (req.url === '/api/health') {
+    res.end(JSON.stringify({ version: '4.0.7-ee-lts' }));
+  } else if (req.url === '/api/personal-access-tokens/session' && req.headers.authorization === `Bearer ${pat}`) {
     res.end(JSON.stringify({ authToken: session, organizationId: workspace, organizationSlug: 'studio' }));
   } else if (['/api/custom-component-libraries', '/api/builtin-packs'].includes(req.url) && req.headers.cookie === `tj_auth_token=${session}`) {
     res.end(JSON.stringify([]));
@@ -90,8 +92,13 @@ try {
   assert.equal(requests.filter(request => request.path === '/api/personal-access-tokens/session').length, 2);
   assert.equal(requests.filter(request => request.path === '/api/custom-component-libraries').length, 2);
   assert.equal(requests.filter(request => request.path === '/api/builtin-packs').length, 2);
+  assert.equal(requests.filter(request => request.path === '/api/health').length, 2);
   for (const request of requests) {
-    if (request.path === '/api/personal-access-tokens/session') assert.equal(request.authorization, `Bearer ${pat}`);
+    if (request.path === '/api/health') {
+      assert.equal(request.authorization, undefined);
+      assert.equal(request.cookie, undefined);
+      assert.equal(request.workspace, undefined);
+    } else if (request.path === '/api/personal-access-tokens/session') assert.equal(request.authorization, `Bearer ${pat}`);
     else assert.equal(request.cookie, `tj_auth_token=${session}`);
   }
   const startupRequests = requests.length;

@@ -14,6 +14,8 @@ import type { ComponentSchema } from './catalog.js';
 import type { LibraryPack } from './libraryPack.js';
 
 export interface PackSet {
+  /** Capability of the ToolJet instance serving this catalog, independent of installed packs. */
+  tableSchemaLock?: boolean;
   /** The packs' catalogue types, or null when none were registered (the data file's catalogue stands). */
   schemas: Record<string, ComponentSchema> | null;
   /** The packs' default definitions. */

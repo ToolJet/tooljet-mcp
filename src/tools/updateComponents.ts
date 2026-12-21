@@ -301,7 +301,7 @@ export function updateComponentsTool(client: ToolJetClient): ToolDef {
             others: { ...(current.others ?? {}), ...(definition?.others ?? {}) },
             layouts: next.layouts,
             parent: next.parent,
-          });
+          }, { existingProperties: current.properties ?? {} });
           const normalizedNext = { ...normalized.component, id: current.id } as LintComponent;
           // New markup that no longer fits its box: raise the box (a second, layout write) instead of
           // rejecting the update. The plan and add paths do the same.
