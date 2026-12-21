@@ -1,8 +1,8 @@
 import { createRequire } from "node:module";
-import { p as plannedCurrency, n as normalizeComponentSpec } from "./chunk-ExmGEWfo.js";
+import { p as plannedCurrency, n as normalizeComponentSpec } from "./chunk-BZawmzPg.js";
 import { b0 as getComponentSchema, be as resolveRef } from "./chunk-Dz3lem1Y.js";
-import { v as validateTableBatch, i as indexComponentReferences, c as componentRef, n as normalizeType } from "./chunk-zxCZgNkP.js";
-import { p as packDefaultDefinition } from "./chunk-BtT9kX83.js";
+import { v as validateTableBatch, i as indexComponentReferences, c as componentRef, n as normalizeType } from "./chunk-K29Y1uBk.js";
+import { p as packDefaultDefinition } from "./chunk-t-rV4Mej.js";
 import { x as pageIconError, y as lintComponents, e as encodeComponentParent, b as introducedLintFindings, l as lintComponentSlots, z as validateAppStructure, A as isModalV2Type, d as decodeComponentParent, B as minimumTextHeight, C as unifyChartAccents, t as slotFindingKey } from "./chunk-BfiE0R2n.js";
 import { m as lintComponentStateBindings, i as retiredUi2Name } from "./chunk-D3RNxCc-.js";
 import { e as normalizeQueryToggles, t as toggleRewriteWarning, i as issueMessages, q as queryToggleIssues, d as normalizeQueryOptions, v as validateQueryOptions } from "./chunk-CMEY7gR7.js";

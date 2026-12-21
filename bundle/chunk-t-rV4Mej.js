@@ -976,7 +976,7 @@ async function withBuildSlot(root2, workspaceId, work) {
         rmSync(mine, { force: true });
       if (Date.now() >= deadline)
         throw new BuildCapacityError("Too many builds are running on this server right now. Try again in a minute.");
-      await new Promise((resolve4) => setTimeout(resolve4, POLL_MS));
+      await new Promise((resolve5) => setTimeout(resolve5, POLL_MS));
     }
     return await work();
   } finally {
@@ -994,6 +994,24 @@ async function withTestSlot(root2, work) {
     return await work();
   } finally {
     rmSync(slot, { force: true });
+  }
+}
+async function withServiceTestSlot(root2, workspaceId, work) {
+  const dir = join(root2, ".slots");
+  mkdirSync(dir, { recursive: true });
+  const mine = take(dir, `service-test-ws-${workspaceId}`, positive("MCP_APP_TEST_MAX_SERVICE_WORKSPACE", 3));
+  if (!mine)
+    return void 0;
+  const shared = take(dir, "service-test", positive("MCP_APP_TEST_MAX_SERVICE_GLOBAL", 10));
+  if (!shared) {
+    rmSync(mine, { force: true });
+    return void 0;
+  }
+  try {
+    return await work();
+  } finally {
+    rmSync(mine, { force: true });
+    rmSync(shared, { force: true });
   }
 }
 var LAST_USED = ".tooljet-last-used";
@@ -1150,6 +1168,66 @@ function buildSummary(output) {
   const keep = lines.filter((l) => /^\s*(✗|✓|⚠)/.test(l) || /Build completed in/.test(l));
   return keep.join("\n");
 }
+var MAX_RESULTS_PER_FILE = 1e3;
+var RUN_STATUSES = ["passed", "failed", "no_tests", "error", "timeout", "runner_unavailable"];
+var TEST_STATUSES = ["passed", "failed", "skipped"];
+var text = (value, max) => typeof value === "string" ? value.slice(0, max) : void 0;
+var readResult = (item) => {
+  const t = item ?? {};
+  const name2 = text(t.name, 1e3);
+  if (name2 === void 0 || !TEST_STATUSES.includes(t.status))
+    return void 0;
+  const error = t.error && typeof t.error === "object" ? t.error : void 0;
+  const message = text(error?.message, 4e3);
+  const stack = text(error?.stack, 4e3);
+  return {
+    name: name2,
+    status: t.status,
+    durationMs: typeof t.durationMs === "number" && Number.isFinite(t.durationMs) ? t.durationMs : 0,
+    ...message !== void 0 ? { error: { message, ...stack !== void 0 ? { stack } : {} } } : {}
+  };
+};
+function readTestRun(value) {
+  if (!value || typeof value !== "object")
+    return void 0;
+  const run3 = value;
+  if (!RUN_STATUSES.includes(run3.status) || !Array.isArray(run3.tests))
+    return void 0;
+  const tests = [];
+  for (const item of run3.tests.slice(0, 1e3)) {
+    const file = text(item?.file, 500);
+    const result = readResult(item);
+    if (file === void 0 || !result)
+      return void 0;
+    tests.push({ file, ...result });
+  }
+  const blockedRequests = (Array.isArray(run3.blockedRequests) ? run3.blockedRequests : []).slice(0, 200).map((url) => text(url, 500)).filter((url) => url !== void 0);
+  const error = text(run3.error, 4e3);
+  return {
+    status: run3.status,
+    durationMs: typeof run3.durationMs === "number" && Number.isFinite(run3.durationMs) ? run3.durationMs : 0,
+    tests,
+    blockedRequests,
+    ...error !== void 0 ? { error } : {}
+  };
+}
+function readFileRun(value) {
+  if (!value || typeof value !== "object" || Array.isArray(value))
+    return void 0;
+  const run3 = value;
+  if (!Array.isArray(run3.results) || run3.results.length > MAX_RESULTS_PER_FILE)
+    return void 0;
+  const results = [];
+  for (const item of run3.results) {
+    const result = readResult(item);
+    if (!result)
+      return void 0;
+    results.push(result);
+  }
+  const blockedRequests = (Array.isArray(run3.blockedRequests) ? run3.blockedRequests : []).slice(0, 200).map((url) => text(url, 500)).filter((url) => url !== void 0);
+  const loadError = text(run3.loadError, 4e3);
+  return { results, blockedRequests, ...loadError !== void 0 ? { loadError } : {} };
+}
 var run = promisify(execFile);
 var buildServiceUrl = () => process.env.MCP_CODE_BUILD_WORKER_URL?.trim().replace(/\/+$/, "") || void 0;
 var POLL_MS2 = Number(process.env.MCP_CODE_BUILD_WORKER_POLL_MS ?? 1500);
@@ -1159,6 +1237,35 @@ var strip = (s) => s.replace(/\x1b\[[0-9;]*m/g, "");
 async function packProject(dir) {
   const { stdout } = await run("tar", ["-czf", "-", "--exclude=node_modules", "--exclude=frontend/dist", "-C", dir, "app.json", "frontend"], { encoding: "buffer", maxBuffer: 64 * 1024 * 1024, env: { PATH: process.env.PATH ?? "/usr/bin:/bin", COPYFILE_DISABLE: "1" } });
   return stdout;
+}
+var maxResponseBytes = () => Number(process.env.MCP_CODE_BUILD_WORKER_MAX_RESPONSE_BYTES) || 64 * 1024 * 1024;
+var ResponseTooLargeError = class extends Error {
+  constructor(maxBytes) {
+    super(`the build service's reply was larger than ${Math.round(maxBytes / 1024)} KB`);
+  }
+};
+async function readCappedText(res, maxBytes) {
+  if (Number(res.headers.get("content-length")) > maxBytes) {
+    await res.body?.cancel().catch(() => void 0);
+    throw new ResponseTooLargeError(maxBytes);
+  }
+  if (!res.body)
+    return "";
+  const reader = res.body.getReader();
+  const chunks = [];
+  let size = 0;
+  for (; ; ) {
+    const { done, value } = await reader.read();
+    if (done)
+      break;
+    size += value.byteLength;
+    if (size > maxBytes) {
+      await reader.cancel().catch(() => void 0);
+      throw new ResponseTooLargeError(maxBytes);
+    }
+    chunks.push(value);
+  }
+  return Buffer.concat(chunks).toString("utf8");
 }
 async function runJob(dir, query2, noun, limitMs, fetchImpl) {
   const base2 = buildServiceUrl();
@@ -1177,8 +1284,8 @@ async function runJob(dir, query2, noun, limitMs, fetchImpl) {
     const body = await packProject(dir);
     const res = await fetchImpl(`${base2}/jobs?${query2}`, bounded({ method: "POST", headers: { ...headers, "content-type": "application/gzip" }, body: new Uint8Array(body) }));
     if (res.status !== 202)
-      return { failure: `HTTP ${res.status} ${(await res.text()).trim().slice(0, 200)}`, late: false };
-    id = (await res.json()).id;
+      return { failure: `HTTP ${res.status} ${(await readCappedText(res, 4096).catch(() => "")).trim().slice(0, 200)}`, late: false };
+    id = JSON.parse(await readCappedText(res, 4096)).id;
   } catch (error) {
     return failed(error);
   }
@@ -1187,12 +1294,12 @@ async function runJob(dir, query2, noun, limitMs, fetchImpl) {
       const res = await fetchImpl(`${base2}/jobs/${id}`, bounded({ headers }));
       if (!res.ok)
         return { failure: `HTTP ${res.status} reading ${noun} ${id}`, late: false };
-      const job = await res.json();
+      const job = JSON.parse(await readCappedText(res, maxResponseBytes()));
       if (job.status === "done" || job.status === "failed")
         return { job };
       if (Date.now() + POLL_MS2 > deadline)
         return { failure: `${noun} ${id}: ${late}`, late: true };
-      await new Promise((resolve4) => setTimeout(resolve4, POLL_MS2));
+      await new Promise((resolve5) => setTimeout(resolve5, POLL_MS2));
     }
   } catch (error) {
     return failed(error);
@@ -1240,43 +1347,6 @@ async function runTestsInService(dir, filter, fetchImpl = fetch) {
   }
   return readTestRun(job.testRun) ?? empty("error", "The build service sent a test result that could not be read");
 }
-var RUN_STATUSES = ["passed", "failed", "no_tests", "error", "timeout", "runner_unavailable"];
-var TEST_STATUSES = ["passed", "failed", "skipped"];
-var text = (value, max) => typeof value === "string" ? value.slice(0, max) : void 0;
-function readTestRun(value) {
-  if (!value || typeof value !== "object")
-    return void 0;
-  const run3 = value;
-  if (!RUN_STATUSES.includes(run3.status) || !Array.isArray(run3.tests))
-    return void 0;
-  const tests = [];
-  for (const item of run3.tests.slice(0, 1e3)) {
-    const t = item ?? {};
-    const file = text(t.file, 500);
-    const name2 = text(t.name, 1e3);
-    if (file === void 0 || name2 === void 0 || !TEST_STATUSES.includes(t.status))
-      return void 0;
-    const error2 = t.error && typeof t.error === "object" ? t.error : void 0;
-    const message = text(error2?.message, 4e3);
-    const stack = text(error2?.stack, 4e3);
-    tests.push({
-      file,
-      name: name2,
-      status: t.status,
-      durationMs: typeof t.durationMs === "number" && Number.isFinite(t.durationMs) ? t.durationMs : 0,
-      ...message !== void 0 ? { error: { message, ...stack !== void 0 ? { stack } : {} } } : {}
-    });
-  }
-  const blockedRequests = (Array.isArray(run3.blockedRequests) ? run3.blockedRequests : []).slice(0, 200).map((url) => text(url, 500)).filter((url) => url !== void 0);
-  const error = text(run3.error, 4e3);
-  return {
-    status: run3.status,
-    durationMs: typeof run3.durationMs === "number" && Number.isFinite(run3.durationMs) ? run3.durationMs : 0,
-    tests,
-    blockedRequests,
-    ...error !== void 0 ? { error } : {}
-  };
-}
 var ENTRY = /^[-d]/;
 function irregularEntries(root2, at = root2) {
   return readdirSync(at, { withFileTypes: true }).flatMap((entry) => {
@@ -1317,6 +1387,146 @@ function writeDist(frontend, tgz) {
     rmSync(scratch, { recursive: true, force: true });
     rmSync(incoming, { recursive: true, force: true });
   }
+}
+var realpath = (file) => {
+  try {
+    return realpathSync.native(file);
+  } catch {
+    const parent = dirname(file);
+    return parent === file ? file : join(realpath(parent), basename(file));
+  }
+};
+var isInside = (file, root2) => {
+  const rel = relative(root2, file);
+  return rel === "" || !rel.startsWith("..") && !isAbsolute(rel);
+};
+function testConfinement(projectRoot, runtimeDirs) {
+  const absolute = resolve(projectRoot);
+  return { projectRoot: absolute, roots: [...new Set([absolute, ...runtimeDirs].map((dir) => realpath(resolve(dir))))] };
+}
+function confinementDenial(confinement, file) {
+  const real = realpath(resolve(confinement.projectRoot, file));
+  if (confinement.roots.some((root2) => isInside(real, root2)))
+    return void 0;
+  return "a file outside the project; a test reads only the project and its installed packages.";
+}
+var confinementPlugin = (confinement) => ({
+  name: "tooljet-app-test-confinement",
+  setup(build) {
+    build.onLoad({ filter: /.*/ }, (args) => {
+      if (args.namespace !== "file")
+        return void 0;
+      const denial = confinementDenial(confinement, args.path);
+      return denial ? { errors: [{ text: `Refused to load ${denial}` }] } : void 0;
+    });
+  }
+});
+function parseJsonc(text2) {
+  let out = "";
+  for (let i = 0; i < text2.length; i++) {
+    const c = text2[i];
+    if (c === '"') {
+      const start = i;
+      for (i++; i < text2.length && text2[i] !== '"'; i++)
+        if (text2[i] === "\\")
+          i++;
+      out += text2.slice(start, i + 1);
+    } else if (c === "/" && text2[i + 1] === "/") {
+      while (i < text2.length && text2[i] !== "\n")
+        i++;
+      out += "\n";
+    } else if (c === "/" && text2[i + 1] === "*") {
+      const end = text2.indexOf("*/", i + 2);
+      i = end < 0 ? text2.length : end + 1;
+    } else
+      out += c;
+  }
+  return JSON.parse(out.replace(/,(\s*[}\]])/g, "$1"));
+}
+var isFile = (file) => {
+  try {
+    return statSync(file).isFile();
+  } catch {
+    return false;
+  }
+};
+function extendsTarget(confinement, spec, fromDir) {
+  const isPath = isAbsolute(spec) || /^\.\.?([\\/]|$)/.test(spec);
+  if (!isPath && spec.split(/[\\/]/).some((segment) => segment === "." || segment === "..")) {
+    throw new Error(`Refused tsconfig.json: it extends "${spec}", a package path that leaves node_modules.`);
+  }
+  const candidates = (file) => file.endsWith(".json") ? [file] : [file, `${file}.json`, join(file, "tsconfig.json")];
+  const bases = [];
+  if (isPath)
+    bases.push(resolve(fromDir, spec));
+  else
+    for (let dir = fromDir; isInside(dir, confinement.projectRoot); dir = dirname(dir))
+      bases.push(join(dir, "node_modules", spec));
+  for (const base2 of bases) {
+    for (const file of candidates(base2)) {
+      if (confinementDenial(confinement, file))
+        throw new Error(`Refused tsconfig.json: it extends ${confinementDenial(confinement, file)}`);
+      if (isFile(file))
+        return file;
+    }
+  }
+  return void 0;
+}
+function readCompilerOptions(confinement, file, seen) {
+  if (seen.has(file) || seen.size > 16)
+    return {};
+  seen.add(file);
+  const denial = confinementDenial(confinement, file);
+  if (denial)
+    throw new Error(`Refused tsconfig.json: it is ${denial}`);
+  let config;
+  try {
+    config = parseJsonc(readFileSync(file, "utf8")) ?? {};
+  } catch {
+    throw new Error(`${relative(confinement.projectRoot, file)} is not valid JSON.`);
+  }
+  const specs = (Array.isArray(config.extends) ? config.extends : [config.extends]).filter((s) => typeof s === "string");
+  let options = {};
+  for (const spec of specs) {
+    const target = extendsTarget(confinement, spec, dirname(file));
+    if (target)
+      options = { ...options, ...readCompilerOptions(confinement, target, seen) };
+  }
+  const own = { ...config.compilerOptions ?? {} };
+  if (typeof own.baseUrl === "string")
+    own.baseUrl = resolve(dirname(file), own.baseUrl);
+  if (own.paths && typeof own.baseUrl !== "string" && typeof options.baseUrl !== "string")
+    own.baseUrl = dirname(file);
+  return { ...options, ...own };
+}
+var PASSED_OPTIONS = ["jsx", "jsxFactory", "jsxFragmentFactory", "jsxImportSource", "experimentalDecorators", "useDefineForClassFields", "verbatimModuleSyntax", "preserveValueImports", "importsNotUsedAsValues", "alwaysStrict"];
+function confinedTsconfigRaw(confinement, tsconfigPath) {
+  if (!isFile(tsconfigPath))
+    return { compilerOptions: {} };
+  const options = readCompilerOptions(confinement, tsconfigPath, /* @__PURE__ */ new Set());
+  const compilerOptions = {};
+  for (const name2 of PASSED_OPTIONS)
+    if (options[name2] !== void 0)
+      compilerOptions[name2] = options[name2];
+  if (typeof options.baseUrl === "string") {
+    const denial = confinementDenial(confinement, options.baseUrl);
+    if (denial)
+      throw new Error(`Refused tsconfig.json: its baseUrl is ${denial}`);
+    compilerOptions.baseUrl = options.baseUrl;
+  }
+  if (options.paths && typeof options.paths === "object") {
+    const base2 = compilerOptions.baseUrl ?? dirname(tsconfigPath);
+    for (const targets of Object.values(options.paths)) {
+      for (const target of Array.isArray(targets) ? targets : []) {
+        const denial = typeof target === "string" ? confinementDenial(confinement, resolve(base2, target.replace(/\*/g, "_"))) : "not a path";
+        if (denial)
+          throw new Error(`Refused tsconfig.json: a paths target is ${denial}`);
+      }
+    }
+    compilerOptions.paths = options.paths;
+    compilerOptions.baseUrl = base2;
+  }
+  return { compilerOptions };
 }
 var RUNTIME_DIR = resolve(dirname(fileURLToPath(import.meta.url)), "..", "app-test-runtime");
 var TEST_FILE = /\.test\.(tsx?|jsx?)$/;
@@ -1382,6 +1592,14 @@ function findTestFiles(projectDir2) {
 var REACT = /^react(-dom)?(\/.*)?$/;
 async function bundle(esbuild, projectDir2, testFile) {
   const frontend = join(projectDir2, "frontend");
+  const packages = jsdomPackagesDir();
+  const confinement = testConfinement(projectDir2, [RUNTIME_DIR, join(frontend, "node_modules"), ...packages ? [packages] : []]);
+  let tsconfigRaw;
+  try {
+    tsconfigRaw = confinedTsconfigRaw(confinement, join(frontend, "tsconfig.json"));
+  } catch (err) {
+    return { error: err instanceof Error ? err.message : String(err) };
+  }
   const plugin = {
     name: "tooljet-app-test",
     setup(build) {
@@ -1407,12 +1625,12 @@ async function bundle(esbuild, projectDir2, testFile) {
       sourcemap: false,
       logLevel: "silent",
       absWorkingDir: frontend,
-      tsconfig: existsSync(join(frontend, "tsconfig.json")) ? join(frontend, "tsconfig.json") : void 0,
+      tsconfigRaw,
       nodePaths: [join(frontend, "node_modules")],
       define: { "process.env.NODE_ENV": '"development"' },
       banner: { js: 'globalThis.IS_REACT_ACT_ENVIRONMENT = true; globalThis.process = globalThis.process || { env: { NODE_ENV: "development" } };' },
       loader: { ".css": "empty", ".svg": "dataurl", ".png": "dataurl", ".jpg": "dataurl", ".jpeg": "dataurl", ".gif": "dataurl", ".webp": "dataurl", ".woff": "empty", ".woff2": "empty" },
-      plugins: [plugin]
+      plugins: [confinementPlugin(confinement), plugin]
     });
     return { code: result.outputFiles[0].text };
   } catch (err) {
@@ -1420,9 +1638,22 @@ async function bundle(esbuild, projectDir2, testFile) {
     return { error: messages.length ? messages.slice(0, 5).join("\n") : String(err?.message ?? err) };
   }
 }
+var hostedServer = false;
+function markHostedServer() {
+  hostedServer = true;
+}
+function hostTestRefusal() {
+  if (process.env.MCP_APP_TEST_REQUIRE_SERVICE === "1" || hostedServer && process.env.MCP_APP_TEST_ALLOW_UNSANDBOXED !== "1") {
+    return "Tests run only in the build service sandbox here, and it is not configured (MCP_CODE_BUILD_WORKER_URL); nothing ran on this server.";
+  }
+  return void 0;
+}
 async function runAppTests(projectDir2, options = {}) {
   const started = Date.now();
   const done = (run3) => ({ ...run3, durationMs: Date.now() - started });
+  const refusal = options.unsandboxed ? void 0 : hostTestRefusal();
+  if (refusal)
+    return done({ status: "runner_unavailable", tests: [], blockedRequests: [], error: refusal });
   const files = findTestFiles(projectDir2);
   if (!files.length)
     return done({ status: "no_tests", tests: [], blockedRequests: [] });
@@ -1494,6 +1725,7 @@ async function runAppTests(projectDir2, options = {}) {
   }
 }
 var WORKER_HEAP_MB = Number(process.env.MCP_APP_TEST_HEAP_MB ?? 256);
+var maxWorkerOutputBytes = () => Number(process.env.MCP_APP_TEST_MAX_OUTPUT_BYTES) || 8 * 1024 * 1024;
 var crashed = (message) => ({ results: [], blockedRequests: [], loadError: message });
 function workerCommand(names, fileTimeoutMs, unsandboxed) {
   const worker = join(RUNTIME_DIR, "jsdom-worker.mjs");
@@ -1514,9 +1746,9 @@ function workerCommand(names, fileTimeoutMs, unsandboxed) {
     const mounts = [.../* @__PURE__ */ new Set([RUNTIME_DIR, packages])].flatMap((dir) => ["--bindmount_ro", `${dir}:${dir}`]);
     return { command: nsjail, args: ["--config", join(RUNTIME_DIR, "nsjail.cfg"), ...mounts, "--time_limit", seconds, "--", process.execPath, ...node] };
   }
-  if (unsandboxed || process.env.MCP_APP_TEST_ALLOW_UNSANDBOXED === "1")
+  if (unsandboxed || process.env.MCP_APP_TEST_ALLOW_UNSANDBOXED === "1" && !hostTestRefusal())
     return { command: process.execPath, args: node };
-  return { unavailable: "No test sandbox is configured on the MCP host (set MCP_APP_TEST_NSJAIL); the tests cannot run" };
+  return { unavailable: "The test sandbox (nsjail) is not installed on this server, so the tests cannot run. An admin must install nsjail and set MCP_APP_TEST_NSJAIL." };
 }
 function jsdomPackagesDir() {
   try {
@@ -1542,11 +1774,25 @@ function jsdomEngine(fileTimeoutMs, unsandboxed) {
       const env = { PATH: process.env.PATH, TZ: process.env.TZ, LANG: process.env.LANG };
       const child = spawn(cmd.command, cmd.args, { env, stdio: ["pipe", "pipe", "pipe"] });
       running.add(child);
+      const maxOutput = maxWorkerOutputBytes();
       let out = "";
+      let outBytes = 0;
+      let flooded = false;
       let err = "";
       let outOfMemory = false;
       let killed = false;
-      child.stdout.setEncoding("utf8").on("data", (chunk) => out += chunk);
+      child.stdout.setEncoding("utf8").on("data", (chunk) => {
+        if (flooded)
+          return;
+        outBytes += Buffer.byteLength(chunk);
+        if (outBytes > maxOutput) {
+          flooded = true;
+          out = "";
+          child.kill("SIGKILL");
+          return;
+        }
+        out += chunk;
+      });
       child.stderr.setEncoding("utf8").on("data", (chunk) => {
         if (/heap out of memory|Allocation failed|Fatal process out of memory|Cannot allocate memory/i.test(chunk))
           outOfMemory = true;
@@ -1566,20 +1812,32 @@ function jsdomEngine(fileTimeoutMs, unsandboxed) {
       child.on("close", (code2, signal) => {
         clearTimeout(killer);
         running.delete(child);
+        if (flooded)
+          return resolveRun(crashed(`the test file printed more than ${Math.max(1, Math.round(maxOutput / 1024))} KB, so it was stopped`));
         const line = out.trim().split("\n").pop() ?? "";
+        let parsed;
         try {
-          return resolveRun(JSON.parse(line));
+          parsed = JSON.parse(line);
         } catch {
-          if (/Couldn't launch the child process|clone\(flags=.*failed/.test(err)) {
-            return resolveRun({ ...crashed(""), unavailable: "The test sandbox (nsjail) could not start on the MCP host: like RunPy, it needs the container to run with an unconfined seccomp profile" });
-          }
-          if (killed || Date.now() - startedAt >= fileTimeoutMs - 1e3)
-            return resolveRun({ ...crashed(""), timedOut: true });
-          if (outOfMemory)
-            return resolveRun({ ...crashed(""), outOfMemory: true });
-          const detail = err.split("\n").filter((l) => l.trim() && !/^\[[A-Z]\]\[/.test(l)).slice(0, 3).join(" ");
-          return resolveRun(crashed(detail || `the test worker exited (${code2 ?? signal})`));
+          parsed = void 0;
         }
+        if (parsed !== void 0) {
+          const results = parsed?.results;
+          if (Array.isArray(results) && results.length > MAX_RESULTS_PER_FILE) {
+            return resolveRun(crashed(`the test worker reported more than ${MAX_RESULTS_PER_FILE} results in one file`));
+          }
+          const read = readFileRun(parsed);
+          return resolveRun(read ?? crashed("the test worker reported a result that could not be read"));
+        }
+        if (/Couldn't launch the child process|clone\(flags=.*failed/.test(err)) {
+          return resolveRun({ ...crashed(""), unavailable: "The test sandbox (nsjail) could not start on the MCP host: like RunPy, it needs the container to run with an unconfined seccomp profile" });
+        }
+        if (killed || Date.now() - startedAt >= fileTimeoutMs - 1e3)
+          return resolveRun({ ...crashed(""), timedOut: true });
+        if (outOfMemory)
+          return resolveRun({ ...crashed(""), outOfMemory: true });
+        const detail = err.split("\n").filter((l) => l.trim() && !/^\[[A-Z]\]\[/.test(l)).slice(0, 3).join(" ");
+        return resolveRun(crashed(detail || `the test worker exited (${code2 ?? signal})`));
       });
       child.stdin.on("error", () => {
       });
@@ -1607,13 +1865,13 @@ function realOrNearest(target) {
     }
   }
 }
-var isInside = (base2, target) => {
+var isInside2 = (base2, target) => {
   const rel = relative(base2, target);
   return rel === "" || !rel.startsWith("..") && !isAbsolute(rel);
 };
 function insideProject(dir, path, label = path) {
   const full = resolve(dir, path);
-  if (!isInside(resolve(dir), full))
+  if (!isInside2(resolve(dir), full))
     throw new Error(`"${label}" is outside the project`);
   const parts = relative(resolve(dir), full).split(sep).filter(Boolean);
   let at = resolve(dir);
@@ -1628,7 +1886,7 @@ function insideProject(dir, path, label = path) {
     if (linked)
       throw new Error(`"${label}" goes through a link (${relative(dir, at).split(sep).join("/")}), which these tools never follow`);
   }
-  if (!isInside(realOrNearest(resolve(dir)), realOrNearest(full)))
+  if (!isInside2(realOrNearest(resolve(dir)), realOrNearest(full)))
     throw new Error(`"${label}" is outside the project`);
   return full;
 }
@@ -1832,7 +2090,7 @@ function escapingLinks(dir) {
     } catch {
       return;
     }
-    if (isInside(base2, target) || sdkReal && target === sdkReal)
+    if (isInside2(base2, target) || sdkReal && target === sdkReal)
       return;
     out.push(relative(dir, full).split(sep).join("/"));
   };
@@ -2647,6 +2905,10 @@ async function runLocalTests(slotRoot, dir, filter, run3 = runAppTests) {
   const result = await withTestSlot(slotRoot, () => run3(dir, { filter }));
   return result ?? { status: "runner_unavailable", durationMs: 0, tests: [], blockedRequests: [], error: "Too many test runs are in progress on this server. Try again in a minute." };
 }
+async function runServiceTests(slotRoot, workspaceId, dir, filter, run3 = runTestsInService) {
+  const result = await withServiceTestSlot(slotRoot, workspaceId, () => run3(dir, filter));
+  return result ?? { status: "runner_unavailable", durationMs: 0, tests: [], blockedRequests: [], error: "Too many test runs are in progress for this workspace. Try again when one finishes." };
+}
 function runAppTestsTool(context) {
   return {
     name: "run_app_tests",
@@ -2663,7 +2925,7 @@ function runAppTestsTool(context) {
         const dir = await locateProject(args, "read");
         const runIn = async (at) => {
           const codeHash = testedCodeHash(at);
-          const run3 = buildServiceUrl() ? await runTestsInService(at, args.filter) : await runLocalTests(baseRoot(), at, args.filter);
+          const run3 = buildServiceUrl() ? await runServiceTests(baseRoot(), `${current().deployment}.${current().workspace}`, at, args.filter) : await runLocalTests(baseRoot(), at, args.filter);
           return { ...run3, codeHash };
         };
         if (testsStoredCode())
@@ -3721,6 +3983,7 @@ export {
   noCodeIdentity as K,
   browserUserBindings as L,
   browserUserMessage as M,
+  markHostedServer as N,
   batchChildOrders as a,
   bodyParentId as b,
   childOrderProperty as c,

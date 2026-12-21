@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, relative, resolve } from 'node:path';
+import { basename, join, relative, resolve } from 'node:path';
 import { findTestFiles, hostTestRefusal, runAppTests } from '../src/appTestRunner.js';
 import { MAX_RESULTS_PER_FILE, readFileRun } from '../src/appTestResult.js';
 
@@ -60,11 +60,16 @@ describe('appTestRunner', () => {
   });
 
   describe('in jsdom (unsandboxed, as in the build service microVM)', () => {
-    /** A project whose React is the MCP's own install, as an app's would be after `tooljet app install`. */
+    /**
+     * A project with React installed in its own node_modules, as an app's is after `tooljet app install`. Copied, not
+     * linked: a link into the MCP's node_modules leaves the project and is refused once app-test-runtime is installed.
+     */
     const app = (tests: Record<string, string>): string => {
       const dir = project(Object.fromEntries(Object.entries(tests).map(([name, code]) => [`frontend/src/${name}`, code])));
       mkdirSync(join(dir, 'frontend/node_modules'), { recursive: true });
-      for (const name of ['react', 'react-dom']) symlinkSync(resolve('node_modules', name), join(dir, 'frontend/node_modules', name));
+      for (const name of ['react', 'react-dom', 'scheduler']) {
+        cpSync(resolve('node_modules', name), join(dir, 'frontend/node_modules', name), { recursive: true, dereference: true });
+      }
       return dir;
     };
 
@@ -163,8 +168,9 @@ test('x'.repeat(200000), () => { expect(1).toBe(1); });`,
         writeFileSync(join(root, 'secret.json'), `{ "${SECRET}": 1 `);
         return root;
       };
-      const refused = async (dir: string) => {
+      const refused = async (dir: string, root: string) => {
         const run = await runAppTests(dir, { unsandboxed: true });
+        expect(JSON.stringify(run)).not.toContain(basename(root));
         expect(run.status).toBe('failed');
         expect(run.tests[0]).toMatchObject({ name: '(file did not compile)', status: 'failed' });
         expect(run.tests[0]!.error!.message).toMatch(/Refused/);
@@ -174,24 +180,24 @@ test('x'.repeat(200000), () => { expect(1).toBe(1); });`,
 
       it('refuses an absolute import', async () => {
         const root = outside();
-        await refused(app({ 'a.test.ts': `import x from '${join(root, 'secret.ts')}';\n${body}` }));
+        await refused(app({ 'a.test.ts': `import x from '${join(root, 'secret.ts')}';\n${body}` }), root);
       }, 30_000);
 
       it('refuses a ../ import out of the project', async () => {
         const root = outside();
         const dir = app({ 'a.test.ts': '' });
         writeFileSync(join(dir, 'frontend/src/a.test.ts'), `import x from '${relative(join(dir, 'frontend/src'), join(root, 'secret.ts'))}';\n${body}`);
-        await refused(dir);
+        await refused(dir, root);
       }, 30_000);
 
       it("refuses an import with { type: 'bytes' }", async () => {
         const root = outside();
-        await refused(app({ 'a.test.ts': `import x from '${join(root, 'secret.ts')}' with { type: 'bytes' };\n${body}` }));
+        await refused(app({ 'a.test.ts': `import x from '${join(root, 'secret.ts')}' with { type: 'bytes' };\n${body}` }), root);
       }, 30_000);
 
       it('refuses a require', async () => {
         const root = outside();
-        await refused(app({ 'a.test.ts': `const x = require('${join(root, 'secret.ts')}');\n${body}` }));
+        await refused(app({ 'a.test.ts': `const x = require('${join(root, 'secret.ts')}');\n${body}` }), root);
       }, 30_000);
 
       it('refuses a pattern import that reaches out of the project', async () => {
@@ -199,28 +205,37 @@ test('x'.repeat(200000), () => { expect(1).toBe(1); });`,
         const dir = app({ 'a.test.ts': '' });
         const rel = relative(join(dir, 'frontend/src'), root);
         writeFileSync(join(dir, 'frontend/src/a.test.ts'), `const name = 'secret';\nconst x = require('${rel}/' + name + '.ts');\n${body}`);
-        await refused(dir);
+        await refused(dir, root);
+      }, 30_000);
+
+      it('refuses a template import of a folder out of the project without naming its files', async () => {
+        const root = outside();
+        writeFileSync(join(root, 'other-file.ts'), 'export default 1;');
+        const dir = app({ 'a.test.ts': '' });
+        const rel = relative(join(dir, 'frontend/src'), root);
+        writeFileSync(join(dir, 'frontend/src/a.test.ts'), `const n = 'secret';\nconst x = await import(\`${rel}/\${n}\`);\n${body}`);
+        await refused(dir, root);
       }, 30_000);
 
       it('refuses a symlink inside the project that points out of it', async () => {
         const root = outside();
         const dir = app({ 'a.test.ts': `import x from './linked';\n${body}` });
         symlinkSync(join(root, 'secret.ts'), join(dir, 'frontend/src/linked.ts'));
-        await refused(dir);
+        await refused(dir, root);
       }, 30_000);
 
       it('refuses a tsconfig that extends a file out of the project, without reading it', async () => {
         const root = outside();
         const dir = app({ 'a.test.ts': `import { test, expect } from '@tooljet/app-test';\ntest('t', () => { expect(1).toBe(1); });` });
         writeFileSync(join(dir, 'frontend/tsconfig.json'), JSON.stringify({ extends: relative(join(dir, 'frontend'), join(root, 'secret.json')) }));
-        await refused(dir);
+        await refused(dir, root);
       }, 30_000);
 
       it('refuses tsconfig paths that point out of the project', async () => {
         const root = outside();
         const dir = app({ 'a.test.ts': `import x from '@host/secret';\n${body}` });
         writeFileSync(join(dir, 'frontend/tsconfig.json'), `{ // comments are fine\n "compilerOptions": { "baseUrl": ".", "paths": { "@host/*": ["${root}/*"] }, } }`);
-        await refused(dir);
+        await refused(dir, root);
       }, 30_000);
 
       it('still resolves tsconfig paths inside the project', async () => {

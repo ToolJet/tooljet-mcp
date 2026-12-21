@@ -33,11 +33,11 @@ export function testConfinement(projectRoot: string, runtimeDirs: string[]): Con
   return { projectRoot: absolute, roots: [...new Set([absolute, ...runtimeDirs].map((dir) => realpath(resolve(dir))))] };
 }
 
-/** Why `file` may not be read, or undefined when it may. */
+/** Why `file` may not be read, or undefined when it may. The reason never names the file: it may sit outside the project. */
 export function confinementDenial(confinement: Confinement, file: string): string | undefined {
   const real = realpath(resolve(confinement.projectRoot, file));
   if (confinement.roots.some((root) => isInside(real, root))) return undefined;
-  return `${file} is outside the project; a test reads only the project and its installed packages.`;
+  return 'a file outside the project; a test reads only the project and its installed packages.';
 }
 
 /** esbuild plugin, registered first: refuses to load any file outside the confinement, however it was resolved. */
@@ -47,7 +47,7 @@ export const confinementPlugin = (confinement: Confinement) => ({
     build.onLoad({ filter: /.*/ }, (args: { path: string; namespace: string }) => {
       if (args.namespace !== 'file') return undefined;
       const denial = confinementDenial(confinement, args.path);
-      return denial ? { errors: [{ text: `Refused: ${denial}` }] } : undefined;
+      return denial ? { errors: [{ text: `Refused to load ${denial}` }] } : undefined;
     });
   },
 });
@@ -110,7 +110,7 @@ function readCompilerOptions(confinement: Confinement, file: string, seen: Set<s
   if (seen.has(file) || seen.size > 16) return {};
   seen.add(file);
   const denial = confinementDenial(confinement, file);
-  if (denial) throw new Error(`Refused tsconfig.json: ${denial}`);
+  if (denial) throw new Error(`Refused tsconfig.json: it is ${denial}`);
   let config: { extends?: unknown; compilerOptions?: CompilerOptions };
   try {
     config = (parseJsonc(readFileSync(file, 'utf8')) ?? {}) as typeof config;
@@ -142,7 +142,7 @@ export function confinedTsconfigRaw(confinement: Confinement, tsconfigPath: stri
   for (const name of PASSED_OPTIONS) if (options[name] !== undefined) compilerOptions[name] = options[name];
   if (typeof options.baseUrl === 'string') {
     const denial = confinementDenial(confinement, options.baseUrl);
-    if (denial) throw new Error(`Refused tsconfig.json: its baseUrl ${denial}`);
+    if (denial) throw new Error(`Refused tsconfig.json: its baseUrl is ${denial}`);
     compilerOptions.baseUrl = options.baseUrl;
   }
   if (options.paths && typeof options.paths === 'object') {
@@ -150,7 +150,7 @@ export function confinedTsconfigRaw(confinement: Confinement, tsconfigPath: stri
     for (const targets of Object.values(options.paths)) {
       for (const target of Array.isArray(targets) ? targets : []) {
         const denial = typeof target === 'string' ? confinementDenial(confinement, resolve(base, target.replace(/\*/g, '_'))) : 'not a path';
-        if (denial) throw new Error(`Refused tsconfig.json: a paths target ${denial}`);
+        if (denial) throw new Error(`Refused tsconfig.json: a paths target is ${denial}`);
       }
     }
     compilerOptions.paths = options.paths;
