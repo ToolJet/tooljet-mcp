@@ -115,8 +115,10 @@ export function createAppTool(client: ToolJetClient): ToolDef {
       'greys, hairline borders, 8/6/12 radii, blue primary). Pass theme:"workspace_default" to leave the app on the ' +
       'workspace default, or an existing theme name/id to reuse one. No theme is ever set as the workspace default. ' +
       'If a theme cannot be created (for example a licence gate) the app is still created and the result carries a ' +
-      'theme warning. New apps are built in ToolJet UI 2.0 (component_library "ui2": types starting with Shad, laid out ' +
-      'in FlexContainers); pass component_library "ui1" only when the user asks for the classic ToolJet widgets. ' +
+      'theme warning. New apps are built in ToolJet UI 2.0 (component_library "ui2", laid out in FlexContainers; on a ' +
+      'ToolJet that ships component packs its widgets are the app pack\'s Lib_<pack>_* types from get_component_catalog, ' +
+      'elsewhere the types starting with Shad); pass component_library "ui1" only when the user asks for the classic ' +
+      'ToolJet widgets. ' +
       'For a Code mode app (React code, built with the code_app_* tools) pass build_mode "code": the build mode is fixed ' +
       'when the app is created, so an app created without it stays visual. A Code mode app takes no theme, ' +
       'component_library or component_pack (its look lives in its code); call code_app_scaffold with its app_id next.',
@@ -129,7 +131,7 @@ export function createAppTool(client: ToolJetClient): ToolDef {
       component_library: z.enum(['ui1', 'ui2']).optional().describe(
         'The component library the app is built in, saved on the app (the components panel lists it). Default "ui2", ' +
           'ToolJet UI 2.0; "ui1" (ToolJet UI 1.0, the native widgets) only when the user asks for it.'),
-      library_selection: z.string().optional().describe("Exact picker value published in the workspace catalog; use for a named pack or custom library."),
+      library_selection: z.string().optional().describe("Exact picker value published in the workspace catalog; use for a named pack or custom library. It selects the library on its own: a component_library or component_pack sent with it must name the same library."),
       component_pack: z.string().regex(/^[a-z0-9]+$/i).optional().describe(COMPONENT_PACK_DESCRIPTION),
       build_mode: z.enum(['visual', 'code']).optional().describe(
         'How the app is built, fixed at creation. Default "visual" (ToolJet components on the canvas). "code" makes a ' +

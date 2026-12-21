@@ -29,6 +29,24 @@ function normalized(value: string): string {
   return value.trim().toLowerCase();
 }
 
+/** The caller's own `id` column on a table that marks no column primaryKey. createTable keys such a table on a serial
+ *  `id`; when the caller already sent one, a second `id` beside it fails in Postgres (two serial ids: 42P07 on the
+ *  `id_seq` sequence; any other type: 42701, column specified more than once). The match is exact because ToolJet DB
+ *  quotes column names, so `ID` is a separate column that never collided. */
+export function ownIdColumnWithoutPrimaryKey<T extends { name: string; primaryKey?: boolean }>(columns: readonly T[]): T | undefined {
+  if (columns.some((column) => column.primaryKey)) return undefined;
+  return columns.find((column) => column.name === 'id');
+}
+
+/** createTable makes a serial caller `id` the primary key. Any other type would sit beside the added key and collide. */
+export function ownIdColumnError(tableName: string, columns: readonly { name: string; type: string; primaryKey?: boolean }[]): string | undefined {
+  const own = ownIdColumnWithoutPrimaryKey(columns);
+  if (!own || normalizeType(own.type) === 'serial') return undefined;
+  return `Table "${tableName}" declares column "id" as "${own.type}" but marks no column primaryKey, so ToolJet DB would ` +
+    'add its own serial "id" primary key beside it and refuse the table. Drop the "id" column (a serial id primary key ' +
+    'is added automatically), or mark it primaryKey: true to key the table on it.';
+}
+
 /** Validate a complete ToolJet DB table batch before any table is created. */
 export function validateTableBatch(tables: CreateTableParams[]): string[] {
   const errors: string[] = [];
@@ -67,6 +85,8 @@ export function validateTableBatch(tables: CreateTableParams[]): string[] {
         );
       }
     }
+    const ownIdError = ownIdColumnError(table.tableName, table.columns);
+    if (ownIdError) errors.push(ownIdError);
 
     for (const foreignKey of table.foreignKeys ?? []) {
       if (foreignKey.columns.length !== foreignKey.referencedColumns.length) {

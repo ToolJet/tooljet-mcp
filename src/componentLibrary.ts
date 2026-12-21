@@ -26,10 +26,33 @@ export function componentLibraryChoices() {
   }));
 }
 
+/**
+ * A library_selection checked against the workspace's choices. A component_library or component_pack sent with it must
+ * name the same library: every selection is a UI 2.0 library, so "ui2" agrees, and so does the pack ID it selects (the
+ * selection's own ID or its catalog ID). The caller then saves the selection alone. Anything else would save a different
+ * library and is refused. Models sent component_library "ui2" with a pack's library_selection, the pair
+ * get_app_summary reports, and each was refused and retried with the selection alone (15 times in one day's builds).
+ */
 export function checkedLibrarySelection(value: string, library?: string, pack?: string): string {
-  if (library !== undefined || pack !== undefined) throw new Error('Provide only one library selection.');
-  if (!componentLibraryChoices().some(choice => choice.value === value)) {
+  const choices = componentLibraryChoices();
+  const choice = choices.find(item => item.value === value);
+  if (!choice) {
     throw new Error(`Component library "${value}" is unavailable in this workspace. Read get_app_summary for the available choices.`);
+  }
+  const id = pack?.trim().toLowerCase();
+  // A pack ID that is another shipped pack's own ID names that pack, even when it is also this selection's catalog ID
+  // (shipped packs "polar-kit" and "polarkit" share the catalog ID "polarkit").
+  const namesOther = id !== undefined && choices.some(item => item.value !== value && item.value.toLowerCase() === `pack:${id}`);
+  const samePack = id === undefined || value.toLowerCase() === `pack:${id}` || (id === choice.pack.toLowerCase() && !namesOther);
+  const conflicting = [
+    ...(library !== undefined && library !== 'ui2' ? ['component_library'] : []),
+    ...(samePack ? [] : ['component_pack']),
+  ];
+  if (conflicting.length) {
+    throw new Error(
+      `Provide only one library selection: library_selection on its own (${conflicting.join(' and ')} ` +
+        `${conflicting.length > 1 ? 'name' : 'names'} a different library).`
+    );
   }
   return value;
 }

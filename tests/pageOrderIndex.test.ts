@@ -31,7 +31,7 @@ describe('page order on a page-groups licence', () => {
 
   it('appends new pages after the real last position, not after the 999 placeholder', async () => {
     auth.authedFetch
-      .mockResolvedValueOnce(res({ id: 'app1', pages: licensedPages }))
+      .mockResolvedValueOnce(res({ id: 'app1', editing_version: { id: 'v1' }, pages: licensedPages }))
       .mockResolvedValue(res({}));
     const created = await createClient(auth as never, config).createPages({ appId: 'app1', versionId: 'v1', pages: [{ name: 'Reports' }] });
     expect(created[0]!.index).toBe(4);
