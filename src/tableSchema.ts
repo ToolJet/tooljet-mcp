@@ -10,28 +10,45 @@ export function supportsTableSchemaLock(version: unknown): boolean {
   ));
 }
 
-async function detect(apiUrl: string): Promise<boolean> {
+async function detect(apiUrl: string): Promise<boolean | undefined> {
   // Public endpoint, no session or PAT. Keep the compatibility path for unreachable or unversioned hosts.
   const options = { redirect: 'error', signal: AbortSignal.timeout(1500) } as const;
   const health = await fetch(apiUrl + '/api/health', options);
-  if (!health.ok) return false;
+  if (!health.ok) return undefined;
   const body = await health.json() as { version?: string; works?: string };
   if (body.version || body.works !== 'yeah') return supportsTableSchemaLock(body.version);
   // The 3.20 health response predates the version field. Read the installed version, never the latest release.
   const metadata = await fetch(apiUrl + '/api/metadata', options);
-  return metadata.ok && supportsTableSchemaLock((await metadata.json() as { installed_version?: string }).installed_version);
+  if (!metadata.ok) return undefined;
+  return supportsTableSchemaLock((await metadata.json() as { installed_version?: string }).installed_version);
 }
 
 // HTTP creates a server per request. Share only a short-lived capability verdict for the exact API base,
 // including its deployment subpath. Concurrent calls join the same probe.
-const targets = new Map<string, { expires: number; supported: Promise<boolean> }>();
+const TTL = 60_000;
+const targets = new Map<string, { expires: number; staleUntil: number; supported: Promise<boolean> }>();
 export function tableSchemaLockAvailable(apiUrl: string): Promise<boolean> {
   const now = Date.now();
   const cached = targets.get(apiUrl);
   if (cached && cached.expires > now) return cached.supported;
   targets.delete(apiUrl);
   if (targets.size >= 128) targets.delete(targets.keys().next().value!);
-  const supported = detect(apiUrl).catch(() => false);
-  targets.set(apiUrl, { expires: now + 60_000, supported });
-  return supported;
+  const entry = {
+    expires: now + TTL,
+    staleUntil: now + 2 * TTL,
+    supported: detect(apiUrl).catch(() => undefined).then((verdict): boolean | Promise<boolean> => {
+      if (verdict !== undefined) return verdict;
+      // Keep a recently advertised capability through a transient outage. Never extend the
+      // original grace period, and retry failures sooner than a confirmed version.
+      entry.staleUntil = cached?.staleUntil ?? 0;
+      entry.expires = Date.now() + 5_000;
+      if (cached && Date.now() < cached.staleUntil) {
+        entry.expires = Math.min(entry.expires, cached.staleUntil);
+        return cached.supported;
+      }
+      return false;
+    }),
+  };
+  targets.set(apiUrl, entry);
+  return entry.supported;
 }

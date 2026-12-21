@@ -115,6 +115,9 @@ describe('the catalog resource list names what a read returns', () => {
     const current = await read(await fresh('modern'), uri);
     const old = await read(await fresh('none'), uri);
     expect(current.data.Table).toMatchObject({ authoringHints: { runtimeCompatibility: { supportsColumnSchemaLock: true } } });
+    expect(current.data.Table).toMatchObject({ properties: expect.arrayContaining([
+      expect.objectContaining({ key: 'autogenerateColumns', description: expect.stringContaining('false to lock') }),
+    ]) });
     expect(current.data_version).toBe(list[uri]!.data_version);
     expect(current.catalog_version).toBe(list[uri]!.catalog_version);
     expect(old.data_version).not.toBe(current.data_version);

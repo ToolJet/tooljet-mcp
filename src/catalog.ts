@@ -119,6 +119,9 @@ function merged(): Record<string, ComponentSchema> {
       const table = all.Table;
       all.Table = {
         ...table,
+        properties: table.properties.map((prop) => prop.key === 'autogenerateColumns'
+          ? { ...prop, description: 'The editor toggle is inverted. Set false to lock the column schema and true to generate columns automatically.' }
+          : prop),
         authoringHints: {
           ...table.authoringHints,
           runtimeCompatibility: {
