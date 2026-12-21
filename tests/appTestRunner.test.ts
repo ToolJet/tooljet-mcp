@@ -105,6 +105,41 @@ test('fetch fails', async () => { let failed = false; try { await fetch('https:/
       expect(run.blockedRequests).toEqual(['https://example.com/x']);
     }, 30_000);
 
+    it('fails a file that throws while loading, without passing the tests it registered first', async () => {
+      const dir = app({
+        'load.test.ts': `import { test, expect } from '@tooljet/app-test';
+test('registered first', () => { expect(1).toBe(1); });
+throw new Error('boom');`,
+      });
+      const run = await runAppTests(dir, { unsandboxed: true });
+      expect(run.status).toBe('failed');
+      expect(run.tests).toEqual([expect.objectContaining({ name: '(file did not load)', status: 'failed' })]);
+      expect(run.tests[0]!.error!.message).toMatch(/boom/);
+    }, 30_000);
+
+    it('fails a passing test whose afterEach throws', async () => {
+      const dir = app({
+        'teardown.test.ts': `import { test, expect, afterEach } from '@tooljet/app-test';
+afterEach(() => { throw new Error('teardown'); });
+test('passes', () => { expect(1).toBe(1); });`,
+      });
+      const run = await runAppTests(dir, { unsandboxed: true });
+      expect(run.tests).toEqual([expect.objectContaining({ name: 'passes', status: 'failed' })]);
+      expect(run.tests[0]!.error!.message).toBe('teardown');
+    }, 30_000);
+
+    it("reports the test's own failure when afterEach also throws", async () => {
+      const dir = app({
+        'both.test.ts': `import { test, expect, afterEach } from '@tooljet/app-test';
+afterEach(() => { throw new Error('teardown'); });
+test('fails', () => { expect(1).toBe(2); });`,
+      });
+      const run = await runAppTests(dir, { unsandboxed: true });
+      expect(run.tests).toEqual([expect.objectContaining({ name: 'fails', status: 'failed' })]);
+      expect(run.tests[0]!.error!.message).not.toMatch(/teardown/);
+      expect(run.tests[0]!.error!.message).toMatch(/2/);
+    }, 30_000);
+
     it('fails a file that never finishes, and still runs the other files', async () => {
       const dir = app({
         'a-loop.test.ts': `import { test } from '@tooljet/app-test';
