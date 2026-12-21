@@ -39,13 +39,14 @@ export function tableSchemaLockAvailable(apiUrl: string): Promise<boolean> {
     supported: detect(apiUrl).catch(() => undefined).then((verdict): boolean | Promise<boolean> => {
       if (verdict !== undefined) return verdict;
       // Keep a recently advertised capability through a transient outage. Never extend the
-      // original grace period, and retry failures sooner than a confirmed version.
-      entry.staleUntil = cached?.staleUntil ?? 0;
-      entry.expires = Date.now() + 5_000;
-      if (cached && Date.now() < cached.staleUntil) {
-        entry.expires = Math.min(entry.expires, cached.staleUntil);
+      // original grace period. A persistently unavailable endpoint gets the full TTL.
+      const failedAt = Date.now();
+      if (cached && failedAt < cached.staleUntil) {
+        entry.staleUntil = cached.staleUntil;
+        entry.expires = Math.min(failedAt + 5_000, cached.staleUntil);
         return cached.supported;
       }
+      entry.staleUntil = 0;
       return false;
     }),
   };

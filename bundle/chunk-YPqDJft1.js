@@ -494,12 +494,13 @@ function tableSchemaLockAvailable(apiUrl) {
     supported: detect(apiUrl).catch(() => void 0).then((verdict) => {
       if (verdict !== void 0)
         return verdict;
-      entry.staleUntil = cached?.staleUntil ?? 0;
-      entry.expires = Date.now() + 5e3;
-      if (cached && Date.now() < cached.staleUntil) {
-        entry.expires = Math.min(entry.expires, cached.staleUntil);
+      const failedAt = Date.now();
+      if (cached && failedAt < cached.staleUntil) {
+        entry.staleUntil = cached.staleUntil;
+        entry.expires = Math.min(failedAt + 5e3, cached.staleUntil);
         return cached.supported;
       }
+      entry.staleUntil = 0;
       return false;
     })
   };

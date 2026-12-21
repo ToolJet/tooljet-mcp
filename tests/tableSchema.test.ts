@@ -41,9 +41,18 @@ describe('Table compatibility', () => {
     expect(fetch.mock.calls[0]![1]).toMatchObject({ redirect: 'error' });
   });
 
-  it('falls back when the server cannot be identified', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
-    expect(await tableSchemaLockAvailable('https://unreachable.test')).toBe(false);
+  it('falls back for a full minute when the endpoint is unavailable with no prior version', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const fetch = vi.fn().mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValueOnce(Response.json({ version: '4.0.6' }));
+    vi.stubGlobal('fetch', fetch);
+    const probe = () => tableSchemaLockAvailable('https://unreachable.test');
+    expect(await probe()).toBe(false);
+    vi.advanceTimersByTime(59_000);
+    expect(await probe()).toBe(false);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(1_000);
+    expect(await probe()).toBe(true);
   });
 
   it('keeps the advertised lock through transient failures but expires it after a bounded grace period', async () => {
@@ -59,6 +68,8 @@ describe('Table compatibility', () => {
     vi.advanceTimersByTime(59_000);
     expect(await probe()).toBe(true);
     vi.advanceTimersByTime(1_000);
+    expect(await probe()).toBe(false);
+    vi.advanceTimersByTime(59_000);
     expect(await probe()).toBe(false);
     expect(fetch).toHaveBeenCalledTimes(4);
   });
