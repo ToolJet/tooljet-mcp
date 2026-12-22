@@ -1858,6 +1858,12 @@ function createClient(auth, config) {
       throw new Error("codeSourceAccess: ToolJet sent no answer");
     return { read: true, write: body.canWrite === true };
   }
+  async function appTestsInPlan(appId, versionId) {
+    const res = await auth.authedFetch(`/api/code-mode-source/${encodeURIComponent(appId)}/versions/${encodeURIComponent(versionId)}/tests`);
+    await assertOk(res, "appTestsInPlan");
+    const body = await res.json().catch(() => null);
+    return body?.inPlan === true;
+  }
   async function codeSourceFiles(appId, versionId) {
     const res = await auth.authedFetch(`/api/code-mode-source/${encodeURIComponent(appId)}/versions/${encodeURIComponent(versionId)}?content=1`);
     if (res.status === 404)
@@ -3702,6 +3708,7 @@ function createClient(auth, config) {
     renameApp,
     getApp,
     codeSourceAccess,
+    appTestsInPlan,
     codeSourceFiles,
     getAppSummary,
     getQueryAppSummary,

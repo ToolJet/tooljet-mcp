@@ -6,7 +6,11 @@ const fs = require('fs');
 const path = require('path');
 const args = process.argv.slice(2);
 fs.appendFileSync(process.env.FAKE_CLI_LOG, JSON.stringify(args) + '\n');
-const store = process.env.FAKE_STORE;
+const pinnedVersion = (() => { try { return JSON.parse(fs.readFileSync(path.join(process.cwd(), 'app.json'), 'utf8')).version?.id; } catch { return undefined; } })();
+// A pinned version with its own folder under FAKE_STORE/versions/<id> has its own stored code.
+const store = pinnedVersion && fs.existsSync(path.join(process.env.FAKE_STORE, 'versions', pinnedVersion))
+  ? path.join(process.env.FAKE_STORE, 'versions', pinnedVersion)
+  : process.env.FAKE_STORE;
 const meta = path.join(store, 'store.json');
 const local = path.join(process.cwd(), '.tooljet', 'source.json');
 const read = (f) => (fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : {});

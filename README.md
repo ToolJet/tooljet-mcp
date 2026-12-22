@@ -178,6 +178,31 @@ URLs), service workers are blocked, and WebSocket dependencies are reported as u
 Use a dedicated browser container with infrastructure egress restrictions as defense in depth:
 application-level URL checks are not a substitute for network isolation or DNS-rebinding protection.
 
+### App tests
+
+`run_app_tests` runs a Code mode app's `*.test` files in jsdom. Where it runs:
+
+- **Cloud:** in the Code mode build service sandbox (`MCP_CODE_BUILD_WORKER_URL`, `MCP_CODE_BUILD_WORKER_TOKEN`). A hosted HTTP server with no build service refuses unsandboxed runs, and ToolJet cloud sets `MCP_APP_TEST_REQUIRE_SERVICE=1` on the processes it starts. Never set `MCP_APP_TEST_ALLOW_UNSANDBOXED` there.
+- **Self-hosted:** locally inside nsjail. The ee images set `MCP_APP_TEST_NSJAIL=/usr/local/bin/nsjail`; nothing needs to be set.
+- **Local development:** `MCP_APP_TEST_ALLOW_UNSANDBOXED=1` runs without a sandbox.
+
+| Variable | Default |
+|---|---|
+| `MCP_APP_TEST_NSJAIL` | unset (images: `/usr/local/bin/nsjail`) |
+| `MCP_APP_TEST_ALLOW_UNSANDBOXED` | unset; `1` for local development only |
+| `MCP_APP_TEST_TIMEOUT_MS` | `300000` (whole run; the build service's CLI uses `240000`) |
+| `MCP_APP_TEST_FILE_TIMEOUT_MS` | `60000` |
+| `MCP_APP_TEST_HEAP_MB` | `256` |
+| `MCP_APP_TEST_MAX_OUTPUT_BYTES` | `8388608` |
+| `MCP_APP_TEST_MAX_LOCAL_RUNS` | `2` per host; more are turned away, not queued |
+| `MCP_APP_TEST_MAX_SERVICE_WORKSPACE` / `_GLOBAL` | `3` / `10` build service runs |
+| `MCP_APP_TEST_REQUIRE_SERVICE` | set to `1` by ToolJet cloud |
+| `MCP_APP_TEST_STORED_CODE` | set to `1` by ToolJet for runs of stored code |
+| `MCP_CODE_BUILD_WORKER_TEST_TIMEOUT_MS` | `300000` |
+| `MCP_CODE_BUILD_WORKER_TIMEOUT_MS` | `600000` |
+| `MCP_CODE_BUILD_WORKER_POLL_MS` | `1500` |
+| `MCP_CODE_BUILD_WORKER_MAX_RESPONSE_BYTES` | `67108864` |
+
 ## Install as a Copilot / VS Code agent plugin
 
 `plugin.json` and `mcp.json` at the repo root follow the [Agent Plugins 1.0](https://agent-plugins.org)

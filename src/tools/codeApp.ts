@@ -86,7 +86,7 @@ export const USER_WORDS =
 
 /** Who a Code tool acts for: built per request on HTTP, once per process on stdio (server.ts). */
 export interface CodeContext {
-  client: Pick<ToolJetClient, 'getApp' | 'codeSourceAccess' | 'renameApp'> & Partial<Pick<ToolJetClient, 'getAppSummary'>>;
+  client: Pick<ToolJetClient, 'getApp' | 'codeSourceAccess' | 'renameApp'> & Partial<Pick<ToolJetClient, 'getAppSummary' | 'appTestsInPlan'>>;
   workspaceId(): Promise<string>;
   /** The caller's own credential. On a hosted server, one configured on the process does not count. */
   credential?: { sessionToken?: string; pat?: string };
@@ -1448,13 +1448,14 @@ const copiedToStoredCopy =
     return !(parts[0] === '.tooljet' && LEFT_OUT_OF_STORED_COPY.has(parts[1] ?? ''));
   };
 
-export async function withStoredCodeCopy<T>(dir: string, work: (copy: string) => Promise<T>): Promise<T> {
+export async function withStoredCodeCopy<T>(dir: string, work: (copy: string) => Promise<T>, versionId?: string): Promise<T> {
   const copy = mkdtempSync(join(tmpdir(), 'tj-stored-tests-'));
   try {
     cpSync(dir, copy, { recursive: true, filter: copiedToStoredCopy(dir) });
     const deps = join(dir, 'frontend', 'node_modules');
     if (existsSync(deps)) symlinkSync(deps, join(copy, 'frontend', 'node_modules'), 'dir');
-    await followDraft(copy);
+    if (versionId) await followRequestVersion(copy, versionId, 'read');
+    else await followDraft(copy);
     const sync = await syncEditorEdits(copy, { force: true });
     if (sync.sync_warning) throw new Error(`The stored code could not be taken for the tests. ${sync.sync_warning}`);
     return await work(copy);
@@ -1486,6 +1487,21 @@ export async function runServiceTests(
   return result ?? { status: 'runner_unavailable', durationMs: 0, tests: [], blockedRequests: [], error: 'Too many test runs are in progress for this workspace. Try again when one finishes.' };
 }
 
+const NO_APP_TESTS_PLAN = "This workspace's plan does not include App Tests, so no tests were run.";
+
+/** Hosted runs use a paid sandbox: only a workspace whose plan ToolJet confirms includes App Tests may start one. */
+async function requireAppTestsPlan(appId: string | undefined, requestedId?: string): Promise<void> {
+  let inPlan = false;
+  try {
+    const versionId = requestedId ?? (appId ? (await requestEditingVersion(appId))?.id : undefined);
+    const check = current().client.appTestsInPlan;
+    if (appId && versionId && check) inPlan = (await check(appId, versionId)) === true;
+  } catch {
+    throw new Error('ToolJet could not confirm that this workspace\'s plan includes App Tests, so no tests were run.');
+  }
+  if (!inPlan) throw new Error(NO_APP_TESTS_PLAN);
+}
+
 export function runAppTestsTool(context: CodeContext): ToolDef {
   return {
     name: 'run_app_tests',
@@ -1499,15 +1515,17 @@ export function runAppTestsTool(context: CodeContext): ToolDef {
     inputSchema: {
       app_id: APP_ID,
       name: PROJECT_NAME,
+      version_id: VERSION_ID,
       filter: z
         .array(z.object({ file: z.string().describe('Test file path, e.g. frontend/src/__tests__/Form.test.tsx'), name: z.string().optional().describe('Exact test name; omit to run the whole file') }))
         .max(50)
         .optional()
         .describe('Only these test files or tests; omit to run every test'),
     },
-    handler: inScope(context, async (args: { app_id?: string; name?: string; filter?: TestSelection[] }) => {
+    handler: inScope(context, async (args: { app_id?: string; name?: string; version_id?: string; filter?: TestSelection[] }) => {
       try {
         const dir = await locateProject(args, 'read');
+        if (buildServiceUrl()) await requireAppTestsPlan(args.app_id ?? appIdOf(dir), args.version_id);
         const runIn = async (at: string) => {
           const codeHash = testedCodeHash(at);
           const run = buildServiceUrl()
@@ -1515,9 +1533,10 @@ export function runAppTestsTool(context: CodeContext): ToolDef {
             : await runLocalTests(baseRoot(), at, args.filter);
           return { ...run, codeHash };
         };
-        if (testsStoredCode()) return await withStoredCodeCopy(dir, async (copy) => ok({ project_dir: dir, ...(await runIn(copy)) }));
+        if (testsStoredCode()) return await withStoredCodeCopy(dir, async (copy) => ok({ project_dir: dir, ...(await runIn(copy)) }), args.version_id);
         return await onProject(dir, async () => {
-          if (!freshProjects.has(dir)) await followDraft(dir);
+          if (args.version_id) await followRequestVersion(dir, args.version_id, 'read');
+          else if (!freshProjects.has(dir)) await followDraft(dir);
           const sync = !freshProjects.has(dir) ? await ensureFresh(dir) : syncedRecently(dir) ? {} : await syncEditorEdits(dir);
           return ok({ project_dir: dir, ...sync, ...(await runIn(dir)) });
         });

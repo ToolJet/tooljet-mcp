@@ -14,7 +14,7 @@ const read = async () => {
 const code = await read();
 const pageErrors = [];
 const virtualConsole = new VirtualConsole();
-virtualConsole.on('jsdomError', (error) => pageErrors.push(String(error?.message ?? error)));
+virtualConsole.on('jsdomError', (error) => pageErrors.push(error?.detail instanceof Error ? error.detail : error));
 
 const dom = new JSDOM('<!doctype html><html><head><meta charset="utf-8"></head><body></body></html>', {
   runScripts: 'outside-only',
@@ -89,6 +89,8 @@ window.Element.prototype.scrollTo = function () {};
 window.Element.prototype.scrollBy = function () {};
 window.Element.prototype.scrollIntoView = function () {};
 window.HTMLCanvasElement.prototype.getContext = () => null;
+window.addEventListener('error', (event) => pageErrors.push(event.error ?? new Error(event.message)));
+window.__tjTakePageErrors = () => pageErrors.splice(0);
 
 const TEXT_LIMIT = 4000;
 const cap = (text) => (typeof text === 'string' && text.length > TEXT_LIMIT ? `${text.slice(0, TEXT_LIMIT)}…` : text);
@@ -110,7 +112,7 @@ try {
 } catch (error) {
   await finish({ results: [], loadError: String(error?.message ?? error) });
 }
-if (pageErrors.length) await finish({ results: [], loadError: pageErrors[0] });
+if (pageErrors.length) await finish({ results: [], loadError: String(pageErrors[0]?.message ?? pageErrors[0]) });
 if (typeof window.__tjRunTests !== 'function') await finish({ results: [], loadError: "it does not import from '@tooljet/app-test'" });
 const names = process.argv[2] ? JSON.parse(process.argv[2]) : undefined;
 await finish({ results: await window.__tjRunTests(names) });

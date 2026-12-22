@@ -1,5 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -108,5 +108,64 @@ describe("ToolJet's test runs and a build's uninstalled writes", () => {
     expect(r.codeHash).toBe(storedHash());
     expect(readFileSync(join(project(), 'frontend', 'src', 'App', 'index.tsx'), 'utf8')).toBe('export const App = "local";\n');
     expect(storedCopies()).toEqual([]);
+  });
+});
+
+describe('hosted test runs and the App Tests plan', () => {
+  const hosted = async (appTestsInPlan?: () => Promise<boolean>) => {
+    process.env.MCP_CODE_BUILD_WORKER_URL = 'http://build.test';
+    const fetchMock = vi.fn(async () => new Response('{}', { status: 500 }));
+    vi.stubGlobal('fetch', fetchMock);
+    try {
+      const client = { codeSourceAccess: async () => ({ read: true, write: false }), ...(appTestsInPlan ? { appTestsInPlan } : {}) };
+      const r = await runAppTestsTool(codeContext({ client } as any)).handler({ name: 'desk' } as any);
+      return { r, jobCalls: fetchMock.mock.calls.filter(([url]) => String(url).startsWith('http://build.test')) };
+    } finally {
+      vi.unstubAllGlobals();
+      delete process.env.MCP_CODE_BUILD_WORKER_URL;
+    }
+  };
+
+  it('refuses a reader on a plan without App Tests and creates no build-service job', async () => {
+    const { r, jobCalls } = await hosted(async () => false);
+    expect(r.isError).toBe(true);
+    expect(r.content[0].text).toMatch(/App Tests/);
+    expect(jobCalls).toEqual([]);
+  });
+
+  it('refuses when ToolJet cannot confirm the plan', async () => {
+    const { r, jobCalls } = await hosted(async () => {
+      throw new Error('down');
+    });
+    expect(r.isError).toBe(true);
+    expect(jobCalls).toEqual([]);
+  });
+
+  it('dispatches the job when the plan includes App Tests', async () => {
+    const { jobCalls } = await hosted(async () => true);
+    expect(jobCalls.length).toBeGreaterThan(0);
+  });
+});
+
+describe('a test run for a named version', () => {
+  const V1 = '11111111-1111-4111-8111-111111111111';
+  const v1Store = () => join(store(), 'versions', V1);
+
+  it("tests the saved version's stored code, not the editing draft's", async () => {
+    mkdirSync(join(v1Store(), 'src', 'App'), { recursive: true });
+    mkdirSync(join(v1Store(), 'src', '__tests__'), { recursive: true });
+    writeFileSync(join(v1Store(), 'src', 'App', 'index.tsx'), 'export const App = "v1";\n');
+    writeFileSync(join(v1Store(), 'src', '__tests__', 'App.test.tsx'), "test('v1', () => {});\n");
+    writeFileSync(join(v1Store(), 'store.json'), JSON.stringify({ revision: 1, contentHash: 'stored-v1' }));
+    process.env.MCP_APP_TEST_STORED_CODE = '1';
+    const at = mkdtempSync(join(base, 'expected-v1-'));
+    cpSync(join(v1Store(), 'src'), join(at, 'frontend', 'src'), { recursive: true });
+
+    const getAppSummary = vi.fn(async (_app: string, version?: string) => ({ app_id: 'app-1', version_id: version, pages: [], queries: [] }));
+    const r = json(await runAppTestsTool(codeContext({ client: { getAppSummary } } as any)).handler({ name: 'desk', version_id: V1 } as any));
+
+    expect(getAppSummary).toHaveBeenCalledWith('app-1', V1);
+    expect(r.codeHash).toBe(testedCodeHash(at));
+    expect(r.codeHash).not.toBe(storedHash());
   });
 });

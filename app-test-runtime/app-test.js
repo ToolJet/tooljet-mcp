@@ -12,25 +12,36 @@ export const userEvent = userEventLib;
 const TEST_TIMEOUT_MS = 10_000;
 const registered = [];
 const prefix = [];
-const hooks = { beforeEach: [], afterEach: [] };
+const rootSuite = { beforeEach: [], afterEach: [], parent: null };
+let currentSuite = rootSuite;
 
 export function describe(name, body) {
   prefix.push(name);
+  currentSuite = { beforeEach: [], afterEach: [], parent: currentSuite };
   try {
     body();
   } finally {
     prefix.pop();
+    currentSuite = currentSuite.parent;
   }
 }
 
 export function test(name, fn) {
-  registered.push({ name: [...prefix, name].join(' › '), fn, skip: false });
+  registered.push({ name: [...prefix, name].join(' › '), fn, skip: false, suite: currentSuite });
 }
-test.skip = (name) => registered.push({ name: [...prefix, name].join(' › '), fn: () => {}, skip: true });
+test.skip = (name) => registered.push({ name: [...prefix, name].join(' › '), fn: () => {}, skip: true, suite: currentSuite });
 export const it = test;
 
-export const beforeEach = (fn) => hooks.beforeEach.push(fn);
-export const afterEach = (fn) => hooks.afterEach.push(fn);
+export const beforeEach = (fn) => currentSuite.beforeEach.push(fn);
+export const afterEach = (fn) => currentSuite.afterEach.push(fn);
+
+const suiteChain = (suite) => {
+  const chain = [];
+  for (let s = suite; s; s = s.parent) chain.unshift(s);
+  return chain;
+};
+
+const takePageError = () => window.__tjTakePageErrors?.()[0];
 
 const show = (value) => {
   if (value instanceof Element) return `<${value.tagName.toLowerCase()}>${value.textContent ? ` "${value.textContent.trim().slice(0, 60)}"` : ''}`;
@@ -127,15 +138,18 @@ window.__tjRunTests = async (names) => {
     }
     const started = performance.now();
     resetMocks();
+    const chain = suiteChain(t.suite);
     let failure;
+    takePageError();
     try {
-      for (const fn of hooks.beforeEach) await fn();
+      for (const suite of chain) for (const fn of suite.beforeEach) await fn();
       await withTimeout(Promise.resolve().then(t.fn), TEST_TIMEOUT_MS, 'The test');
     } catch (error) {
       failure = error;
     }
+    failure ??= takePageError();
     try {
-      for (const fn of hooks.afterEach) await fn();
+      for (const suite of [...chain].reverse()) for (const fn of suite.afterEach) await fn();
     } catch (error) {
       failure ??= error;
     }
@@ -144,6 +158,8 @@ window.__tjRunTests = async (names) => {
     } catch (error) {
       failure ??= error;
     }
+    failure ??= takePageError();
+    takePageError();
     const durationMs = Math.round(performance.now() - started);
     results.push(
       failure === undefined

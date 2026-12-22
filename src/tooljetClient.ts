@@ -725,6 +725,7 @@ export interface ToolJetClient {
    * for editors and for builders who can view the app, write for editors. Both false for an end user or no access.
    */
   codeSourceAccess(appId: string, versionId: string): Promise<{ read: boolean; write: boolean }>;
+  appTestsInPlan(appId: string, versionId: string): Promise<boolean>;
   /** The app version's stored Code mode source files, or null when it has none (a visual app, or no Code mode here). */
   codeSourceFiles?(appId: string, versionId: string): Promise<Array<{ path: string; content: string }> | null>;
   getAppSummary(appId: string, versionId?: string): Promise<AppSummary>;
@@ -1471,6 +1472,16 @@ export function createClient(auth: Auth, config: Config): ToolJetClient {
     const body = (await res.json().catch(() => null)) as { canWrite?: unknown } | null;
     if (!body || typeof body !== 'object') throw new Error('codeSourceAccess: ToolJet sent no answer');
     return { read: true, write: body.canWrite === true };
+  }
+
+  /** Whether the app's workspace plan includes App Tests, from GET /api/code-mode-source/:id/versions/:versionId/tests. */
+  async function appTestsInPlan(appId: string, versionId: string): Promise<boolean> {
+    const res = await auth.authedFetch(
+      `/api/code-mode-source/${encodeURIComponent(appId)}/versions/${encodeURIComponent(versionId)}/tests`
+    );
+    await assertOk(res, 'appTestsInPlan');
+    const body = (await res.json().catch(() => null)) as { inPlan?: unknown } | null;
+    return body?.inPlan === true;
   }
 
   /** GET /api/code-mode-source/:id/versions/:versionId?content=1: the stored files, or null when there are none. */
@@ -3796,6 +3807,7 @@ export function createClient(auth: Auth, config: Config): ToolJetClient {
     renameApp,
     getApp,
     codeSourceAccess,
+    appTestsInPlan,
     codeSourceFiles,
     getAppSummary,
     getQueryAppSummary,

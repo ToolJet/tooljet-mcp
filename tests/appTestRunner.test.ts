@@ -140,6 +140,47 @@ test('fails', () => { expect(1).toBe(2); });`,
       expect(run.tests[0]!.error!.message).toMatch(/2/);
     }, 30_000);
 
+    it('fails a test whose click handler throws', async () => {
+      const dir = app({
+        'click.test.tsx': `import React from 'react';
+import { test, expect, render, screen, fireEvent } from '@tooljet/app-test';
+const Btn = () => <button onClick={() => { throw new Error('handler blew up'); }}>Go</button>;
+test('clicks', () => { render(<Btn />); fireEvent.click(screen.getByText('Go')); expect(1).toBe(1); });
+test('after', () => { expect(1).toBe(1); });`,
+      });
+      const run = await runAppTests(dir, { unsandboxed: true });
+      expect(run.tests.map((t) => [t.name, t.status])).toEqual([['clicks', 'failed'], ['after', 'passed']]);
+      expect(run.tests[0]!.error!.message).toMatch(/handler blew up/);
+    }, 30_000);
+
+    it('scopes beforeEach and afterEach to their describe block', async () => {
+      const dir = app({
+        'hooks.test.ts': `import { test, expect, describe, beforeEach, afterEach } from '@tooljet/app-test';
+const log: string[] = [];
+beforeEach(() => { log.push('b:root'); });
+afterEach(() => { log.push('a:root'); });
+describe('A', () => {
+  beforeEach(() => { log.push('b:A'); });
+  afterEach(() => { log.push('a:A'); });
+  describe('inner', () => {
+    beforeEach(() => { log.push('b:inner'); });
+    afterEach(() => { log.push('a:inner'); });
+    test('nested', () => { log.push('t'); });
+  });
+});
+describe('B', () => {
+  test('sibling', () => { expect(log.slice(7)).toEqual(['b:root']); log.push('t'); });
+});
+test('report', () => { expect(log).toEqual(['b:root', 'b:A', 'b:inner', 't', 'a:inner', 'a:A', 'a:root', 'b:root', 't', 'a:root', 'b:root']); });`,
+      });
+      const run = await runAppTests(dir, { unsandboxed: true });
+      expect(run.tests.map((t) => [t.name, t.status, t.error?.message])).toEqual([
+        ['A › inner › nested', 'passed', undefined],
+        ['B › sibling', 'passed', undefined],
+        ['report', 'passed', undefined],
+      ]);
+    }, 30_000);
+
     it('fails a file that never finishes, and still runs the other files', async () => {
       const dir = app({
         'a-loop.test.ts': `import { test } from '@tooljet/app-test';
