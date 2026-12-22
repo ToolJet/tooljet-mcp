@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 import { createRequire } from "node:module";
-import { o as oauthHttpOptionsFromEnv, b as buildServer, a as buildUnconfiguredServer, p as packsReady, c as privateResourceId, d as createOAuthHttpServer, i as import_websocket, R as RELAY_FRAME_LIMIT, S as StreamableHTTPServerTransport, e as privateAccessTokenFor, f as RELAY_REPLY_LIMIT, g as RELAY_CALL_TIMEOUT } from "./chunk-Pwy2uUWL.js";
+import { o as oauthHttpOptionsFromEnv, b as buildServer, a as buildUnconfiguredServer, p as packsReady, c as privateResourceId, d as createOAuthHttpServer, i as import_websocket, R as RELAY_FRAME_LIMIT, S as StreamableHTTPServerTransport, e as privateAccessTokenFor, f as RELAY_REPLY_LIMIT, g as RELAY_CALL_TIMEOUT } from "./chunk-B0C_ovn5.js";
 import "./chunk-B_QbqBWV.js";
 import "./chunk-Ciugq_uY.js";
 import { W as allowedApiOrigins, X as ALLOWED_API_ORIGINS_VAR, Y as identityFromHeaders, Z as SESSION_TOKEN_HEADER, _ as BASE_URL_HEADER, $ as PAT_HEADER } from "./chunk-DPW2lC48.js";
-import { o as markHostedServer } from "./chunk-CH3BEFSQ.js";
+import { o as markHostedServer } from "./chunk-xwhEMBK6.js";
 import "./chunk-BqUGFDmD.js";
 import { Y as JSONRPCMessageSchema } from "./chunk-CQVxxfsC.js";
 import "./chunk-CDGxdZZ4.js";

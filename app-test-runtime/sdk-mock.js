@@ -84,7 +84,7 @@ function useQuery(name, options = {}) {
   React.useEffect(() => {
     mounted.current = true;
     const mock = state.mocks.get(name);
-    if (enabled && mock && typeof mock === 'object' && mock.runOnLoad) void run();
+    if (enabled && mock && typeof mock === 'object' && mock.runOnLoad) run().catch(() => {});
     return () => {
       mounted.current = false;
     };

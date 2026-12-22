@@ -175,6 +175,17 @@ var readResult = (item) => {
     ...message !== void 0 ? { error: { message, ...stack !== void 0 ? { stack } : {} } } : {}
   };
 };
+var MAX_TEST_RESULTS = 1e3;
+function boundTestResults(all) {
+  if (all.length <= MAX_TEST_RESULTS)
+    return { tests: all };
+  const totals = { passed: 0, failed: 0, skipped: 0 };
+  for (const t of all)
+    totals[t.status]++;
+  const failed = all.filter((t) => t.status === "failed");
+  const rest = all.filter((t) => t.status !== "failed");
+  return { tests: [...failed, ...rest].slice(0, MAX_TEST_RESULTS), totals, truncated: true };
+}
 function readFileRun(value) {
   if (!value || typeof value !== "object" || Array.isArray(value))
     return void 0;
@@ -286,7 +297,7 @@ function hostTestRefusal() {
 }
 async function runAppTests(projectDir, options = {}) {
   const started = Date.now();
-  const done = (run) => ({ ...run, durationMs: Date.now() - started });
+  const done = (run) => ({ ...run, ...boundTestResults(run.tests), durationMs: Date.now() - started });
   const refusal = options.unsandboxed ? void 0 : hostTestRefusal();
   if (refusal)
     return done({ status: "runner_unavailable", tests: [], blockedRequests: [], error: refusal });

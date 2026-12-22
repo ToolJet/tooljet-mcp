@@ -5,7 +5,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createRequire } from 'node:module';
 import { spawn } from 'node:child_process';
 import { confinedTsconfigRaw, confinementPlugin, testConfinement } from './appTestConfinement.js';
-import { MAX_RESULTS_PER_FILE, readFileRun, type FileRun } from './appTestResult.js';
+import { boundTestResults, MAX_RESULTS_PER_FILE, readFileRun, type FileRun } from './appTestResult.js';
 
 /*
   Runs a Code mode app's own tests (frontend/src/**\/*.test.ts(x)). Each test file is bundled with the app code it
@@ -31,6 +31,9 @@ export interface TestRun {
   blockedRequests: string[];
   /** Why the run could not complete (runner missing, sandbox unavailable, timeout). */
   error?: string;
+  /** Counts of every result, set when tests holds only some of them (failures first). */
+  totals?: { passed: number; failed: number; skipped: number };
+  truncated?: boolean;
 }
 
 export interface TestSelection {
@@ -187,7 +190,7 @@ export function hostTestRefusal(): string | undefined {
 
 export async function runAppTests(projectDir: string, options: RunOptions = {}): Promise<TestRun> {
   const started = Date.now();
-  const done = (run: Omit<TestRun, 'durationMs'>): TestRun => ({ ...run, durationMs: Date.now() - started });
+  const done = (run: Omit<TestRun, 'durationMs'>): TestRun => ({ ...run, ...boundTestResults(run.tests), durationMs: Date.now() - started });
   const refusal = options.unsandboxed ? undefined : hostTestRefusal();
   if (refusal) return done({ status: 'runner_unavailable', tests: [], blockedRequests: [], error: refusal });
   const files = findTestFiles(projectDir);

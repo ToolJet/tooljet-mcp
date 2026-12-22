@@ -140,6 +140,49 @@ test('fails', () => { expect(1).toBe(2); });`,
       expect(run.tests[0]!.error!.message).toMatch(/2/);
     }, 30_000);
 
+    it('keeps a failure in a second file when the first file fills the result limit', async () => {
+      const dir = app({
+        'a.test.ts': `import { test, expect } from '@tooljet/app-test';
+for (let i = 0; i < 1000; i++) test('p' + i, () => { expect(1).toBe(1); });`,
+        'b.test.ts': `import { test, expect } from '@tooljet/app-test';
+test('breaks', () => { expect(1).toBe(2); });`,
+      });
+      const run = await runAppTests(dir, { unsandboxed: true });
+      expect(run.tests).toHaveLength(1000);
+      expect(run.tests[0]).toMatchObject({ file: expect.stringContaining('b.test.ts'), name: 'breaks', status: 'failed' });
+      expect(run).toMatchObject({ status: 'failed', truncated: true, totals: { passed: 1000, failed: 1, skipped: 0 } });
+    }, 60_000);
+
+    it('renders the error of a run-on-load query that fails, without failing the file', async () => {
+      const dir = app({
+        'onload.test.tsx': `import React from 'react';
+import { ToolJet } from '@tooljet/custom-component-sdk';
+const { useQuery } = ToolJet;
+import { test, expect, render, screen, waitFor, mockQuery } from '@tooljet/app-test';
+const Orders = () => { const q = useQuery('orders'); return <p>{q.error ? 'Error: ' + q.error.message : 'ok'}</p>; };
+test('shows the error', async () => {
+  mockQuery('orders', { error: 'db down', runOnLoad: true });
+  render(<Orders />);
+  await waitFor(() => expect(screen.getByText('Error: db down')).toBeTruthy());
+});
+test('explicit run still rejects', async () => {
+  mockQuery('orders', { error: 'db down' });
+  let ran;
+  const Btn = () => { ran = useQuery('orders').run; return null; };
+  render(<Btn />);
+  let caught;
+  try { await ran(); } catch (e) { caught = e; }
+  expect(caught && caught.message).toBe('db down');
+});`,
+      });
+      const run = await runAppTests(dir, { unsandboxed: true });
+      expect(run.error ?? '').not.toMatch(/did not load/);
+      expect(run.tests).toEqual([
+        expect.objectContaining({ name: 'shows the error', status: 'passed' }),
+        expect.objectContaining({ name: 'explicit run still rejects', status: 'passed' }),
+      ]);
+    }, 30_000);
+
     it('fails a test whose click handler throws', async () => {
       const dir = app({
         'click.test.tsx': `import React from 'react';

@@ -283,26 +283,37 @@ var readResult = (item) => {
     ...message !== void 0 ? { error: { message, ...stack !== void 0 ? { stack } : {} } } : {}
   };
 };
+var MAX_TEST_RESULTS = 1e3;
+function boundTestResults(all) {
+  if (all.length <= MAX_TEST_RESULTS)
+    return { tests: all };
+  const totals = { passed: 0, failed: 0, skipped: 0 };
+  for (const t of all)
+    totals[t.status]++;
+  const failed = all.filter((t) => t.status === "failed");
+  const rest = all.filter((t) => t.status !== "failed");
+  return { tests: [...failed, ...rest].slice(0, MAX_TEST_RESULTS), totals, truncated: true };
+}
 function readTestRun(value) {
   if (!value || typeof value !== "object")
     return void 0;
   const run3 = value;
   if (!RUN_STATUSES.includes(run3.status) || !Array.isArray(run3.tests))
     return void 0;
-  const tests = [];
-  for (const item of run3.tests.slice(0, 1e3)) {
+  const all = [];
+  for (const item of run3.tests) {
     const file = text(item?.file, 500);
     const result = readResult(item);
     if (file === void 0 || !result)
       return void 0;
-    tests.push({ file, ...result });
+    all.push({ file, ...result });
   }
   const blockedRequests = (Array.isArray(run3.blockedRequests) ? run3.blockedRequests : []).slice(0, 200).map((url) => text(url, 500)).filter((url) => url !== void 0);
   const error = text(run3.error, 4e3);
   return {
     status: run3.status,
     durationMs: typeof run3.durationMs === "number" && Number.isFinite(run3.durationMs) ? run3.durationMs : 0,
-    tests,
+    ...boundTestResults(all),
     blockedRequests,
     ...error !== void 0 ? { error } : {}
   };
@@ -746,7 +757,7 @@ function hostTestRefusal() {
 }
 async function runAppTests(projectDir2, options = {}) {
   const started = Date.now();
-  const done = (run3) => ({ ...run3, durationMs: Date.now() - started });
+  const done = (run3) => ({ ...run3, ...boundTestResults(run3.tests), durationMs: Date.now() - started });
   const refusal = options.unsandboxed ? void 0 : hostTestRefusal();
   if (refusal)
     return done({ status: "runner_unavailable", tests: [], blockedRequests: [], error: refusal });

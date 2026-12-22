@@ -39,17 +39,29 @@ const readResult = (item: unknown): Omit<TestResult, 'file'> | undefined => {
   };
 };
 
+export const MAX_TEST_RESULTS = 1000;
+
+/** At most MAX_TEST_RESULTS results, failures first, with the totals of every result when some were cut. */
+export function boundTestResults(all: TestResult[]): Pick<TestRun, 'tests' | 'totals' | 'truncated'> {
+  if (all.length <= MAX_TEST_RESULTS) return { tests: all };
+  const totals = { passed: 0, failed: 0, skipped: 0 };
+  for (const t of all) totals[t.status]++;
+  const failed = all.filter((t) => t.status === 'failed');
+  const rest = all.filter((t) => t.status !== 'failed');
+  return { tests: [...failed, ...rest].slice(0, MAX_TEST_RESULTS), totals, truncated: true };
+}
+
 /** A TestRun from the sandbox, checked and bounded: it was printed next to code the app's authors wrote. */
 export function readTestRun(value: unknown): TestRun | undefined {
   if (!value || typeof value !== 'object') return undefined;
   const run = value as Record<string, unknown>;
   if (!RUN_STATUSES.includes(run.status as RunStatus) || !Array.isArray(run.tests)) return undefined;
-  const tests: TestResult[] = [];
-  for (const item of run.tests.slice(0, 1000)) {
+  const all: TestResult[] = [];
+  for (const item of run.tests) {
     const file = text((item as Record<string, unknown> | null)?.file, 500);
     const result = readResult(item);
     if (file === undefined || !result) return undefined;
-    tests.push({ file, ...result });
+    all.push({ file, ...result });
   }
   const blockedRequests = (Array.isArray(run.blockedRequests) ? run.blockedRequests : [])
     .slice(0, 200)
@@ -59,7 +71,7 @@ export function readTestRun(value: unknown): TestRun | undefined {
   return {
     status: run.status as RunStatus,
     durationMs: typeof run.durationMs === 'number' && Number.isFinite(run.durationMs) ? run.durationMs : 0,
-    tests,
+    ...boundTestResults(all),
     blockedRequests,
     ...(error !== undefined ? { error } : {}),
   };
