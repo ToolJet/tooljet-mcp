@@ -3,7 +3,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { createHash } from 'node:crypto';
-import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import { ok, fail, type ToolDef } from './types.js';
@@ -11,10 +11,11 @@ import type { ToolJetClient } from '../tooljetClient.js';
 import { currentBranchId } from '../config.js';
 import { readVersionForWrite } from '../versionBranch.js';
 import { sameVersionId } from '../versionIdentity.js';
-import { CLI_HOME_PREFIX, cleanOldProjects, touchProject, withBuildSlot } from '../codeBuildLimits.js';
+import { CLI_HOME_PREFIX, cleanOldProjects, touchProject, withBuildSlot, withServiceTestSlot, withTestSlot } from '../codeBuildLimits.js';
 import { browserUserQueryProblems, isCodeModeApp } from '../serverUserBindings.js';
 import { buildSummary, formatProblems, fromChecked, parseBuildProblems, type CheckedProblem } from '../codeTypeErrors.js';
-import { buildInService, buildServiceUrl } from '../codeBuildService.js';
+import { buildInService, buildServiceUrl, runTestsInService } from '../codeBuildService.js';
+import { appTestTypesPath, runAppTests, TEST_FILE, testedCodeHash, type TestRun, type TestSelection } from '../appTestRunner.js';
 import {
   beforePullCopies,
   clearAgentWrites,
@@ -85,7 +86,7 @@ export const USER_WORDS =
 
 /** Who a Code tool acts for: built per request on HTTP, once per process on stdio (server.ts). */
 export interface CodeContext {
-  client: Pick<ToolJetClient, 'getApp' | 'codeSourceAccess' | 'renameApp'> & Partial<Pick<ToolJetClient, 'getAppSummary'>>;
+  client: Pick<ToolJetClient, 'getApp' | 'codeSourceAccess' | 'renameApp'> & Partial<Pick<ToolJetClient, 'getAppSummary' | 'appTestsInPlan'>>;
   workspaceId(): Promise<string>;
   /** The caller's own credential. On a hosted server, one configured on the process does not count. */
   credential?: { sessionToken?: string; pat?: string };
@@ -1427,6 +1428,136 @@ export function codeAppReadFilesTool(context: CodeContext): ToolDef {
   };
 }
 
+/*
+  ToolJet's own test runs (MCP_APP_TEST_STORED_CODE=1, the process ToolJet starts for one run) test the code ToolJet
+  stores, in a temporary copy with the project's installed dependencies. The project itself is left as it is: a build
+  may hold writes there it has not installed yet, and a pull never undoes local edits when ToolJet has nothing newer.
+  The copy leaves out the project's sync record, so its pull compares files and takes exactly the stored code.
+*/
+const testsStoredCode = (): boolean => process.env.MCP_APP_TEST_STORED_CODE === '1';
+
+const LEFT_OUT_OF_STORED_COPY = new Set(['before-pull', 'agent-writes.json', 'source.json']);
+
+const copiedToStoredCopy =
+  (dir: string) =>
+  (src: string): boolean => {
+    const rel = relative(dir, src);
+    const parts = rel.split(sep);
+    if (parts.includes('node_modules')) return false;
+    if (rel === 'dist' || rel === join('frontend', 'dist')) return false;
+    return !(parts[0] === '.tooljet' && LEFT_OUT_OF_STORED_COPY.has(parts[1] ?? ''));
+  };
+
+export async function withStoredCodeCopy<T>(dir: string, work: (copy: string) => Promise<T>, versionId?: string): Promise<T> {
+  const copy = mkdtempSync(join(tmpdir(), 'tj-stored-tests-'));
+  try {
+    cpSync(dir, copy, { recursive: true, filter: copiedToStoredCopy(dir) });
+    const deps = join(dir, 'frontend', 'node_modules');
+    if (existsSync(deps)) symlinkSync(deps, join(copy, 'frontend', 'node_modules'), 'dir');
+    if (versionId) await followRequestVersion(copy, versionId, 'read');
+    else await followDraft(copy);
+    const sync = await syncEditorEdits(copy, { force: true });
+    if (sync.sync_warning) throw new Error(`The stored code could not be taken for the tests. ${sync.sync_warning}`);
+    return await work(copy);
+  } finally {
+    rmSync(copy, { recursive: true, force: true });
+  }
+}
+
+/** Each local run holds a jsdom worker and esbuild; past MCP_APP_TEST_MAX_LOCAL_RUNS on the host a run is turned away, not queued. */
+export async function runLocalTests(
+  slotRoot: string,
+  dir: string,
+  filter: TestSelection[] | undefined,
+  run: typeof runAppTests = runAppTests
+): Promise<TestRun> {
+  const result = await withTestSlot(slotRoot, () => run(dir, { filter }));
+  return result ?? { status: 'runner_unavailable', durationMs: 0, tests: [], blockedRequests: [], error: 'Too many test runs are in progress on this server. Try again in a minute.' };
+}
+
+/** Each service run holds a paid sandbox; past the workspace's or the host's limit a run is turned away, not queued. */
+export async function runServiceTests(
+  slotRoot: string,
+  workspaceId: string,
+  dir: string,
+  filter: TestSelection[] | undefined,
+  run: typeof runTestsInService = runTestsInService
+): Promise<TestRun> {
+  const result = await withServiceTestSlot(slotRoot, workspaceId, () => run(dir, filter));
+  return result ?? { status: 'runner_unavailable', durationMs: 0, tests: [], blockedRequests: [], error: 'Too many test runs are in progress for this workspace. Try again when one finishes.' };
+}
+
+const NO_APP_TESTS_PLAN = "This workspace's plan does not include App Tests, so no tests were run.";
+
+/** Hosted runs use a paid sandbox: only a workspace whose plan ToolJet confirms includes App Tests may start one. */
+async function requireAppTestsPlan(appId: string | undefined, requestedId?: string): Promise<void> {
+  let inPlan = false;
+  try {
+    const versionId = requestedId ?? (appId ? (await requestEditingVersion(appId))?.id : undefined);
+    const check = current().client.appTestsInPlan;
+    if (appId && versionId && check) inPlan = (await check(appId, versionId)) === true;
+  } catch {
+    throw new Error('ToolJet could not confirm that this workspace\'s plan includes App Tests, so no tests were run.');
+  }
+  if (!inPlan) throw new Error(NO_APP_TESTS_PLAN);
+}
+
+export function runAppTestsTool(context: CodeContext): ToolDef {
+  return {
+    name: 'run_app_tests',
+    title: 'Run App Tests',
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
+    description:
+      "Run a Code mode app's tests (frontend/src/**/*.test.tsx) in a sandboxed DOM (jsdom) with no network. Tests import from '@tooljet/app-test': " +
+      'test, describe, expect, render, screen, userEvent, waitFor, and mockQuery(name, { data } | { error } | (params) => data) / queryCalls(name) for queries. ' +
+      'Every query a test reaches must be mocked; an unmocked query fails the test. Returns each test with passed/failed and the failure message. ' +
+      'When a test fails, fix the app, not the test: change a test only when the user asked for different behavior.' + USER_WORDS,
+    inputSchema: {
+      app_id: APP_ID,
+      name: PROJECT_NAME,
+      version_id: VERSION_ID,
+      filter: z
+        .array(z.object({ file: z.string().describe('Test file path, e.g. frontend/src/__tests__/Form.test.tsx'), name: z.string().optional().describe('Exact test name; omit to run the whole file') }))
+        .max(50)
+        .optional()
+        .describe('Only these test files or tests; omit to run every test'),
+    },
+    handler: inScope(context, async (args: { app_id?: string; name?: string; version_id?: string; filter?: TestSelection[] }) => {
+      try {
+        const dir = await locateProject(args, 'read');
+        if (buildServiceUrl()) await requireAppTestsPlan(args.app_id ?? appIdOf(dir), args.version_id);
+        const runIn = async (at: string) => {
+          const codeHash = testedCodeHash(at);
+          const run = buildServiceUrl()
+            ? await runServiceTests(baseRoot(), `${current().deployment}.${current().workspace}`, at, args.filter)
+            : await runLocalTests(baseRoot(), at, args.filter);
+          return { ...run, codeHash };
+        };
+        if (testsStoredCode()) return await withStoredCodeCopy(dir, async (copy) => ok({ project_dir: dir, ...(await runIn(copy)) }), args.version_id);
+        return await onProject(dir, async () => {
+          if (args.version_id) await followRequestVersion(dir, args.version_id, 'read');
+          else if (!freshProjects.has(dir)) await followDraft(dir);
+          const sync = !freshProjects.has(dir) ? await ensureFresh(dir) : syncedRecently(dir) ? {} : await syncEditorEdits(dir);
+          return ok({ project_dir: dir, ...sync, ...(await runIn(dir)) });
+        });
+      } catch (err) {
+        return fail(err);
+      }
+    }),
+  };
+}
+
+/** A project that gets its first test file also gets the types of '@tooljet/app-test', so its type check passes. */
+function ensureAppTestTypes(dir: string, written: string[]): { rel: string; content: string } | undefined {
+  if (!written.some((rel) => TEST_FILE.test(rel))) return undefined;
+  const rel = 'frontend/src/app-test.d.ts';
+  const full = join(dir, rel);
+  if (existsSync(full)) return undefined;
+  const content = readFileSync(appTestTypesPath(), 'utf8');
+  writeFileSync(full, content);
+  return { rel, content };
+}
+
 export function codeAppWriteFilesTool(context: CodeContext): ToolDef {
   return {
     name: 'code_app_write_files',
@@ -1563,6 +1694,11 @@ export function codeAppWriteFilesTool(context: CodeContext): ToolDef {
             writeFileSync(full, content);
             rememberFile(dir, rel, content, edited.has(rel) || content !== sent ? 'edit' : 'write');
             written.push(rel);
+          }
+          const testTypes = ensureAppTestTypes(dir, written);
+          if (testTypes) {
+            rememberFile(dir, testTypes.rel, testTypes.content, 'write');
+            written.push(testTypes.rel);
           }
           const types = await typeCheckAfterWrite(dir, written).catch(() => undefined);
           return ok({ project_dir: dir, ...sync, written, ...(notes.length ? { notes } : {}), ...(types ? { type_check: types } : {}) });

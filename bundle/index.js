@@ -1,18 +1,18 @@
 #!/usr/bin/env node
 import { createRequire } from "node:module";
-import { o as oauthHttpOptionsFromEnv, b as buildServer, a as buildUnconfiguredServer, p as packsReady, c as privateResourceId, d as createOAuthHttpServer, i as import_websocket, R as RELAY_FRAME_LIMIT, S as StreamableHTTPServerTransport, e as privateAccessTokenFor, f as RELAY_REPLY_LIMIT, g as RELAY_CALL_TIMEOUT } from "./chunk-XzCfWo9P.js";
+import { o as oauthHttpOptionsFromEnv, b as buildServer, a as buildUnconfiguredServer, p as packsReady, c as privateResourceId, d as createOAuthHttpServer, i as import_websocket, R as RELAY_FRAME_LIMIT, S as StreamableHTTPServerTransport, e as privateAccessTokenFor, f as RELAY_REPLY_LIMIT, g as RELAY_CALL_TIMEOUT } from "./chunk-B0C_ovn5.js";
 import "./chunk-B_QbqBWV.js";
 import "./chunk-Ciugq_uY.js";
 import { W as allowedApiOrigins, X as ALLOWED_API_ORIGINS_VAR, Y as identityFromHeaders, Z as SESSION_TOKEN_HEADER, _ as BASE_URL_HEADER, $ as PAT_HEADER } from "./chunk-DPW2lC48.js";
-import "./chunk-CPEF8IQt.js";
-import "./chunk-Cgim8ABr.js";
-import { Y as JSONRPCMessageSchema } from "./chunk-C2_VfYj2.js";
-import "./chunk-D06zLfi1.js";
-import "./chunk-Q6CIjbyw.js";
-import "./chunk-B-JAhB9X.js";
+import { o as markHostedServer } from "./chunk-xwhEMBK6.js";
+import "./chunk-BqUGFDmD.js";
+import { Y as JSONRPCMessageSchema } from "./chunk-CQVxxfsC.js";
+import "./chunk-CDGxdZZ4.js";
+import "./chunk-BzVD5oNO.js";
+import "./chunk-Dqk99XVF.js";
 import "./chunk-BsM4uznx.js";
-import "./chunk-aSqMMsOU.js";
-import "./chunk-Db12pni9.js";
+import "./chunk-DyZBmnLA.js";
+import "./chunk-B-bAM85E.js";
 import "./chunk-D_q3mg1d.js";
 import "./chunk-C8I9qecK.js";
 import "./chunk-DvVWIPlM.js";
@@ -561,6 +561,7 @@ function createGatewayHttpServer({ bindHost } = {}) {
 }
 async function serveHttp() {
   const port = Number(process.env.PORT ?? 8787);
+  markHostedServer();
   try {
     allowedApiOrigins();
   } catch (err) {
@@ -577,6 +578,7 @@ async function serveHttp() {
 }
 async function main() {
   if (process.argv[2] === "--private-oauth-connector") {
+    markHostedServer();
     const options = oauthHttpOptionsFromEnv();
     const credential = process.env.TOOLJET_MCP_INSTALLATION_KEY;
     if (!options || !credential)
