@@ -14,11 +14,13 @@ test('Cursor and Copilot share the same portable guidance without runtime or cre
   const dir = mkdtempSync(join(tmpdir(), 'tooljet-cursor-package-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   mkdirSync(join(dir, 'skills', 'tooljet-app-builder'), { recursive: true });
+  mkdirSync(join(dir, 'skills', 'tooljet-mcp-import-react-app'), { recursive: true });
   mkdirSync(join(dir, 'docs'));
   writeFileSync(join(dir, 'package.json'), '{"version":"0.10.0"}');
   writeFileSync(join(dir, 'LICENSE'), 'license');
   for (const target of ['cursor', 'copilot']) writeFileSync(join(dir, 'docs', `${target}.md`), `${target} setup`);
   writeFileSync(join(dir, 'skills', 'tooljet-app-builder', 'SKILL.md'), 'one maintained skill');
+  writeFileSync(join(dir, 'skills', 'tooljet-mcp-import-react-app', 'SKILL.md'), 'import guidance');
   const cursor = buildCursorPlugin(dir);
   const copilot = buildAgentSkillPlugin(dir, 'copilot');
   assert.deepEqual(readFileSync(join(cursor, 'plugin.json')), readFileSync(join(copilot, 'plugin.json')));

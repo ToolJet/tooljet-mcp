@@ -190,9 +190,11 @@ environment the editor launches from (`TOOLJET_URL` too, only if the API is on a
 than `TOOLJET_DEPLOYMENT_URL`); unset or blank values fall back to the server's own defaults, and a
 missing token is reported at handshake rather than killing the server.
 
-### Migrating a React app (no CLI)
+### Migrating a React app (no CLI on your computer)
 
 The `tooljet-mcp-import-react-app` skill ships in the same packages as `tooljet-app-builder`. It migrates an existing React app into a ToolJet Code mode app using only this MCP connection (the `code_app_*` tools). Ask your agent to "import this React app into ToolJet": it scans the app, reports what migrates, and migrates after you approve.
+
+The machine that runs the MCP server needs the ToolJet CLI (`npm install -g @tooljet/cli`) and the security scanner (`@tooljet/app-scanner`, or `TOOLJET_APP_SCANNER_BIN`): without them `create_app` with `build_mode: "code"`, adding packages and uploading are refused. ToolJet's hosted server has both. Pictures and fonts can't be sent through MCP, and a project over about 1 MB of source or 1,000 files is refused at the upload: for those, use the CLI import skill.
 
 ## Skill-only plugin for remote MCP connections
 

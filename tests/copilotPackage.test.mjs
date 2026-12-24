@@ -11,11 +11,13 @@ function fixture(t) {
   const dir = mkdtempSync(join(tmpdir(), 'tooljet-copilot-package-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   mkdirSync(join(dir, 'skills', 'tooljet-app-builder'), { recursive: true });
+  mkdirSync(join(dir, 'skills', 'tooljet-mcp-import-react-app'), { recursive: true });
   mkdirSync(join(dir, 'docs'));
   writeFileSync(join(dir, 'package.json'), '{"version":"9.8.7"}');
   writeFileSync(join(dir, 'LICENSE'), 'fixture license');
   writeFileSync(join(dir, 'docs', 'copilot.md'), 'fixture setup');
   writeFileSync(join(dir, 'skills', 'tooljet-app-builder', 'SKILL.md'), 'canonical guidance');
+  writeFileSync(join(dir, 'skills', 'tooljet-mcp-import-react-app', 'SKILL.md'), 'import guidance');
   return dir;
 }
 
