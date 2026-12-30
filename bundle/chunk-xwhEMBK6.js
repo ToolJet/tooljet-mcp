@@ -1,16 +1,16 @@
 import { createRequire } from "node:module";
 import { g as isCodeModeApp, r as readVersionForWrite, n as currentBranchId, s as sameVersionId, o as browserUserQueryProblems, p as paintsDarkCanvasInLightMode, q as nodeCatalog, t as validateGraph, u as specSchema, w as compileGraph, x as assertWorkflowJavaScript, y as controlFlowEdges, z as humanConfigurationErrors } from "./chunk-DPW2lC48.js";
-import { T as ToolJetHttpError } from "./chunk-Db12pni9.js";
+import { T as ToolJetHttpError } from "./chunk-B-bAM85E.js";
 import { w as savedComponentLibrary, v as checkedLibrarySelection, i as defaultPack, C as COMPONENT_PACK_DESCRIPTION } from "./chunk-C8I9qecK.js";
 import { au as external_exports, av as fail, ax as ok, aA as exposeActions } from "./chunk-Ciugq_uY.js";
-import { execFile, execFileSync } from "node:child_process";
+import { execFile, spawn, execFileSync } from "node:child_process";
 import { promisify, isDeepStrictEqual } from "node:util";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { createHash, randomUUID } from "node:crypto";
-import { mkdtempSync, rmSync, existsSync, mkdirSync, writeFileSync, readFileSync, statSync, readdirSync, renameSync, lstatSync, realpathSync, utimesSync, openSync, closeSync } from "node:fs";
+import { mkdtempSync, rmSync, existsSync, mkdirSync, writeFileSync, readFileSync, statSync, readdirSync, renameSync, lstatSync, cpSync, symlinkSync, realpathSync, utimesSync, openSync, closeSync } from "node:fs";
 import { tmpdir, homedir } from "node:os";
-import { join, relative, sep, dirname, resolve, basename, isAbsolute } from "node:path";
-import { fileURLToPath } from "node:url";
+import { resolve, dirname, join, relative, sep, basename, isAbsolute } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { e as normalizeQueryOptions, n as normalizeToolJetDbSqlMode, f as normalizeQueryToggles, v as validateQueryOptions, i as issueMessages } from "./chunk-DvVWIPlM.js";
 createRequire(import.meta.url);
 var positive = (name, fallback) => {
@@ -72,12 +72,42 @@ async function withBuildSlot(root2, workspaceId, work) {
         rmSync(mine, { force: true });
       if (Date.now() >= deadline)
         throw new BuildCapacityError("Too many builds are running on this server right now. Try again in a minute.");
-      await new Promise((resolve3) => setTimeout(resolve3, POLL_MS));
+      await new Promise((resolve5) => setTimeout(resolve5, POLL_MS));
     }
     return await work();
   } finally {
     for (const file of release)
       rmSync(file, { force: true });
+  }
+}
+async function withTestSlot(root2, work) {
+  const dir = join(root2, ".slots");
+  mkdirSync(dir, { recursive: true });
+  const slot = take(dir, "test", positive("MCP_APP_TEST_MAX_LOCAL_RUNS", 2));
+  if (!slot)
+    return void 0;
+  try {
+    return await work();
+  } finally {
+    rmSync(slot, { force: true });
+  }
+}
+async function withServiceTestSlot(root2, workspaceId, work) {
+  const dir = join(root2, ".slots");
+  mkdirSync(dir, { recursive: true });
+  const mine = take(dir, `service-test-ws-${workspaceId}`, positive("MCP_APP_TEST_MAX_SERVICE_WORKSPACE", 3));
+  if (!mine)
+    return void 0;
+  const shared = take(dir, "service-test", positive("MCP_APP_TEST_MAX_SERVICE_GLOBAL", 10));
+  if (!shared) {
+    rmSync(mine, { force: true });
+    return void 0;
+  }
+  try {
+    return await work();
+  } finally {
+    rmSync(mine, { force: true });
+    rmSync(shared, { force: true });
   }
 }
 var LAST_USED = ".tooljet-last-used";
@@ -146,7 +176,7 @@ var TS_LINE = /^(\S+?):(\d+):(\d+) - error (TS\d+): (.*)$/;
 var ESBUILD_LINE = /^(\S+?):(\d+):(\d+): ERROR: (.*)$/;
 var CSS_IN_PLUGIN = /^\[plugin: [\w-]+\] (?:.*\/frontend\/)?(\S+?\.css):(\d+):(\d+): (.*)$/;
 var MAX_MESSAGE = 300;
-var clipText = (text, max) => text.length > max ? `${text.slice(0, max)}...` : text;
+var clipText = (text2, max) => text2.length > max ? `${text2.slice(0, max)}...` : text2;
 var inFrontend = (file) => file.startsWith("frontend/") ? file : `frontend/${file}`;
 function fixFor(code, message) {
   if (/custom-component-sdk/.test(message) && /Cannot find module|Could not resolve/.test(message))
@@ -234,61 +264,170 @@ function buildSummary(output) {
   const keep = lines.filter((l) => /^\s*(✗|✓|⚠)/.test(l) || /Build completed in/.test(l));
   return keep.join("\n");
 }
+var MAX_RESULTS_PER_FILE = 1e3;
+var RUN_STATUSES = ["passed", "failed", "no_tests", "error", "timeout", "runner_unavailable"];
+var TEST_STATUSES = ["passed", "failed", "skipped"];
+var text = (value, max) => typeof value === "string" ? value.slice(0, max) : void 0;
+var readResult = (item) => {
+  const t = item ?? {};
+  const name = text(t.name, 1e3);
+  if (name === void 0 || !TEST_STATUSES.includes(t.status))
+    return void 0;
+  const error = t.error && typeof t.error === "object" ? t.error : void 0;
+  const message = text(error?.message, 4e3);
+  const stack = text(error?.stack, 4e3);
+  return {
+    name,
+    status: t.status,
+    durationMs: typeof t.durationMs === "number" && Number.isFinite(t.durationMs) ? t.durationMs : 0,
+    ...message !== void 0 ? { error: { message, ...stack !== void 0 ? { stack } : {} } } : {}
+  };
+};
+var MAX_TEST_RESULTS = 1e3;
+function boundTestResults(all) {
+  if (all.length <= MAX_TEST_RESULTS)
+    return { tests: all };
+  const totals = { passed: 0, failed: 0, skipped: 0 };
+  for (const t of all)
+    totals[t.status]++;
+  const failed = all.filter((t) => t.status === "failed");
+  const rest = all.filter((t) => t.status !== "failed");
+  return { tests: [...failed, ...rest].slice(0, MAX_TEST_RESULTS), totals, truncated: true };
+}
+function readTestRun(value) {
+  if (!value || typeof value !== "object")
+    return void 0;
+  const run3 = value;
+  if (!RUN_STATUSES.includes(run3.status) || !Array.isArray(run3.tests))
+    return void 0;
+  const all = [];
+  for (const item of run3.tests) {
+    const file = text(item?.file, 500);
+    const result = readResult(item);
+    if (file === void 0 || !result)
+      return void 0;
+    all.push({ file, ...result });
+  }
+  const blockedRequests = (Array.isArray(run3.blockedRequests) ? run3.blockedRequests : []).slice(0, 200).map((url) => text(url, 500)).filter((url) => url !== void 0);
+  const error = text(run3.error, 4e3);
+  return {
+    status: run3.status,
+    durationMs: typeof run3.durationMs === "number" && Number.isFinite(run3.durationMs) ? run3.durationMs : 0,
+    ...boundTestResults(all),
+    blockedRequests,
+    ...error !== void 0 ? { error } : {}
+  };
+}
+function readFileRun(value) {
+  if (!value || typeof value !== "object" || Array.isArray(value))
+    return void 0;
+  const run3 = value;
+  if (!Array.isArray(run3.results) || run3.results.length > MAX_RESULTS_PER_FILE)
+    return void 0;
+  const results = [];
+  for (const item of run3.results) {
+    const result = readResult(item);
+    if (!result)
+      return void 0;
+    results.push(result);
+  }
+  const blockedRequests = (Array.isArray(run3.blockedRequests) ? run3.blockedRequests : []).slice(0, 200).map((url) => text(url, 500)).filter((url) => url !== void 0);
+  const loadError = text(run3.loadError, 4e3);
+  return { results, blockedRequests, ...loadError !== void 0 ? { loadError } : {} };
+}
 var run = promisify(execFile);
 var buildServiceUrl = () => process.env.MCP_CODE_BUILD_WORKER_URL?.trim().replace(/\/+$/, "") || void 0;
 var POLL_MS2 = Number(process.env.MCP_CODE_BUILD_WORKER_POLL_MS ?? 1500);
-var deadlineMs = () => Number(process.env.MCP_CODE_BUILD_WORKER_TIMEOUT_MS ?? 10 * 6e4);
+var buildDeadlineMs = () => Number(process.env.MCP_CODE_BUILD_WORKER_TIMEOUT_MS ?? 10 * 6e4);
+var testDeadlineMs = () => Number(process.env.MCP_CODE_BUILD_WORKER_TEST_TIMEOUT_MS ?? 5 * 6e4);
 var strip = (s) => s.replace(/\x1b\[[0-9;]*m/g, "");
 async function packProject(dir) {
   const { stdout } = await run("tar", ["-czf", "-", "--exclude=node_modules", "--exclude=frontend/dist", "-C", dir, "app.json", "frontend"], { encoding: "buffer", maxBuffer: 64 * 1024 * 1024, env: { PATH: process.env.PATH ?? "/usr/bin:/bin", COPYFILE_DISABLE: "1" } });
   return stdout;
 }
-async function buildInService(dir, env, fetchImpl = fetch) {
+var maxResponseBytes = () => Number(process.env.MCP_CODE_BUILD_WORKER_MAX_RESPONSE_BYTES) || 64 * 1024 * 1024;
+var ResponseTooLargeError = class extends Error {
+  constructor(maxBytes) {
+    super(`the build service's reply was larger than ${Math.round(maxBytes / 1024)} KB`);
+  }
+};
+async function readCappedText(res, maxBytes) {
+  if (Number(res.headers.get("content-length")) > maxBytes) {
+    await res.body?.cancel().catch(() => void 0);
+    throw new ResponseTooLargeError(maxBytes);
+  }
+  if (!res.body)
+    return "";
+  const reader = res.body.getReader();
+  const chunks = [];
+  let size = 0;
+  for (; ; ) {
+    const { done, value } = await reader.read();
+    if (done)
+      break;
+    size += value.byteLength;
+    if (size > maxBytes) {
+      await reader.cancel().catch(() => void 0);
+      throw new ResponseTooLargeError(maxBytes);
+    }
+    chunks.push(value);
+  }
+  return Buffer.concat(chunks).toString("utf8");
+}
+async function runJob(dir, query, noun, limitMs, fetchImpl) {
   const base = buildServiceUrl();
   if (!base)
     throw new Error("MCP_CODE_BUILD_WORKER_URL is not set");
-  const token = process.env.MCP_CODE_BUILD_WORKER_TOKEN ?? "";
-  const headers = { authorization: `Bearer ${token}` };
-  const started = Date.now();
-  const deadline = started + deadlineMs();
+  const headers = { authorization: `Bearer ${process.env.MCP_CODE_BUILD_WORKER_TOKEN ?? ""}` };
+  const deadline = Date.now() + limitMs;
   const bounded = (init = {}) => ({ ...init, signal: AbortSignal.timeout(Math.max(1, deadline - Date.now())) });
-  const late = () => `the build did not finish in ${Math.max(1, Math.round(deadlineMs() / 6e4))} minutes`;
-  const reason = (error) => error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError") ? late() : error instanceof Error ? error.message : String(error);
-  const unreachable = (detail) => ({
-    code: 1,
-    ms: Date.now() - started,
-    output: `The build service could not build this app (${detail}). Nothing was built here: try the build again in a minute.`
-  });
+  const late = `the ${noun} did not finish in ${Math.max(1, Math.round(limitMs / 6e4))} minutes`;
+  const failed = (error) => {
+    const timedOut = error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError");
+    return { failure: timedOut ? late : error instanceof Error ? error.message : String(error), late: timedOut };
+  };
   let id;
   try {
     const body = await packProject(dir);
-    const res = await fetchImpl(`${base}/jobs?env=${env}`, bounded({ method: "POST", headers: { ...headers, "content-type": "application/gzip" }, body: new Uint8Array(body) }));
+    const res = await fetchImpl(`${base}/jobs?${query}`, bounded({ method: "POST", headers: { ...headers, "content-type": "application/gzip" }, body: new Uint8Array(body) }));
     if (res.status !== 202)
-      return unreachable(`HTTP ${res.status} ${(await res.text()).trim().slice(0, 200)}`);
-    id = (await res.json()).id;
+      return { failure: `HTTP ${res.status} ${(await readCappedText(res, 4096).catch(() => "")).trim().slice(0, 200)}`, late: false };
+    id = JSON.parse(await readCappedText(res, 4096)).id;
   } catch (error) {
-    return unreachable(reason(error));
+    return failed(error);
   }
-  let job;
   try {
     for (; ; ) {
       const res = await fetchImpl(`${base}/jobs/${id}`, bounded({ headers }));
       if (!res.ok)
-        return unreachable(`HTTP ${res.status} reading build ${id}`);
-      job = await res.json();
+        return { failure: `HTTP ${res.status} reading ${noun} ${id}`, late: false };
+      const job = JSON.parse(await readCappedText(res, maxResponseBytes()));
       if (job.status === "done" || job.status === "failed")
-        break;
+        return { job };
       if (Date.now() + POLL_MS2 > deadline)
-        return unreachable(`build ${id}: ${late()}`);
-      await new Promise((resolve3) => setTimeout(resolve3, POLL_MS2));
+        return { failure: `${noun} ${id}: ${late}`, late: true };
+      await new Promise((resolve5) => setTimeout(resolve5, POLL_MS2));
     }
   } catch (error) {
-    return unreachable(reason(error));
+    return failed(error);
   } finally {
     void fetchImpl(`${base}/jobs/${id}`, { method: "DELETE", headers }).catch(() => void 0);
   }
-  const output = strip([job.output ?? "", job.error ? `
+}
+var jobOutput = (job) => strip([job.output ?? "", job.error ? `
 ${job.error}` : ""].join("")).trim();
+async function buildInService(dir, env, fetchImpl = fetch) {
+  const started = Date.now();
+  const outcome = await runJob(dir, `env=${env}`, "build", buildDeadlineMs(), fetchImpl);
+  if ("failure" in outcome) {
+    return {
+      code: 1,
+      ms: Date.now() - started,
+      output: `The build service could not build this app (${outcome.failure}). Nothing was built here: try the build again in a minute.`
+    };
+  }
+  const { job } = outcome;
+  const output = jobOutput(job);
   const location = [job.location?.CLOUDFLARE_REGION, job.location?.CLOUDFLARE_LOCATION].filter(Boolean).join(" ") || void 0;
   const failedCode = job.exitCode && job.exitCode > 0 ? job.exitCode : 1;
   if (job.status !== "done" || (job.exitCode ?? 0) !== 0)
@@ -299,6 +438,21 @@ ${job.error}` : ""].join("")).trim();
 ${refused}. The previous build was kept; try the build again.`.trim(), location, ms: Date.now() - started };
   }
   return { code: 0, output, location, ms: Date.now() - started };
+}
+async function runTestsInService(dir, filter, fetchImpl = fetch) {
+  const started = Date.now();
+  const empty = (status, error) => ({ status, durationMs: Date.now() - started, tests: [], blockedRequests: [], error });
+  const query = `kind=test${filter?.length ? `&filter=${encodeURIComponent(JSON.stringify(filter))}` : ""}`;
+  const outcome = await runJob(dir, query, "test run", testDeadlineMs(), fetchImpl);
+  if ("failure" in outcome) {
+    return outcome.late ? empty("timeout", `The tests did not finish in the build service (${outcome.failure}).`) : empty("runner_unavailable", `The build service could not run the tests (${outcome.failure}). Nothing ran here: try again in a minute.`);
+  }
+  const { job } = outcome;
+  if (job.status !== "done" || (job.exitCode ?? 0) !== 0 || job.testRun === void 0) {
+    const output = jobOutput(job);
+    return empty("error", `The build service could not run the tests${output ? `: ${output.slice(-2e3)}` : ""}`);
+  }
+  return readTestRun(job.testRun) ?? empty("error", "The build service sent a test result that could not be read");
 }
 var ENTRY = /^[-d]/;
 function irregularEntries(root2, at = root2) {
@@ -341,6 +495,467 @@ function writeDist(frontend, tgz) {
     rmSync(incoming, { recursive: true, force: true });
   }
 }
+var realpath = (file) => {
+  try {
+    return realpathSync.native(file);
+  } catch {
+    const parent = dirname(file);
+    return parent === file ? file : join(realpath(parent), basename(file));
+  }
+};
+var isInside = (file, root2) => {
+  const rel = relative(root2, file);
+  return rel === "" || !rel.startsWith("..") && !isAbsolute(rel);
+};
+function testConfinement(projectRoot, runtimeDirs) {
+  const absolute = resolve(projectRoot);
+  return { projectRoot: absolute, roots: [...new Set([absolute, ...runtimeDirs].map((dir) => realpath(resolve(dir))))] };
+}
+function confinementDenial(confinement, file) {
+  const real = realpath(resolve(confinement.projectRoot, file));
+  if (confinement.roots.some((root2) => isInside(real, root2)))
+    return void 0;
+  return "a file outside the project; a test reads only the project and its installed packages.";
+}
+var confinementPlugin = (confinement) => ({
+  name: "tooljet-app-test-confinement",
+  setup(build) {
+    build.onLoad({ filter: /.*/ }, (args) => {
+      if (args.namespace !== "file")
+        return void 0;
+      const denial = confinementDenial(confinement, args.path);
+      return denial ? { errors: [{ text: `Refused to load ${denial}` }] } : void 0;
+    });
+  }
+});
+function parseJsonc(text2) {
+  let out = "";
+  for (let i = 0; i < text2.length; i++) {
+    const c = text2[i];
+    if (c === '"') {
+      const start = i;
+      for (i++; i < text2.length && text2[i] !== '"'; i++)
+        if (text2[i] === "\\")
+          i++;
+      out += text2.slice(start, i + 1);
+    } else if (c === "/" && text2[i + 1] === "/") {
+      while (i < text2.length && text2[i] !== "\n")
+        i++;
+      out += "\n";
+    } else if (c === "/" && text2[i + 1] === "*") {
+      const end = text2.indexOf("*/", i + 2);
+      i = end < 0 ? text2.length : end + 1;
+    } else
+      out += c;
+  }
+  return JSON.parse(out.replace(/,(\s*[}\]])/g, "$1"));
+}
+var isFile = (file) => {
+  try {
+    return statSync(file).isFile();
+  } catch {
+    return false;
+  }
+};
+function extendsTarget(confinement, spec, fromDir) {
+  const isPath = isAbsolute(spec) || /^\.\.?([\\/]|$)/.test(spec);
+  if (!isPath && spec.split(/[\\/]/).some((segment) => segment === "." || segment === "..")) {
+    throw new Error(`Refused tsconfig.json: it extends "${spec}", a package path that leaves node_modules.`);
+  }
+  const candidates = (file) => file.endsWith(".json") ? [file] : [file, `${file}.json`, join(file, "tsconfig.json")];
+  const bases = [];
+  if (isPath)
+    bases.push(resolve(fromDir, spec));
+  else
+    for (let dir = fromDir; isInside(dir, confinement.projectRoot); dir = dirname(dir))
+      bases.push(join(dir, "node_modules", spec));
+  for (const base of bases) {
+    for (const file of candidates(base)) {
+      if (confinementDenial(confinement, file))
+        throw new Error(`Refused tsconfig.json: it extends ${confinementDenial(confinement, file)}`);
+      if (isFile(file))
+        return file;
+    }
+  }
+  return void 0;
+}
+function readCompilerOptions(confinement, file, seen) {
+  if (seen.has(file) || seen.size > 16)
+    return {};
+  seen.add(file);
+  const denial = confinementDenial(confinement, file);
+  if (denial)
+    throw new Error(`Refused tsconfig.json: it is ${denial}`);
+  let config;
+  try {
+    config = parseJsonc(readFileSync(file, "utf8")) ?? {};
+  } catch {
+    throw new Error(`${relative(confinement.projectRoot, file)} is not valid JSON.`);
+  }
+  const specs = (Array.isArray(config.extends) ? config.extends : [config.extends]).filter((s) => typeof s === "string");
+  let options = {};
+  for (const spec of specs) {
+    const target = extendsTarget(confinement, spec, dirname(file));
+    if (target)
+      options = { ...options, ...readCompilerOptions(confinement, target, seen) };
+  }
+  const own = { ...config.compilerOptions ?? {} };
+  if (typeof own.baseUrl === "string")
+    own.baseUrl = resolve(dirname(file), own.baseUrl);
+  if (own.paths && typeof own.baseUrl !== "string" && typeof options.baseUrl !== "string")
+    own.baseUrl = dirname(file);
+  return { ...options, ...own };
+}
+var PASSED_OPTIONS = ["jsx", "jsxFactory", "jsxFragmentFactory", "jsxImportSource", "experimentalDecorators", "useDefineForClassFields", "verbatimModuleSyntax", "preserveValueImports", "importsNotUsedAsValues", "alwaysStrict"];
+function confinedTsconfigRaw(confinement, tsconfigPath) {
+  if (!isFile(tsconfigPath))
+    return { compilerOptions: {} };
+  const options = readCompilerOptions(confinement, tsconfigPath, /* @__PURE__ */ new Set());
+  const compilerOptions = {};
+  for (const name of PASSED_OPTIONS)
+    if (options[name] !== void 0)
+      compilerOptions[name] = options[name];
+  if (typeof options.baseUrl === "string") {
+    const denial = confinementDenial(confinement, options.baseUrl);
+    if (denial)
+      throw new Error(`Refused tsconfig.json: its baseUrl is ${denial}`);
+    compilerOptions.baseUrl = options.baseUrl;
+  }
+  if (options.paths && typeof options.paths === "object") {
+    const base = compilerOptions.baseUrl ?? dirname(tsconfigPath);
+    for (const targets of Object.values(options.paths)) {
+      for (const target of Array.isArray(targets) ? targets : []) {
+        const denial = typeof target === "string" ? confinementDenial(confinement, resolve(base, target.replace(/\*/g, "_"))) : "not a path";
+        if (denial)
+          throw new Error(`Refused tsconfig.json: a paths target is ${denial}`);
+      }
+    }
+    compilerOptions.paths = options.paths;
+    compilerOptions.baseUrl = base;
+  }
+  return { compilerOptions };
+}
+var RUNTIME_DIR = resolve(dirname(fileURLToPath(import.meta.url)), "..", "app-test-runtime");
+var TEST_FILE = /\.test\.(tsx?|jsx?)$/;
+var TESTED_TREE = /^frontend\/(src|styles)\/.+\.(tsx?|jsx?|mjs|cjs|css|json|md|svg|txt)$/;
+var sha256 = (text2) => createHash("sha256").update(text2, "utf8").digest("hex");
+function testedCodeHash(projectDir2) {
+  const files = [];
+  const walk = (rel) => {
+    const abs = join(projectDir2, rel);
+    if (!existsSync(abs))
+      return;
+    for (const entry of readdirSync(abs, { withFileTypes: true })) {
+      if (entry.name === "node_modules")
+        continue;
+      const child = `${rel}/${entry.name}`;
+      if (entry.isDirectory())
+        walk(child);
+      else if (TESTED_TREE.test(child))
+        files.push(child);
+    }
+  };
+  walk("frontend/src");
+  walk("frontend/styles");
+  if (existsSync(join(projectDir2, "frontend/package.json")))
+    files.push("frontend/package.json");
+  files.sort((a, b) => a < b ? -1 : a > b ? 1 : 0);
+  return sha256(files.map((rel) => `${rel}\0${sha256(readFileSync(join(projectDir2, rel), "utf8"))}
+`).join(""));
+}
+var appTestTypesPath = () => join(RUNTIME_DIR, "app-test.d.ts");
+var DEFAULT_TIMEOUT_MS = Number(process.env.MCP_APP_TEST_TIMEOUT_MS ?? 5 * 6e4);
+var optional = async (specifier) => {
+  try {
+    return await import(specifier);
+  } catch {
+    try {
+      const path = createRequire(join(RUNTIME_DIR, "index.js")).resolve(specifier);
+      return await import(pathToFileURL(path).href);
+    } catch {
+      return null;
+    }
+  }
+};
+function findTestFiles(projectDir2) {
+  const src = join(projectDir2, "frontend", "src");
+  if (!existsSync(src))
+    return [];
+  const out = [];
+  const walk = (dir) => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      if (entry.name === "node_modules" || entry.name.startsWith("."))
+        continue;
+      const full = join(dir, entry.name);
+      if (entry.isDirectory())
+        walk(full);
+      else if (entry.isFile() && TEST_FILE.test(entry.name))
+        out.push(full);
+    }
+  };
+  walk(src);
+  return out.sort();
+}
+var REACT = /^react(-dom)?(\/.*)?$/;
+async function bundle(esbuild, projectDir2, testFile) {
+  const frontend = join(projectDir2, "frontend");
+  const packages = jsdomPackagesDir();
+  const confinement = testConfinement(projectDir2, [RUNTIME_DIR, join(frontend, "node_modules"), ...packages ? [packages] : []]);
+  let tsconfigRaw;
+  try {
+    tsconfigRaw = confinedTsconfigRaw(confinement, join(frontend, "tsconfig.json"));
+  } catch (err) {
+    return { error: err instanceof Error ? err.message : String(err) };
+  }
+  const plugin = {
+    name: "tooljet-app-test",
+    setup(build) {
+      build.onResolve({ filter: /^@tooljet\/custom-component-sdk$/ }, () => ({ path: join(RUNTIME_DIR, "sdk-mock.js") }));
+      build.onResolve({ filter: /^@tooljet\/app-test$/ }, () => ({ path: join(RUNTIME_DIR, "app-test.js") }));
+      build.onResolve({ filter: REACT }, async (args) => {
+        if (args.pluginData?.fromProject)
+          return void 0;
+        const found = await build.resolve(args.path, { kind: args.kind, resolveDir: frontend, pluginData: { fromProject: true } });
+        return found.errors.length ? { errors: found.errors } : { path: found.path };
+      });
+    }
+  };
+  try {
+    const result = await esbuild.build({
+      entryPoints: [testFile],
+      bundle: true,
+      write: false,
+      format: "iife",
+      platform: "browser",
+      target: "es2022",
+      jsx: "automatic",
+      sourcemap: false,
+      logLevel: "silent",
+      absWorkingDir: frontend,
+      tsconfigRaw,
+      nodePaths: [join(frontend, "node_modules")],
+      define: { "process.env.NODE_ENV": '"development"' },
+      banner: { js: 'globalThis.IS_REACT_ACT_ENVIRONMENT = true; globalThis.process = globalThis.process || { env: { NODE_ENV: "development" } };' },
+      loader: { ".css": "empty", ".svg": "dataurl", ".png": "dataurl", ".jpg": "dataurl", ".jpeg": "dataurl", ".gif": "dataurl", ".webp": "dataurl", ".woff": "empty", ".woff2": "empty" },
+      plugins: [confinementPlugin(confinement), plugin]
+    });
+    return { code: result.outputFiles[0].text };
+  } catch (err) {
+    const messages = (err?.errors ?? []).map((e) => `${e.location ? `${e.location.file}:${e.location.line}: ` : ""}${e.text}`);
+    return { error: messages.length ? messages.slice(0, 5).join("\n") : String(err?.message ?? err) };
+  }
+}
+var hostedServer = false;
+function markHostedServer() {
+  hostedServer = true;
+}
+function hostTestRefusal() {
+  if (process.env.MCP_APP_TEST_REQUIRE_SERVICE === "1" || hostedServer && process.env.MCP_APP_TEST_ALLOW_UNSANDBOXED !== "1") {
+    return "Tests run only in the build service sandbox here, and it is not configured (MCP_CODE_BUILD_WORKER_URL); nothing ran on this server.";
+  }
+  return void 0;
+}
+async function runAppTests(projectDir2, options = {}) {
+  const started = Date.now();
+  const done = (run3) => ({ ...run3, ...boundTestResults(run3.tests), durationMs: Date.now() - started });
+  const refusal = options.unsandboxed ? void 0 : hostTestRefusal();
+  if (refusal)
+    return done({ status: "runner_unavailable", tests: [], blockedRequests: [], error: refusal });
+  const files = findTestFiles(projectDir2);
+  if (!files.length)
+    return done({ status: "no_tests", tests: [], blockedRequests: [] });
+  if (!existsSync(join(projectDir2, "frontend", "node_modules", "react"))) {
+    return done({ status: "error", tests: [], blockedRequests: [], error: "The project's dependencies are not installed (frontend/node_modules/react is missing): build the app first." });
+  }
+  const esbuild = await (options.loadEsbuild ?? (() => optional("esbuild")))();
+  if (!esbuild)
+    return done({ status: "runner_unavailable", tests: [], blockedRequests: [], error: "esbuild is not installed on the MCP host; the tests cannot run" });
+  const fileTimeoutMs = options.fileTimeoutMs ?? Number(process.env.MCP_APP_TEST_FILE_TIMEOUT_MS ?? 6e4);
+  const engine = jsdomEngine(fileTimeoutMs, options.unsandboxed === true);
+  if ("unavailable" in engine)
+    return done({ status: "runner_unavailable", tests: [], blockedRequests: [], error: engine.unavailable });
+  const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  const tests = [];
+  const blocked = /* @__PURE__ */ new Set();
+  let timedOut = false;
+  let timer;
+  const work = async () => {
+    for (const file of files) {
+      if (timedOut)
+        break;
+      const rel = relative(projectDir2, file).split(sep).join("/");
+      const picked = options.filter?.length ? options.filter.filter((s) => s.file === rel) : void 0;
+      if (picked && !picked.length)
+        continue;
+      const names = picked?.some((s) => !s.name) ? void 0 : picked?.map((s) => s.name);
+      const bundled = await bundle(esbuild, projectDir2, file);
+      if ("error" in bundled) {
+        tests.push({ file: rel, name: "(file did not compile)", status: "failed", durationMs: 0, error: { message: bundled.error } });
+        continue;
+      }
+      const ran2 = await engine.runFile(bundled.code, names);
+      if (ran2.unavailable)
+        return { status: "runner_unavailable", tests: [], blockedRequests: [...blocked], error: ran2.unavailable };
+      ran2.blockedRequests.forEach((url) => blocked.add(url));
+      if (ran2.timedOut) {
+        const message = `The test file did not finish in ${Math.round(fileTimeoutMs / 1e3)}s: a test may wait forever or loop.`;
+        tests.push({ file: rel, name: "(file timed out)", status: "failed", durationMs: fileTimeoutMs, error: { message } });
+        continue;
+      }
+      if (ran2.outOfMemory) {
+        const message = `The test file ran out of memory (${WORKER_HEAP_MB} MB): a test may build up data without end.`;
+        tests.push({ file: rel, name: "(file ran out of memory)", status: "failed", durationMs: 0, error: { message } });
+        continue;
+      }
+      if (ran2.loadError !== void 0) {
+        tests.push({ file: rel, name: "(file did not load)", status: "failed", durationMs: 0, error: { message: `The test file did not load: ${ran2.loadError}` } });
+        continue;
+      }
+      tests.push(...ran2.results.map((r) => ({ file: rel, ...r })));
+    }
+    const failed = tests.some((t) => t.status === "failed");
+    const ran = tests.some((t) => t.status !== "skipped");
+    return { status: failed ? "failed" : ran ? "passed" : "no_tests", tests, blockedRequests: [...blocked] };
+  };
+  const timeout = new Promise((resolveTimeout) => {
+    timer = setTimeout(() => {
+      timedOut = true;
+      resolveTimeout({ status: "timeout", tests, blockedRequests: [...blocked], error: `The tests did not finish in ${Math.round(timeoutMs / 1e3)}s` });
+    }, timeoutMs);
+  });
+  try {
+    return done(await Promise.race([work(), timeout]));
+  } finally {
+    if (timer)
+      clearTimeout(timer);
+    engine.stop();
+  }
+}
+var WORKER_HEAP_MB = Number(process.env.MCP_APP_TEST_HEAP_MB ?? 256);
+var maxWorkerOutputBytes = () => Number(process.env.MCP_APP_TEST_MAX_OUTPUT_BYTES) || 8 * 1024 * 1024;
+var crashed = (message) => ({ results: [], blockedRequests: [], loadError: message });
+function workerCommand(names, fileTimeoutMs, unsandboxed) {
+  const worker = join(RUNTIME_DIR, "jsdom-worker.mjs");
+  const packages = jsdomPackagesDir();
+  if (!packages)
+    return { unavailable: "jsdom is not installed on the MCP host; the tests cannot run" };
+  const node = [
+    `--max-old-space-size=${WORKER_HEAP_MB}`,
+    "--permission",
+    `--allow-fs-read=${worker}`,
+    `--allow-fs-read=${join(packages, "*")}`,
+    worker,
+    ...names?.length ? [JSON.stringify(names)] : []
+  ];
+  const nsjail = process.env.MCP_APP_TEST_NSJAIL;
+  if (nsjail) {
+    const seconds = String(Math.ceil(fileTimeoutMs / 1e3));
+    const mounts = [.../* @__PURE__ */ new Set([RUNTIME_DIR, packages])].flatMap((dir) => ["--bindmount_ro", `${dir}:${dir}`]);
+    return { command: nsjail, args: ["--config", join(RUNTIME_DIR, "nsjail.cfg"), ...mounts, "--time_limit", seconds, "--", process.execPath, ...node] };
+  }
+  if (unsandboxed || process.env.MCP_APP_TEST_ALLOW_UNSANDBOXED === "1" && !hostTestRefusal())
+    return { command: process.execPath, args: node };
+  return { unavailable: "The test sandbox (nsjail) is not installed on this server, so the tests cannot run. An admin must install nsjail and set MCP_APP_TEST_NSJAIL." };
+}
+function jsdomPackagesDir() {
+  try {
+    const entry = createRequire(join(RUNTIME_DIR, "index.js")).resolve("jsdom");
+    const at = entry.lastIndexOf(`${sep}node_modules${sep}`);
+    return at === -1 ? void 0 : entry.slice(0, at + `${sep}node_modules`.length);
+  } catch {
+    return void 0;
+  }
+}
+function jsdomEngine(fileTimeoutMs, unsandboxed) {
+  if (!existsSync(join(RUNTIME_DIR, "jsdom-worker.mjs")))
+    return { unavailable: "The test runtime is not installed on the MCP host" };
+  const probe = workerCommand(void 0, fileTimeoutMs, unsandboxed);
+  if ("unavailable" in probe)
+    return probe;
+  const running = /* @__PURE__ */ new Set();
+  return {
+    runFile: (code, names) => new Promise((resolveRun) => {
+      const cmd = workerCommand(names, fileTimeoutMs, unsandboxed);
+      if ("unavailable" in cmd)
+        return resolveRun(crashed(cmd.unavailable));
+      const env = { PATH: process.env.PATH, TZ: process.env.TZ, LANG: process.env.LANG };
+      const child = spawn(cmd.command, cmd.args, { env, stdio: ["pipe", "pipe", "pipe"] });
+      running.add(child);
+      const maxOutput = maxWorkerOutputBytes();
+      let out = "";
+      let outBytes = 0;
+      let flooded = false;
+      let err = "";
+      let outOfMemory = false;
+      let killed = false;
+      child.stdout.setEncoding("utf8").on("data", (chunk) => {
+        if (flooded)
+          return;
+        outBytes += Buffer.byteLength(chunk);
+        if (outBytes > maxOutput) {
+          flooded = true;
+          out = "";
+          child.kill("SIGKILL");
+          return;
+        }
+        out += chunk;
+      });
+      child.stderr.setEncoding("utf8").on("data", (chunk) => {
+        if (/heap out of memory|Allocation failed|Fatal process out of memory|Cannot allocate memory/i.test(chunk))
+          outOfMemory = true;
+        if (err.length < 2e3)
+          err += chunk;
+      });
+      const startedAt = Date.now();
+      const killer = setTimeout(() => {
+        killed = true;
+        child.kill("SIGKILL");
+      }, fileTimeoutMs);
+      child.on("error", (e) => {
+        clearTimeout(killer);
+        running.delete(child);
+        resolveRun(crashed(`the test worker could not start: ${e.message}`));
+      });
+      child.on("close", (code2, signal) => {
+        clearTimeout(killer);
+        running.delete(child);
+        if (flooded)
+          return resolveRun(crashed(`the test file printed more than ${Math.max(1, Math.round(maxOutput / 1024))} KB, so it was stopped`));
+        const line = out.trim().split("\n").pop() ?? "";
+        let parsed;
+        try {
+          parsed = JSON.parse(line);
+        } catch {
+          parsed = void 0;
+        }
+        if (parsed !== void 0) {
+          const results = parsed?.results;
+          if (Array.isArray(results) && results.length > MAX_RESULTS_PER_FILE) {
+            return resolveRun(crashed(`the test worker reported more than ${MAX_RESULTS_PER_FILE} results in one file`));
+          }
+          const read = readFileRun(parsed);
+          return resolveRun(read ?? crashed("the test worker reported a result that could not be read"));
+        }
+        if (/Couldn't launch the child process|clone\(flags=.*failed/.test(err)) {
+          return resolveRun({ ...crashed(""), unavailable: "The test sandbox (nsjail) could not start on the MCP host: like RunPy, it needs the container to run with an unconfined seccomp profile" });
+        }
+        if (killed || Date.now() - startedAt >= fileTimeoutMs - 1e3)
+          return resolveRun({ ...crashed(""), timedOut: true });
+        if (outOfMemory)
+          return resolveRun({ ...crashed(""), outOfMemory: true });
+        const detail = err.split("\n").filter((l) => l.trim() && !/^\[[A-Z]\]\[/.test(l)).slice(0, 3).join(" ");
+        return resolveRun(crashed(detail || `the test worker exited (${code2 ?? signal})`));
+      });
+      child.stdin.on("error", () => {
+      });
+      child.stdin.end(code);
+    }),
+    stop: () => {
+      for (const child of running)
+        child.kill("SIGKILL");
+    }
+  };
+}
 var DEFAULT_REGISTRY = "https://registry.npmjs.org/";
 function realOrNearest(target) {
   let at = target;
@@ -357,13 +972,13 @@ function realOrNearest(target) {
     }
   }
 }
-var isInside = (base, target) => {
+var isInside2 = (base, target) => {
   const rel = relative(base, target);
   return rel === "" || !rel.startsWith("..") && !isAbsolute(rel);
 };
 function insideProject(dir, path, label = path) {
   const full = resolve(dir, path);
-  if (!isInside(resolve(dir), full))
+  if (!isInside2(resolve(dir), full))
     throw new Error(`"${label}" is outside the project`);
   const parts = relative(resolve(dir), full).split(sep).filter(Boolean);
   let at = resolve(dir);
@@ -378,7 +993,7 @@ function insideProject(dir, path, label = path) {
     if (linked)
       throw new Error(`"${label}" goes through a link (${relative(dir, at).split(sep).join("/")}), which these tools never follow`);
   }
-  if (!isInside(realOrNearest(resolve(dir)), realOrNearest(full)))
+  if (!isInside2(realOrNearest(resolve(dir)), realOrNearest(full)))
     throw new Error(`"${label}" is outside the project`);
   return full;
 }
@@ -582,7 +1197,7 @@ function escapingLinks(dir) {
     } catch {
       return;
     }
-    if (isInside(base, target) || sdkReal && target === sdkReal)
+    if (isInside2(base, target) || sdkReal && target === sdkReal)
       return;
     out.push(relative(dir, full).split(sep).join("/"));
   };
@@ -1200,7 +1815,7 @@ function rememberFile(dir, rel, content, action) {
 var lastSynced = /* @__PURE__ */ new Map();
 var readSyncWindowMs = () => Number(process.env.MCP_CODE_APP_READ_SYNC_MS ?? 2e4);
 var syncedRecently = (dir) => Date.now() - (lastSynced.get(dir) ?? -Infinity) < readSyncWindowMs();
-var sha = (text) => createHash("sha256").update(text).digest("hex");
+var sha = (text2) => createHash("sha256").update(text2).digest("hex");
 var readKey = (dir, rel) => `${dir}\0${rel}`;
 function forgetSourceRevision(dir) {
   const file = join(dir, ".tooljet", "source.json");
@@ -1322,7 +1937,7 @@ async function typeCheckAfterWrite(dir, written) {
   };
 }
 function changedLines(before, after) {
-  const count = (text) => text.split("\n").reduce((m, l) => m.set(l, (m.get(l) ?? 0) + 1), /* @__PURE__ */ new Map());
+  const count = (text2) => text2.split("\n").reduce((m, l) => m.set(l, (m.get(l) ?? 0) + 1), /* @__PURE__ */ new Map());
   const a = count(before);
   const b = count(after);
   let changed = 0;
@@ -1333,9 +1948,9 @@ function changedLines(before, after) {
   return changed;
 }
 var clip = (line) => line.trim().length > 100 ? `${line.trim().slice(0, 100)}...` : line.trim();
-function lineFinder(text) {
+function lineFinder(text2) {
   const starts = [0];
-  for (let i = text.indexOf("\n"); i >= 0; i = text.indexOf("\n", i + 1))
+  for (let i = text2.indexOf("\n"); i >= 0; i = text2.indexOf("\n", i + 1))
     starts.push(i + 1);
   return (index) => {
     let lo = 0;
@@ -1350,7 +1965,7 @@ function lineFinder(text) {
     return lo + 1;
   };
 }
-var startsOf = (text, find) => {
+var startsOf = (text2, find) => {
   const at = [];
   if (!find)
     return at;
@@ -1363,19 +1978,19 @@ var startsOf = (text, find) => {
     fail2[i] = k;
   }
   if (fail2[find.length - 1] === 0) {
-    for (let i = text.indexOf(find); i >= 0; i = text.indexOf(find, i + find.length))
+    for (let i = text2.indexOf(find); i >= 0; i = text2.indexOf(find, i + find.length))
       at.push(i);
     return at;
   }
-  for (let i = 0, k = 0; i < text.length; i++) {
+  for (let i = 0, k = 0; i < text2.length; i++) {
     if (k === 0) {
-      i = text.indexOf(find[0], i);
+      i = text2.indexOf(find[0], i);
       if (i < 0)
         break;
     }
-    while (k > 0 && text[i] !== find[k])
+    while (k > 0 && text2[i] !== find[k])
       k = fail2[k - 1];
-    if (text[i] === find[k])
+    if (text2[i] === find[k])
       k++;
     if (k === find.length) {
       at.push(i - k + 1);
@@ -1385,7 +2000,7 @@ var startsOf = (text, find) => {
   return at;
 };
 var linesOf = (find) => find.replace(/\r?\n$/, "").split(/\r?\n/);
-var endsWithBreak = (text) => /\r?\n$/.test(text);
+var endsWithBreak = (text2) => /\r?\n$/.test(text2);
 var bare = (line) => {
   let a = 0;
   let b = line.length;
@@ -1467,7 +2082,7 @@ function findHint(content, find, showLines = false, asRead = true, offerNearLine
 ${stretch.join("\n")}`;
 }
 var REPLACE_ALL_LIMIT = 2e6;
-var spliceAt = (text, at, length, insert) => text.slice(0, at) + insert + text.slice(at + length);
+var spliceAt = (text2, at, length, insert) => text2.slice(0, at) + insert + text2.slice(at + length);
 var indentOf = (line) => /^[ \t]*/.exec(line)[0];
 var ALIGN_LIMIT = 1e6;
 function sameLines(a, b) {
@@ -1677,6 +2292,107 @@ function codeAppReadFilesTool(context) {
     })
   };
 }
+var testsStoredCode = () => process.env.MCP_APP_TEST_STORED_CODE === "1";
+var LEFT_OUT_OF_STORED_COPY = /* @__PURE__ */ new Set(["before-pull", "agent-writes.json", "source.json"]);
+var copiedToStoredCopy = (dir) => (src) => {
+  const rel = relative(dir, src);
+  const parts = rel.split(sep);
+  if (parts.includes("node_modules"))
+    return false;
+  if (rel === "dist" || rel === join("frontend", "dist"))
+    return false;
+  return !(parts[0] === ".tooljet" && LEFT_OUT_OF_STORED_COPY.has(parts[1] ?? ""));
+};
+async function withStoredCodeCopy(dir, work, versionId) {
+  const copy = mkdtempSync(join(tmpdir(), "tj-stored-tests-"));
+  try {
+    cpSync(dir, copy, { recursive: true, filter: copiedToStoredCopy(dir) });
+    const deps = join(dir, "frontend", "node_modules");
+    if (existsSync(deps))
+      symlinkSync(deps, join(copy, "frontend", "node_modules"), "dir");
+    if (versionId)
+      await followRequestVersion(copy, versionId, "read");
+    else
+      await followDraft(copy);
+    const sync = await syncEditorEdits(copy, { force: true });
+    if (sync.sync_warning)
+      throw new Error(`The stored code could not be taken for the tests. ${sync.sync_warning}`);
+    return await work(copy);
+  } finally {
+    rmSync(copy, { recursive: true, force: true });
+  }
+}
+async function runLocalTests(slotRoot, dir, filter, run3 = runAppTests) {
+  const result = await withTestSlot(slotRoot, () => run3(dir, { filter }));
+  return result ?? { status: "runner_unavailable", durationMs: 0, tests: [], blockedRequests: [], error: "Too many test runs are in progress on this server. Try again in a minute." };
+}
+async function runServiceTests(slotRoot, workspaceId, dir, filter, run3 = runTestsInService) {
+  const result = await withServiceTestSlot(slotRoot, workspaceId, () => run3(dir, filter));
+  return result ?? { status: "runner_unavailable", durationMs: 0, tests: [], blockedRequests: [], error: "Too many test runs are in progress for this workspace. Try again when one finishes." };
+}
+var NO_APP_TESTS_PLAN = "This workspace's plan does not include App Tests, so no tests were run.";
+async function requireAppTestsPlan(appId, requestedId) {
+  let inPlan = false;
+  try {
+    const versionId = requestedId ?? (appId ? (await requestEditingVersion(appId))?.id : void 0);
+    const check = current().client.appTestsInPlan;
+    if (appId && versionId && check)
+      inPlan = await check(appId, versionId) === true;
+  } catch {
+    throw new Error("ToolJet could not confirm that this workspace's plan includes App Tests, so no tests were run.");
+  }
+  if (!inPlan)
+    throw new Error(NO_APP_TESTS_PLAN);
+}
+function runAppTestsTool(context) {
+  return {
+    name: "run_app_tests",
+    title: "Run App Tests",
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
+    description: "Run a Code mode app's tests (frontend/src/**/*.test.tsx) in a sandboxed DOM (jsdom) with no network. Tests import from '@tooljet/app-test': test, describe, expect, render, screen, userEvent, waitFor, and mockQuery(name, { data } | { error } | (params) => data) / queryCalls(name) for queries. Every query a test reaches must be mocked; an unmocked query fails the test. Returns each test with passed/failed and the failure message. When a test fails, fix the app, not the test: change a test only when the user asked for different behavior." + USER_WORDS,
+    inputSchema: {
+      app_id: APP_ID,
+      name: PROJECT_NAME,
+      version_id: VERSION_ID,
+      filter: external_exports.array(external_exports.object({ file: external_exports.string().describe("Test file path, e.g. frontend/src/__tests__/Form.test.tsx"), name: external_exports.string().optional().describe("Exact test name; omit to run the whole file") })).max(50).optional().describe("Only these test files or tests; omit to run every test")
+    },
+    handler: inScope(context, async (args) => {
+      try {
+        const dir = await locateProject(args, "read");
+        if (buildServiceUrl())
+          await requireAppTestsPlan(args.app_id ?? appIdOf(dir), args.version_id);
+        const runIn = async (at) => {
+          const codeHash = testedCodeHash(at);
+          const run3 = buildServiceUrl() ? await runServiceTests(baseRoot(), `${current().deployment}.${current().workspace}`, at, args.filter) : await runLocalTests(baseRoot(), at, args.filter);
+          return { ...run3, codeHash };
+        };
+        if (testsStoredCode())
+          return await withStoredCodeCopy(dir, async (copy) => ok({ project_dir: dir, ...await runIn(copy) }), args.version_id);
+        return await onProject(dir, async () => {
+          if (args.version_id)
+            await followRequestVersion(dir, args.version_id, "read");
+          else if (!freshProjects.has(dir))
+            await followDraft(dir);
+          const sync = !freshProjects.has(dir) ? await ensureFresh(dir) : syncedRecently(dir) ? {} : await syncEditorEdits(dir);
+          return ok({ project_dir: dir, ...sync, ...await runIn(dir) });
+        });
+      } catch (err) {
+        return fail(err);
+      }
+    })
+  };
+}
+function ensureAppTestTypes(dir, written) {
+  if (!written.some((rel2) => TEST_FILE.test(rel2)))
+    return void 0;
+  const rel = "frontend/src/app-test.d.ts";
+  const full = join(dir, rel);
+  if (existsSync(full))
+    return void 0;
+  const content = readFileSync(appTestTypesPath(), "utf8");
+  writeFileSync(full, content);
+  return { rel, content };
+}
 function codeAppWriteFilesTool(context) {
   return {
     name: "code_app_write_files",
@@ -1807,6 +2523,11 @@ function codeAppWriteFilesTool(context) {
             writeFileSync(full, content);
             rememberFile(dir, rel, content, edited.has(rel) || content !== sent ? "edit" : "write");
             written.push(rel);
+          }
+          const testTypes = ensureAppTestTypes(dir, written);
+          if (testTypes) {
+            rememberFile(dir, testTypes.rel, testTypes.content, "write");
+            written.push(testTypes.rel);
           }
           const types = await typeCheckAfterWrite(dir, written).catch(() => void 0);
           return ok({ project_dir: dir, ...sync, written, ...notes.length ? { notes } : {}, ...types ? { type_check: types } : {} });
@@ -2085,14 +2806,14 @@ async function renderRoutes(render, appId, routes, widths, concurrency) {
     for (let index = next++; index < jobs.length; index = next++) {
       const { route, width } = jobs[index];
       const result = await render({ app_id: appId, route, ...width !== 1280 ? { viewport_width: width } : {} });
-      const text = result.content?.[0]?.text ?? "";
+      const text2 = result.content?.[0]?.text ?? "";
       let parsed;
       try {
-        parsed = JSON.parse(text);
+        parsed = JSON.parse(text2);
       } catch {
         parsed = void 0;
       }
-      out[index] = parsed && typeof parsed === "object" && !Array.isArray(parsed) ? { route, width, ...parsed } : { route, width, ok: false, error: text.replace(/^Error:\s*/, "").slice(0, 500) };
+      out[index] = parsed && typeof parsed === "object" && !Array.isArray(parsed) ? { route, width, ...parsed } : { route, width, ok: false, error: text2.replace(/^Error:\s*/, "").slice(0, 500) };
     }
   };
   await Promise.all(Array.from({ length: Math.max(1, Math.min(concurrency, jobs.length)) }, worker));
@@ -3054,5 +3775,7 @@ export {
   lint as l,
   manageThemeTool as m,
   noCodeIdentity as n,
+  markHostedServer as o,
+  runAppTestsTool as r,
   themeActionTools as t
 };

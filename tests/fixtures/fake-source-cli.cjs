@@ -6,7 +6,11 @@ const fs = require('fs');
 const path = require('path');
 const args = process.argv.slice(2);
 fs.appendFileSync(process.env.FAKE_CLI_LOG, JSON.stringify(args) + '\n');
-const store = process.env.FAKE_STORE;
+const pinnedVersion = (() => { try { return JSON.parse(fs.readFileSync(path.join(process.cwd(), 'app.json'), 'utf8')).version?.id; } catch { return undefined; } })();
+// A pinned version with its own folder under FAKE_STORE/versions/<id> has its own stored code.
+const store = pinnedVersion && fs.existsSync(path.join(process.env.FAKE_STORE, 'versions', pinnedVersion))
+  ? path.join(process.env.FAKE_STORE, 'versions', pinnedVersion)
+  : process.env.FAKE_STORE;
 const meta = path.join(store, 'store.json');
 const local = path.join(process.cwd(), '.tooljet', 'source.json');
 const read = (f) => (fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : {});
@@ -27,6 +31,8 @@ if (args[1] === 'source-pull') {
   const mine = walk(path.join(process.cwd(), 'frontend', 'src'));
   const theirs = walk(path.join(store, 'src'));
   const differ = [...new Set([...Object.keys(mine), ...Object.keys(theirs)])].filter((k) => mine[k] !== theirs[k]);
+  // As the real CLI: a copy whose last sync matches the stored hash has nothing newer to pull, whatever it changed.
+  if (stored.contentHash && read(local).contentHash === stored.contentHash) { console.log('Already at revision ' + stored.revision); process.exit(0); }
   if (read(local).revision === stored.revision && !args.includes('--force')) { console.log('Already at revision ' + stored.revision); process.exit(0); }
   if (differ.length && !args.includes('--force')) { console.log("Not pulled. These files differ from ToolJet's code (revision " + stored.revision + '):\n' + differ.join('\n')); process.exit(1); }
   let kept = '';
