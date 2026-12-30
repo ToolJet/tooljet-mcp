@@ -63,9 +63,11 @@ Rebuild the bundle after every pull: a stale bundle silently runs old tools.
 | `MCP_REQUIRE_REQUEST_URL` | gateway-mode gate: reject requests with no `x-tooljet-url` (instead of writing into the static `TOOLJET_URL`). Gateway mode always rejects a request with no user credential; the process `TOOLJET_PAT` never acts for one (`MCP_REQUIRE_USER_SESSION` is no longer needed) |
 | `MCP_ALLOWED_HOSTS` / `MCP_ALLOWED_ORIGINS` | DNS-rebinding guard on the HTTP transports: extra `Host` names (beyond loopback and the bind address; on a `0.0.0.0` bind, setting it turns the Host check on) and browser origins (beyond loopback) a request may name |
 | `MCP_GATEWAY_URL` / `MCP_GATEWAY_TOKEN` | gateway origin check; off unless both set; token must equal the gateway's `MCP_GATEWAY_TOKEN` |
+| `ENABLE_OTEL` + `OTEL_*` | tracing, off by default, every transport including the agent's stdio spawn; settings in README "Tracing" |
 
 ## 6. Gotchas
 
+- **Tracing** (`src/tracing.ts`): `traceparent` goes out only through `tracedFetch` (`src/auth.ts`) and only when the tool call brought one, because the ToolJet server may be a customer's own. No OTel SDK on purpose: stdout is the stdio channel and the bundle is committed. New ToolJet API requests must use `authedFetch`.
 - **Stale bundle or branch:** `git pull`, `npm run build:plugin`; check `bundle/index.js` mtime first when a build behaves oddly.
 - **Claude directory:** rebuild the ignored `plugins/tooljet-claude/` folder with `npm run build:claude-plugin` after tool/skill changes. Maintained metadata lives in `integrations/claude/`. This package must remain local stdio MCP + skill. PAT/URLs come only from declared Claude `userConfig`, never ambient standalone credentials. After successful main CI, the publishing workflow puts the tested artifact at the root of `chore/claude-plugin-dist`. Keep the existing listing's root path and change only its tracked branch; see README. Organization verification and reviewer clearance are external requirements.
 - **Split-origin `tj_url`:** tools hit whatever URL the agent passes; the fix is agent-side (`MCP_AGENT_TOOLJET_URL_OVERRIDE`).

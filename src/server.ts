@@ -7,6 +7,7 @@ import { createClient } from './tooljetClient.js';
 import { registerTools } from './tools/index.js';
 import { refreshCatalogResources, registerCatalogResources, withoutPackVersions } from './catalogResources.js';
 import { TOOLJET_MCP_VERSION } from './runtimeFreshness.js';
+import { traceToolCalls } from './tracing.js';
 import { inPackSet, newPackSet, type PackSet } from './packScope.js';
 
 /**
@@ -119,6 +120,7 @@ function createConfiguredServer(config: Config, credential: { sessionToken?: str
   packsReady = ready;
 
   const server = new McpServer({ name: 'tooljet-mcp', version: TOOLJET_MCP_VERSION });
+  traceToolCalls(server);
   scopeHandlers(server, packSet, ready);
 
   registerTools(server, client, undefined, {
@@ -148,6 +150,7 @@ export function buildUnconfiguredServer(reason: string): McpServer {
     { name: 'tooljet-mcp', version: TOOLJET_MCP_VERSION },
     { instructions: `${message}\n\nFix the configuration and restart this server; no tools will work until then.` }
   );
+  traceToolCalls(server);
   server.registerTool(
     'tooljet_status',
     {
