@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 import { createRequire } from "node:module";
 import { s as strictEntry, o as specSchema, q as nodeSchema, r as listWorkspaceAppsTool, t as listWorkspaceFoldersTool, u as listWorkspaceUsersTool, v as manageWorkspaceUsersTool, w as inspectDatasourceSchemaTool, x as getComponentCatalogTool, y as updateComponentsTool, z as updateLayoutTool, A as datasourceMetadataTools, B as nodeCatalog, D as capabilityRequestSchema, E as getWorkflowCapabilities, G as lint, H as apply, I as deleteNode, J as validateGraph, K as editContractSchema, L as generateEditContract, n as normalizeComponentSpec, m as mapKeyRefusal, C as COMPONENT_FX_GUIDANCE, M as workspaceUserActionTools, N as browserUserBindings, i as isCodeModeApp, O as browserUserMessage } from "./chunk-Cwzy5ly2.mjs";
-import { f as createClient, g as createAppTool, m as manageThemeTool, R as ReleaseScanTimeout, h as projectJavascriptRuntime, j as projectAppSettings, k as compactTheme, o as pageSettingProperties, v as validateTableBatch, T as ToolJetHttpError, l as literalCanvasColor, P as PartialWriteError, t as themeActionTools, q as workflowOperations, r as registerPackDefinitions } from "./chunk-Bq6nJBv1.mjs";
-import { v as verifyPageRenderTool, m as manageAppPermissionsTool, l as listWorkspaceGroupsTool, b as manageWorkspaceGroupsTool, A as APP_PERMISSION_TOOL_NAMES, a as autoReadPreflight, w as workspaceGroupActionTools, c as appPermissionActionTools, p as planLacksAppPermissions, d as appPermissionPlanRefusal } from "./chunk-ChrWFIKs.mjs";
-import { a as codeAppScaffoldTool, b as codeAppReadFilesTool, d as codeAppWriteFilesTool, e as codeAppBuildTool, f as codeAppInstallTool, g as codeAppAddDependencyTool, n as noCodeIdentity } from "./chunk-C9tMMd6C.mjs";
-import { d as dbColumnTypeSchema, c as componentInputSchema, l as lintAppSpecTool, a as applyAppPhaseTool, b as listQueryFoldersTool, e as createQueryFoldersTool, m as moveQueriesTool, r as renameQueryFolderTool, f as deleteQueryFolderTool, g as runQueryTool, h as renameAppTool, p as plannedTableSchema, v as validatePersistedAppSummary, i as libraryPinErrors, j as checkQueryScripts, k as inspectUpdateCompatibility, n as normalizePlanBindingAliases, o as resolveQueryFolderIds, q as queryPlacementWarnings, s as enablesTransformation, t as containsComponentBinding, u as runUnattended, w as queryResultBindingHint, x as failureRecovery, y as failureVerification, z as schemaNameHint, A as redactRunResult, B as capUnattendedOutput, C as redactQueryText, D as prepareComponentBatch } from "./chunk-CsW6UaLL.mjs";
-import { g as containsExactValue, a as prepareQueryOptionsForWrite, h as containsNamedBinding, c as normalizePlannedLayouts, d as materializeRequiredDefaultChildren, v as validateEvents, e as expandQueryLifecycles, b as persistedEventSpecs, i as persistedEventIds } from "./chunk-BgBUXimD.mjs";
+import { f as createClient, g as createAppTool, m as manageThemeTool, R as ReleaseScanTimeout, h as projectJavascriptRuntime, j as projectAppSettings, k as compactTheme, o as pageSettingProperties, v as validateTableBatch, T as ToolJetHttpError, l as literalCanvasColor, P as PartialWriteError, t as themeActionTools, q as workflowOperations, r as registerPackDefinitions } from "./chunk-CVtjyaDO.mjs";
+import { v as verifyPageRenderTool, m as manageAppPermissionsTool, l as listWorkspaceGroupsTool, b as manageWorkspaceGroupsTool, A as APP_PERMISSION_TOOL_NAMES, a as autoReadPreflight, w as workspaceGroupActionTools, c as appPermissionActionTools, p as planLacksAppPermissions, d as appPermissionPlanRefusal } from "./chunk-DqjH7Ec3.mjs";
+import { a as codeAppScaffoldTool, b as codeAppReadFilesTool, d as codeAppWriteFilesTool, e as codeAppBuildTool, f as codeAppInstallTool, g as codeAppAddDependencyTool, r as runAppTestsTool, n as noCodeIdentity } from "./chunk-FZu6msEr.mjs";
+import { d as dbColumnTypeSchema, c as componentInputSchema, l as lintAppSpecTool, a as applyAppPhaseTool, b as listQueryFoldersTool, e as createQueryFoldersTool, m as moveQueriesTool, r as renameQueryFolderTool, f as deleteQueryFolderTool, g as runQueryTool, h as renameAppTool, p as plannedTableSchema, v as validatePersistedAppSummary, i as libraryPinErrors, j as checkQueryScripts, k as inspectUpdateCompatibility, n as normalizePlanBindingAliases, o as resolveQueryFolderIds, q as queryPlacementWarnings, s as enablesTransformation, t as containsComponentBinding, u as runUnattended, w as queryResultBindingHint, x as failureRecovery, y as failureVerification, z as schemaNameHint, A as redactRunResult, B as capUnattendedOutput, C as redactQueryText, D as prepareComponentBatch } from "./chunk-DK2C739l.mjs";
+import { g as containsExactValue, a as prepareQueryOptionsForWrite, h as containsNamedBinding, c as normalizePlannedLayouts, d as materializeRequiredDefaultChildren, v as validateEvents, e as expandQueryLifecycles, b as persistedEventSpecs, i as persistedEventIds } from "./chunk-BksBcDsA.mjs";
 import { e9 as readVersionForWrite, ea as resolveRef, eh as VersionMismatchError, ec as sameVersionId, el as withBranchContext, ed as branchIdFor } from "./chunk-BHp3zvrI.mjs";
 import { aC as external_exports, aT as inPackSet, aL as ok, aK as fail, aU as registerComponentSchemas, aV as registerLibraryPacks, aR as activePackSet, aW as newPackSet, aX as readCatalogBytes, aY as allComponentSchemas } from "./chunk-BLigLBCb.mjs";
 import { M as McpServer } from "./chunk-CWvepWqx.mjs";
@@ -3924,7 +3924,7 @@ function deleteEventTool(client) {
     }
   };
 }
-var TOOLJET_MCP_VERSION = "1.3.0";
+var TOOLJET_MCP_VERSION = "1.4.0";
 function snapshot(path) {
   try {
     const stat = statSync(path);
@@ -4409,7 +4409,8 @@ function registerTools(server2, client, runtime = runtimeFreshness, code = noCod
       codeAppBuildTool(code),
       // verify: true renders each route through the same check verify_page_render runs.
       codeAppInstallTool(code, canRender ? { render: verifyPageRender.handler, renderConcurrency: client.renderAuditGrant ? 1 : 2 } : {}),
-      codeAppAddDependencyTool(code)
+      codeAppAddDependencyTool(code),
+      runAppTestsTool(code)
     ],
     codeAppDataTool(client),
     listWorkspacesTool(client),

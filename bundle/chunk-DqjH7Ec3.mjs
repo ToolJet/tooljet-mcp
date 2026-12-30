@@ -1,6 +1,6 @@
 import { createRequire } from "node:module";
 import { aL as ok, aC as external_exports, aK as fail, aM as exposeActions } from "./chunk-BLigLBCb.mjs";
-import { T as ToolJetHttpError, W as WORKSPACE_ACCESS_KEYS, a as WORKSPACE_PERMISSION_KEYS, w as workspaceAccessKeys } from "./chunk-Bq6nJBv1.mjs";
+import { T as ToolJetHttpError, W as WORKSPACE_ACCESS_KEYS, a as WORKSPACE_PERMISSION_KEYS, w as workspaceAccessKeys } from "./chunk-CVtjyaDO.mjs";
 import { a as assessQueryRead, b as resolvedReadRefusal, c as resolveStaticBindings, s as sqlConnectorPath, G as GUI_LIST_ROWS_KEYS, d as applyResolvedBindings, e as connectorLabel, S as SQL_DIALECT } from "./chunk-DGf_eKEa.mjs";
 import { mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";

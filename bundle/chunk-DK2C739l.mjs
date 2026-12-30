@@ -1,9 +1,9 @@
 import { createRequire } from "node:module";
-import { p as pagesUsingQuery, l as lintPlannedApp, a as prepareQueryOptionsForWrite, m as matchPlannedPage, e as expandQueryLifecycles, v as validateEvents, n as navigationReorders, b as persistedEventSpecs, c as normalizePlannedLayouts, d as materializeRequiredDefaultChildren, f as polishFlexRows } from "./chunk-BgBUXimD.mjs";
+import { p as pagesUsingQuery, l as lintPlannedApp, a as prepareQueryOptionsForWrite, m as matchPlannedPage, e as expandQueryLifecycles, v as validateEvents, n as navigationReorders, b as persistedEventSpecs, c as normalizePlannedLayouts, d as materializeRequiredDefaultChildren, f as polishFlexRows } from "./chunk-BksBcDsA.mjs";
 import { F as FLEX_MIN_WIDTH_PX_DESCRIPTION, j as FLEX_GROW_DESCRIPTION, k as FLEX_WIDTH_PX_DESCRIPTION, l as FLEX_FILL_WIDTH_DESCRIPTION, m as mapKeyRefusal, C as COMPONENT_FX_GUIDANCE, p as plannedCurrency, n as normalizeComponentSpec, c as isFlexContainerType, d as batchChildOrders, e as childOrderProperty } from "./chunk-Cwzy5ly2.mjs";
-import { b as TOOLJET_DB_DATA_TYPES, n as normalizeType, d as invalidSeedTimestamps, l as literalCanvasColor, c as componentRef, e as completedPartialWrites, i as indexComponentReferences, P as PartialWriteError, T as ToolJetHttpError } from "./chunk-Bq6nJBv1.mjs";
+import { b as TOOLJET_DB_DATA_TYPES, n as normalizeType, d as invalidSeedTimestamps, l as literalCanvasColor, c as componentRef, e as completedPartialWrites, i as indexComponentReferences, P as PartialWriteError, T as ToolJetHttpError } from "./chunk-CVtjyaDO.mjs";
 import { e9 as readVersionForWrite, ec as sameVersionId, e5 as tableQuotaError, ea as resolveRef, eb as currentBranchId } from "./chunk-BHp3zvrI.mjs";
-import { a as autoReadPreflight, N as NOT_CHECKED_AUTOMATICALLY } from "./chunk-ChrWFIKs.mjs";
+import { a as autoReadPreflight, N as NOT_CHECKED_AUTOMATICALLY } from "./chunk-DqjH7Ec3.mjs";
 import { aC as external_exports, aK as fail, aL as ok, aF as emptyLibraryHostError, aS as unpinnedLibraries } from "./chunk-BLigLBCb.mjs";
 import { t as componentNameSchema, c as componentSlotSchema, G as pageIconSchema, C as validateAppStructure, H as lintPackItemSlots, B as lintComponents, d as decodeComponentParent, e as encodeComponentParent, I as namespaceReads } from "./chunk-DCHiD99d.mjs";
 import { v as resolveComponentLibrary, z as componentLibraryWarnings, t as suggestedHtmlHeight } from "./chunk-Co2WQ-nY.mjs";

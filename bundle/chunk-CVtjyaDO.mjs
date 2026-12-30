@@ -1,5 +1,5 @@
 import { createRequire } from "node:module";
-import { c as codeCliProblem } from "./chunk-C9tMMd6C.mjs";
+import { c as codeCliProblem } from "./chunk-FZu6msEr.mjs";
 import { h as hasNonEmptyDefinition, a as bodyParentId, c as isFlexContainerType, d as batchChildOrders, e as childOrderProperty, f as appendedChildOrders, i as isCodeModeApp, g as definition } from "./chunk-Cwzy5ly2.mjs";
 import { ed as branchIdFor, ec as sameVersionId, e5 as tableQuotaError, ee as versionIdentityOf, ef as TableQuotaError, eg as APP_UUID, eh as VersionMismatchError, ei as versionBranchMismatch } from "./chunk-BHp3zvrI.mjs";
 import { e as encodeComponentParent, d as decodeComponentParent, i as isPackContainerType, b as resolvePackSlot, z as assertPageIcon, o as isMisplacedStyleKey } from "./chunk-DCHiD99d.mjs";
@@ -1942,6 +1942,12 @@ function createClient(auth, config) {
       throw new Error("codeSourceAccess: ToolJet sent no answer");
     return { read: true, write: body.canWrite === true };
   }
+  async function appTestsInPlan(appId, versionId) {
+    const res = await auth.authedFetch(`/api/code-mode-source/${encodeURIComponent(appId)}/versions/${encodeURIComponent(versionId)}/tests`);
+    await assertOk(res, "appTestsInPlan");
+    const body = await res.json().catch(() => null);
+    return body?.inPlan === true;
+  }
   async function codeSourceFiles(appId, versionId) {
     const res = await auth.authedFetch(`/api/code-mode-source/${encodeURIComponent(appId)}/versions/${encodeURIComponent(versionId)}?content=1`);
     if (res.status === 404)
@@ -3786,6 +3792,7 @@ function createClient(auth, config) {
     renameApp,
     getApp,
     codeSourceAccess,
+    appTestsInPlan,
     codeSourceFiles,
     getAppSummary,
     getQueryAppSummary,
