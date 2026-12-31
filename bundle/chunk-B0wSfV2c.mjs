@@ -824,89 +824,11 @@ function exposeActions(source, definitions, selector = "action") {
   });
 }
 createRequire(import.meta.url);
-var FORMAT = "tooljet-catalog-parts-v1";
-var json = (value) => JSON.stringify(value, null, 2) + "\n";
-function readCatalog(file2) {
-  const index = JSON.parse(readFileSync(file2, "utf8"));
-  if (index.format !== FORMAT) return index;
-  const result = {};
-  for (const part of index.parts) {
-    if (!/^[\w-]+\/part-\d+\.json$/.test(part)) throw new Error(`Invalid catalog part: ${part}`);
-    const data = JSON.parse(readFileSync(resolve(dirname(file2), part), "utf8"));
-    for (const [key, value] of Object.entries(data)) {
-      if (Object.hasOwn(result, key)) throw new Error(`Duplicate catalog key: ${key}`);
-      Object.defineProperty(result, key, { value, enumerable: true, writable: true, configurable: true });
-    }
-  }
-  return result;
-}
-function readCatalogBytes(file2) {
-  const bytes = readFileSync(file2);
-  const value = JSON.parse(bytes.toString("utf8"));
-  return value.format === FORMAT ? Buffer.from(json(readCatalog(file2))) : bytes;
-}
-createRequire(import.meta.url);
 var newPackSet = () => ({ schemas: null, definitions: {}, packs: null, derived: /* @__PURE__ */ new Map() });
 var processSet = newPackSet();
 var store = new AsyncLocalStorage();
 var activePackSet = () => store.getStore() ?? processSet;
 var inPackSet = (set2, work) => store.run(set2, work);
-var dataPath = resolve(dirname(fileURLToPath(import.meta.url)), "../data/component-schemas.json");
-var compatibilityPath = resolve(dirname(fileURLToPath(import.meta.url)), "../data/component-compatibility.json");
-var cache = null;
-var legacyReplacements = null;
-function load() {
-  if (!cache)
-    cache = readCatalog(dataPath);
-  return cache;
-}
-function loadLegacyReplacements() {
-  if (!legacyReplacements) {
-    const compatibility = JSON.parse(readFileSync(compatibilityPath, "utf8"));
-    legacyReplacements = compatibility.legacyReplacements ?? {};
-  }
-  return legacyReplacements;
-}
-var PACK_TYPE = /^Lib_[a-z0-9]+_/;
-function merged() {
-  const set2 = activePackSet();
-  if (!set2.schemas)
-    return load();
-  let all = set2.derived.get("catalog");
-  if (!all) {
-    const extra = set2.schemas;
-    all = Object.fromEntries(Object.entries(load()).filter(([key]) => !PACK_TYPE.test(key) || key in extra));
-    Object.assign(all, extra);
-    set2.derived.set("catalog", all);
-  }
-  return all;
-}
-function allComponentSchemas() {
-  return merged();
-}
-function registerComponentSchemas(extra) {
-  const set2 = activePackSet();
-  set2.schemas = { ...extra };
-  set2.derived.clear();
-}
-var INTERNAL_TYPES = {
-  LibraryComponent: "is ToolJet's internal host for a custom or pack component; write the pack's own type, Lib_<pack>_<Component> (get_component_catalog lists them), which is stored with the component it draws.",
-  PackComponent: "is ToolJet's internal host for a pack component; write the pack's own type, Lib_<pack>_<Component> (get_component_catalog lists them), which is stored with the component it draws.",
-  ModuleContainer: "is a module app's own root, which ToolJet creates with the module; in an app it draws an empty box. To show a module in an app, use ModuleViewer."
-};
-function internalComponentTypeNote(type) {
-  return INTERNAL_TYPES[type] ?? null;
-}
-function getCatalog() {
-  const legacy = loadLegacyReplacements();
-  return Object.values(merged()).filter((c) => !legacy[c.type] && !INTERNAL_TYPES[c.type]).map((c) => ({ type: c.type, description: c.description })).sort((a, b) => a.type.localeCompare(b.type));
-}
-function getComponentSchema(type) {
-  return merged()[type] ?? null;
-}
-function getLegacyComponentReplacement(type) {
-  return loadLegacyReplacements()[type] ?? null;
-}
 createRequire(import.meta.url);
 var offline;
 function libraryPacksAll() {
@@ -1064,6 +986,85 @@ function downgradeFlexForLibrary(spec) {
       properties[key] = { value: map2[value] };
   }
   return { ...spec, properties };
+}
+createRequire(import.meta.url);
+var FORMAT = "tooljet-catalog-parts-v1";
+var json = (value) => JSON.stringify(value, null, 2) + "\n";
+function readCatalog(file2) {
+  const index = JSON.parse(readFileSync(file2, "utf8"));
+  if (index.format !== FORMAT) return index;
+  const result = {};
+  for (const part of index.parts) {
+    if (!/^[\w-]+\/part-\d+\.json$/.test(part)) throw new Error(`Invalid catalog part: ${part}`);
+    const data = JSON.parse(readFileSync(resolve(dirname(file2), part), "utf8"));
+    for (const [key, value] of Object.entries(data)) {
+      if (Object.hasOwn(result, key)) throw new Error(`Duplicate catalog key: ${key}`);
+      Object.defineProperty(result, key, { value, enumerable: true, writable: true, configurable: true });
+    }
+  }
+  return result;
+}
+function readCatalogBytes(file2) {
+  const bytes = readFileSync(file2);
+  const value = JSON.parse(bytes.toString("utf8"));
+  return value.format === FORMAT ? Buffer.from(json(readCatalog(file2))) : bytes;
+}
+createRequire(import.meta.url);
+var dataPath = resolve(dirname(fileURLToPath(import.meta.url)), "../data/component-schemas.json");
+var compatibilityPath = resolve(dirname(fileURLToPath(import.meta.url)), "../data/component-compatibility.json");
+var cache = null;
+var legacyReplacements = null;
+function load() {
+  if (!cache)
+    cache = readCatalog(dataPath);
+  return cache;
+}
+function loadLegacyReplacements() {
+  if (!legacyReplacements) {
+    const compatibility = JSON.parse(readFileSync(compatibilityPath, "utf8"));
+    legacyReplacements = compatibility.legacyReplacements ?? {};
+  }
+  return legacyReplacements;
+}
+var PACK_TYPE = /^Lib_[a-z0-9]+_/;
+function merged() {
+  const set2 = activePackSet();
+  if (!set2.schemas)
+    return load();
+  let all = set2.derived.get("catalog");
+  if (!all) {
+    const extra = set2.schemas;
+    all = Object.fromEntries(Object.entries(load()).filter(([key]) => !PACK_TYPE.test(key) || key in extra));
+    Object.assign(all, extra);
+    set2.derived.set("catalog", all);
+  }
+  return all;
+}
+function allComponentSchemas() {
+  return merged();
+}
+function registerComponentSchemas(extra) {
+  const set2 = activePackSet();
+  set2.schemas = { ...extra };
+  set2.derived.clear();
+}
+var INTERNAL_TYPES = {
+  LibraryComponent: "is ToolJet's internal host for a custom or pack component; write the pack's own type, Lib_<pack>_<Component> (get_component_catalog lists them), which is stored with the component it draws.",
+  PackComponent: "is ToolJet's internal host for a pack component; write the pack's own type, Lib_<pack>_<Component> (get_component_catalog lists them), which is stored with the component it draws.",
+  ModuleContainer: "is a module app's own root, which ToolJet creates with the module; in an app it draws an empty box. To show a module in an app, use ModuleViewer."
+};
+function internalComponentTypeNote(type) {
+  return INTERNAL_TYPES[type] ?? null;
+}
+function getCatalog() {
+  const legacy = loadLegacyReplacements();
+  return Object.values(merged()).filter((c) => !legacy[c.type] && !INTERNAL_TYPES[c.type]).map((c) => ({ type: c.type, description: c.description })).sort((a, b) => a.type.localeCompare(b.type));
+}
+function getComponentSchema(type) {
+  return merged()[type] ?? null;
+}
+function getLegacyComponentReplacement(type) {
+  return loadLegacyReplacements()[type] ?? null;
 }
 createRequire(import.meta.url);
 var Position = class {

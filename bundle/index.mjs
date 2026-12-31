@@ -1,38 +1,39 @@
 #!/usr/bin/env node
 import { createRequire } from "node:module";
-import { s as strictEntry, o as specSchema, q as nodeSchema, r as listWorkspaceAppsTool, t as listWorkspaceFoldersTool, u as listWorkspaceUsersTool, v as manageWorkspaceUsersTool, w as inspectDatasourceSchemaTool, x as getComponentCatalogTool, y as updateComponentsTool, z as updateLayoutTool, A as datasourceMetadataTools, B as nodeCatalog, D as capabilityRequestSchema, E as getWorkflowCapabilities, G as lint, H as apply, I as deleteNode, J as validateGraph, K as editContractSchema, L as generateEditContract, n as normalizeComponentSpec, m as mapKeyRefusal, C as COMPONENT_FX_GUIDANCE, M as workspaceUserActionTools, N as browserUserBindings, i as isCodeModeApp, O as browserUserMessage } from "./chunk-Cwzy5ly2.mjs";
-import { f as createClient, g as createAppTool, m as manageThemeTool, R as ReleaseScanTimeout, h as projectJavascriptRuntime, j as projectAppSettings, k as compactTheme, o as pageSettingProperties, v as validateTableBatch, T as ToolJetHttpError, l as literalCanvasColor, P as PartialWriteError, t as themeActionTools, q as workflowOperations, r as registerPackDefinitions } from "./chunk-CVtjyaDO.mjs";
-import { v as verifyPageRenderTool, m as manageAppPermissionsTool, l as listWorkspaceGroupsTool, b as manageWorkspaceGroupsTool, A as APP_PERMISSION_TOOL_NAMES, a as autoReadPreflight, w as workspaceGroupActionTools, c as appPermissionActionTools, p as planLacksAppPermissions, d as appPermissionPlanRefusal } from "./chunk-DqjH7Ec3.mjs";
-import { a as codeAppScaffoldTool, b as codeAppReadFilesTool, d as codeAppWriteFilesTool, e as codeAppBuildTool, f as codeAppInstallTool, g as codeAppAddDependencyTool, r as runAppTestsTool, n as noCodeIdentity } from "./chunk-FZu6msEr.mjs";
-import { d as dbColumnTypeSchema, c as componentInputSchema, l as lintAppSpecTool, a as applyAppPhaseTool, b as listQueryFoldersTool, e as createQueryFoldersTool, m as moveQueriesTool, r as renameQueryFolderTool, f as deleteQueryFolderTool, g as runQueryTool, h as renameAppTool, p as plannedTableSchema, v as validatePersistedAppSummary, i as libraryPinErrors, j as checkQueryScripts, k as inspectUpdateCompatibility, n as normalizePlanBindingAliases, o as resolveQueryFolderIds, q as queryPlacementWarnings, s as enablesTransformation, t as containsComponentBinding, u as runUnattended, w as queryResultBindingHint, x as failureRecovery, y as failureVerification, z as schemaNameHint, A as redactRunResult, B as capUnattendedOutput, C as redactQueryText, D as prepareComponentBatch } from "./chunk-DK2C739l.mjs";
-import { g as containsExactValue, a as prepareQueryOptionsForWrite, h as containsNamedBinding, c as normalizePlannedLayouts, d as materializeRequiredDefaultChildren, v as validateEvents, e as expandQueryLifecycles, b as persistedEventSpecs, i as persistedEventIds } from "./chunk-BksBcDsA.mjs";
+import { u as strictEntry, v as specSchema, w as nodeSchema, x as listWorkspaceAppsTool, y as listWorkspaceFoldersTool, z as listWorkspaceUsersTool, A as manageWorkspaceUsersTool, B as updateAppSettingsTool, D as inspectDatasourceSchemaTool, E as getComponentCatalogTool, G as updateComponentsTool, H as updateLayoutTool, I as datasourceMetadataTools, J as nodeCatalog, K as capabilityRequestSchema, L as getWorkflowCapabilities, M as lint, N as apply, O as deleteNode, P as validateGraph, Q as projectJavascriptRuntime, R as projectAppSettings, S as compactTheme, T as editContractSchema, U as generateEditContract, t as literalCanvasColor, n as normalizeComponentSpec, r as mapKeyRefusal, C as COMPONENT_FX_GUIDANCE, V as workspaceUserActionTools, W as browserUserBindings, i as isCodeModeApp, X as browserUserMessage } from "./chunk-DQmEUobI.mjs";
+import { f as createClient, g as createAppTool, m as manageThemeTool, R as ReleaseScanTimeout, v as validateTableBatch, T as ToolJetHttpError, P as PartialWriteError, t as themeActionTools, h as workflowOperations, r as registerPackDefinitions } from "./chunk-Bd897EFw.mjs";
+import { v as verifyPageRenderTool, m as manageAppPermissionsTool, l as listWorkspaceGroupsTool, b as manageWorkspaceGroupsTool, A as APP_PERMISSION_TOOL_NAMES, a as autoReadPreflight, w as workspaceGroupActionTools, c as appPermissionActionTools, p as planLacksAppPermissions, d as appPermissionPlanRefusal } from "./chunk-Dx6-_8We.mjs";
+import { a as codeAppScaffoldTool, b as codeAppReadFilesTool, d as codeAppWriteFilesTool, e as codeAppBuildTool, f as codeAppInstallTool, g as codeAppAddDependencyTool, r as runAppTestsTool, n as noCodeIdentity } from "./chunk-D6GCwq9-.mjs";
+import { d as dbColumnTypeSchema, c as componentInputSchema, l as lintAppSpecTool, a as applyAppPhaseTool, b as listQueryFoldersTool, e as createQueryFoldersTool, m as moveQueriesTool, r as renameQueryFolderTool, f as deleteQueryFolderTool, g as runQueryTool, h as renameAppTool, p as plannedTableSchema, v as validatePersistedAppSummary, i as libraryPinErrors, j as checkQueryScripts, k as inspectUpdateCompatibility, n as normalizePlanBindingAliases, o as resolveQueryFolderIds, q as queryPlacementWarnings, s as enablesTransformation, t as containsComponentBinding, u as runUnattended, w as queryResultBindingHint, x as failureRecovery, y as failureVerification, z as schemaNameHint, A as redactRunResult, B as capUnattendedOutput, C as redactQueryText, D as prepareComponentBatch } from "./chunk-CKfprOog.mjs";
+import { g as containsExactValue, a as prepareQueryOptionsForWrite, h as containsNamedBinding, c as normalizePlannedLayouts, d as materializeRequiredDefaultChildren, v as validateEvents, e as expandQueryLifecycles, b as persistedEventSpecs, i as persistedEventIds } from "./chunk-CU8gl-kP.mjs";
 import { e9 as readVersionForWrite, ea as resolveRef, eh as VersionMismatchError, ec as sameVersionId, el as withBranchContext, ed as branchIdFor } from "./chunk-BHp3zvrI.mjs";
-import { aC as external_exports, aT as inPackSet, aL as ok, aK as fail, aU as registerComponentSchemas, aV as registerLibraryPacks, aR as activePackSet, aW as newPackSet, aX as readCatalogBytes, aY as allComponentSchemas } from "./chunk-BLigLBCb.mjs";
+import { aC as external_exports, aT as inPackSet, aL as ok, aK as fail, aU as registerComponentSchemas, aV as registerLibraryPacks, aR as activePackSet, aW as newPackSet, aX as readCatalogBytes, aY as allComponentSchemas } from "./chunk-B0wSfV2c.mjs";
 import { M as McpServer } from "./chunk-CWvepWqx.mjs";
 import { D as ListResourcesRequestSchema, $ as JSONRPCMessageSchema } from "./chunk-DxKqHGPL.mjs";
 import "./chunk-B_bv_75y.mjs";
-import { G as pageIconSchema, t as componentNameSchema, B as lintComponents, r as resolveParentRef, a as applyResolvedParent, f as introducedLintFindings, l as lintComponentSlots, J as lintRenderedGeometryBlocking, K as lintRenderedGeometryAdvisory, d as decodeComponentParent, L as FORM_SCHEMA_FIELD_TYPE_SET, M as SAFE_GENERATED_FORM_FIELD_TYPE_SET, N as packSlotsFromManifest, O as describePackSlots } from "./chunk-DCHiD99d.mjs";
-import { x as checkedLibrarySelection, w as savedComponentLibrary, y as COMPONENT_PACK_DESCRIPTION, A as verifyLibrarySelection } from "./chunk-Co2WQ-nY.mjs";
-import "./chunk-hW_PQaaU.mjs";
-import { c as resolveStaticBindings, h as emptyViewerOnlyParams, i as emptyParamsNote, u as unresolvedNote } from "./chunk-DGf_eKEa.mjs";
-import "./chunk-CU2TCnPw.mjs";
-import { k as connectableDatasourceNames, m as getDatasourceCatalog, n as selectDatasourceQuerySchema, g as getDatasourceQuerySchema } from "./chunk-Dva4xSAZ.mjs";
+import { G as pageIconSchema, t as componentNameSchema, B as lintComponents, r as resolveParentRef, a as applyResolvedParent, f as introducedLintFindings, l as lintComponentSlots, J as lintRenderedGeometryBlocking, K as lintRenderedGeometryAdvisory, d as decodeComponentParent, L as FORM_SCHEMA_FIELD_TYPE_SET, M as SAFE_GENERATED_FORM_FIELD_TYPE_SET, N as packSlotsFromManifest, O as describePackSlots } from "./chunk-Buvuhw-t.mjs";
+import { A as verifyLibrarySelection } from "./chunk-DtMm0CSu.mjs";
+import "./chunk-BIKSqNCS.mjs";
+import { c as resolveStaticBindings, h as emptyViewerOnlyParams, i as emptyParamsNote, u as unresolvedNote } from "./chunk-DC9qSNju.mjs";
+import "./chunk-CmAka0FZ.mjs";
+import { k as connectableDatasourceNames, m as getDatasourceCatalog, n as selectDatasourceQuerySchema, g as getDatasourceQuerySchema } from "./chunk-CMNiqtXQ.mjs";
 import "./chunk-DpOVYEA_.mjs";
 import "./chunk-VMyVSA4r.mjs";
 import "./chunk-CSkXPxIx.mjs";
 import "./chunk-DqrmikCG.mjs";
-import "./chunk-CU3u0DWl.mjs";
+import "./chunk-Bdgsl4Ml.mjs";
 import process2 from "node:process";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { mkdir, appendFile } from "node:fs/promises";
 import { resolve, dirname, basename, extname, join } from "node:path";
+import { createHash, randomBytes } from "node:crypto";
+import { request as request$1 } from "node:http";
+import { request } from "node:https";
 import { statSync, accessSync, constants } from "node:fs";
-import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import "node:vm";
 import "node:util";
 import "node:os";
-import "node:http";
 import "node:dns/promises";
 import "node:net";
 import "node:child_process";
@@ -388,7 +389,205 @@ async function withToolTelemetry(tool, handler) {
   await optionallyLog(metrics);
   return { ...result, _meta: { ...result._meta ?? {}, tooljet_metrics: metrics } };
 }
+var TOOLJET_MCP_VERSION = "1.4.0";
+function snapshot(path) {
+  try {
+    const stat = statSync(path);
+    const source2 = `${Math.round(stat.mtimeMs * 1e3)}:${stat.size}`;
+    return {
+      buildId: createHash("sha256").update(source2).digest("hex").slice(0, 12),
+      modifiedMs: stat.mtimeMs,
+      size: stat.size
+    };
+  } catch {
+    return { buildId: "missing", modifiedMs: -1, size: -1 };
+  }
+}
+function runtimeArtifactPath(moduleUrl) {
+  const file = fileURLToPath(moduleUrl);
+  return basename(dirname(file)) === "bundle" ? resolve(dirname(file), `index${extname(file)}`) : file;
+}
+var RuntimeFreshnessMonitor = class {
+  artifactPath;
+  loaded;
+  startedAt = (/* @__PURE__ */ new Date()).toISOString();
+  constructor(artifactPath = runtimeArtifactPath(import.meta.url)) {
+    this.artifactPath = artifactPath;
+    this.loaded = snapshot(artifactPath);
+  }
+  status() {
+    const current = snapshot(this.artifactPath);
+    const stale = current.modifiedMs !== this.loaded.modifiedMs || current.size !== this.loaded.size;
+    return {
+      version: TOOLJET_MCP_VERSION,
+      state: stale ? "stale" : "fresh",
+      build_id: this.loaded.buildId,
+      disk_build_id: current.buildId,
+      process_started_at: this.startedAt,
+      restart_required: stale
+    };
+  }
+};
+var runtimeFreshness = new RuntimeFreshnessMonitor();
+function staleRuntimeResult(status) {
+  return {
+    isError: true,
+    content: [{
+      type: "text",
+      text: `Error: MCP_RUNTIME_STALE: the ToolJet MCP files changed after this process started (loaded ${status.build_id}, disk ${status.disk_build_id}). Restart or reload the MCP/plugin host, then retry. No ToolJet request was attempted.`
+    }],
+    _meta: { tooljet_runtime: status }
+  };
+}
+function withRuntimeStatus(result, status) {
+  return { ...result, _meta: { ...result._meta ?? {}, tooljet_runtime: status } };
+}
+var EXPORT_TIMEOUT_MS = 2e3;
+var TRACEPARENT = /^00-(?!0{32})([0-9a-f]{32})-(?!0{16})([0-9a-f]{16})-([0-9a-f]{2})$/;
+var calls = new AsyncLocalStorage();
+var newId = (bytes) => randomBytes(bytes).toString("hex");
+var listFromEnv = (name) => Object.fromEntries((process.env[name] ?? "").split(",").filter((pair) => pair.includes("=")).map((pair) => {
+  const at = pair.indexOf("=");
+  return [pair.slice(0, at).trim(), decodeURIComponent(pair.slice(at + 1).trim())];
+}));
+var toOtlp = (attributes) => Object.entries(attributes).map(([key, value]) => ({ key, value: typeof value === "number" ? { intValue: String(value) } : { stringValue: value } }));
+var warned = false;
+function warnOnce(reason) {
+  if (!warned)
+    console.error(`tooljet-mcp: traces not exported (${reason}); further failures are not logged`);
+  warned = true;
+}
+function exportSpans(spans) {
+  try {
+    const endpoint = process.env.OTEL_EXPORTER_OTLP_ENDPOINT || "http://localhost:4318";
+    const url = new URL(`${endpoint.replace(/\/+$/, "")}/v1/traces`);
+    const resource = { "service.name": "tooljet-mcp", "service.version": TOOLJET_MCP_VERSION, ...listFromEnv("OTEL_RESOURCE_ATTRIBUTES") };
+    if (process.env.OTEL_SERVICE_NAME)
+      resource["service.name"] = process.env.OTEL_SERVICE_NAME;
+    const req = (url.protocol === "https:" ? request : request$1)(url, {
+      method: "POST",
+      headers: { ...listFromEnv("OTEL_EXPORTER_OTLP_HEADERS"), "content-type": "application/json" },
+      signal: AbortSignal.timeout(EXPORT_TIMEOUT_MS)
+    }, (res) => {
+      if (res.statusCode >= 300)
+        warnOnce(`HTTP ${res.statusCode}`);
+      res.on("error", () => void 0).resume();
+    });
+    req.on("error", (err) => warnOnce(err.code ?? err.name));
+    req.end(JSON.stringify({ resourceSpans: [{
+      resource: { attributes: toOtlp(resource) },
+      scopeSpans: [{ scope: { name: "tooljet-mcp", version: TOOLJET_MCP_VERSION }, spans }]
+    }] }));
+  } catch (err) {
+    warnOnce(err instanceof Error ? err.name : "error");
+  }
+}
+function startSpan(name, kind, ids, attributes) {
+  const start = Date.now();
+  const clock = performance.now();
+  const nanos = (ms) => `${Math.round(ms * 1e3)}000`;
+  return () => ({
+    ...ids,
+    name,
+    kind,
+    startTimeUnixNano: nanos(start),
+    endTimeUnixNano: nanos(start + performance.now() - clock),
+    attributes: toOtlp(attributes),
+    status: attributes["error.type"] ? { code: 2 } : {}
+  });
+}
+function traceToolCalls(server2) {
+  if (process.env.ENABLE_OTEL !== "true")
+    return;
+  const protocol = server2.server;
+  const setRequestHandler = protocol.setRequestHandler.bind(protocol);
+  protocol.setRequestHandler = (schema, handler) => setRequestHandler(schema, schema.shape?.method?.value !== "tools/call" ? handler : async (request2, extra) => {
+    const { name, _meta } = request2.params;
+    const header = _meta?.traceparent;
+    const parent = typeof header === "string" ? TRACEPARENT.exec(header) : null;
+    const call = {
+      traceId: parent?.[1] ?? newId(16),
+      spanId: newId(8),
+      callerFlags: parent?.[3],
+      sampled: !parent || (parseInt(parent[3], 16) & 1) === 1,
+      spans: [],
+      ended: false
+    };
+    const tool = /^[a-z][a-z0-9_]{0,63}$/.test(name) ? name : "unknown";
+    const attributes = { "gen_ai.operation.name": "execute_tool", "gen_ai.tool.name": tool };
+    const end = startSpan(`tools/call ${tool}`, 2, { traceId: call.traceId, spanId: call.spanId, parentSpanId: parent?.[2] }, attributes);
+    try {
+      const result = await calls.run(call, () => handler(request2, extra));
+      if (result.isError)
+        attributes["error.type"] = "tool_error";
+      return result;
+    } catch (err) {
+      attributes["error.type"] = err instanceof Error ? err.name : "Error";
+      throw err;
+    } finally {
+      call.ended = true;
+      if (call.sampled)
+        exportSpans([end(), ...call.spans]);
+    }
+  });
+}
+var maskedPath = (url) => new URL(url).pathname.split("/").map((part, i, parts) => /^([a-z]+([-_][a-z]+)*|v\d)?$/.test(part) && !/^(table|column)$/.test(parts[i - 1] ?? "") ? part : "{id}").join("/");
+function tracedFetch(fetchImpl) {
+  return async (input, init) => {
+    const call = calls.getStore();
+    if (!call)
+      return fetchImpl(input, init);
+    const spanId = newId(8);
+    const method = init?.method ?? "GET";
+    const attributes = { "http.request.method": method, "url.path": maskedPath(String(input)) };
+    const end = startSpan(method, 3, { traceId: call.traceId, spanId, parentSpanId: call.spanId }, attributes);
+    try {
+      const res = call.callerFlags === void 0 ? await fetchImpl(input, init) : await fetchWithTrace(fetchImpl, input, init, `00-${call.traceId}-${spanId}-${call.callerFlags}`);
+      attributes["http.response.status_code"] = res.status;
+      if (res.status >= 400)
+        attributes["error.type"] = String(res.status);
+      return res;
+    } catch (err) {
+      const { name, cause } = err;
+      attributes["error.type"] = cause?.code ?? name ?? "Error";
+      throw err;
+    } finally {
+      if (call.ended && call.sampled)
+        exportSpans([end()]);
+      else
+        call.spans.push(end());
+    }
+  };
+}
+async function fetchWithTrace(fetchImpl, input, init, traceparent) {
+  const headers = new Headers(init?.headers);
+  headers.set("traceparent", traceparent);
+  if (init?.redirect && init.redirect !== "follow")
+    return fetchImpl(input, { ...init, headers });
+  const res = await fetchImpl(input, { ...init, headers, redirect: "manual" });
+  if (![301, 302, 303, 307, 308].includes(res.status))
+    return res;
+  const location = res.headers.get("location");
+  if (!location)
+    return res;
+  await res.body?.cancel();
+  const target2 = new URL(location, String(input));
+  const next = { ...init };
+  const nextHeaders = new Headers(init?.headers);
+  if (target2.origin !== new URL(String(input)).origin)
+    for (const name of ["authorization", "cookie"])
+      nextHeaders.delete(name);
+  const method = (init?.method ?? "GET").toUpperCase();
+  if (res.status === 303 && method !== "HEAD" || res.status < 303 && method === "POST") {
+    next.method = "GET";
+    delete next.body;
+    for (const name of ["content-type", "content-length", "content-encoding", "content-language", "content-location"])
+      nextHeaders.delete(name);
+  }
+  return fetchImpl(target2, { ...next, headers: nextHeaders });
+}
 function createAuth(config, fetchImpl = fetch) {
+  fetchImpl = tracedFetch(fetchImpl);
   let token;
   let suppliedSessionUsed = false;
   let pendingPatLogin;
@@ -951,168 +1150,6 @@ function listAppThemesTool(client) {
     async handler() {
       try {
         return ok({ themes: (await client.listAppThemes()).map((theme) => compactTheme(theme)) });
-      } catch (error) {
-        return fail(error);
-      }
-    }
-  };
-}
-var SETTING_KEYS = [
-  "canvas_background_color",
-  "canvas_max_width",
-  "app_mode",
-  "theme_id",
-  "hide_header",
-  "hide_logo",
-  "header_title",
-  "navigation_hidden",
-  "navigation_position",
-  "navigation_style",
-  "navigation_collapsible",
-  "component_library",
-  "component_pack",
-  "library_selection"
-];
-function persistenceMismatches(args, snapshot2) {
-  const global = snapshot2.global_settings;
-  const page = pageSettingProperties(snapshot2);
-  const mismatches = [];
-  const expectEqual = (label, actual, expected) => {
-    if (actual !== expected)
-      mismatches.push(`${label} did not persist (expected ${JSON.stringify(expected)}, read back ${JSON.stringify(actual)})`);
-  };
-  if (args.canvas_background_color !== void 0)
-    expectEqual("canvas_background_color", global.canvasBackgroundColor, args.canvas_background_color);
-  if (args.canvas_max_width !== void 0) {
-    expectEqual("canvas_max_width.value", global.canvasMaxWidth, args.canvas_max_width.value);
-    expectEqual("canvas_max_width.unit", global.canvasMaxWidthType, args.canvas_max_width.unit);
-  }
-  if (args.app_mode !== void 0)
-    expectEqual("app_mode", global.appMode, args.app_mode);
-  if (args.library_selection !== void 0)
-    expectEqual("library_selection", global.componentLibrary ?? global.component_library, args.library_selection);
-  if (args.component_library !== void 0 || args.component_pack !== void 0)
-    expectEqual("component_library", global.componentLibrary, savedComponentLibrary(args.component_library ?? "ui2", args.component_pack));
-  if (args.theme_id !== void 0) {
-    const theme = global.theme;
-    expectEqual("theme_id", theme?.id, args.theme_id);
-  }
-  if (args.hide_header !== void 0)
-    expectEqual("hide_header", page.hideHeader, args.hide_header);
-  if (args.hide_logo !== void 0)
-    expectEqual("hide_logo", page.hideLogo, args.hide_logo);
-  if (args.header_title !== void 0)
-    expectEqual("header_title", page.name, args.header_title);
-  if (args.navigation_hidden !== void 0) {
-    const disableMenu = page.disableMenu;
-    expectEqual("navigation_hidden", disableMenu?.value, `{{${args.navigation_hidden}}}`);
-  }
-  if (args.navigation_position !== void 0)
-    expectEqual("navigation_position", page.position, args.navigation_position);
-  if (args.navigation_style !== void 0)
-    expectEqual("navigation_style", page.style, args.navigation_style);
-  if (args.navigation_collapsible !== void 0)
-    expectEqual("navigation_collapsible", page.collapsable, args.navigation_collapsible);
-  return mismatches;
-}
-function updateAppSettingsTool(client) {
-  return {
-    name: "update_app_settings",
-    title: "Update App Settings",
-    annotations: {
-      readOnlyHint: false,
-      destructiveHint: true,
-      openWorldHint: false
-    },
-    description: "Patch app-wide visual settings on the current editing version in one version update, then read them back. Supports canvas background/width/mode, a theme selected from list_app_themes, header/logo/title, and navigation visibility/layout. hide_header controls the app header/banner. The separate generated page-navigation menu can be positioned on the side or top; navigation_hidden hides that entire menu in either position. navigation_hidden:true also hides the app header and its logo (the app brings its own navigation and header), unless hide_header or hide_logo is passed as false. To hide only one non-Home page from that menu, use update_pages.hidden. Omitted fields are preserved. Every requested field is read back; the tool returns an error instead of success if any field did not persist.",
-    inputSchema: {
-      app_id: external_exports.string().min(1),
-      version_id: external_exports.string().min(1),
-      canvas_background_color: external_exports.string().max(200).optional(),
-      canvas_max_width: external_exports.object({
-        value: external_exports.number().positive().max(1e5),
-        unit: external_exports.enum(["%", "px"])
-      }).optional(),
-      app_mode: external_exports.enum(["auto", "light", "dark"]).optional(),
-      theme_id: external_exports.string().uuid().optional(),
-      hide_header: external_exports.boolean().optional().describe("Hide or show the app header/banner. This is separate from the generated page-navigation menu."),
-      hide_logo: external_exports.boolean().optional(),
-      header_title: external_exports.string().trim().min(1).max(32).optional(),
-      navigation_hidden: external_exports.boolean().optional().describe("Hide or show the entire generated page-navigation menu, whether it is positioned on the side or top. true also hides the app header and logo unless hide_header or hide_logo is false. To hide only one non-Home page from the menu, use update_pages.hidden."),
-      navigation_position: external_exports.enum(["side", "top"]).optional(),
-      navigation_style: external_exports.enum(["texticon", "text", "icon"]).optional(),
-      navigation_collapsible: external_exports.boolean().optional(),
-      component_library: external_exports.enum(["ui1", "ui2"]).optional().describe(`The component library the app is built in: "ui1" ToolJet UI 1.0 (native widgets) or "ui2" ToolJet UI 2.0 (the app pack's Lib_<pack>_* types on a ToolJet that ships component packs, elsewhere Shad* types). Change it only when the user asks to move the app to the other library.`),
-      library_selection: external_exports.string().optional().describe("Exact value from the app summary's component_libraries. Selects a shipped pack or a published workspace library on its own: a component_library or component_pack sent with it must name the same library."),
-      component_pack: external_exports.string().regex(/^[a-z0-9]+$/i).optional().describe(COMPONENT_PACK_DESCRIPTION)
-    },
-    async handler(requested) {
-      try {
-        const headerFollowsMenu = requested.navigation_hidden === true && (requested.hide_header === void 0 || requested.hide_logo === void 0);
-        const withHeader = requested.navigation_hidden === true ? { ...requested, hide_header: requested.hide_header ?? true, hide_logo: requested.hide_logo ?? true } : requested;
-        if (withHeader.library_selection !== void 0) {
-          checkedLibrarySelection(withHeader.library_selection, withHeader.component_library, withHeader.component_pack);
-        }
-        const { component_library: _library, component_pack: _pack, ...selected } = withHeader;
-        const args = withHeader.library_selection !== void 0 ? selected : withHeader;
-        const changed = SETTING_KEYS.filter((key) => args[key] !== void 0);
-        if (!changed.length)
-          throw new Error("update_app_settings requires at least one setting field.");
-        if (args.canvas_max_width?.unit === "%" && args.canvas_max_width.value > 100) {
-          throw new Error('canvas_max_width.value cannot exceed 100 when unit is "%".');
-        }
-        const current = await client.getAppSettings(args.app_id, args.version_id);
-        const currentPage = pageSettingProperties(current);
-        const finalPosition = args.navigation_position ?? currentPage.position;
-        const finalStyle = args.navigation_style ?? currentPage.style;
-        if (finalPosition === "top" && finalStyle === "icon") {
-          throw new Error('navigation_style "icon" is not supported when navigation_position is "top"; use "text" or "texticon".');
-        }
-        let theme;
-        if (args.theme_id) {
-          const themes = await client.listAppThemes();
-          const selected2 = themes.find((candidate) => candidate.id === args.theme_id);
-          if (!selected2)
-            throw new Error(`Theme "${args.theme_id}" is not available in the active workspace.`);
-          if (selected2.isDisabled)
-            throw new Error(`Theme "${selected2.name}" is disabled and cannot be selected.`);
-          theme = selected2;
-        }
-        const globalSettings = {
-          ...args.canvas_background_color !== void 0 ? { canvasBackgroundColor: args.canvas_background_color } : {},
-          ...args.canvas_max_width !== void 0 ? { canvasMaxWidth: args.canvas_max_width.value, canvasMaxWidthType: args.canvas_max_width.unit } : {},
-          ...args.app_mode !== void 0 ? { appMode: args.app_mode } : {},
-          ...theme ? { theme } : {},
-          // UI 2.0 is saved as the default pack ("pack:<id>"), as create_app does, so the panel shows that pack.
-          ...args.library_selection !== void 0 ? { componentLibrary: args.library_selection } : {},
-          ...args.component_library !== void 0 || args.component_pack !== void 0 ? { componentLibrary: savedComponentLibrary(args.component_library ?? "ui2", args.component_pack) } : {}
-        };
-        const properties = {
-          ...args.hide_header !== void 0 ? { hideHeader: args.hide_header } : {},
-          ...args.hide_logo !== void 0 ? { hideLogo: args.hide_logo } : {},
-          ...args.header_title !== void 0 ? { name: args.header_title } : {},
-          ...args.navigation_hidden !== void 0 ? { disableMenu: { value: `{{${args.navigation_hidden}}}`, fxActive: false } } : {},
-          ...args.navigation_position !== void 0 ? { position: args.navigation_position } : {},
-          ...args.navigation_style !== void 0 ? { style: args.navigation_style } : {},
-          ...args.navigation_collapsible !== void 0 ? { collapsable: args.navigation_collapsible } : {}
-        };
-        await client.updateAppSettings({
-          appId: args.app_id,
-          versionId: args.version_id,
-          ...Object.keys(globalSettings).length ? { globalSettings } : {},
-          ...Object.keys(properties).length ? { pageSettings: { properties } } : {}
-        });
-        const persisted = await client.getAppSettings(args.app_id, args.version_id);
-        const mismatches = persistenceMismatches(args, persisted);
-        if (mismatches.length) {
-          throw new Error(`update_app_settings partially failed readback: ${mismatches.join("; ")}. Other requested fields may already have persisted; inspect get_app_settings before retrying.`);
-        }
-        return ok({
-          updated_fields: changed.length,
-          settings: projectAppSettings(persisted),
-          warnings: [],
-          ...headerFollowsMenu ? { note: "The page menu is hidden, so the app header and logo were hidden with it." } : {}
-        });
       } catch (error) {
         return fail(error);
       }
@@ -1755,8 +1792,8 @@ var requestSchema = external_exports.object({
   operation: external_exports.string().describe("Catalog filter only: return the schema for this operation; never execute it.").optional(),
   sections: external_exports.array(external_exports.enum(SECTIONS)).min(1).optional()
 });
-async function resolveKind(client, request, fallbackVersionId, datasourceCache = /* @__PURE__ */ new Map()) {
-  const versionId = request.version_id ?? fallbackVersionId;
+async function resolveKind(client, request2, fallbackVersionId, datasourceCache = /* @__PURE__ */ new Map()) {
+  const versionId = request2.version_id ?? fallbackVersionId;
   const datasourcesFor = async (vid) => {
     let pending = datasourceCache.get(vid);
     if (!pending) {
@@ -1765,10 +1802,10 @@ async function resolveKind(client, request, fallbackVersionId, datasourceCache =
     }
     return pending;
   };
-  if (request.kind && request.datasource_id) {
-    request = { ...request, kind: void 0 };
+  if (request2.kind && request2.datasource_id) {
+    request2 = { ...request2, kind: void 0 };
   }
-  if (!request.kind && !request.datasource_id) {
+  if (!request2.kind && !request2.datasource_id) {
     let hint = "";
     if (versionId) {
       try {
@@ -1781,17 +1818,17 @@ async function resolveKind(client, request, fallbackVersionId, datasourceCache =
     }
     throw new Error(`Each schema request needs a \`kind\` or a \`datasource_id\`.${hint}`);
   }
-  if (request.kind)
-    return request.kind;
+  if (request2.kind)
+    return request2.kind;
   if (!versionId) {
-    const kind = await client.datasourceKind?.(request.datasource_id).catch(() => void 0);
+    const kind = await client.datasourceKind?.(request2.datasource_id).catch(() => void 0);
     if (kind)
       return kind;
     throw new Error('Resolving `datasource_id` needs `version_id` (or pass `kind`, such as "tooljetdb").');
   }
-  const datasource = (await datasourcesFor(versionId)).find((item) => item.id === request.datasource_id);
+  const datasource = (await datasourcesFor(versionId)).find((item) => item.id === request2.datasource_id);
   if (!datasource)
-    throw new Error(`Datasource "${request.datasource_id}" is not available on version "${versionId}".`);
+    throw new Error(`Datasource "${request2.datasource_id}" is not available on version "${versionId}".`);
   return datasource.kind;
 }
 function getDatasourceQuerySchemaTool(client) {
@@ -1823,23 +1860,23 @@ function getDatasourceQuerySchemaTool(client) {
           return ok(getDatasourceCatalog());
         }
         const base = hasBatch ? args.requests : [args];
-        const requests = base.map((request) => {
-          const hasOwnSelector = !!request.kind || !!request.datasource_id;
+        const requests = base.map((request2) => {
+          const hasOwnSelector = !!request2.kind || !!request2.datasource_id;
           return {
-            kind: request.kind ?? (hasOwnSelector ? void 0 : args.kind),
-            datasource_id: request.datasource_id ?? (hasOwnSelector ? void 0 : args.datasource_id),
-            version_id: request.version_id ?? args.version_id,
-            operation: request.operation ?? args.operation,
-            sections: request.sections ?? args.sections
+            kind: request2.kind ?? (hasOwnSelector ? void 0 : args.kind),
+            datasource_id: request2.datasource_id ?? (hasOwnSelector ? void 0 : args.datasource_id),
+            version_id: request2.version_id ?? args.version_id,
+            operation: request2.operation ?? args.operation,
+            sections: request2.sections ?? args.sections
           };
         });
         const datasourceCache = /* @__PURE__ */ new Map();
         const schemas = [];
-        for (const request of requests) {
-          const kind = await resolveKind(client, request, args.version_id, datasourceCache);
+        for (const request2 of requests) {
+          const kind = await resolveKind(client, request2, args.version_id, datasourceCache);
           const selected = selectDatasourceQuerySchema(kind, {
-            operation: request.operation,
-            sections: request.sections
+            operation: request2.operation,
+            sections: request2.sections
           });
           schemas.push(selected ?? { error: `Unknown datasource kind "${kind}". Call with no selector to list known schemas.` });
         }
@@ -3924,59 +3961,6 @@ function deleteEventTool(client) {
     }
   };
 }
-var TOOLJET_MCP_VERSION = "1.4.0";
-function snapshot(path) {
-  try {
-    const stat = statSync(path);
-    const source2 = `${Math.round(stat.mtimeMs * 1e3)}:${stat.size}`;
-    return {
-      buildId: createHash("sha256").update(source2).digest("hex").slice(0, 12),
-      modifiedMs: stat.mtimeMs,
-      size: stat.size
-    };
-  } catch {
-    return { buildId: "missing", modifiedMs: -1, size: -1 };
-  }
-}
-function runtimeArtifactPath(moduleUrl) {
-  const file = fileURLToPath(moduleUrl);
-  return basename(dirname(file)) === "bundle" ? resolve(dirname(file), `index${extname(file)}`) : file;
-}
-var RuntimeFreshnessMonitor = class {
-  artifactPath;
-  loaded;
-  startedAt = (/* @__PURE__ */ new Date()).toISOString();
-  constructor(artifactPath = runtimeArtifactPath(import.meta.url)) {
-    this.artifactPath = artifactPath;
-    this.loaded = snapshot(artifactPath);
-  }
-  status() {
-    const current = snapshot(this.artifactPath);
-    const stale = current.modifiedMs !== this.loaded.modifiedMs || current.size !== this.loaded.size;
-    return {
-      version: TOOLJET_MCP_VERSION,
-      state: stale ? "stale" : "fresh",
-      build_id: this.loaded.buildId,
-      disk_build_id: current.buildId,
-      process_started_at: this.startedAt,
-      restart_required: stale
-    };
-  }
-};
-var runtimeFreshness = new RuntimeFreshnessMonitor();
-function staleRuntimeResult(status) {
-  return {
-    isError: true,
-    content: [{
-      type: "text",
-      text: `Error: MCP_RUNTIME_STALE: the ToolJet MCP files changed after this process started (loaded ${status.build_id}, disk ${status.disk_build_id}). Restart or reload the MCP/plugin host, then retry. No ToolJet request was attempted.`
-    }],
-    _meta: { tooljet_runtime: status }
-  };
-}
-function withRuntimeStatus(result, status) {
-  return { ...result, _meta: { ...result._meta ?? {}, tooljet_runtime: status } };
-}
 function getRuntimeInfoTool(runtime) {
   return {
     name: "get_runtime_info",
@@ -4737,6 +4721,7 @@ function createConfiguredServer(config, credential, apiToolsOnly = false) {
     return [];
   }));
   const server2 = new McpServer({ name: "tooljet-mcp", version: TOOLJET_MCP_VERSION });
+  traceToolCalls(server2);
   scopeHandlers(server2, packSet, ready);
   registerTools(server2, client, void 0, {
     client,
@@ -4753,6 +4738,7 @@ function buildUnconfiguredServer(reason) {
   const server2 = new McpServer({ name: "tooljet-mcp", version: TOOLJET_MCP_VERSION }, { instructions: `${message}
 
 Fix the configuration and restart this server; no tools will work until then.` });
+  traceToolCalls(server2);
   server2.registerTool("tooljet_status", {
     title: "ToolJet Connection Status",
     description: "Why this ToolJet MCP server is not configured, and how to fix it.",

@@ -1,7 +1,7 @@
 import { createRequire } from "node:module";
 import { e9 as readVersionForWrite, eb as currentBranchId, ec as sameVersionId } from "./chunk-BHp3zvrI.mjs";
-import { aC as external_exports, aK as fail, aL as ok } from "./chunk-BLigLBCb.mjs";
-import { i as isCodeModeApp, b as browserUserQueryProblems } from "./chunk-Cwzy5ly2.mjs";
+import { aC as external_exports, aK as fail, aL as ok } from "./chunk-B0wSfV2c.mjs";
+import { i as isCodeModeApp, b as browserUserQueryProblems } from "./chunk-DQmEUobI.mjs";
 import { execFile, spawn, execFileSync } from "node:child_process";
 import { promisify } from "node:util";
 import { AsyncLocalStorage } from "node:async_hooks";

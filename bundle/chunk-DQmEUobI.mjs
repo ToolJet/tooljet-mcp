@@ -1,13 +1,13 @@
 import { createRequire } from "node:module";
 import { e9 as readVersionForWrite, ea as resolveRef } from "./chunk-BHp3zvrI.mjs";
-import { aC as external_exports, aK as fail, aL as ok, ax as getComponentSchema, aM as exposeActions, aG as getCatalog, aE as internalComponentTypeNote, aH as getLegacyComponentReplacement } from "./chunk-BLigLBCb.mjs";
-import { d as decodeComponentParent, c as componentSlotSchema, r as resolveParentRef, a as applyResolvedParent, i as isPackContainerType, b as resolvePackSlot, e as encodeComponentParent, f as introducedLintFindings, l as lintComponentSlots, g as lintComponentSpec, h as lintUnusableTextGeometry, j as lintNestedContainerWidths, k as lintStandardSingleLineInputHeight, m as lintTextGeometry, n as lintRenderedGeometry, o as isMisplacedStyleKey, S as STYLE_KEYS_IN_PROPERTIES, P as PROPERTY_KEY_ALIASES, p as nearestCatalogKey, q as hasUnclosedBinding, s as hasNestedBinding, t as componentNameSchema, u as componentNameError, v as slotFindingKey, w as lintKanbanInteractions, x as lintShadKanbanCards, y as lintShadScheduleScale } from "./chunk-DCHiD99d.mjs";
+import { aC as external_exports, aK as fail, aL as ok, ax as getComponentSchema, aM as exposeActions, aG as getCatalog, aE as internalComponentTypeNote, aH as getLegacyComponentReplacement } from "./chunk-B0wSfV2c.mjs";
+import { d as decodeComponentParent, c as componentSlotSchema, r as resolveParentRef, a as applyResolvedParent, i as isPackContainerType, b as resolvePackSlot, e as encodeComponentParent, f as introducedLintFindings, l as lintComponentSlots, g as lintComponentSpec, h as lintUnusableTextGeometry, j as lintNestedContainerWidths, k as lintStandardSingleLineInputHeight, m as lintTextGeometry, n as lintRenderedGeometry, o as isMisplacedStyleKey, S as STYLE_KEYS_IN_PROPERTIES, P as PROPERTY_KEY_ALIASES, p as nearestCatalogKey, q as hasUnclosedBinding, s as hasNestedBinding, t as componentNameSchema, u as componentNameError, v as slotFindingKey, w as lintKanbanInteractions, x as lintShadKanbanCards, y as lintShadScheduleScale } from "./chunk-Buvuhw-t.mjs";
+import { t as checkedLibrarySelection, u as savedComponentLibrary, v as COMPONENT_PACK_DESCRIPTION, r as retiredUi2Name, w as suggestedHtmlHeight, x as componentLibraryChoices } from "./chunk-DtMm0CSu.mjs";
 import { Script } from "node:vm";
 import { randomUUID } from "node:crypto";
-import { n as normalizeQueryOptions, a as normalizeToolJetDbSqlMode, c as normalizeQueryToggles, v as validateQueryOptions, i as issueMessages } from "./chunk-hW_PQaaU.mjs";
+import { n as normalizeQueryOptions, a as normalizeToolJetDbSqlMode, c as normalizeQueryToggles, v as validateQueryOptions, i as issueMessages } from "./chunk-BIKSqNCS.mjs";
 import { isDeepStrictEqual } from "node:util";
-import { r as retiredUi2Name, t as suggestedHtmlHeight, u as componentLibraryChoices } from "./chunk-Co2WQ-nY.mjs";
-import { g as getDatasourceQuerySchema, s as singleSpecRef, b as SPEC_DISCOVERY_METHODS, c as hubspotSpecs, e as extractSpec, l as loadKindSpec, d as listEndpoints, f as specHost, r as rankEndpoints, i as endpointTagCounts, j as endpointParameters } from "./chunk-Dva4xSAZ.mjs";
+import { g as getDatasourceQuerySchema, s as singleSpecRef, b as SPEC_DISCOVERY_METHODS, c as hubspotSpecs, e as extractSpec, l as loadKindSpec, d as listEndpoints, f as specHost, r as rankEndpoints, i as endpointTagCounts, j as endpointParameters } from "./chunk-CMNiqtXQ.mjs";
 createRequire(import.meta.url);
 function strictEntry(shape, describeUnknown) {
   return external_exports.strictObject(shape, {
@@ -328,6 +328,305 @@ function updateLayoutTool(client) {
         return ok({ ...result, warnings });
       } catch (err) {
         return fail(err);
+      }
+    }
+  };
+}
+createRequire(import.meta.url);
+function staticBooleanBinding(value) {
+  return { value: `{{${value}}}`, fxActive: false };
+}
+function booleanBindingValue(value) {
+  if (typeof value === "boolean")
+    return value;
+  if (typeof value !== "string")
+    return void 0;
+  const match = /^\{\{\s*(true|false)\s*\}\}$/.exec(value);
+  return match ? match[1] === "true" : void 0;
+}
+function isCanonicalStaticBooleanBinding(value, expected) {
+  if (!value || typeof value !== "object" || Array.isArray(value))
+    return false;
+  const binding = value;
+  return binding.value === `{{${expected}}}` && binding.fxActive === false;
+}
+createRequire(import.meta.url);
+function asRecord(value) {
+  return value && typeof value === "object" && !Array.isArray(value) ? value : {};
+}
+function bindingBoolean(value) {
+  return booleanBindingValue(value) ?? value;
+}
+function compactTheme(theme) {
+  if (!theme)
+    return null;
+  return {
+    ...typeof theme.id === "string" ? { id: theme.id } : {},
+    ...typeof theme.name === "string" ? { name: theme.name } : {},
+    ...typeof theme.isDefault === "boolean" ? { is_default: theme.isDefault } : {},
+    ...typeof theme.isBasic === "boolean" ? { is_basic: theme.isBasic } : {},
+    ...typeof theme.isDisabled === "boolean" ? { is_disabled: theme.isDisabled } : {}
+  };
+}
+function projectAppSettings(snapshot) {
+  const global = snapshot.global_settings ?? {};
+  const properties = pageSettingProperties(snapshot);
+  const disableMenu = asRecord(properties.disableMenu);
+  const theme = asRecord(global.theme);
+  return {
+    app_id: snapshot.app_id,
+    version_id: snapshot.version_id,
+    canvas: {
+      background_color: global.canvasBackgroundColor,
+      max_width: {
+        value: global.canvasMaxWidth,
+        unit: global.canvasMaxWidthType
+      },
+      mode: global.appMode
+    },
+    theme: compactTheme(theme),
+    // The saved component library (ToolJet UI 1.0 or 2.0); absent on apps from before the setting.
+    component_library: global.componentLibrary ?? global.component_library,
+    header: {
+      hidden: properties.hideHeader,
+      logo_hidden: properties.hideLogo,
+      title: properties.name
+    },
+    navigation: {
+      hidden: bindingBoolean(disableMenu.value ?? properties.disableMenu),
+      position: properties.position,
+      style: properties.style,
+      collapsible: properties.collapsable
+    }
+  };
+}
+function pageSettingProperties(snapshot) {
+  return asRecord(asRecord(snapshot.page_settings).properties);
+}
+function projectJavascriptRuntime(snapshot) {
+  const global = snapshot.global_settings ?? {};
+  const raw = asRecord(global.libraries).javascript;
+  const entries = Array.isArray(raw) ? raw : [];
+  const script = asRecord(global.preloadedScript).javascript;
+  return {
+    configuration_state: raw === void 0 || Array.isArray(raw) && !raw.length ? "not_configured" : Array.isArray(raw) ? "configured" : "unknown",
+    total: Array.isArray(raw) ? raw.length : raw === void 0 ? 0 : null,
+    truncated: entries.length > 32,
+    libraries: entries.slice(0, 32).map((value) => {
+      const lib = asRecord(value);
+      let sourceUrl = null;
+      let redacted = false;
+      let https = false;
+      try {
+        if (typeof lib.url === "string" && lib.url.length <= 4096) {
+          const url = new URL(lib.url);
+          if (url.protocol === "https:" || url.protocol === "http:") {
+            https = url.protocol === "https:";
+            redacted = Boolean(url.username || url.password || url.search || url.hash);
+            url.username = "";
+            url.password = "";
+            url.search = "";
+            url.hash = "";
+            sourceUrl = url.toString();
+          }
+        }
+      } catch {
+      }
+      return {
+        name: typeof lib.name === "string" ? lib.name.slice(0, 128) : null,
+        enabled: typeof lib.enabled === "boolean" ? lib.enabled : null,
+        source_url: sourceUrl,
+        url_valid: sourceUrl !== null,
+        url_redacted: redacted,
+        https
+      };
+    }),
+    preloaded_script_present: typeof script === "string" ? Boolean(script.trim()) : null,
+    runtime_verified: false,
+    guidance: "Configuration is not proof of successful loading, export names, worker/CSP compatibility, or deployment support. In ToolJet versions with the native library loader, enabled HTTPS UMD/IIFE library exports are passed to RunJS as lexical parameters by their configured names, not guaranteed globalThis properties. Do not redeclare those parameter names with const/let. Preloaded script exports may add or override names; their code is intentionally omitted here. This MCP does not configure JavaScript libraries through update_app_settings. If required dependencies are missing, report the prerequisite and request supported setup instead of inventing globals or claiming OCR works. PDF.js rasterization, Tesseract worker initialization and actual image/PDF extraction still need runtime testing. Source URLs omit credentials, query strings and fragments; do not reuse redacted URLs as configuration."
+  };
+}
+async function literalCanvasColor(client, appId, versionId) {
+  if (!versionId || typeof client.getAppSettings !== "function")
+    return void 0;
+  try {
+    const snapshot = await client.getAppSettings(appId, versionId);
+    const colour = asRecord(snapshot.global_settings).canvasBackgroundColor;
+    return typeof colour === "string" && /^(#[0-9a-f]{3,8}|rgba?\([\d\s.,%]+\)|hsla?\([\d\s.,%deg]+\))$/i.test(colour.trim()) ? colour.trim() : void 0;
+  } catch {
+    return void 0;
+  }
+}
+function paintsDarkCanvasInLightMode(definition2) {
+  const light = definition2?.surface?.colors?.appBackground?.light;
+  const hex = typeof light === "string" ? /^#([0-9a-f]{6})$/i.exec(light.trim())?.[1] : void 0;
+  if (!hex)
+    return false;
+  const [r, g, b] = [0, 2, 4].map((at) => {
+    const channel = parseInt(hex.slice(at, at + 2), 16) / 255;
+    return channel <= 0.03928 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b < 0.18;
+}
+createRequire(import.meta.url);
+var SETTING_KEYS = [
+  "canvas_background_color",
+  "canvas_max_width",
+  "app_mode",
+  "theme_id",
+  "hide_header",
+  "hide_logo",
+  "header_title",
+  "navigation_hidden",
+  "navigation_position",
+  "navigation_style",
+  "navigation_collapsible",
+  "component_library",
+  "component_pack",
+  "library_selection"
+];
+function persistenceMismatches(args, snapshot) {
+  const global = snapshot.global_settings;
+  const page = pageSettingProperties(snapshot);
+  const mismatches = [];
+  const expectEqual = (label, actual, expected) => {
+    if (actual !== expected)
+      mismatches.push(`${label} did not persist (expected ${JSON.stringify(expected)}, read back ${JSON.stringify(actual)})`);
+  };
+  if (args.canvas_background_color !== void 0)
+    expectEqual("canvas_background_color", global.canvasBackgroundColor, args.canvas_background_color);
+  if (args.canvas_max_width !== void 0) {
+    expectEqual("canvas_max_width.value", global.canvasMaxWidth, args.canvas_max_width.value);
+    expectEqual("canvas_max_width.unit", global.canvasMaxWidthType, args.canvas_max_width.unit);
+  }
+  if (args.app_mode !== void 0)
+    expectEqual("app_mode", global.appMode, args.app_mode);
+  if (args.library_selection !== void 0)
+    expectEqual("library_selection", global.componentLibrary ?? global.component_library, args.library_selection);
+  if (args.component_library !== void 0 || args.component_pack !== void 0)
+    expectEqual("component_library", global.componentLibrary, savedComponentLibrary(args.component_library ?? "ui2", args.component_pack));
+  if (args.theme_id !== void 0) {
+    const theme = global.theme;
+    expectEqual("theme_id", theme?.id, args.theme_id);
+  }
+  if (args.hide_header !== void 0)
+    expectEqual("hide_header", page.hideHeader, args.hide_header);
+  if (args.hide_logo !== void 0)
+    expectEqual("hide_logo", page.hideLogo, args.hide_logo);
+  if (args.header_title !== void 0)
+    expectEqual("header_title", page.name, args.header_title);
+  if (args.navigation_hidden !== void 0) {
+    const disableMenu = page.disableMenu;
+    expectEqual("navigation_hidden", disableMenu?.value, `{{${args.navigation_hidden}}}`);
+  }
+  if (args.navigation_position !== void 0)
+    expectEqual("navigation_position", page.position, args.navigation_position);
+  if (args.navigation_style !== void 0)
+    expectEqual("navigation_style", page.style, args.navigation_style);
+  if (args.navigation_collapsible !== void 0)
+    expectEqual("navigation_collapsible", page.collapsable, args.navigation_collapsible);
+  return mismatches;
+}
+function updateAppSettingsTool(client) {
+  return {
+    name: "update_app_settings",
+    title: "Update App Settings",
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: true,
+      openWorldHint: false
+    },
+    description: "Patch app-wide visual settings on the current editing version in one version update, then read them back. Supports canvas background/width/mode, a theme selected from list_app_themes, header/logo/title, and navigation visibility/layout. hide_header controls the app header/banner. The separate generated page-navigation menu can be positioned on the side or top; navigation_hidden hides that entire menu in either position. navigation_hidden:true also hides the app header and its logo (the app brings its own navigation and header), unless hide_header or hide_logo is passed as false. To hide only one non-Home page from that menu, use update_pages.hidden. Omitted fields are preserved. Every requested field is read back; the tool returns an error instead of success if any field did not persist.",
+    inputSchema: {
+      app_id: external_exports.string().min(1),
+      version_id: external_exports.string().min(1),
+      canvas_background_color: external_exports.string().max(200).optional(),
+      canvas_max_width: external_exports.object({
+        value: external_exports.number().positive().max(1e5),
+        unit: external_exports.enum(["%", "px"])
+      }).optional(),
+      app_mode: external_exports.enum(["auto", "light", "dark"]).optional(),
+      theme_id: external_exports.string().uuid().optional(),
+      hide_header: external_exports.boolean().optional().describe("Hide or show the app header/banner. This is separate from the generated page-navigation menu."),
+      hide_logo: external_exports.boolean().optional(),
+      header_title: external_exports.string().trim().min(1).max(32).optional(),
+      navigation_hidden: external_exports.boolean().optional().describe("Hide or show the entire generated page-navigation menu, whether it is positioned on the side or top. true also hides the app header and logo unless hide_header or hide_logo is false. To hide only one non-Home page from the menu, use update_pages.hidden."),
+      navigation_position: external_exports.enum(["side", "top"]).optional(),
+      navigation_style: external_exports.enum(["texticon", "text", "icon"]).optional(),
+      navigation_collapsible: external_exports.boolean().optional(),
+      component_library: external_exports.enum(["ui1", "ui2"]).optional().describe(`The component library the app is built in: "ui1" ToolJet UI 1.0 (native widgets) or "ui2" ToolJet UI 2.0 (the app pack's Lib_<pack>_* types on a ToolJet that ships component packs, elsewhere Shad* types). Change it only when the user asks to move the app to the other library.`),
+      library_selection: external_exports.string().optional().describe("Exact value from the app summary's component_libraries. Selects a shipped pack or a published workspace library on its own: a component_library or component_pack sent with it must name the same library."),
+      component_pack: external_exports.string().regex(/^[a-z0-9]+$/i).optional().describe(COMPONENT_PACK_DESCRIPTION)
+    },
+    async handler(requested) {
+      try {
+        const headerFollowsMenu = requested.navigation_hidden === true && (requested.hide_header === void 0 || requested.hide_logo === void 0);
+        const withHeader = requested.navigation_hidden === true ? { ...requested, hide_header: requested.hide_header ?? true, hide_logo: requested.hide_logo ?? true } : requested;
+        if (withHeader.library_selection !== void 0) {
+          checkedLibrarySelection(withHeader.library_selection, withHeader.component_library, withHeader.component_pack);
+        }
+        const { component_library: _library, component_pack: _pack, ...selected } = withHeader;
+        const args = withHeader.library_selection !== void 0 ? selected : withHeader;
+        const changed = SETTING_KEYS.filter((key) => args[key] !== void 0);
+        if (!changed.length)
+          throw new Error("update_app_settings requires at least one setting field.");
+        if (args.canvas_max_width?.unit === "%" && args.canvas_max_width.value > 100) {
+          throw new Error('canvas_max_width.value cannot exceed 100 when unit is "%".');
+        }
+        const current = await client.getAppSettings(args.app_id, args.version_id);
+        const currentPage = pageSettingProperties(current);
+        const finalPosition = args.navigation_position ?? currentPage.position;
+        const finalStyle = args.navigation_style ?? currentPage.style;
+        if (finalPosition === "top" && finalStyle === "icon") {
+          throw new Error('navigation_style "icon" is not supported when navigation_position is "top"; use "text" or "texticon".');
+        }
+        let theme;
+        if (args.theme_id) {
+          const themes = await client.listAppThemes();
+          const selected2 = themes.find((candidate) => candidate.id === args.theme_id);
+          if (!selected2)
+            throw new Error(`Theme "${args.theme_id}" is not available in the active workspace.`);
+          if (selected2.isDisabled)
+            throw new Error(`Theme "${selected2.name}" is disabled and cannot be selected.`);
+          theme = selected2;
+        }
+        const globalSettings = {
+          ...args.canvas_background_color !== void 0 ? { canvasBackgroundColor: args.canvas_background_color } : {},
+          ...args.canvas_max_width !== void 0 ? { canvasMaxWidth: args.canvas_max_width.value, canvasMaxWidthType: args.canvas_max_width.unit } : {},
+          ...args.app_mode !== void 0 ? { appMode: args.app_mode } : {},
+          ...theme ? { theme } : {},
+          // UI 2.0 is saved as the default pack ("pack:<id>"), as create_app does, so the panel shows that pack.
+          ...args.library_selection !== void 0 ? { componentLibrary: args.library_selection } : {},
+          ...args.component_library !== void 0 || args.component_pack !== void 0 ? { componentLibrary: savedComponentLibrary(args.component_library ?? "ui2", args.component_pack) } : {}
+        };
+        const properties = {
+          ...args.hide_header !== void 0 ? { hideHeader: args.hide_header } : {},
+          ...args.hide_logo !== void 0 ? { hideLogo: args.hide_logo } : {},
+          ...args.header_title !== void 0 ? { name: args.header_title } : {},
+          ...args.navigation_hidden !== void 0 ? { disableMenu: { value: `{{${args.navigation_hidden}}}`, fxActive: false } } : {},
+          ...args.navigation_position !== void 0 ? { position: args.navigation_position } : {},
+          ...args.navigation_style !== void 0 ? { style: args.navigation_style } : {},
+          ...args.navigation_collapsible !== void 0 ? { collapsable: args.navigation_collapsible } : {}
+        };
+        await client.updateAppSettings({
+          appId: args.app_id,
+          versionId: args.version_id,
+          ...Object.keys(globalSettings).length ? { globalSettings } : {},
+          ...Object.keys(properties).length ? { pageSettings: { properties } } : {}
+        });
+        const persisted = await client.getAppSettings(args.app_id, args.version_id);
+        const mismatches = persistenceMismatches(args, persisted);
+        if (mismatches.length) {
+          throw new Error(`update_app_settings partially failed readback: ${mismatches.join("; ")}. Other requested fields may already have persisted; inspect get_app_settings before retrying.`);
+        }
+        return ok({
+          updated_fields: changed.length,
+          settings: projectAppSettings(persisted),
+          warnings: [],
+          ...headerFollowsMenu ? { note: "The page menu is hidden, so the app header and logo were hidden with it." } : {}
+        });
+      } catch (error) {
+        return fail(error);
       }
     }
   };
@@ -3067,45 +3366,54 @@ function browserUserQueryProblems(app) {
   });
 }
 export {
-  datasourceMetadataTools as A,
-  nodeCatalog as B,
+  manageWorkspaceUsersTool as A,
+  updateAppSettingsTool as B,
   COMPONENT_FX_GUIDANCE as C,
-  capabilityRequestSchema as D,
-  getWorkflowCapabilities as E,
+  inspectDatasourceSchemaTool as D,
+  getComponentCatalogTool as E,
   FLEX_MIN_WIDTH_PX_DESCRIPTION as F,
-  lint as G,
-  apply as H,
-  deleteNode as I,
-  validateGraph as J,
-  editContractSchema as K,
-  generateEditContract as L,
-  workspaceUserActionTools as M,
-  browserUserBindings as N,
-  browserUserMessage as O,
+  updateComponentsTool as G,
+  updateLayoutTool as H,
+  datasourceMetadataTools as I,
+  nodeCatalog as J,
+  capabilityRequestSchema as K,
+  getWorkflowCapabilities as L,
+  lint as M,
+  apply as N,
+  deleteNode as O,
+  validateGraph as P,
+  projectJavascriptRuntime as Q,
+  projectAppSettings as R,
+  compactTheme as S,
+  editContractSchema as T,
+  generateEditContract as U,
+  workspaceUserActionTools as V,
+  browserUserBindings as W,
+  browserUserMessage as X,
   bodyParentId as a,
   browserUserQueryProblems as b,
   isFlexContainerType as c,
   batchChildOrders as d,
   childOrderProperty as e,
   appendedChildOrders as f,
-  definition as g,
+  booleanBindingValue as g,
   hasNonEmptyDefinition as h,
   isCodeModeApp as i,
-  FLEX_GROW_DESCRIPTION as j,
-  FLEX_WIDTH_PX_DESCRIPTION as k,
-  FLEX_FILL_WIDTH_DESCRIPTION as l,
-  mapKeyRefusal as m,
+  isCanonicalStaticBooleanBinding as j,
+  definition as k,
+  plannedCurrency as l,
+  FLEX_GROW_DESCRIPTION as m,
   normalizeComponentSpec as n,
-  specSchema as o,
-  plannedCurrency as p,
-  nodeSchema as q,
-  listWorkspaceAppsTool as r,
-  strictEntry as s,
-  listWorkspaceFoldersTool as t,
-  listWorkspaceUsersTool as u,
-  manageWorkspaceUsersTool as v,
-  inspectDatasourceSchemaTool as w,
-  getComponentCatalogTool as x,
-  updateComponentsTool as y,
-  updateLayoutTool as z
+  FLEX_WIDTH_PX_DESCRIPTION as o,
+  paintsDarkCanvasInLightMode as p,
+  FLEX_FILL_WIDTH_DESCRIPTION as q,
+  mapKeyRefusal as r,
+  staticBooleanBinding as s,
+  literalCanvasColor as t,
+  strictEntry as u,
+  specSchema as v,
+  nodeSchema as w,
+  listWorkspaceAppsTool as x,
+  listWorkspaceFoldersTool as y,
+  listWorkspaceUsersTool as z
 };
