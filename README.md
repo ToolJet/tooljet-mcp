@@ -370,6 +370,22 @@ rolling deployment). The resource list carries both in each entry's `_meta`, so 
 | `tooljet://catalog/datasources` | Query contract of every datasource kind (`data/datasource-schemas.json`) |
 | `tooljet://catalog/page-icons` | Page icon package, version and names (`data/page-icons.json`) |
 
+## Tracing (OpenTelemetry)
+
+Off by default. `ENABLE_OTEL=true` sends one trace span per tool call, and one per ToolJet API request the call makes, over
+OTLP/HTTP (JSON). It works on every transport; with stdio, nothing is written to stdout.
+
+| Variable | Notes |
+|---|---|
+| `ENABLE_OTEL` | `true` turns tracing on |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | Collector address, default `http://localhost:4318`; `/v1/traces` is appended |
+| `OTEL_SERVICE_NAME` | Default `tooljet-mcp` |
+| `OTEL_RESOURCE_ATTRIBUTES`, `OTEL_EXPORTER_OTLP_HEADERS` | Optional, `key=value,key=value` |
+
+Other `OTEL_*` variables are ignored. A tool call that carries a W3C `traceparent` in its `_meta` joins that trace, and only then
+do its ToolJet API requests carry a `traceparent` header. No other request ever does. Spans hold the tool name, method, path
+(ids, tokens, table and column names replaced by `{id}`, no query), status and duration, never arguments, results or error text.
+
 ## Privacy Policy
 
 This connector is covered by ToolJet's privacy policy: [tooljet.com/privacy](https://tooljet.com/privacy).

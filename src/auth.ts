@@ -1,5 +1,6 @@
 import { branchIdFor, type Config } from './config.js';
 import { recordHttpResponse } from './telemetry.js';
+import { tracedFetch } from './tracing.js';
 
 const COOKIE_PREFIX = 'tj_auth_token=';
 
@@ -37,6 +38,7 @@ export interface Auth {
 }
 
 export function createAuth(config: Config, fetchImpl: typeof fetch = fetch): Auth {
+  fetchImpl = tracedFetch(fetchImpl);
   let token: string | undefined;
   /* Set once the caller-supplied session has been installed. login() is re-entered by the 401
      retry path with `token` already cleared, so this — not `token` — is what tells us a supplied

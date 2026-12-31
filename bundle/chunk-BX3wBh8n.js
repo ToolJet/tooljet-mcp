@@ -1,25 +1,23 @@
 import { createRequire } from "node:module";
-import { aJ as __toESM, aH as __commonJS, aI as __require, a$ as inPackSet, b0 as loadInstalledPacks, b1 as activePackSet, b2 as newPackSet, b3 as prepareSqlDiscoveryQueries, b4 as readCatalogBytes, b5 as allComponentSchemas } from "./chunk-B_QbqBWV.js";
-import { au as external_exports, aB as listWorkspaceAppsTool, aC as listWorkspaceFoldersTool, aD as listWorkspaceUsersTool, aE as manageWorkspaceUsersTool, ax as ok, av as fail, aF as editContractSchema, aG as generateEditContract, aw as resolveRef, aH as workspaceUserActionTools } from "./chunk-Ciugq_uY.js";
-import { B as strictEntry, u as specSchema, K as nodeSchema, L as loadConfig, M as updateAppSettingsTool, N as getComponentCatalogTool, O as updateLayoutTool, q as nodeCatalog, t as validateGraph, r as readVersionForWrite, P as projectJavascriptRuntime, Q as projectAppSettings, R as compactTheme, J as literalCanvasColor, I as mapKeyRefusal, V as VersionMismatchError, s as sameVersionId, S as browserUserBindings, g as isCodeModeApp, T as browserUserMessage, b as branchIdFor, U as withBranchContext } from "./chunk-DPW2lC48.js";
-import { c as codeAppScaffoldTool, a as codeAppReadFilesTool, b as codeAppWriteFilesTool, d as codeAppBuildTool, e as codeAppInstallTool, f as codeAppAddDependencyTool, r as runAppTestsTool, g as createAppTool, m as manageThemeTool, n as noCodeIdentity, h as capabilityRequestSchema, i as getWorkflowCapabilities, l as lint, j as apply, k as deleteNode, t as themeActionTools } from "./chunk-xwhEMBK6.js";
-import { r as require_extension, a as require_permessage_deflate, b as require_receiver, c as require_sender, d as require_subprotocol, e as require_websocket, f as require_websocket_server, m as manageAppPermissionsTool, i as inspectDatasourceSchemaTool, u as updateComponentsTool, g as datasourceMetadataTools, A as APP_PERMISSION_TOOL_NAMES, n as normalizeComponentSpec, C as COMPONENT_FX_GUIDANCE, h as appPermissionActionTools, j as planLacksAppPermissions, k as appPermissionPlanRefusal } from "./chunk-BqUGFDmD.js";
-import { O as require_ipaddr, s as ListResourcesRequestSchema, W as WebStandardStreamableHTTPServerTransport, Q as getRequestListener, U as listWorkspaceGroupsTool, V as manageWorkspaceGroupsTool, a as autoReadPreflight, X as workspaceGroupActionTools } from "./chunk-CQVxxfsC.js";
-import { g as verifyPageRenderTool, h as containsExactValue, a as prepareQueryOptionsForWrite, i as containsNamedBinding, c as normalizePlannedLayouts, d as materializeRequiredDefaultChildren, v as validateEvents, e as expandQueryLifecycles, b as persistedEventSpecs, j as persistedEventIds } from "./chunk-CDGxdZZ4.js";
-import { d as dbColumnTypeSchema, c as componentInputSchema, l as lintAppSpecTool, a as applyAppPhaseTool, b as listQueryFoldersTool, e as createQueryFoldersTool, m as moveQueriesTool, r as renameQueryFolderTool, f as deleteQueryFolderTool, g as runQueryTool, h as renameAppTool, p as plannedTableSchema, v as validatePersistedAppSummary, i as libraryPinErrors, j as checkQueryScripts, k as inspectUpdateCompatibility, n as normalizePlanBindingAliases, o as resolveQueryFolderIds, q as queryPlacementWarnings, s as enablesTransformation, t as containsComponentBinding, u as runUnattended, w as queryResultBindingHint, x as failureRecovery, y as failureVerification, z as schemaNameHint, A as redactRunResult, B as capUnattendedOutput, C as redactQueryText, D as prepareComponentBatch } from "./chunk-BzVD5oNO.js";
-import { M as McpServer } from "./chunk-Dqk99XVF.js";
-import { f as createClient, R as ReleaseScanTimeout, v as validateTableBatch, T as ToolJetHttpError, P as PartialWriteError, g as workflowOperations } from "./chunk-B-bAM85E.js";
-import { F as pageIconSchema, t as componentNameSchema, A as lintComponents, r as resolveParentRef, a as applyResolvedParent, b as introducedLintFindings, l as lintComponentSlots, I as lintRenderedGeometryBlocking, J as lintRenderedGeometryAdvisory, d as decodeComponentParent, K as FORM_SCHEMA_FIELD_TYPE_SET, L as SAFE_GENERATED_FORM_FIELD_TYPE_SET } from "./chunk-D_q3mg1d.js";
-import { D as verifyLibrarySelection } from "./chunk-C8I9qecK.js";
-import { b as resolveStaticBindings, g as emptyViewerOnlyParams, h as emptyParamsNote, u as unresolvedNote } from "./chunk-BgeCUnH_.js";
-import { k as connectableDatasourceNames, m as getDatasourceCatalog, n as selectDatasourceQuerySchema, g as getDatasourceQuerySchema } from "./chunk-D2_6kv8q.js";
+import { e8 as __toESM, e7 as __commonJS, e9 as __require, ej as loadConfig, ek as TOOLJET_MCP_VERSION, el as traceToolCalls, em as inPackSet, en as runtimeFreshness, eo as withToolTelemetry, e6 as activePackSet, ep as newPackSet, eq as prepareSqlDiscoveryQueries, er as createAuth, es as readCatalogBytes, et as allComponentSchemas, eu as staleRuntimeResult, ev as withRuntimeStatus, ew as withBranchContext } from "./chunk-BdxYHsOJ.js";
+import { ax as external_exports, aO as listWorkspaceAppsTool, aP as listWorkspaceFoldersTool, aQ as listWorkspaceUsersTool, aR as manageWorkspaceUsersTool, aE as ok, aC as fail, aS as editContractSchema, aT as generateEditContract, aD as resolveRef, aU as workspaceUserActionTools } from "./chunk-9sDKCyAw.js";
+import { z as strictEntry, t as specSchema, J as nodeSchema, K as loadInstalledPacks, L as updateAppSettingsTool, M as getComponentCatalogTool, N as updateLayoutTool, o as nodeCatalog, q as validateGraph, r as readVersionForWrite, O as projectJavascriptRuntime, P as projectAppSettings, Q as compactTheme, I as literalCanvasColor, H as mapKeyRefusal, V as VersionMismatchError, s as sameVersionId, R as browserUserBindings, f as isCodeModeApp, S as browserUserMessage } from "./chunk-BiXnUezp.js";
+import { c as codeAppScaffoldTool, a as codeAppReadFilesTool, b as codeAppWriteFilesTool, d as codeAppBuildTool, e as codeAppInstallTool, f as codeAppAddDependencyTool, r as runAppTestsTool, g as createAppTool, m as manageThemeTool, n as noCodeIdentity, h as capabilityRequestSchema, i as getWorkflowCapabilities, l as lint, j as apply, k as deleteNode, t as themeActionTools } from "./chunk-BAx3-Fw9.js";
+import { r as require_extension, a as require_permessage_deflate, b as require_receiver, c as require_sender, d as require_subprotocol, e as require_websocket, f as require_websocket_server, m as manageAppPermissionsTool, i as inspectDatasourceSchemaTool, u as updateComponentsTool, g as datasourceMetadataTools, A as APP_PERMISSION_TOOL_NAMES, n as normalizeComponentSpec, C as COMPONENT_FX_GUIDANCE, h as appPermissionActionTools, j as planLacksAppPermissions, k as appPermissionPlanRefusal } from "./chunk-DC8s0KDw.js";
+import { O as require_ipaddr, s as ListResourcesRequestSchema, W as WebStandardStreamableHTTPServerTransport, Q as getRequestListener, U as listWorkspaceGroupsTool, V as manageWorkspaceGroupsTool, a as autoReadPreflight, X as workspaceGroupActionTools } from "./chunk-Cop3aMwJ.js";
+import { g as verifyPageRenderTool, h as containsExactValue, a as prepareQueryOptionsForWrite, i as containsNamedBinding, c as normalizePlannedLayouts, d as materializeRequiredDefaultChildren, v as validateEvents, e as expandQueryLifecycles, b as persistedEventSpecs, j as persistedEventIds } from "./chunk-BBNf3018.js";
+import { d as dbColumnTypeSchema, c as componentInputSchema, l as lintAppSpecTool, a as applyAppPhaseTool, b as listQueryFoldersTool, e as createQueryFoldersTool, m as moveQueriesTool, r as renameQueryFolderTool, f as deleteQueryFolderTool, g as runQueryTool, h as renameAppTool, p as plannedTableSchema, v as validatePersistedAppSummary, i as libraryPinErrors, j as checkQueryScripts, k as inspectUpdateCompatibility, n as normalizePlanBindingAliases, o as resolveQueryFolderIds, q as queryPlacementWarnings, s as enablesTransformation, t as containsComponentBinding, u as runUnattended, w as queryResultBindingHint, x as failureRecovery, y as failureVerification, z as schemaNameHint, A as redactRunResult, B as capUnattendedOutput, C as redactQueryText, D as prepareComponentBatch } from "./chunk-CEO5QUI_.js";
+import { M as McpServer } from "./chunk-DSIIO_hT.js";
+import { f as createClient, R as ReleaseScanTimeout, v as validateTableBatch, T as ToolJetHttpError, P as PartialWriteError, g as workflowOperations } from "./chunk-Dh_g7-nD.js";
+import { F as pageIconSchema, t as componentNameSchema, A as lintComponents, r as resolveParentRef, a as applyResolvedParent, b as introducedLintFindings, l as lintComponentSlots, I as lintRenderedGeometryBlocking, J as lintRenderedGeometryAdvisory, d as decodeComponentParent, K as FORM_SCHEMA_FIELD_TYPE_SET, L as SAFE_GENERATED_FORM_FIELD_TYPE_SET } from "./chunk-B-7QPRzE.js";
+import { I as verifyLibrarySelection } from "./chunk-CsxxHoO_.js";
+import { b as resolveStaticBindings, g as emptyViewerOnlyParams, h as emptyParamsNote, u as unresolvedNote } from "./chunk-CMYMGhbY.js";
+import { k as connectableDatasourceNames, m as getDatasourceCatalog, n as selectDatasourceQuerySchema, g as getDatasourceQuerySchema } from "./chunk-CTCHbwCc.js";
 import { createHash, randomUUID } from "node:crypto";
 import { isIP } from "node:net";
 import { createServer } from "node:http";
-import { AsyncLocalStorage } from "node:async_hooks";
-import { mkdir, appendFile } from "node:fs/promises";
-import { resolve, dirname, basename, extname, join } from "node:path";
-import { statSync, accessSync, constants } from "node:fs";
+import { accessSync, constants } from "node:fs";
+import { resolve, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 createRequire(import.meta.url);
 var require_stream = __commonJS({
@@ -332,7 +330,7 @@ function createPrivateOAuthRelay(resource, trustedProxyHops = 0) {
     const frame = JSON.stringify({ id: correlation, ...request });
     if (Buffer.byteLength(frame) > RELAY_FRAME_LIMIT)
       return { status: 413 };
-    return new Promise((resolve3) => {
+    return new Promise((resolve2) => {
       const cancel = () => {
         if (peer.socket.readyState === import_websocket.default.OPEN)
           peer.socket.send(JSON.stringify({ cancel: correlation }));
@@ -344,7 +342,7 @@ function createPrivateOAuthRelay(resource, trustedProxyHops = 0) {
           return;
         clearTimeout(timer);
         signal.removeEventListener("abort", cancel);
-        resolve3(reply);
+        resolve2(reply);
       }
       signal.addEventListener("abort", cancel, { once: true });
       peer.pending.set(correlation, finish);
@@ -456,285 +454,6 @@ var StreamableHTTPServerTransport = class {
     this._webStandardTransport.closeStandaloneSSEStream();
   }
 };
-var storage = new AsyncLocalStorage();
-function recordHttpResponse(response) {
-  const context = storage.getStore();
-  if (!context)
-    return;
-  context.httpRequests += 1;
-  const contentLength = Number(response.headers.get("content-length"));
-  if (Number.isFinite(contentLength) && contentLength > 0) {
-    context.upstreamResponseBytes += contentLength;
-  }
-}
-function countWarnings(result) {
-  try {
-    const value = JSON.parse(result.content.map((item) => item.text).join(""));
-    return Array.isArray(value.warnings) ? value.warnings.length : 0;
-  } catch {
-    return 0;
-  }
-}
-async function optionallyLog(metrics) {
-  const path = process.env.TOOLJET_TELEMETRY_PATH;
-  if (!path)
-    return;
-  try {
-    await mkdir(dirname(path), { recursive: true });
-    await appendFile(path, `${JSON.stringify({ ts: (/* @__PURE__ */ new Date()).toISOString(), ...metrics })}
-`, "utf8");
-  } catch {
-  }
-}
-async function withToolTelemetry(tool, handler) {
-  const context = { httpRequests: 0, upstreamResponseBytes: 0 };
-  const started = performance.now();
-  const result = await storage.run(context, handler);
-  const metrics = {
-    tool,
-    duration_ms: Math.round((performance.now() - started) * 10) / 10,
-    http_requests: context.httpRequests,
-    upstream_response_bytes: context.upstreamResponseBytes,
-    result_bytes: Buffer.byteLength(result.content.map((item) => item.text).join(""), "utf8"),
-    warnings: countWarnings(result),
-    error: result.isError === true
-  };
-  await optionallyLog(metrics);
-  return { ...result, _meta: { ...result._meta ?? {}, tooljet_metrics: metrics } };
-}
-function createAuth(config, fetchImpl = fetch) {
-  let token;
-  let suppliedSessionUsed = false;
-  let pendingPatLogin;
-  let workspaceId;
-  let workspaceSlug;
-  let workspaceName;
-  const datasourceManagementUrl = (slug, datasourceId) => `${config.appUrl}/${encodeURIComponent(slug)}/data-sources`;
-  async function login() {
-    if (config.sessionToken) {
-      if (suppliedSessionUsed) {
-        if (config.isOAuthDelegation) {
-          throw new Error("The OAuth connection expired or lost access. Reconnect the MCP client to ToolJet.");
-        }
-        throw new Error("The ToolJet session for this build is no longer valid (expired, or its token was revoked). It is minted per build and cannot be renewed from here \u2014 start a new build.");
-      }
-      suppliedSessionUsed = true;
-      token = config.sessionToken;
-      workspaceId = config.workspaceId;
-      workspaceSlug = config.workspaceSlug ?? config.workspaceId;
-      return;
-    }
-    pendingPatLogin ??= exchangePat().finally(() => {
-      pendingPatLogin = void 0;
-    });
-    return pendingPatLogin;
-  }
-  async function exchangePat() {
-    const res = await fetchImpl(`${config.apiUrl}/api/personal-access-tokens/session`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${config.pat}` }
-    });
-    recordHttpResponse(res);
-    if (!res.ok) {
-      const detail = (await res.text().catch(() => "")).slice(0, 500);
-      const hint = res.status === 401 ? " \u2014 TOOLJET_PAT was rejected: check it is not expired or revoked, and that it was copied whole." : res.status === 404 ? " \u2014 this instance has no personal-access-token endpoint: it predates PAT support, or TOOLJET_URL is not the API origin. Upgrade the instance, or point TOOLJET_URL at one that has tokens." : "";
-      throw new Error(`ToolJet PAT session exchange failed (HTTP ${res.status})${hint}${detail ? ` Response: ${detail}` : ""}`);
-    }
-    const body2 = await res.json();
-    if (!body2.authToken) {
-      throw new Error("ToolJet PAT session exchange succeeded but returned no authToken.");
-    }
-    token = body2.authToken;
-    workspaceId = body2.organizationId;
-    workspaceSlug = body2.organizationSlug ?? void 0;
-    workspaceName = body2.organizationName ?? void 0;
-  }
-  async function rawFetch(path, init) {
-    const branchId = branchIdFor(config);
-    const headers = new Headers(init?.headers);
-    if (branchId) {
-      if (path.startsWith("/api/tooljet-db/proxy/")) {
-        headers.set("x-branch-id", branchId);
-      } else {
-        const url = new URL(path, config.apiUrl);
-        url.searchParams.set("branch_id", branchId);
-        path = url.pathname + url.search;
-      }
-    }
-    if (config.isOAuthDelegation) {
-      headers.delete("Cookie");
-      headers.delete("Authorization");
-      headers.delete("tj_auth_token");
-      headers.set("x-tooljet-delegation", token);
-    } else {
-      headers.set("Cookie", `tj_auth_token=${token}`);
-    }
-    if (workspaceId)
-      headers.set("tj-workspace-id", workspaceId);
-    const response = await fetchImpl(`${config.apiUrl}${path}`, {
-      ...init,
-      headers,
-      ...config.isOAuthDelegation ? { redirect: "error" } : {}
-    });
-    recordHttpResponse(response);
-    return response;
-  }
-  async function fetchWorkspaceList() {
-    if (config.pat || config.sessionToken) {
-      if (!workspaceId)
-        throw new Error("This session did not resolve a workspace.");
-      return [
-        {
-          id: workspaceId,
-          name: workspaceName ?? workspaceSlug ?? workspaceId,
-          slug: workspaceSlug ?? workspaceId,
-          datasources_url: datasourceManagementUrl(workspaceSlug ?? workspaceId),
-          is_current: true,
-          is_default: true
-        }
-      ];
-    }
-    const res = await rawFetch("/api/organizations?status=active");
-    if (!res.ok) {
-      throw new Error(`ToolJet listWorkspaces failed (${res.status}): ${await res.text()}`);
-    }
-    const body2 = await res.json();
-    return (body2.organizations ?? []).map((o) => ({
-      id: o.id,
-      name: o.name,
-      slug: o.slug,
-      datasources_url: datasourceManagementUrl(o.slug),
-      is_default: !!o.is_default,
-      is_current: o.id === workspaceId
-    }));
-  }
-  async function doFetch(path, init) {
-    return rawFetch(path, init);
-  }
-  async function authedFetch(path, init) {
-    if (!token)
-      await login();
-    let res = await doFetch(path, init);
-    if (res.status === 401) {
-      token = void 0;
-      await login();
-      res = await doFetch(path, init);
-      if (res.status === 401)
-        throw new Error("ToolJet auth failed: " + await res.text());
-    }
-    return res;
-  }
-  async function getOrganizationId() {
-    if (!workspaceId)
-      await login();
-    if (!workspaceId)
-      throw new Error("ToolJet getOrganizationId failed: no organization id available after login");
-    return workspaceId;
-  }
-  async function getOrganizationSlug() {
-    if (!workspaceSlug)
-      await login();
-    if (!workspaceSlug)
-      throw new Error("ToolJet getOrganizationSlug failed: no organization slug available after login");
-    return workspaceSlug;
-  }
-  async function listWorkspaces() {
-    if (!token)
-      await login();
-    return fetchWorkspaceList();
-  }
-  async function switchWorkspace(id) {
-    if (!token)
-      await login();
-    const current = (await fetchWorkspaceList())[0];
-    if (id !== current.id) {
-      throw new Error(`This server is scoped to workspace "${current.slug}" (${current.id}) and cannot switch to ${id}. ` + (config.isOAuthDelegation ? "Connect your MCP client to the target workspace URL and authorize that workspace." : config.sessionToken ? "Its session was minted for that workspace; start a build from the workspace you want to act on." : "Issue a personal access token in the target workspace and set TOOLJET_PAT to it."));
-    }
-    return current;
-  }
-  const pinnedSessions = /* @__PURE__ */ new Map();
-  let renderSession;
-  const RENDER_SESSION_MARGIN_MS = 6e4;
-  async function aiRenderSession(appId) {
-    if (renderSession && renderSession.expiresAt - RENDER_SESSION_MARGIN_MS > Date.now() && (!appId || !renderSession.appId || renderSession.appId === appId))
-      return renderSession.token;
-    try {
-      if (!token)
-        await login();
-      const res = await rawFetch("/api/personal-access-tokens/ai-render-session", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(appId ? { appId } : {})
-      });
-      if (!res.ok)
-        return void 0;
-      const body2 = await res.json();
-      if (!body2.authToken)
-        return void 0;
-      const expiresAt = typeof body2.expiresAt === "number" ? body2.expiresAt : Date.parse(String(body2.expiresAt ?? ""));
-      renderSession = {
-        token: body2.authToken,
-        appId: body2.appId,
-        expiresAt: Number.isFinite(expiresAt) ? expiresAt : Date.now() + 5 * 6e4
-      };
-      return body2.authToken;
-    } catch {
-      return void 0;
-    }
-  }
-  async function viewerSession(appId) {
-    if (config.isOAuthDelegation) {
-      if (!appId || !/^[A-Za-z0-9_-]+$/.test(appId))
-        throw new Error("An app is required for OAuth render verification");
-      const response = await authedFetch("/api/mcp-oauth/viewer", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ app_id: appId })
-      });
-      if (!response.ok)
-        throw new Error(`OAuth viewer authorization failed (HTTP ${response.status}); rendering remains unverified`);
-      const body2 = await response.json();
-      if (typeof body2.access_token !== "string" || !body2.access_token || body2.access_token === token || body2.token_type !== "Bearer" || body2.app_id !== appId || body2.organization_id !== workspaceId || typeof body2.expires_in !== "number" || !Number.isInteger(body2.expires_in) || body2.expires_in <= 0 || body2.expires_in > 120) {
-        throw new Error("Invalid scoped OAuth viewer credential");
-      }
-      return {
-        cookieName: "tj_oauth_viewer",
-        token: body2.access_token,
-        origin: new URL(config.viewerUrl || config.appUrl).origin,
-        expiresAt: Math.floor(Date.now() / 1e3) + body2.expires_in
-      };
-    }
-    if (config.sessionToken) {
-      const rendered = await aiRenderSession(appId);
-      if (rendered)
-        return rendered;
-      throw new Error("The render check could not get its own read-only session.");
-    }
-    if (appId && config.pat && !config.sessionToken) {
-      const cached = pinnedSessions.get(appId);
-      if (cached)
-        return cached;
-      const res = await fetchImpl(`${config.apiUrl}/api/personal-access-tokens/session`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${config.pat}` },
-        body: JSON.stringify({ appId })
-      });
-      recordHttpResponse(res);
-      if (res.ok) {
-        const body2 = await res.json();
-        if (body2.authToken) {
-          pinnedSessions.set(appId, body2.authToken);
-          return body2.authToken;
-        }
-      }
-      throw new Error("The render check could not get its own read-only session.");
-    }
-    if (!token)
-      await login();
-    return token;
-  }
-  return { authedFetch, getOrganizationId, getOrganizationSlug, listWorkspaces, switchWorkspace, viewerSession };
-}
 function workflowOperationTools(client) {
   const tools = Object.entries(workflowOperations).map(([name, operation]) => ({
     name,
@@ -1040,10 +759,10 @@ function getAppSettingsTool(client) {
         const versionId = args.version_id ?? (await client.getAppSummary(args.app_id)).version_id;
         if (!versionId)
           throw new Error("get_app_settings needs version_id: the app has no editing version.");
-        const snapshot2 = await client.getAppSettings(args.app_id, versionId);
+        const snapshot = await client.getAppSettings(args.app_id, versionId);
         return ok({
-          ...projectAppSettings(snapshot2),
-          ...args.include_libraries ? { javascript_runtime: projectJavascriptRuntime(snapshot2) } : {}
+          ...projectAppSettings(snapshot),
+          ...args.include_libraries ? { javascript_runtime: projectJavascriptRuntime(snapshot) } : {}
         });
       } catch (error) {
         return fail(error);
@@ -3735,59 +3454,6 @@ function deleteEventTool(client) {
     }
   };
 }
-var TOOLJET_MCP_VERSION = "1.4.0";
-function snapshot(path) {
-  try {
-    const stat = statSync(path);
-    const source = `${Math.round(stat.mtimeMs * 1e3)}:${stat.size}`;
-    return {
-      buildId: createHash("sha256").update(source).digest("hex").slice(0, 12),
-      modifiedMs: stat.mtimeMs,
-      size: stat.size
-    };
-  } catch {
-    return { buildId: "missing", modifiedMs: -1, size: -1 };
-  }
-}
-function runtimeArtifactPath(moduleUrl) {
-  const file = fileURLToPath(moduleUrl);
-  return basename(dirname(file)) === "bundle" ? resolve(dirname(file), `index${extname(file)}`) : file;
-}
-var RuntimeFreshnessMonitor = class {
-  artifactPath;
-  loaded;
-  startedAt = (/* @__PURE__ */ new Date()).toISOString();
-  constructor(artifactPath = runtimeArtifactPath(import.meta.url)) {
-    this.artifactPath = artifactPath;
-    this.loaded = snapshot(artifactPath);
-  }
-  status() {
-    const current = snapshot(this.artifactPath);
-    const stale = current.modifiedMs !== this.loaded.modifiedMs || current.size !== this.loaded.size;
-    return {
-      version: TOOLJET_MCP_VERSION,
-      state: stale ? "stale" : "fresh",
-      build_id: this.loaded.buildId,
-      disk_build_id: current.buildId,
-      process_started_at: this.startedAt,
-      restart_required: stale
-    };
-  }
-};
-var runtimeFreshness = new RuntimeFreshnessMonitor();
-function staleRuntimeResult(status) {
-  return {
-    isError: true,
-    content: [{
-      type: "text",
-      text: `Error: MCP_RUNTIME_STALE: the ToolJet MCP files changed after this process started (loaded ${status.build_id}, disk ${status.disk_build_id}). Restart or reload the MCP/plugin host, then retry. No ToolJet request was attempted.`
-    }],
-    _meta: { tooljet_runtime: status }
-  };
-}
-function withRuntimeStatus(result, status) {
-  return { ...result, _meta: { ...result._meta ?? {}, tooljet_runtime: status } };
-}
 function getRuntimeInfoTool(runtime) {
   return {
     name: "get_runtime_info",
@@ -3922,8 +3588,8 @@ function getWorkflowTool(client) {
     async handler(args) {
       try {
         const input = getWorkflowInputSchema.parse(args);
-        const snapshot2 = await client.workflows.get(input.workflow_id, input.version_id);
-        return ok({ ...snapshot2, queries: await client.workflows.getQueries(snapshot2.version_id) });
+        const snapshot = await client.workflows.get(input.workflow_id, input.version_id);
+        return ok({ ...snapshot, queries: await client.workflows.getQueries(snapshot.version_id) });
       } catch (error) {
         return fail(error);
       }
@@ -4076,12 +3742,12 @@ function validateWorkflowTool(client) {
     async handler(args) {
       try {
         const input = validateWorkflowInputSchema.parse(args);
-        const snapshot2 = await client.workflows.get(input.workflow_id, input.version_id);
+        const snapshot = await client.workflows.get(input.workflow_id, input.version_id);
         const queries = await client.workflows.getQueries(input.version_id);
         return ok({
           workflow_id: input.workflow_id,
           version_id: input.version_id,
-          ...validateGraph(snapshot2.definition, new Set(queries.map((query) => query.id)))
+          ...validateGraph(snapshot.definition, new Set(queries.map((query) => query.id)))
         });
       } catch (error) {
         return fail(error);
@@ -4502,7 +4168,7 @@ function scopeHandlers(server, packs, ready) {
     let timer;
     const inTime = await Promise.race([
       ready.then(() => true),
-      new Promise((resolve3) => timer = setTimeout(() => resolve3(false), PACKS_WAIT_MS))
+      new Promise((resolve2) => timer = setTimeout(() => resolve2(false), PACKS_WAIT_MS))
     ]);
     clearTimeout(timer);
     return inTime;
@@ -4552,6 +4218,7 @@ function createConfiguredServer(config, credential, apiToolsOnly = false) {
   }));
   packsReady = ready;
   const server = new McpServer({ name: "tooljet-mcp", version: TOOLJET_MCP_VERSION });
+  traceToolCalls(server);
   scopeHandlers(server, packSet, ready);
   registerTools(server, client, void 0, {
     client,
@@ -4568,6 +4235,7 @@ function buildUnconfiguredServer(reason) {
   const server = new McpServer({ name: "tooljet-mcp", version: TOOLJET_MCP_VERSION }, { instructions: `${message}
 
 Fix the configuration and restart this server; no tools will work until then.` });
+  traceToolCalls(server);
   server.registerTool("tooljet_status", {
     title: "ToolJet Connection Status",
     description: "Why this ToolJet MCP server is not configured, and how to fix it.",
