@@ -918,7 +918,11 @@ export function assessQueryRead(query: QuerySummary): QueryReadAssessment {
 
   if (kind === 'influxdb') return assessInflux(options, datasourceId);
 
-  if (kind === 'supabase') return assessSupabase(options, datasourceId);
+  if (kind === 'supabase') {
+    return operation === 'sql_query' && typeof options.query === 'string'
+      ? assessSql(options.query, kind, datasourceId)
+      : assessSupabase(options, datasourceId);
+  }
 
   if (kind === 'mongodb') return assessMongo(options, datasourceId);
   if (kind === 'redis') return assessRedisRead(options, datasourceId);
@@ -997,7 +1001,8 @@ export function resolvedReadRefusal(
 ): string | undefined {
   if (!Object.keys(resolved).length) return undefined;
   const kind = query.kind?.toLowerCase() ?? '';
-  const sqlLike = SQL_KINDS.has(kind) || kind === 'tooljetdb';
+  const sqlLike = SQL_KINDS.has(kind) || kind === 'tooljetdb' ||
+    (kind === 'supabase' && String(record(query.options)?.operation).toLowerCase() === 'sql_query');
   if (sqlLike && resolvedBindingValues(resolved).some((value) => typeof value === 'string' && value.includes(';'))) {
     return 'after its {{ }} bindings are resolved, a binding value contains a statement separator (;). ' +
       'Bindings in SQL must supply values, not SQL; move the statement text into the saved query.';

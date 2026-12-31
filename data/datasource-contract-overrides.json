@@ -851,5 +851,57 @@
         ]
       }
     }
+  },
+  "supabase": {
+    "operations": {
+      "sql_query": {
+        "required": [
+          "operation",
+          "query"
+        ],
+        "fields": {
+          "query": {
+            "type": "string|binding",
+            "description": "One PostgreSQL statement. Write values as :name and bind them in query_params."
+          },
+          "query_params": {
+            "type": "array<[string, unknown]>|binding",
+            "description": "Ordered [parameter, value] pairs. Reference values as :parameter in SQL."
+          }
+        },
+        "response": {
+          "type": "array<object>",
+          "description": "PostgreSQL rows returned by the statement."
+        },
+        "notes": [
+          "Runs only on a datasource whose connection type is Connection string (PostgreSQL). With a Secret key or Publishable key connection it fails; use the row operations there, or ask the user to add a Connection string connection."
+        ]
+      },
+      "get_rows": {
+        "notes": [
+          "Row operations need a datasource whose connection type is Secret key or Publishable key. On a Connection string datasource they fail; use sql_query there."
+        ]
+      },
+      "create_row": {
+        "notes": [
+          "Row operations need a datasource whose connection type is Secret key or Publishable key. On a Connection string datasource they fail; use sql_query there."
+        ]
+      },
+      "update_row": {
+        "notes": [
+          "Row operations need a datasource whose connection type is Secret key or Publishable key. On a Connection string datasource they fail; use sql_query there."
+        ]
+      },
+      "delete_row": {
+        "notes": [
+          "Row operations need a datasource whose connection type is Secret key or Publishable key. On a Connection string datasource they fail; use sql_query there."
+        ]
+      },
+      "count_rows": {
+        "notes": [
+          "Row operations need a datasource whose connection type is Secret key or Publishable key. On a Connection string datasource they fail; use sql_query there."
+        ]
+      }
+    }
   }
 }

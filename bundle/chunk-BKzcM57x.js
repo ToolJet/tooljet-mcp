@@ -1,6 +1,6 @@
 import { createRequire } from "node:module";
 import { N as NodeProp, E as ExternalTokenizer, L as LRParser, C as ContextTracker } from "./chunk-kqSGKh8N.js";
-import { a as assessQueryRead, L as LARGE_READ_ROW_THRESHOLD } from "./chunk-BgeCUnH_.js";
+import { a as assessQueryRead, L as LARGE_READ_ROW_THRESHOLD } from "./chunk-FZZ-uKm-.js";
 import { p as parseExpression, a as parse } from "./chunk-C8I9qecK.js";
 import { h as hubspotQueryIssues, a as apiEndpointQueryIssues, g as getDatasourceQuerySchema, s as singleSpecRef, C as COMMON_QUERY_OPTION_FIELDS, S as SPEC_DISCOVERY_NOTE } from "./chunk-D2_6kv8q.js";
 createRequire(import.meta.url);

@@ -13,6 +13,10 @@ describe('query options against the datasource catalog', () => {
   it('refuses a field no operation of the plugin has, and names the fields it does', () => {
     expect(codes('supabase', { operation: 'get_rows', table: 'orders', get_limit: 10 })).toMatch(/unknown_option_key[\s\S]*"table"[\s\S]*get_table_name/);
   });
+  it('accepts Supabase Run SQL and requires its statement', () => {
+    expect(codes('supabase', { operation: 'sql_query', query: 'SELECT id FROM orders WHERE status = :status LIMIT 20', query_params: [['status', '{{components.status.value}}']] })).toBe('');
+    expect(codes('supabase', { operation: 'sql_query' })).toMatch(/query/);
+  });
   it('accepts a correct query and common ToolJet settings', () => {
     expect(codes('supabase', { operation: 'get_rows', get_table_name: 'orders', get_limit: 10, runOnPageLoad: true, showSuccessNotification: false })).toBe('');
     expect(codes('mongodb', { operation: 'find_many', collection: 'a', filter: '{}', options: '{}', enableTransformation: true, transformation: 'return data' })).toBe('');

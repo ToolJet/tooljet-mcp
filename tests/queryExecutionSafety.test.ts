@@ -3,6 +3,7 @@ import {
   LARGE_READ_ROW_THRESHOLD,
   assessQueryRead,
   extractRowCount,
+  resolvedReadRefusal,
   sameReadSource,
 } from '../src/queryExecutionSafety.js';
 import { batchSafeRead } from '../src/tools/runQueries.js';
@@ -161,6 +162,19 @@ describe('query execution safety', () => {
       id: 'sb-dynamic', kind: 'supabase',
       options: { operation: 'get_rows', get_table_name: '{{components.table.value}}', get_limit: 25 },
     })).toMatchObject({ provenRead: false });
+  });
+
+  it('judges Supabase Run SQL by its statement, like any other SQL', () => {
+    const run = (query: string) => assessQueryRead({ id: 'sb-sql', kind: 'supabase', options: { operation: 'sql_query', query } });
+    expect(run('SELECT id, status FROM orders LIMIT 25')).toMatchObject({ provenRead: true, directSafe: true, maxRows: 25 });
+    expect(run('SELECT * FROM orders LIMIT 25')).toMatchObject({ directSafe: false, selectStar: true });
+    expect(run('DELETE FROM orders')).toMatchObject({ provenRead: false });
+    expect(run('SELECT id FROM orders LIMIT 5; DELETE FROM orders')).toMatchObject({ provenRead: false });
+  });
+
+  it('refuses a resolved Supabase SQL binding that carries a statement separator', () => {
+    const query = { id: 'sb-sql', kind: 'supabase', options: { operation: 'sql_query', query: "SELECT id FROM orders WHERE status = '{{variables.s}}' LIMIT 5" } };
+    expect(resolvedReadRefusal(query, assessQueryRead(query), { '{{variables.s}}': "x'; DELETE FROM orders" })).toMatch(/statement separator/);
   });
 
   it('accepts only unfiltered Supabase counts as a full-source preflight', () => {

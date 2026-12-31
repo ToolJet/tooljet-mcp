@@ -4410,6 +4410,7 @@
       "create_row",
       "delete_row",
       "get_rows",
+      "sql_query",
       "update_row"
     ],
     "operationSelection": {
@@ -4422,6 +4423,7 @@
         "create_row",
         "delete_row",
         "get_rows",
+        "sql_query",
         "update_row"
       ]
     },
@@ -4469,7 +4471,8 @@
                   "create_row",
                   "update_row",
                   "delete_row",
-                  "count_rows"
+                  "count_rows",
+                  "sql_query"
                 ]
               }
             },
@@ -4477,6 +4480,9 @@
               "operation"
             ]
           }
+        ],
+        "notes": [
+          "Row operations need a datasource whose connection type is Secret key or Publishable key. On a Connection string datasource they fail; use sql_query there."
         ],
         "response": {
           "type": "unknown",
@@ -4517,7 +4523,8 @@
                   "create_row",
                   "update_row",
                   "delete_row",
-                  "count_rows"
+                  "count_rows",
+                  "sql_query"
                 ]
               }
             },
@@ -4525,6 +4532,9 @@
               "operation"
             ]
           }
+        ],
+        "notes": [
+          "Row operations need a datasource whose connection type is Secret key or Publishable key. On a Connection string datasource they fail; use sql_query there."
         ],
         "response": {
           "type": "unknown",
@@ -4592,7 +4602,8 @@
                   "create_row",
                   "update_row",
                   "delete_row",
-                  "count_rows"
+                  "count_rows",
+                  "sql_query"
                 ]
               }
             },
@@ -4600,6 +4611,9 @@
               "operation"
             ]
           }
+        ],
+        "notes": [
+          "Row operations need a datasource whose connection type is Secret key or Publishable key. On a Connection string datasource they fail; use sql_query there."
         ],
         "response": {
           "type": "unknown",
@@ -4667,7 +4681,8 @@
                   "create_row",
                   "update_row",
                   "delete_row",
-                  "count_rows"
+                  "count_rows",
+                  "sql_query"
                 ]
               }
             },
@@ -4676,12 +4691,68 @@
             ]
           }
         ],
+        "notes": [
+          "Row operations need a datasource whose connection type is Secret key or Publishable key. On a Connection string datasource they fail; use sql_query there."
+        ],
         "response": {
           "type": "unknown",
           "status": "unknown",
           "source": "tooljet-api-plugin",
           "description": "No stable response shape has been curated from this ToolJet plugin yet. Inspect a safe successful run before binding nested fields."
         }
+      },
+      "sql_query": {
+        "operation": "sql_query",
+        "variants": [
+          {
+            "when": {
+              "operation": [
+                "sql_query"
+              ]
+            },
+            "fields": {
+              "operation": {
+                "path": "operation",
+                "type": "string|binding",
+                "label": "Operation",
+                "description": "Single select dropdown for operation",
+                "allowedValues": [
+                  "get_rows",
+                  "create_row",
+                  "update_row",
+                  "delete_row",
+                  "count_rows",
+                  "sql_query"
+                ]
+              },
+              "query": {
+                "path": "query",
+                "type": "string|binding",
+                "label": "Query",
+                "description": "One PostgreSQL statement. Write values as :name and bind them in query_params."
+              },
+              "query_params": {
+                "path": "query_params",
+                "type": "array<[string, unknown]>|binding",
+                "label": "SQL Parameters",
+                "description": "Ordered [parameter, value] pairs. Reference values as :parameter in SQL."
+              }
+            },
+            "required": [
+              "operation",
+              "query"
+            ]
+          }
+        ],
+        "response": {
+          "status": "known",
+          "source": "curated-tooljet-source",
+          "type": "array<object>",
+          "description": "PostgreSQL rows returned by the statement."
+        },
+        "notes": [
+          "Runs only on a datasource whose connection type is Connection string (PostgreSQL). With a Secret key or Publishable key connection it fails; use the row operations there, or ask the user to add a Connection string connection."
+        ]
       },
       "update_row": {
         "operation": "update_row",
@@ -4703,7 +4774,8 @@
                   "create_row",
                   "update_row",
                   "delete_row",
-                  "count_rows"
+                  "count_rows",
+                  "sql_query"
                 ]
               },
               "update_column_fields": {
@@ -4741,6 +4813,9 @@
             ]
           }
         ],
+        "notes": [
+          "Row operations need a datasource whose connection type is Secret key or Publishable key. On a Connection string datasource they fail; use sql_query there."
+        ],
         "response": {
           "type": "unknown",
           "status": "unknown",
@@ -4775,6 +4850,10 @@
           {
             "value": "count_rows",
             "name": "Count Rows"
+          },
+          {
+            "value": "sql_query",
+            "name": "Run SQL (connection string)"
           }
         ]
       },
@@ -5110,6 +5189,25 @@
               "name": "In"
             }
           ]
+        }
+      },
+      "sql_query": {
+        "query": {
+          "key": "query",
+          "label": "Query",
+          "type": "codehinter",
+          "description": "Enter query",
+          "height": "150px",
+          "editorType": "multiline",
+          "placeholder": "SELECT * FROM users"
+        },
+        "query_params": {
+          "key": "query_params",
+          "label": "SQL Parameters",
+          "type": "react-component-headers",
+          "description": "Parameters for the SQL query",
+          "buttonText": "Add SQL parameter",
+          "tooltip": "Use these parameters in the SQL query using name notation < :parameter_name >"
         }
       }
     },

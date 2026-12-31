@@ -1,6 +1,6 @@
 {
   "datasource_kinds": 98,
-  "contract_count": 494,
+  "contract_count": 495,
   "kinds_with_named_operations": 73,
   "default_only_kinds": [
     "aftership",
@@ -63,12 +63,12 @@
   "unexplained_default_only_kinds": [],
   "spec_driven_kinds_without_spec_ref": [],
   "response_contracts": {
-    "total": 494,
-    "known": 86,
+    "total": 495,
+    "known": 87,
     "runtime_dependent": 37,
     "unknown": 371,
     "missing": 0,
-    "known_percent": 17.4
+    "known_percent": 17.6
   },
   "known_response_kinds": [
     "anthropic",
@@ -82,6 +82,7 @@
     "postgresql",
     "servicenow",
     "snowflake",
+    "supabase",
     "tooljetdb",
     "typesafe"
   ],
