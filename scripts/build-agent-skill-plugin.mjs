@@ -39,6 +39,7 @@ export function buildAgentSkillPlugin(root, target) {
     recursive: true,
     filter: path => !path.split(/[\\/]/).some(part => part === 'catalog' || part.startsWith('.env')),
   });
+  cpSync(join(root, 'skills', 'tooljet-mcp-import-react-app'), join(out, 'skills', 'tooljet-mcp-import-react-app'), { recursive: true });
   cpSync(join(root, 'LICENSE'), join(out, 'LICENSE'));
   if (['gemini', 'kiro'].includes(target)) {
     const readme = readFileSync(join(root, 'README.md'), 'utf8');

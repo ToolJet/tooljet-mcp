@@ -51,6 +51,7 @@ cpSync(source, resolve(output, 'skills/tooljet-app-builder'), {
   recursive: true,
   filter: (path) => path !== offlineCatalog,
 });
+cpSync(resolve(root, 'skills/tooljet-mcp-import-react-app'), resolve(output, 'skills/tooljet-mcp-import-react-app'), { recursive: true });
 const writeJson = (path, value) => {
   const target = resolve(output, path);
   mkdirSync(dirname(target), { recursive: true });

@@ -21,6 +21,7 @@ for (const [from, to] of [
   ['LICENSE', 'LICENSE'],
   ['data', 'data'],
   ['skills/tooljet-app-builder', 'skills/tooljet-app-builder'],
+  ['skills/tooljet-mcp-import-react-app', 'skills/tooljet-mcp-import-react-app'],
 ]) {
   cpSync(resolve(root, from), resolve(output, to), {
     recursive: true,

@@ -32,6 +32,7 @@ export function buildGrokPlugin(root = resolve(dirname(fileURLToPath(import.meta
     recursive: true,
     filter: path => !path.split(/[\\/]/).some(part => part === 'catalog' || part.startsWith('.env')),
   });
+  cpSync(join(root, 'skills', 'tooljet-mcp-import-react-app'), join(out, 'skills', 'tooljet-mcp-import-react-app'), { recursive: true });
   cpSync(join(root, 'LICENSE'), join(out, 'LICENSE'));
   cpSync(join(root, 'docs', 'grok-build.md'), join(out, 'README.md'));
   return out;

@@ -23,7 +23,7 @@ function fixture() {
     type: 'module', files: ['bundle', 'data', 'lib', 'skills', 'plugins'],
     dependencies: { 'unused-development-package': '1.0.0' }, scripts: { dev: 'exit 1' } }));
   for (const file of ['bundle/index.js', 'data/catalog/part.json', 'lib/catalog.js',
-    'skills/tooljet-app-builder/SKILL.md', 'README.md', 'LICENSE', 'PRIVACY.md']) write(root, file, 'fixture');
+    'skills/tooljet-app-builder/SKILL.md', 'skills/tooljet-mcp-import-react-app/SKILL.md', 'README.md', 'LICENSE', 'PRIVACY.md']) write(root, file, 'fixture');
   for (const file of ['.claude-plugin/plugin.json', '.codex-plugin/plugin.json', '.mcp.json', 'mcp.json', 'plugin.json']) {
     write(root, file, JSON.stringify({ marker: file, env: { SAMPLE_TOKEN: '${SAMPLE_TOKEN}' } }));
   }
@@ -42,6 +42,7 @@ describe('standalone plugin boundary', () => {
     const files = packageFiles(output);
     expect(files).toContain('data/catalog/part.json');
     expect(files).toContain('skills/tooljet-app-builder/SKILL.md');
+    expect(files).toContain('skills/tooljet-mcp-import-react-app/SKILL.md');
     expect(files.some(file => /tests|node_modules|stale|removed/.test(file))).toBe(false);
     for (const file of ['.claude-plugin/plugin.json', '.codex-plugin/plugin.json', '.mcp.json', 'mcp.json', 'plugin.json']) {
       expect(readFileSync(join(output, file))).toEqual(readFileSync(join(root, file)));
